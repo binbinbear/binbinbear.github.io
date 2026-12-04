@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 01：股票到底是什么</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 01：股票到底是什么</h1>
+  <span class="meta">Day 1 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-1股票到底是什么">Day 1：股票到底是什么</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#先讲一个你肯定见过的场景">先讲一个你肯定见过的场景</a>
+    <a class="lvl3" href="#那股票是什么">那「股票」是什么？</a>
+    <a class="lvl3" href="#关键的一句话-这一句是全课的锚点">关键的一句话（  这一句是全课的锚点 ）</a>
+    <a class="lvl3" href="#为什么有人愿意买这些小份">为什么有人愿意买这些「小份」？</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义不许留到后面">2. 关键概念（ 每个术语当场定义，不许留到后面 ）</a>
+    <a class="lvl3" href="#①-股票-股份">① 股票 / 股份</a>
+    <a class="lvl3" href="#②-股东">② 股东</a>
+    <a class="lvl3" href="#③-股价">③ 股价</a>
+    <a class="lvl3" href="#④-市值">④ 市值</a>
+    <a class="lvl3" href="#⑤-分红">⑤ 分红</a>
+    <a class="lvl3" href="#⑥-a-股-港股-美股">⑥ A 股 / 港股 / 美股</a>
+    <a class="lvl2" href="#3-深入一点-理论部分-只占这一课的-20">3. 深入一点（ 理论部分   只占这一课的 20% ）</a>
+    <a class="lvl3" href="#一家公司是怎么变成股票的">一家公司是怎么「变成股票」的</a>
+    <a class="lvl3" href="#为什么股市存在">为什么股市存在？</a>
+    <a class="lvl3" href="#一个数字例子让你彻底搞懂股价和市值">一个数字例子：让你彻底搞懂「股价」和「市值」</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1我买在高点套住了等回本再卖就行">✗ 误解 1：「我买在高点，套住了，等回本再卖就行」</a>
+    <a class="lvl3" href="#误解-2这公司我都知道产品我也用产品好股票就该涨">✗ 误解 2：「这公司我都知道，产品我也用，产品好股票就该涨」</a>
+    <a class="lvl3" href="#误解-3大盘涨了我这只小盘股肯定也涨">✗ 误解 3：「大盘涨了，我这只小盘股肯定也涨」</a>
+    <a class="lvl3" href="#误解-4我不懂股票所以我不能碰">✗ 误解 4：「我不懂股票，所以我不能碰」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#一句话">一句话</a>
+    <a class="lvl3" href="#你现在能跟人讲明白">你现在能跟人讲明白</a>
+    <a class="lvl3" href="#今天必须记住的-5-个词">今天必须记住的 5 个词</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-1股票到底是什么">Day 1：股票到底是什么</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 买股票 = 买下这家公司的一小块所有权，不是买一串会跳动的数字。</strong> <strong>2. 你手上的股票，值钱与否取决于这家公司的经营，而不是你买入时花了多少钱。</strong> <strong>3. 股价每天变，是因为「现在有人愿意出多少钱买」这个数字一直在变。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="先讲一个你肯定见过的场景">先讲一个你肯定见过的场景</h3>
+<p>你想开一家奶茶店。</p>
+<p>自己出钱不够，于是你找三个朋友一起凑：</p>
+<table><thead><tr><th>谁</th><th>出多少</th><th>占多少</th></tr></thead><tbody><tr><td>你</td><td>50 万</td><td><strong>50%</strong></td></tr><tr><td>朋友 A</td><td>30 万</td><td>30%</td></tr><tr><td>朋友 B</td><td>20 万</td><td>20%</td></tr></tbody></table>
+<p><strong>这 50 万，就投在一家「公司」里；    你手上那 50%，    就是这家公司【 50% 的所有权 】。</strong></p>
+<p>这家店要是赚了钱，分给你的部分叫<strong> 分红</strong>； 要是不赚，你还是那 50% 的主人，只是店变值钱了。</p>
+<h3 id="那股票是什么">那「股票」是什么？</h3>
+<p><strong> 股票，就是把上面那个「50%」切成很多小份，   发给不同的人。</strong></p>
+<p>你不想自己开店，于是你买了别人奶茶店的股票：</p>
+<pre><code>整个店 = 100 万股（ 假设 ）
+股价 = 5 元 / 股
+你买了 1000 股 → 花了 5000 元</code></pre>
+<p><strong> 你现在拥有这家店 1% 的份额。    店赚 10 万，    你按比例分到 1000；    店涨到 1000 万，    你的 1000 股就值 500 万。</strong></p>
+<h3 id="关键的一句话-这一句是全课的锚点">关键的一句话（  这一句是全课的锚点 ）</h3>
+<p><strong> 【   你买的时候花了多少钱，    和你这股票现在值多少钱，    是【  完全无关 】的两件事。 】</strong></p>
+<p>为什么？因为对<strong>公司</strong>来说，它收到的那 5000 元已经进账了，用来买设备、租店面、招人。<strong>公司不知道你后来是 5 元买的还是 50 元买的 —— 它只关心现在这家店经营得怎么样。</strong></p>
+<p>所以：</p>
+<ul>
+<li>公司经营变好 →  股份对应的价值上升 →  股价上涨（ 即使你买贵了，  你一样赚钱 ）</li>
+<li>公司经营变差 →  股份价值下降 →  股价下跌（ 即使你买便宜了，  你一样亏钱 ）</li>
+</ul>
+<p><strong>  所以「我这股票是 20 块买的」这句话，    对判断它未来涨跌【  没有任何意义 】 。</strong></p>
+<h3 id="为什么有人愿意买这些小份">为什么有人愿意买这些「小份」？</h3>
+<p>因为他相信这家店以后能赚更多。<strong> 买股票本质上是一笔「生意投资」——   你出钱，   别人替你经营，   你分利润。</strong></p>
+<p>对比一下就知道股票和存款的差别：</p>
+<table><thead><tr><th></th><th>银行存款</th><th>股票</th></tr></thead><tbody><tr><td><strong>本金安全吗</strong></td><td><strong>基本安全（存款保险 50 万内）</strong></td><td><strong>不保证，   可能亏光</strong></td></tr><tr><td><strong>收益确定吗</strong></td><td><strong>确定（利率写死）</strong></td><td><strong>不确定，   公司赚多少你分多少</strong></td></tr><tr><td><strong>要操心吗</strong></td><td><strong>不用</strong></td><td><strong>要 ——    公司经营、你是股东</strong></td></tr><tr><td><strong>长期看</strong></td><td><strong>跑不赢通胀很多</strong></td><td><strong>可能跑赢，   也可能不如</strong></td></tr></tbody></table>
+<p><strong> ⇒ 存款是「保管钱」，   股票是「用钱做生意」。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义不许留到后面">2. 关键概念（ 每个术语当场定义，不许留到后面 ）</h2>
+<p><strong> 这一节是全课的地基。   后面 29 课会反复用到这些词。</strong></p>
+<h3 id="①-股票-股份">① 股票 / 股份</h3>
+<p><strong>股票 = 公司所有权的一小份凭证。</strong> <strong> 持有它，  你就是这家公司的一个（极小的）股东。</strong> 在中国，<strong>股票</strong>和<strong>股份</strong>基本可以互换用； 港美股叫 stock。</p>
+<h3 id="②-股东">② 股东</h3>
+<p><strong> 股东 = 公司的主人（法律意义上）。</strong> 权利有三块：</p>
+<ul>
+<li><strong>分红权</strong> ——   公司赚了钱，按持股比例分给你</li>
+<li><strong>投票权</strong> ——   重大事项上你有发言权（  散户份额小，   实际影响约等于零  ）</li>
+<li><strong>剩余索取权</strong> ——    公司清算还完债之后，剩下的归股东</li>
+</ul>
+<p><strong>  注意第三条：   这是股票最硬的底 ——     「最差情况，公司清算，股东排在债权人后面」 。</strong></p>
+<h3 id="③-股价">③ 股价</h3>
+<p><strong> 股价 = 【   当下最新一笔成交的价格 】。</strong></p>
+<p><strong>  它【  不是公司规定的价，   也不是「这公司值多少钱」算出来的。 】</strong> <strong> 它就是交易所里那一刻【  买家和卖家刚好同意的那个数字 】。</strong></p>
+<p>就像菜市场：<strong>葱今天 3 块，明天 4 块，    不是有人规定了价，   是买卖双方当场谈出来的。</strong></p>
+<h3 id="④-市值">④ 市值</h3>
+<p><strong> 市值 = 股价 × 总股本 = 「市场认为这家公司现在值多少钱」。</strong></p>
+<pre><code>例：股价 20 元 × 总股本 5 亿股 = 市值 100 亿</code></pre>
+<p>关键区分（   这是新手最常混淆的一对  ）：</p>
+<table><thead><tr><th></th><th>股价</th><th>市值</th></tr></thead><tbody><tr><td><strong>单位</strong></td><td><strong>元 / 股</strong></td><td><strong>元（通常说「亿」）</strong></td></tr><tr><td><strong>衡量什么</strong></td><td><strong>一片的价值</strong></td><td><strong>整家公司的价值</strong></td></tr><tr><td><strong>能直接比吗</strong></td><td><strong>不能（   茅台 1500 元 vs 某股 5 元，    便宜？    差远了  ）</strong></td><td><strong>能（   都是「整家公司多少钱」）</strong></td></tr></tbody></table>
+<p><strong> ⇒    跨公司比较大小，    【   永远看市值 】 。</strong></p>
+<p><strong>  这就是为什么「这股票才 5 块」是句废话，    而「这公司市值 50 亿」才是能比较的信息。</strong></p>
+<h3 id="⑤-分红">⑤ 分红</h3>
+<p><strong> 分红 = 公司把赚到的利润拿出一部分，按持股比例分给股东。</strong></p>
+<p><strong>  注意：    股价会【  除权除息 】——    分红当天股价会相应下调。 】</strong> <strong> ⇒ 所以「分红 = 白拿钱」是误解，    你到手的钱，    原本就在你的股价里。</strong></p>
+<p>类比：<strong>你口袋里有 100 块，你把 10 块分给同伴，    口袋还剩 90 块 ——   总财富没变，只是换了个形式。</strong></p>
+<h3 id="⑥-a-股-港股-美股">⑥ A 股 / 港股 / 美股</h3>
+<p><strong> 只是「在哪个市场交易」的差别，    底层逻辑完全一样。</strong></p>
+<ul>
+<li><strong>A 股</strong>：   上交所 / 深交所，   人民币计价，   T+1（  买了当天不能卖 ）</li>
+<li><strong>港股</strong>：   港交所，  港币计价，  T+0</li>
+<li><strong>美股</strong>：   NYSE / NASDAQ，  美元计价，  T+0</li>
+</ul>
+<p><strong>  【   T+1 这件事值得单独说 ——    它会改变你的行为模式。 】</strong> <strong> A 股买入当天不能卖，    意味着「今天追进去，明天跌了跑不掉」。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论部分-只占这一课的-20">3. 深入一点（ 理论部分   只占这一课的 20% ）</h2>
+<h3 id="一家公司是怎么变成股票的">一家公司是怎么「变成股票」的</h3>
+<p><strong>  完整链路（   只讲一遍，后面不再重复 ）：</strong></p>
+<pre><code>① 几个人凑钱开公司          → 股份公司
+② 公司要扩大，需要更多钱    → 引入新股东（增资）
+③ 发展不错，想让股东变现    → 找券商（投行）辅导
+④ 交易所审核通过            → 挂牌上市
+⑤ 原来的股份开始公开交易    → 二级市场（你在券商 App 上买卖的就是这里）</code></pre>
+<p><strong>  【   一级市场 vs 二级市场 ——    这个区分很多人一辈子没搞清。 】</strong></p>
+<ul>
+<li><strong>一级市场</strong>：  公司直接卖股给特定对象（   比如上市前引入战略投资者  ），    不是公开的。</li>
+<li><strong>二级市场</strong>：  公司不参与，    股东之间互相转让，    就是你在券商 App 上看到的买卖。</li>
+</ul>
+<p><strong>  【   【   IPO 】  = 首次公开发行，    就是公司第一次把股票拿到公开市场卖。</strong> <strong>  上市 = 公司获得了「公开融资」的能力，    而不是「公司变值钱了」。</strong></p>
+<h3 id="为什么股市存在">为什么股市存在？</h3>
+<p><strong>  三条理由，   都很朴素：</strong></p>
+<ol>
+<li><strong>公司需要钱</strong>：   扩大规模要投设备、招人、开新店</li>
+<li><strong>创始人/早期股东需要变现</strong>：   公司不能永远不分钱给股东，    需要一个「兑现」的出口</li>
+<li><strong>社会需要资金配置</strong>：   有人有闲钱，    有人有能力和项目，    股市是把两者对接起来的机制</li>
+</ol>
+<p><strong>  特别注意第 2 条 ——    「公司不分红，股东也走不掉」     是零散小股东最真实的痛。</strong></p>
+<h3 id="一个数字例子让你彻底搞懂股价和市值">一个数字例子：让你彻底搞懂「股价」和「市值」</h3>
+<p>假设「张记面馆」：<strong>100 万股，现在股价 5 元。</strong></p>
+<pre><code>市值 = 5 元 × 100 万股 = 500 万元</code></pre>
+<p>明年面馆生意很好，<strong>大家认为它值 1000 万。</strong> 但公司没增发新股，<strong>股数还是 100 万股</strong> →<strong>股价自动变成 10 元。</strong></p>
+<p>看到这里就明白了： 股价的涨跌，    根源是【   「市场对公司整体的估值」变了 】 ， 而不是【   「有人在买卖」本身 】 。 <strong>   买卖只是把这个认知【   反映成价格 】 的过程。</strong> <strong> （ 这就是「股价是共识，不是事实」的含义 ）</strong></p>
+<p><strong> 所以「  这只股票今天换手率 5%，    说明很活跃」 ——    是句没信息量的话：   活跃只说明换手多，   不说明好坏。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1我买在高点套住了等回本再卖就行">✗ 误解 1：「我买在高点，套住了，等回本再卖就行」</h3>
+<p><strong> 为什么错：   「等回本」是一个没有出口的计划。</strong> 你买入价 20 元，现价 15 元。<strong>如果你现在重新做决策，   你还会用 20 块买吗？</strong> 如果不会，<strong>那你现在的持有理由，和当初买它时的理由，    已经不是同一个了。</strong></p>
+<p><strong>  【   沉没成本 】 ： 已经花掉、收不回来的钱（    你的买入价 ），    不应该影响「我现在该不该继续持有」的判断。</strong></p>
+<p>类比：<strong>你花 200 块买了张演唱会票，    演出取消票退不了，    你会因为「票已经花了 200」    而硬撑着去看下一场吗？</strong></p>
+<h3 id="误解-2这公司我都知道产品我也用产品好股票就该涨">✗ 误解 2：「这公司我都知道，产品我也用，产品好股票就该涨」</h3>
+<p><strong>  为什么错：    「产品好」和「股价涨」之间，    中间隔着【    太多中间变量 】 ：</strong></p>
+<pre><code>产品好  →  销量涨？  →  利润涨？  →  超出市场预期？  →  股价涨？
+             ↓            ↓             ↓
+          竞争加剧    成本也涨     市场早就知道了</code></pre>
+<p>关键在第 4 个箭头： <strong>  「市场早就知道了」——      如果所有人都知道你产品好，    那这个「好」已经被算进价格里了。</strong> <strong>   股价涨的是【    超出预期的部分 】，  不是「好」本身。</strong></p>
+<p><strong>   这就是为什么「   好公司 + 好价格 」——     前半句不够，    后半句才是关键。</strong></p>
+<h3 id="误解-3大盘涨了我这只小盘股肯定也涨">✗ 误解 3：「大盘涨了，我这只小盘股肯定也涨」</h3>
+<p><strong> 为什么错：   指数里装的是一篮子权重股，    你的票不在里面。</strong> 指数涨跌反映的是它那批成分股，<strong>不是「所有股票」。</strong></p>
+<h3 id="误解-4我不懂股票所以我不能碰">✗ 误解 4：「我不懂股票，所以我不能碰」</h3>
+<p><strong>   为什么这是错的：</strong> <strong> 【    「不懂就不碰」是一个【    错误的默认设置 】 。</strong> 正确的默认设置是： ① 先学基础（   就是这门课  ） ② 搞清楚你能承受什么（   亏多少不影响生活  ） ③ 【    默认不动手 】，    直到你真的明白你在做什么。 <strong>  ④ 就算不懂，    也要知道「    常见的坑在哪 」，    以免被人当冤大头。</strong></p>
+<p><strong>   尤其第 4 条：  零基础的人，    恰恰是最容易被「股评话术」收割的人。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="一句话">一句话</h3>
+<p><strong> 【   股票是公司所有权的一小份；   股价是当下的成交价；    你的买入价对这只股票未来的涨跌毫无影响。 】</strong></p>
+<h3 id="你现在能跟人讲明白">你现在能跟人讲明白</h3>
+<ul>
+<li>股票和存款的根本差别（<strong>安全性 / 确定性 / 要不要操心</strong>）</li>
+<li>为什么「我这股票才 5 块」是废话，<strong>「市值多少」才有意义</strong></li>
+<li>为什么「等回本再卖」是坏习惯（<strong>沉没成本</strong>）</li>
+<li>为什么「好公司」不等于「股价会涨」（<strong>涨的是超出预期</strong>）</li>
+<li>IPO 是什么，一级市场 vs 二级市场的区别</li>
+</ul>
+<h3 id="今天必须记住的-5-个词">今天必须记住的 5 个词</h3>
+<table><thead><tr><th>词</th><th>一句话</th></tr></thead><tbody><tr><td><strong>股东</strong></td><td>公司的主人，有分红权、投票权、剩余索取权</td></tr><tr><td><strong>股价</strong></td><td>最新一笔成交的价格，不是公司定的</td></tr><tr><td><strong>市值</strong></td><td>股价 × 总股本，衡量整家公司的大小</td></tr><tr><td><strong>分红</strong></td><td>从利润里分给你的钱，股价会相应除权</td></tr><tr><td><strong>沉没成本</strong></td><td>收不回来的钱，不该影响「现在该不该做」的判断</td></tr></tbody></table>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Day 2：钱怎么变成公司的一部分</strong></p>
+<p>今天我们说「买股票 = 买公司的一部分」。<strong>但具体是谁把钱给了谁？公司拿到钱做什么？IPO 到底在干什么？</strong> 明天我们把这条链路走完 ——<strong>增资 → 融资 → 上市 → 募资</strong>，  顺便讲清楚【   一级市场和二级市场的区别  】。</p>
+<p><strong>   想提前想想的一个问题：</strong></p>
+<blockquote><p><strong>如果一家公司很好，   但它一直不分红，   也不上市 ——    那它的股东能拿到什么？</strong> <strong>（  答案会在第 2 课揭晓，    而且它比你想的更有意思。  ）</strong></p></blockquote>
+<hr>
+<p><strong>   免责说明：    本课只讲机制和常识，    不构成任何投资建议，    不含具体标的推荐。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-01-what-is-stock.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

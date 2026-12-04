@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JD 对照表 · System Software Architect, AI and GPU Networking (JR2013092)</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">JD 对照表 · System Software Architect, AI and GPU Networking (JR2013092)</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#jd-对照表-system-software-architect-ai-and-gpu-networking-jr2013092">JD 对照表 · System Software Architect, AI and GPU Networking (JR2013092)</a>
+    <a class="lvl2" href="#0-这个岗位在做什么一句话版">0. 这个岗位在做什么（一句话版）</a>
+    <a class="lvl2" href="#1-jd-原文拆解16-条">1. JD 原文拆解（16 条）</a>
+    <a class="lvl3" href="#职责what-youll-be-doing-5-条">职责（What you&#x27;ll be doing）—— 5 条</a>
+    <a class="lvl3" href="#硬性要求what-we-need-to-see-7-条">硬性要求（What we need to see）—— 7 条</a>
+    <a class="lvl3" href="#加分项ways-to-stand-out-4-条">加分项（Ways to stand out）—— 4 条</a>
+    <a class="lvl2" href="#2-phase-1-逐条对照">2. Phase 1 逐条对照</a>
+    <a class="lvl3" href="#职责">职责</a>
+    <a class="lvl3" href="#硬性要求">硬性要求</a>
+    <a class="lvl3" href="#加分项">加分项</a>
+    <a class="lvl2" href="#3-审计结论">3. 审计结论</a>
+    <a class="lvl3" href="#31-phase-1-大纲是照着这个-jd-设计的">3.1 Phase 1 大纲是照着这个 JD 设计的</a>
+    <a class="lvl3" href="#32-真正的三个缺口">3.2 真正的三个缺口</a>
+    <a class="lvl3" href="#33-不构成缺口的澄清">3.3 不构成缺口的（澄清）</a>
+    <a class="lvl2" href="#4-每课的-jd-标签贴在课程文件里">4. 每课的 JD 标签（贴在课程文件里）</a>
+    <a class="lvl2" href="#5-缺口修复路径">5. 缺口修复路径</a>
+    <a class="lvl3" href="#phase-1-内可补低成本">Phase 1 内可补（低成本）</a>
+    <a class="lvl3" href="#phase-2-必须补主战场">Phase 2 必须补（主战场）</a>
+    <a class="lvl3" href="#靠工作补">靠工作补</a>
+  </nav>
+  <main>
+<h1 id="jd-对照表-system-software-architect-ai-and-gpu-networking-jr2013092">JD 对照表 · System Software Architect, AI and GPU Networking (JR2013092)</h1>
+<blockquote><p>目标岗位：NVIDIA · System Software Architect, AI and GPU Networking 地点：China, Beijing（+ Shanghai） 团队：AI Networking Research —— 负责 Dynamo / NIXL / UCX / GPUnetIO 建立日期：2026-10-27</p></blockquote>
+<hr>
+<h2 id="0-这个岗位在做什么一句话版">0. 这个岗位在做什么（一句话版）</h2>
+<p><strong>设计「AI 集群里数据怎么动」的运行时</strong>——从单卡到 1024 张卡，权重、激活、KV cache 要在什么位置、经过哪条链路、以什么语义搬运。</p>
+<p>不是写业务模型，是写<strong>通信库和运行时</strong>。</p>
+<hr>
+<h2 id="1-jd-原文拆解16-条">1. JD 原文拆解（16 条）</h2>
+<h3 id="职责what-youll-be-doing-5-条">职责（What you&#x27;ll be doing）—— 5 条</h3>
+<table><thead><tr><th>#</th><th>JD 原文</th><th>中文要点</th></tr></thead><tbody><tr><td>D1</td><td>Enhance NVIDIA&#x27;s GPU Networking offerings for accelerating AI workloads, such as NVIDIA Dynamo, NVIDIA NIXL and NVIDIA UCX</td><td>增强 Dynamo / NIXL / UCX</td></tr><tr><td>D2</td><td>Design and prototype features and optimizations that accelerate data movement... focusing on throughput, latency, and memory efficiency</td><td>设计加速数据搬运的优化（吞吐/延迟/显存效率）</td></tr><tr><td>D3</td><td>Identify and evaluate new technologies, innovations and partner relationships for alignment with our technology roadmap and business value</td><td>评估新技术/创新/伙伴关系，对齐 roadmap</td></tr><tr><td>D4</td><td>Develop and evaluate innovative features with respect to runtime systems, communication libraries, AI-specific technologies</td><td>runtime systems / 通信库 / AI 专属技术</td></tr><tr><td>D5</td><td>Develop and evaluate enhancements to communication libraries such as NIXL, UCX, and GPUnetIO</td><td>增强 NIXL / UCX / GPUnetIO</td></tr></tbody></table>
+<h3 id="硬性要求what-we-need-to-see-7-条">硬性要求（What we need to see）—— 7 条</h3>
+<table><thead><tr><th>#</th><th>JD 原文</th><th>中文要点</th></tr></thead><tbody><tr><td>R1</td><td>Hold a M.Sc. or Ph.D. in Computer Science, Electrical or Computer Engineering from a leading university (or equivalent experience)</td><td>硕士/博士（或等效经验）</td></tr><tr><td>R2</td><td>5+ years of industry experience in system architecture, AI systems architecture, scaling of AI, Parallelism of AI frameworks, or deep learning training workloads</td><td>5+ 年系统架构/AI 扩展/框架并行/训练负载经验</td></tr><tr><td>R3</td><td>Experienced in algorithm design, system programming, computer architecture and operating systems</td><td>算法设计、系统编程、计算机架构、操作系统</td></tr><tr><td>R4</td><td>Experienced in virtualization, networking and storage</td><td>虚拟化、网络、存储</td></tr><tr><td>R5</td><td>Deep understanding of performance profiling and optimization techniques, together with defining and using hardware features</td><td>性能剖析与优化 + 使用硬件特性</td></tr><tr><td>R6</td><td>Strong programming background in C++, Python, and ideally CUDA or other GPU programming models</td><td>C++ / Python / CUDA 编程</td></tr><tr><td>R7</td><td>Ability and flexibility to work and communicate effectively in a multi-national, multi-time-zone corporate environment</td><td>跨时区协作</td></tr></tbody></table>
+<h3 id="加分项ways-to-stand-out-4-条">加分项（Ways to stand out）—— 4 条</h3>
+<table><thead><tr><th>#</th><th>JD 原文</th><th>中文要点</th></tr></thead><tbody><tr><td>B1</td><td>Shown research track record</td><td>研究 track record</td></tr><tr><td>B2</td><td>Have experience and passion for system architecture, CPU/GPU/memory/storage/networking</td><td>CPU/GPU/内存/存储/网络架构</td></tr><tr><td>B3</td><td>Stellar communication skills</td><td>沟通能力</td></tr><tr><td>B4</td><td>Knowledge in Deep Learning frameworks and AI communication libraries (NCCL, UCX, MPI and equivalents)</td><td>NCCL / UCX / MPI</td></tr><tr><td>B5</td><td>Deep understanding of Inference and Training workloads and optimizations, like Prefill/Decode, data parallelism, Tensor parallelism, FDSP and others</td><td>Prefill/Decode、DP、TP、FSDP</td></tr></tbody></table>
+<hr>
+<h2 id="2-phase-1-逐条对照">2. Phase 1 逐条对照</h2>
+<p>图例：✅ 直接覆盖 ｜ 🟡 部分/间接 ｜ 🔴 未覆盖</p>
+<h3 id="职责">职责</h3>
+<table><thead><tr><th>JD</th><th>Phase 1 对应</th><th>状态</th><th>说明</th></tr></thead><tbody><tr><td>D1</td><td>Day 16（集合通信语义+成本模型）、Day 32（NCCL 实现）</td><td>🟡</td><td>有 NCCL，<strong>无 Dynamo / NIXL / UCX</strong></td></tr><tr><td>D2</td><td>Day 9（显存账单）、Day 10（profiler）、Day 12（融合省带宽）、Day 13（FlashAttention IO）、Day 14（KV Cache 带宽）、Day 15（量化省带宽）、Day 22（通信计算重叠）</td><td>✅</td><td><strong>覆盖度最高的一条</strong>。带宽/延迟/显存效率三个轴全打通</td></tr><tr><td>D3</td><td>——</td><td>🔴</td><td>技术雷达、竞品评估、伙伴生态。<strong>非技术课能覆盖</strong>，需实际工作/行业跟踪</td></tr><tr><td>D4</td><td>Day 16-19（通信库语义）、Day 23-25（推理运行时）、Day 32（NCCL）</td><td>🟡</td><td>概念有，runtime 内部不深</td></tr><tr><td>D5</td><td>Day 16（NCCL）、Day 32（NCCL ring/tree）</td><td>🟡</td><td><strong>UCX / NIXL / GPUnetIO 缺失</strong></td></tr></tbody></table>
+<h3 id="硬性要求">硬性要求</h3>
+<table><thead><tr><th>JD</th><th>Phase 1 对应</th><th>状态</th><th>说明</th></tr></thead><tbody><tr><td>R1</td><td>——</td><td>🔴</td><td>学历门槛，靠「5+ 年等效经验」路径绕过</td></tr><tr><td>R2</td><td>Day 16-19（并行策略全谱）、Day 18（ZeRO/FSDP 扩展数学）</td><td>✅</td><td>你的 10 年后端经验可算等效</td></tr><tr><td>R3</td><td>Day 4（stride/连续性）、Day 16（ring/tree 算法）、Day 29（SM/warp 调度）、Day 30（内存层次/roofline）、Day 31（CUDA kernel）</td><td>🟡</td><td><strong>概念齐了，但「系统编程」需要 C++ 落地</strong>（见 Phase 2）</td></tr><tr><td>R4</td><td>Day 16（网络拓扑概念）</td><td>🔴</td><td><strong>虚拟化、存储基本空白</strong></td></tr><tr><td>R5</td><td>Day 10（profiler 三泳道）、Day 30（roofline 判断瓶颈）、Day 31（occupancy）、Day 32（NCCL 协议）</td><td>✅</td><td><strong>覆盖极好</strong></td></tr><tr><td>R6</td><td>Python ✅（全程）｜C++ 🟡（Day 10/13 提及 142/29 次，但是概念不是代码）｜CUDA 🔴（Day 31 才有，Phase 1 一行 CUDA C++ 没写）</td><td>🔴</td><td><strong>最大缺口</strong></td></tr><tr><td>R7</td><td>——</td><td>✅</td><td>非知识项</td></tr></tbody></table>
+<h3 id="加分项">加分项</h3>
+<table><thead><tr><th>JD</th><th>Phase 1 对应</th><th>状态</th></tr></thead><tbody><tr><td>B1</td><td>——</td><td>🔴</td></tr><tr><td>B2</td><td>Day 4/06/13/26/27/28/29</td><td>✅</td></tr><tr><td>B3</td><td>——</td><td>✅</td></tr><tr><td>B4</td><td>Day 16 + Day 32（NCCL）｜UCX/MPI 🔴</td><td>🟡</td></tr><tr><td>B5</td><td>Day 14（prefill/decode）、Day 17（DP）、Day 18（FSDP）、Day 19（TP）、Day 26（prefill/decode 专课）</td><td>✅</td><td><strong>JD 原文点名这四样，Phase 1 全有</strong></td></tr></tbody></table>
+<hr>
+<h2 id="3-审计结论">3. 审计结论</h2>
+<h3 id="31-phase-1-大纲是照着这个-jd-设计的">3.1 Phase 1 大纲是照着这个 JD 设计的</h3>
+<p>JD 加分项 B5 原文：</p>
+<blockquote><p>&quot;Deep understanding of Inference and Training workloads and optimizations, like <strong>Prefill/Decode, data parallelism, Tensor parallelism, FDSP</strong>&quot;</p></blockquote>
+<p>Phase 1 对应：</p>
+<ul>
+<li>Prefill/Decode → Day 14、Day 26</li>
+<li>Data Parallelism → Day 17</li>
+<li>Tensor Parallelism → Day 19</li>
+<li>FSDP → Day 18</li>
+</ul>
+<p><strong>四样全中，位置精确。</strong> 大纲的 Weeks 3-4 就是照 B5 这条排的。</p>
+<h3 id="32-真正的三个缺口">3.2 真正的三个缺口</h3>
+<table><thead><tr><th>缺口</th><th>严重度</th><th>为什么难绕</th></tr></thead><tbody><tr><td><strong>C++ / CUDA 编程</strong>（R6）</td><td>🔴 高</td><td>JD 写 &quot;Strong programming background in C++, Python, and ideally CUDA&quot;。Phase 1 一天 CUDA C++ 没写。这是简历上的分水岭，不是「懂了就行」</td></tr><tr><td><strong>NIXL / UCX / GPUnetIO</strong>（D1/D5/B4）</td><td>🔴 高</td><td>你投的正是做这三个库的团队。Phase 1 只讲 NCCL（训练侧）。<strong>NIXL/UCX 才是推理/数据搬运侧的主力</strong></td></tr><tr><td><strong>虚拟化 / 存储</strong>（R4）</td><td>🟡 中</td><td>JD 单列了一条。可以放 Phase 3，不是最优先</td></tr></tbody></table>
+<h3 id="33-不构成缺口的澄清">3.3 不构成缺口的（澄清）</h3>
+<ul>
+<li><strong>学历</strong>（R1）：JD 写 &quot;(or equivalent experience)&quot;。5+ 年系统架构是明文等效路径。<strong>走作品+经历证明能力的路，不走学历筛选。</strong></li>
+<li><strong>research track record</strong>（B1）：加分项不是门槛。可用「内部技术方案文档 + 开源 PR + 专利」替代论文。</li>
+<li><strong>D3 技术雷达</strong>：这是架构师的日常职责（读论文、追竞品、和 Mellanox/博通对接），<strong>不是一门课能教的</strong>，靠 Phase 2/3 的持续输入 + 工作后补。</li>
+</ul>
+<hr>
+<h2 id="4-每课的-jd-标签贴在课程文件里">4. 每课的 JD 标签（贴在课程文件里）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>JD 标签</th></tr></thead><tbody><tr><td>01</td><td>PyTorch 张量基础</td><td>R3 基础（内存布局是 CUDA kernel 正确性的前提）</td></tr><tr><td>02</td><td>autograd</td><td>间接（理解框架如何生成 kernel 启动）</td></tr><tr><td>03</td><td>nn.Module 与训练循环</td><td>间接（参数注册 = 参数分片的切分单位，Day 18 前提）</td></tr><tr><td>04</td><td>DataLoader</td><td>R4 弱相关（数据通路 = 存储 IO 视角）</td></tr><tr><td>05</td><td>混合精度 AMP</td><td>D2 弱相关（数值格式 ↔ 传输字节数）</td></tr><tr><td>06</td><td>显存管理与显存优化</td><td><strong>D2 强</strong>（显存效率 = JD 三大优化轴之一）</td></tr><tr><td>07</td><td>性能剖析 Profiler</td><td><strong>R5 强</strong>（JD: &quot;Deep understanding of performance profiling&quot;）</td></tr><tr><td>08</td><td>梯度检查点</td><td>D2 弱（算力换显存）</td></tr><tr><td>09</td><td>算子融合 torch.compile</td><td><strong>D2 强</strong>（省带宽 = 省时间，runtime 优化的核心）</td></tr><tr><td>10</td><td>FlashAttention</td><td><strong>D2 强</strong>（IO-aware = 数据搬运优化）</td></tr><tr><td>11</td><td>KV Cache</td><td><strong>B5 强 + D2 强</strong>（prefill/decode + memory-bound）</td></tr><tr><td>12</td><td>量化</td><td>D2 强（省带宽，推理侧刚需）</td></tr><tr><td>13</td><td>集合通信原语</td><td><strong>D1/D4/D5 强</strong>（通信库语义 = JD 主营）</td></tr><tr><td>14</td><td>DDP</td><td><strong>B5 强</strong>（data parallelism）</td></tr><tr><td>15</td><td>ZeRO 与 FSDP</td><td><strong>B5 强</strong>（JD 原文写 &quot;FDSP&quot;，即 FSDP）</td></tr><tr><td>16</td><td>张量并行 TP</td><td><strong>B5 强</strong>（JD 原文点名）</td></tr><tr><td>17</td><td>流水线并行 PP</td><td>B5 中（训练负载扩展）</td></tr><tr><td>18</td><td>序列/上下文并行</td><td>B5 中（长序列训练）</td></tr><tr><td>19</td><td>通信与计算重叠</td><td><strong>D2 强</strong>（latency + throughput 同时命中）</td></tr><tr><td>20</td><td>推理引擎架构</td><td>D4 中（runtime systems）</td></tr><tr><td>21</td><td>PagedAttention</td><td>D2 中（显存效率）</td></tr><tr><td>22</td><td>Continuous Batching</td><td>D2 中（吞吐）</td></tr><tr><td>23</td><td>Prefill / Decode</td><td><strong>B5 强</strong>（JD 原文点名）</td></tr><tr><td>24</td><td>Speculative Decoding</td><td>间接</td></tr><tr><td>25</td><td>模型并行推理</td><td>B5 中</td></tr><tr><td>26</td><td>GPU 架构 SM/warp</td><td><strong>R3 强 + R5 强</strong>（&quot;defining and using hardware features&quot;）</td></tr><tr><td>27</td><td>显存层次与 HBM 带宽</td><td><strong>R5 强</strong>（roofline = 判断瓶颈的基本功）</td></tr><tr><td>28</td><td>CUDA kernel 基础</td><td><strong>R6 强</strong>（Phase 1 唯一直接补 R6 的一课）</td></tr><tr><td>29</td><td>NCCL 与集合通信实现</td><td><strong>D1/D5/B4 强</strong>（JD 点名 NCCL）</td></tr><tr><td>30</td><td>Phase 1 → Phase 2 桥梁</td><td>全局整合</td></tr></tbody></table>
+<hr>
+<h2 id="5-缺口修复路径">5. 缺口修复路径</h2>
+<h3 id="phase-1-内可补低成本">Phase 1 内可补（低成本）</h3>
+<ul>
+<li><strong>Day 32 扩写</strong>：加 NIXL / UCX / GPUnetIO 的定位对比表（一页，1-2 KB），说明「NCCL 训练侧、NIXL/UCX 推理与数据搬运侧」—— 让你投的团队知道你懂他们做什么。</li>
+<li><strong>Day 31 扩写</strong>：加一节「CUDA C++ 与 Python PyTorch 的接口」—— <code>torch.utils.cpp_extension.load_inline</code> 怎么把 Python 模型接到自写 kernel 上。<strong>这一节是 Phase 1 → Phase 2 的桥。</strong></li>
+</ul>
+<h3 id="phase-2-必须补主战场">Phase 2 必须补（主战场）</h3>
+<ul>
+<li>C++ 系统编程（现代 C++、内存模型、无锁结构、RAII）—— 跳过语言基础，直接进系统编程</li>
+<li>CUDA C++ 实战（kernel、warp shuffle、shared memory、TMA、warp specialization）</li>
+<li><strong>NIXL / UCX 深入</strong>（这是你投的团队的核心栈）</li>
+<li>RDMA / InfiniBand / RoCE</li>
+<li>虚拟化 / 存储</li>
+</ul>
+<h3 id="靠工作补">靠工作补</h3>
+<ul>
+<li>D3 技术雷达与生态</li>
+<li>B1 research track record（内部技术方案 / 开源 / 专利）</li>
+</ul>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 JD-MAP.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

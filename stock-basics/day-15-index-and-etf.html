@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 15：指数与 ETF：不用选股的笨办法</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 15：指数与 ETF：不用选股的笨办法</h1>
+  <span class="meta">Day 15 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-15指数与-etf不用选股的笨办法">Day 15：指数与 ETF：不用选股的笨办法</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-14">本课依赖的前课（Day 14）</a>
+    <a class="lvl3" href="#类比-1大锅菜和私厨点菜-指数-vs-选股">类比 1：大锅菜和私厨点菜 —— 指数 vs 选股</a>
+    <a class="lvl3" href="#类比-2全班的平均分-指数的本质不是天才是一个平均值">类比 2：全班的平均分 —— 指数的本质不是天才，是一个平均值</a>
+    <a class="lvl3" href="#类比-3球队战绩积分-什么是加权">类比 3：球队战绩积分 —— 什么是「加权」</a>
+    <a class="lvl3" href="#类比-4图书馆的借阅榜-指数的名单不是你想看什么就有什么">类比 4：图书馆的借阅榜 —— 指数的名单不是你想看什么就有什么</a>
+    <a class="lvl3" href="#类比-5食堂的预包装菜盒-etf-到底是个什么东西">类比 5：食堂的预包装菜盒 —— ETF 到底是个什么东西</a>
+    <a class="lvl3" href="#类比-6复印件和原件-什么是跟踪误差">类比 6：复印件和原件 —— 什么是跟踪误差</a>
+    <a class="lvl3" href="#类比-7会员年费-那笔看不见的扣费">类比 7：会员年费 —— 那笔看不见的扣费</a>
+    <a class="lvl3" href="#类比-8球队换人-指数调仓的隐性成本">类比 8：球队换人 —— 指数调仓的隐性成本</a>
+    <a class="lvl3" href="#类比-9不用猜方向的自动贩卖机-为什么指数能赢的直觉">类比 9：不用猜方向的自动贩卖机 —— 「为什么指数能赢」的直觉</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-指数怎么算出来的一个加权平均但用的是几何平均">3.1 指数怎么算出来的：一个加权平均，但用的是几何平均</a>
+    <a class="lvl3" href="#32-为什么不用选在数学上占便宜">3.2 为什么「不用选」在数学上占便宜</a>
+    <a class="lvl3" href="#33-市值加权的内在偏误一个追涨的机制藏在里面">3.3 市值加权的内在偏误：一个「追涨」的机制藏在里面</a>
+    <a class="lvl3" href="#34-跟踪误差从哪来四个来源">3.4 跟踪误差从哪来：四个来源</a>
+    <a class="lvl3" href="#35-指数也有它自己的周期位置">3.5 指数也有它自己的「周期位置」</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1买指数就是稳不用管">误解 1：「买指数就是稳，不用管」</a>
+    <a class="lvl3" href="#误解-2指数每年都会淘汰差公司所以它会自动变好">误解 2：「指数每年都会淘汰差公司，所以它会自动变好」</a>
+    <a class="lvl3" href="#误解-3跟踪误差很小所以-etf-等于指数">误解 3：「跟踪误差很小，所以 ETF 等于指数」</a>
+    <a class="lvl3" href="#误解-4指数是平均值所以很稳">误解 4：「指数是平均值，所以很稳」</a>
+    <a class="lvl3" href="#误解-5etf-比指数更好因为能随时买卖">误解 5：「ETF 比指数更好，因为能随时买卖」</a>
+    <a class="lvl3" href="#误解-6指数基金能一直持有所以是稳稳的幸福">误解 6：「指数基金能一直持有，所以是「稳稳的幸福」」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡评估一只指数-etf-的六个问题">一张口袋卡：评估一只指数 / ETF 的六个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-15指数与-etf不用选股的笨办法">Day 15：指数与 ETF：不用选股的笨办法</h1>
+<blockquote><p><strong><strong>今天只需要记住这 3 句话</strong></strong></p>
+<p><strong>1. 指数不帮你赚钱，它只是替你「不选」—— 你放弃了自己挑错的风险，换来的是整个市场一起往下走时你无处可躲的风险。风险是被换掉了，不是被消灭了。</strong> <strong>2. 指数长期能跑赢大多数人的原因，不是它选得准，而是它根本不用选 —— 它把「我不认识那家公司的生意」这个硬伤，直接摊平成了「整个市场的平均」。</strong> <strong>3. ETF 是把这一篮子东西变成可以像股票一样买卖的份额，它和指数之间永远有一小段差距 —— 这段差距叫跟踪误差，而每年扣掉的管理费，是另一段你看不见的差距。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-14">本课依赖的前课（Day 14）</h3>
+<p>Day 14 我们讲经济周期和行业轮动，最后留了一个钩子：<strong>既然周期这么难判断、行业这么难挑，那普通人是不是干脆别挑了？</strong></p>
+<p>Day 14 还留了一句更扎心的话：<strong>「分散投资真正分散的不是股票，是驱动因素。」</strong> 这句话是今天的入口 —— 如果连「哪些公司会涨」都判断不了，那你手上这几十个仓位，凭什么能比「整个市场」更强？</p>
+<p>今天这一课要讲的，是那个听起来最像认输、实际上最有工程价值的办法。</p>
+<p>先说结论里的第一句，用大白话再讲一遍：</p>
+<p><strong>如果你的选股能力不足以长期跑赢市场平均值，那么「不选」本身就是一个有效的策略。</strong> 这不是心灵鸡汤，这是算术。</p>
+<h3 id="类比-1大锅菜和私厨点菜-指数-vs-选股">类比 1：大锅菜和私厨点菜 —— 指数 vs 选股</h3>
+<p>食堂二楼的大锅菜，八块钱一盘，几十种菜混在一起，色泽一般，味道谈不上惊艳，但<strong>几乎不可能吃坏肚子</strong>。</p>
+<p>楼下的私厨，单点，一个师傅一个灶，火候到位的时候是真好吃，但<strong>踩雷的次数明显更多</strong> —— 咸了、糊了、食材不新鲜。你要吃多少次才能确认哪个师傅靠谱？而确认的成本，本身就吃掉了一部分好处。</p>
+<p><strong>指数就是那盘大锅菜，指数基金就是端菜上桌的人。</strong></p>
+<p>它不是更好吃，它只是<strong>把「每一口都很惊艳」换成了「每一口都不难吃」</strong>。</p>
+<p>关键在于理解这件事的性质：私厨的失败是<strong>可以定位的</strong>（咸了就是咸了，下次换一家），大锅菜的失败是<strong>没法定位的</strong>（这锅菜今天就是难吃，你也不知道是哪个菜的问题，只能等下一锅）。前者靠你的判断力，后者靠的是<strong>你根本不需要有判断力</strong>。</p>
+<p><strong>这就是「不用选股的笨办法」这个名字的全部含义：它是一个用「放弃上限」来换「保住下限」的方案。</strong></p>
+<h3 id="类比-2全班的平均分-指数的本质不是天才是一个平均值">类比 2：全班的平均分 —— 指数的本质不是天才，是一个平均值</h3>
+<p>这一条最重要，很多人一上手就想歪。</p>
+<p>你以为指数是「最强的那批公司」，其实<strong>指数是一篮子公司的平均表现</strong>。设想一个班，期末考试满分 100，全班平均分 68。</p>
+<p><strong>这个 68 分里，没有一个人的能力是 68 分。</strong> 有考满分的，有刚及格的，有倒数的。平均分不是班长的水平，它是<strong>所有人的水平被摊平之后剩下的那个数字</strong>。</p>
+<p>所以指数真正的含义是：<strong>它代表「你不需要认识任何人，也能拿到的那个成绩」。</strong></p>
+<p>这句话直接推翻了「指数投资是懒人做法」这个偏见 ——<strong>它恰恰要求你承认自己不知道，并把这个承认变成一个可以被执行的结构。</strong> 班上有个同学天天说「我认识 XX，他家那批货特别好」，他说的可能是真的，但<strong>如果这个判断无法重复、无法验证、无法写下来，那它对平均分的贡献就是零，甚至因为频繁换人而变成负数。</strong></p>
+<p><strong>指数投资是把「我可能认识对的人」这件事的期望值，直接交给「我确定不认识任何人」这个事实去结算。</strong></p>
+<h3 id="类比-3球队战绩积分-什么是加权">类比 3：球队战绩积分 —— 什么是「加权」</h3>
+<p>接着说清楚指数是怎么算的。</p>
+<p>篮球队一个赛季打 60 场，每场结算：赢 3 分、输 0 分。但结算的<strong>不是每场球，而是每个球员</strong>。场均得 30 分的主力，一个人就贡献 30 分；场均得 5 分的替补，一个人贡献 5 分。</p>
+<p><strong>一场比赛里，谁是主力、谁是替补，是有差别的 —— 主力对球队战绩的贡献大得多。</strong></p>
+<p>指数也一样。它不能把篮球队 60 场比赛的成绩平均一下（那样每场球权重都一样），它必须<strong>先看每家公司各自的表现，再按各自的重要程度加权</strong>。</p>
+<p>而绝大多数主流指数用来衡量「重要程度」的标准，就是<strong>市值</strong>（公司总价值）：<strong>公司越大，它在这个篮子里的话语权越大。</strong></p>
+<p>这里先记住一句话就够了：<strong>你买指数的时候，实际上是在买一个「按体量说话」的加权平均。</strong> 至于「加权」这件事到底带来什么后果，第 3 节会算给你看。</p>
+<h3 id="类比-4图书馆的借阅榜-指数的名单不是你想看什么就有什么">类比 4：图书馆的借阅榜 —— 指数的名单不是你想看什么就有什么</h3>
+<p>再补一个容易被忽略的机制：<strong>篮子里有哪些公司，不是你定的，也不是基金经理定的，是规则定的。</strong></p>
+<p>图书馆的借阅榜很形象。书不是你点的，是<strong>图书馆按借阅量自动排出来的榜</strong>，而且每年会调整一次：借得多的进榜，借得少的退榜，新出的热门书补进来。</p>
+<p>指数也是这个机制，只是规则更细：</p>
+<p><strong>入篮</strong> —— 大致是市值、流动性、上市时间这几项硬指标过关。 <strong>定期调整</strong> —— 每年（有些是每季度）重新看一次名单，把符合条件的换进来，不符合条件的换出去。</p>
+<p>所以「指数会自动淘汰差公司」这句话<strong>方向是对的，但别当成免费的</strong>。它有滞后，有冲击成本，也有代价 —— 下一节的类比 8 会具体讲这笔账。</p>
+<p><strong>这一节你先记三件事：</strong> 一，指数是平均数，不是天才； 二，平均数怎么算要看权重，主流指数按市值加权； 三，名单由规则定期换，不靠任何人的眼光。</p>
+<h3 id="类比-5食堂的预包装菜盒-etf-到底是个什么东西">类比 5：食堂的预包装菜盒 —— ETF 到底是个什么东西</h3>
+<p>前面讲的是「指数」这个概念，是一份名单、一个平均分。但你不能直接买一个平均分 ——<strong>你需要一个能装在手里、能在交易所挂出去卖的东西。</strong></p>
+<p>这就是 ETF（交易所交易基金）。再用一次食堂的比方：</p>
+<p><strong>指数是「食堂那锅菜的配方」，ETF 是「食堂推出的一盒预包装菜」。</strong> 盒子上写着「今日招牌菜，含青菜、豆腐、鱼片，按标准配比」，你不必跟食堂后厨商量放什么，你自己端走一盒就能带走。</p>
+<p>关键区别在<strong>流动性</strong>。ETF 在交易所像股票一样实时挂单买卖，你随时能看到「现在有人出价多少」，也随时能卖。这就比传统的场外指数基金灵活得多 —— 后者一天只按收盘净值成交一次，你想定价反而定不了。</p>
+<h3 id="类比-6复印件和原件-什么是跟踪误差">类比 6：复印件和原件 —— 什么是跟踪误差</h3>
+<p>再用一个比喻，把这一课最容易被糊弄过去的概念讲清楚。</p>
+<p>ETF 承诺「跟踪某某指数」，听起来像复印件和原件一样一致。<strong>但它是复印件。</strong></p>
+<p>原件是那个指数本身，每天按规则算出来的一个数字。复印件是基金实际持有的那一篮子股票 —— 由于交易时间不完全对齐、成分股调整有滞后、有现金留存、有申赎冲击、有汇率、有分红处理方式不同，<strong>复印件和原件之间每天都会有一点点偏差。</strong></p>
+<p>这个偏差就是<strong>跟踪误差</strong>。它衡量的是：<strong>基金实际做到的程度，和它承诺做到的程度之间的差距。</strong></p>
+<h3 id="类比-7会员年费-那笔看不见的扣费">类比 7：会员年费 —— 那笔看不见的扣费</h3>
+<p>再补一笔账，这件事很多人算不清。</p>
+<p>ETF 每年要从你的资产里扣一笔管理费，比例通常是资产的百分之零点几。这笔钱<strong>不会以「手续费」的形式弹窗告诉你，它只是每天从净值里悄悄少一点点。</strong></p>
+<p>用前面的食堂比方：办张会员卡，每年自动扣一次年费，单看一次不痛，但<strong>你要是天天吃、年年扣，这笔钱会决定你最终吃了多少</strong>。</p>
+<p>Day 13 讲利率的时候说过机会成本。这里是同一件事的另一面：<strong>在一个长期持有的账户里，费率的微小差别会被时间放大成显著差别</strong> —— 因为省下来的费用会继续参与复利，而不是躺平。</p>
+<p><strong>所以看 ETF 时，你要看两样东西：跟踪误差有多大，管理费是多少。这两个数一起，决定了「复印件」离「原件」有多远。</strong></p>
+<h3 id="类比-8球队换人-指数调仓的隐性成本">类比 8：球队换人 —— 指数调仓的隐性成本</h3>
+<p>回到类比 4 的借阅榜。榜单每年换一次人，这看起来是好事 —— 把差的换掉，把新的补进来。</p>
+<p>但换人有成本：<strong>原来的主力得下，新人得上场，队伍要磨合。</strong> 在指数里，这个成本是真实的：卖出旧成分股、买入新成分股，会产生交易成本和价格冲击。</p>
+<p><strong>更重要的是：这套机制有滞后。</strong> 公司变差不是一天发生的，等到它从名单里被换掉，它已经变差了一段时间了。<strong>指数的「自动淘汰」是慢半拍的，不是不花钱的。</strong></p>
+<h3 id="类比-9不用猜方向的自动贩卖机-为什么指数能赢的直觉">类比 9：不用猜方向的自动贩卖机 —— 「为什么指数能赢」的直觉</h3>
+<p>最后一个类比，直指这一课最有意思的地方。</p>
+<p><strong>自动贩卖机有一个令人安心的性质：它不会挑错口味。</strong> 它给你的一定是货架上那一排里的某一种，绝不会给你一瓶过期的或者没有的饮料。</p>
+<p>指数投资在机制上就是这台机器：<strong>它不需要在正确的时间做出正确的决定，只需要一直待在里面。</strong></p>
+<p>而绝大多数人在做的事，恰恰需要连续做出「时机 + 标的」两重正确的决定 ——<strong>这才是「指数长期跑赢大多数参与者」真正的机制原因，不是玄学。</strong></p>
+<p>对照 Day 14 的结论就更清楚了：Day 14 说「分散要分散的是驱动因素」，今天补上另一半 ——<strong>如果连公司都看不明白，那你手上那点分散，很可能只是把同一种风险分了十几份，还多付了十几份成本。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>选股是在赌「哪一家对」，指数是在收「整个市场的平均」；ETF 是把这个平均装进一个能随时买卖的盒子，而跟踪误差和管理费，是这个盒子永远盖不严的缝。</strong></p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p>下面这些词，你在任何财经文章里都会碰到。<strong>每一个都在这里当场定义一次，后面就不再重复解释。</strong></p>
+<table><thead><tr><th>术语</th><th>一句话定义</th><th>用大白话再说一遍</th></tr></thead><tbody><tr><td><strong>指数（Index）</strong></td><td>一份公开的规则，规定「取哪些公司的股票、按什么比例算在一起」，算出来的那一串数字</td><td>全班平均分的计算规则 + 成绩单</td></tr><tr><td><strong>成分股</strong></td><td>指数里被选中的那些公司</td><td>借阅榜上的那些书</td></tr><tr><td><strong>权重（Weight）</strong></td><td>每只成分股在指数里占多大比重</td><td>球队里主力每人记 3 分、替补记 1 分</td></tr><tr><td><strong>市值加权</strong></td><td>用每家公司的总市值决定它的权重，市值越大权重越高</td><td>谁块头大谁在篮子里说话更响</td></tr><tr><td><strong>ETF（交易所交易基金）</strong></td><td>在交易所像股票一样挂盘买卖的一篮子资产，持有它等于按比例持有那篮子里的每一样</td><td>食堂推出的预包装菜盒，你自己端走</td></tr><tr><td><strong>跟踪误差（Tracking Error）</strong></td><td>基金实际表现和它所跟踪的指数之间的偏差幅度</td><td>复印件和原件之间每天那一点点不一样</td></tr><tr><td><strong>管理费</strong></td><td>基金公司每年从你的资产里按比例扣掉的钱，不单独通知，直接体现在净值里</td><td>会员年费自动扣，你不会看到弹窗</td></tr><tr><td><strong>折溢价</strong></td><td>ETF 的场内交易价格和它实际持有资产的价值之间的差</td><td>盒子里的菜明明值 10 元，二手市场却卖 10.5 元</td></tr><tr><td><strong>再平衡（Rebalancing）</strong></td><td>定期把组合里涨多的部分减一点、涨少的补一点，让权重回到设定比例</td><td>一桌人分蛋糕，谁吃得多就匀一点给别人</td></tr><tr><td><strong>主动型基金</strong></td><td>由基金经理选股，试图跑赢指数的基金</td><td>自己点菜的私厨路线</td></tr></tbody></table>
+<p><strong>这十个词里，有三个是本课的骨架：指数、ETF、跟踪误差。</strong> 剩下七个都是围绕它们的零件 —— 遇到不认识的名词，先问一句「它在这个篮子里起什么作用」，通常就懂了。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是大白话。这一节补三块理论，够你听懂别人在说什么就行，不做数学推导。</p>
+<h3 id="31-指数怎么算出来的一个加权平均但用的是几何平均">3.1 指数怎么算出来的：一个加权平均，但用的是几何平均</h3>
+<p>直觉上，指数 = 成分股涨跌幅 × 权重，再加总。这话对了一半。</p>
+<p>真正算的时候用的是<strong>几何平均</strong>而不是算术平均，公式长这样：</p>
+<p><strong>指数涨跌幅 = (期末点位 ÷ 期初点位) 的 1/N 次方，再减 1</strong>（N 是这期间经历的期数，比如「年化」就取 N = 年数）</p>
+<p>为什么要用几何平均？因为<strong>指数是长期连续持有的东西，收益是可以复利的</strong> —— 今年涨 50%，明年跌 50%，不是回到原点，而是 1.5 × 0.5 = 0.75，亏了 25%。几何平均能正确反映这种「连乘」的真实结果，算术平均会骗人。</p>
+<p><strong>这就是为什么指数的长期收益数字，看上去总是比你「印象中」要温和一些。</strong> 那些告诉你「每年赚 20%」的人，算的多半是算术平均，而实际路径可能是涨 50% 又跌 30%。</p>
+<h3 id="32-为什么不用选在数学上占便宜">3.2 为什么「不用选」在数学上占便宜</h3>
+<p>这一节回答整个课程最核心的问题：<strong>凭什么指数能赢？</strong></p>
+<p>假设有一群人参与市场，每个人初始资金一样，期末结算。有两种典型形态：</p>
+<p><strong>第一种：市场整体涨了，但参与者之间分化极大。</strong> 一部分人赚很多，一部分人赔光。而指数拿到的是<strong>整个市场的加权平均</strong> —— 它拿到的是那群人的中位附近的成绩，不多不少。</p>
+<p><strong>第二种：市场整体没怎么动，但参与者之间剧烈分化。</strong> 一部分人赚很多，一部分人赔光。指数依然拿到「市场平均」，也就是<strong>接近零</strong>。</p>
+<p><strong>关键就在这里：指数不是最强的玩家，它是「不输的那一方」。</strong> 而任何人都可以有一年跑赢指数，但<strong>几乎没有人能长期、年年都跑赢指数</strong> —— 因为指数的门槛是「市场平均」，你只要低于平均就掉队了。</p>
+<p><strong>所以「指数长期跑赢」这句话的准确表述是：指数长期跑赢了【大多数参与者】，而不是跑赢了所有主动型基金。</strong> 这两句话差别巨大，很多宣传材料故意不说清楚。</p>
+<p>而指数之所以能持续拿到「平均」，靠的是三个机制，缺一不可：</p>
+<ol>
+<li><strong>不用择时</strong> —— 始终在场，不用判断「该不该进场」。</li>
+<li><strong>不用选股</strong> —— 不用判断「该买哪一家」。</li>
+<li><strong>成本低</strong> —— 不频繁换手，费用自然低。</li>
+</ol>
+<p><strong>第三个机制最容易被忽略。</strong> 主动型基金每年换手率高的时候，交易成本、冲击成本、税费会吃掉相当大一块收益 —— 而这部分是<strong>确定的负数</strong>，不像选股收益那样有正有负。<strong>成本是唯一一件你能确定自己会亏钱的事。</strong></p>
+<h3 id="33-市值加权的内在偏误一个追涨的机制藏在里面">3.3 市值加权的内在偏误：一个「追涨」的机制藏在里面</h3>
+<p>回到类比 3。主流指数按市值加权，意思是：<strong>指数里已经涨得好的公司，权重会自动变大。</strong></p>
+<p>这带来一个反直觉的后果：<strong>一个只买指数的投资者，会被动地在自己不知道的情况下持有更多「已经涨过」的公司。</strong> 这有点「追涨」的嫌疑。</p>
+<p>但这里要说清楚两件事，否则容易得出错误结论：</p>
+<p><strong>第一，这不等于指数会一直涨。</strong> 权重高只代表它在指数里的话语权大，不代表它的未来收益一定更高。<strong>市值本身不是估值</strong> —— 这正是 Day 4 到 Day 6 讲过的核心：便宜和贵要靠盈利和现金流去比，不是靠股价本身。</p>
+<p><strong>第二，同一个机制也保证了指数不会被单一公司绑架。</strong> 一家公司就算涨了十倍，只要全市场涨得更多，它的权重也未必失控。<strong>这套规则的设计目标从来不是「收益最高」，而是「不偏离整体太多」。</strong></p>
+<p><strong>所以看指数基金时，你要看的不是「这个指数涨得好不好」，而是「它的编制规则是不是你想要的暴露」。</strong> 想清楚这一点，就抓住了指数投资里唯一真正属于你的决策点。</p>
+<h3 id="34-跟踪误差从哪来四个来源">3.4 跟踪误差从哪来：四个来源</h3>
+<p>跟踪误差不是玄学，它有明确的来源，能拆开看：</p>
+<table><thead><tr><th>来源</th><th>怎么理解</th><th>大概什么量级</th></tr></thead><tbody><tr><td><strong>成分股调整的滞后</strong></td><td>指数规则说要换人了，基金实际换仓要几天到几周，这段时间两者持仓不同</td><td>调仓期贡献明显</td></tr><tr><td><strong>交易成本与冲击</strong></td><td>基金买卖成分股要付佣金、印花税，还可能因为单量大而推高价格</td><td>换手率越高越明显</td></tr><tr><td><strong>现金留存</strong></td><td>基金账上留一点现金应付申赎，这部分不涨，指数在涨时就会落后</td><td>越小越好</td></tr><tr><td><strong>分红与费用处理</strong></td><td>分红怎么处理、费用什么时候扣，两边记账口径不同</td><td>持续存在的小尾巴</td></tr></tbody></table>
+<p><strong>再加上前面说的管理费，就是完整的成本结构。</strong></p>
+<p>这里有一个必须建立的直觉：<strong>跟踪误差是「方向可能对你不利」的偏差，不是一个固定的小数。</strong> 它可能连续几年都让基金跑赢指数（那样你会很高兴），也可能在某几年跑输。<strong>所以看跟踪误差的正确方式是看长期平均值，而不是看某一年。</strong></p>
+<h3 id="35-指数也有它自己的周期位置">3.5 指数也有它自己的「周期位置」</h3>
+<p>最后一小块理论，也是最容易被营销话术糊弄过去的一层。</p>
+<p><strong>指数本身是有估值高低之分的。</strong> 前面讲过，市盈率的分母是盈利，而盈利本身会周期波动 —— 这在 Day 14 讲周期股时已经拆过一遍。</p>
+<p>所以有一个必须说清楚的点：<strong>「买指数」是一个关于「长期机制」的选择，不是一个关于「今天贵不贵」的判断。</strong> 如果一个指数的成分股整体处在盈利的高点、估值偏高，那么在接下来的一段时间里，它的上涨空间是受挤压的。</p>
+<p><strong>这不是说「贵了就要卖」，而是说：指数投资解决的是「我选不出好公司」的问题，它不解决「现在是不是好时机」的问题。</strong> 这两件事经常被人混为一谈 —— 说「因为长期会涨所以现在也该买」，是把一个长期机制当成了短期信号。</p>
+<p><strong>把这两件事分开，是听懂这一课的关键。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p>这一节是全课最实用的部分 ——<strong>你听到的关于指数和 ETF 的话，大部分都出自下面这几条。</strong></p>
+<h3 id="误解-1买指数就是稳不用管">误解 1：「买指数就是稳，不用管」</h3>
+<p><strong>为什么错：它把「不用选股」偷换成了「不用管」。</strong></p>
+<p>指数解决的是<strong>选股风险</strong>：你不用再判断哪家公司值得买。但它一点也没解决<strong>市场风险</strong> —— 整个市场往下走的时候，你手上这一篮子会一起往下走，ETF 一点特殊待遇都没有。</p>
+<p>用类比 5 的话说：食堂那锅菜难吃的时候，全食堂都难吃，你端走一盒也躲不掉。<strong>指数是「不用挑菜」，不是「保证好吃」。</strong></p>
+<p>而且请注意 Day 14 那句话：<strong>分散要分散的是驱动因素。</strong> 一篮子成分股往往共享同一套宏观驱动（同样的利率环境、同样的经济周期、同一批客户），所以「买了指数」并不自动等于「风险分散了」。</p>
+<p><strong>你确实不用管的东西是：哪家公司值得买。你没法不管的东西是：这个篮子里装的是什么、它贵不贵、你打算持有多久。</strong></p>
+<h3 id="误解-2指数每年都会淘汰差公司所以它会自动变好">误解 2：「指数每年都会淘汰差公司，所以它会自动变好」</h3>
+<p><strong>为什么错：机制是真的，但有滞后、有成本，而且效果被夸大了。</strong></p>
+<p>类比 8 讲过：球队换人要有磨合成本，等坏公司被换下去，它已经坏了一段时间。</p>
+<p>更关键的是<strong>幸存者偏差</strong>这个问题 —— 我们看到的「长期跑赢」的指数，是<strong>当时活下来的那些指数</strong>。那些同样按规则运作、但因为编制方式不合适而消失的指数，不会出现在你面前让你比较。<strong>用活下来的样本去证明「指数这个方法有效」，本身就带着选择性。</strong></p>
+<p>所以正确的说法是：<strong>指数的自动淘汰机制，让它不会长期停在一堆烂公司里；它不保证任何特定指数一定赢过任何主动型基金。</strong></p>
+<h3 id="误解-3跟踪误差很小所以-etf-等于指数">误解 3：「跟踪误差很小，所以 ETF 等于指数」</h3>
+<p><strong>为什么错：它把「接近」当成了「等于」，忽略了时间这个放大器。</strong></p>
+<p>误差本身确实很小。但<strong>费用是每年扣一次、然后复利下去的</strong>。假设一只 ETF 的年跟踪误差加上管理费合计是 0.3%（这是个示意数字，不是对任何具体产品的描述），十年下来累计的差距大约在 3% 左右 —— 单独看不算什么。</p>
+<p><strong>但这里真正的问题不是数字大小，而是「它一定不站在你这边」。</strong> 跟踪误差和管理费是<strong>确定的负项</strong>，而指数的收益是不确定的正负。<strong>你拿一个确定的亏损，去换一个不确定的可能 —— 这笔账必须自己算清楚，而不是看一句「误差很小」就跳过。</strong></p>
+<h3 id="误解-4指数是平均值所以很稳">误解 4：「指数是平均值，所以很稳」</h3>
+<p><strong>为什么错：平均数的波动也是真的波动。</strong></p>
+<p>类比 2 说过，指数是全班平均分。但你漏了一件事：<strong>全班平均分同样会剧烈波动</strong> —— 如果这个班的整体水平塌了，平均分也塌。<strong>平均不等于稳，平均只是「不依赖某一个学生」。</strong></p>
+<p>用 Day 14 的框架看更清楚：指数的加权平均波动，<strong>取决于成分股之间的相关性和各自对宏观驱动的敏感度</strong>。如果成分股高度同涨同跌，那这个平均值不但没起到分散作用，反而是<strong>集中</strong>。</p>
+<p><strong>所以「指数天然分散」这句话是半对的：它分散了个股风险，但不必然分散掉市场风险。</strong> 至于什么时候能分散掉、什么时候分散不掉 —— 那正是明天 Day 16 要讲的内容。</p>
+<h3 id="误解-5etf-比指数更好因为能随时买卖">误解 5：「ETF 比指数更好，因为能随时买卖」</h3>
+<p><strong>为什么错：它比较的对象错位了。</strong></p>
+<p>ETF 和指数根本不是同一类东西。<strong>指数是一份规则和一个计算结果，你没法「买指数」；ETF 是承载这个指数的容器。</strong> 你能买的东西只有容器。</p>
+<p>而且「能随时买卖」这件事有它的另一面：</p>
+<p><strong>第一，盘中价格会偏离它真实持有的资产价值（折溢价）。</strong> 情绪高涨时买盘涌进来，盒子可能被炒贵；恐慌时可能被砸出折价。<strong>你在「随时交易」的便利里，换来的是「不一定按真实价值成交」的风险。</strong></p>
+<p><strong>第二，能随时买卖，也意味着你随时可以做出不理性的动作。</strong> Day 17 会专门讲情绪和自欺如何制造亏损 —— 而<strong>「随时能操作」这件事本身就是诱惑的一部分</strong>，不是只有好处。</p>
+<h3 id="误解-6指数基金能一直持有所以是稳稳的幸福">误解 6：「指数基金能一直持有，所以是「稳稳的幸福」」</h3>
+<p><strong>为什么错：它把一个「相对稳定」偷换成了「绝对安全」。</strong></p>
+<p>指数的长期表现确实有跨周期向上的倾向，但这个倾向是在<strong>几十年</strong>的尺度上看的。在<strong>任意五年、十年</strong>的窗口里，它都可能让你很痛苦 —— 因为前面说过，指数本身是有估值位置的，成分股整体盈利处在高点时，接下来一段时间的空间就是被压缩的。</p>
+<p><strong>「长期持有」是好策略的前提，但前提是你能真的拿住。</strong> 拿不住的人配一个波动大的篮子，结果通常比拿得住的人配一个波动小的篮子更差 ——<strong>这跟你买的是不是指数，关系不大，跟你是不是你自己，关系很大。</strong></p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这六条误解的共同结构是：把指数提供的「一种确定的小成本、一种确定的小偏差、一个确定的长期机制」，误解成「一种确定的收益」。</strong> 指数给你的是<strong>结构</strong>，不是<strong>结果</strong>。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong><strong> 指数是把「选错哪家公司」这个风险，换成「整个市场一起往下走」这个风险 —— 换掉了，不是消灭了；ETF 是这个篮子的可交易包装，跟踪误差和管理费是它永远盖不严的缝。</strong></strong></p></blockquote>
+<p><strong>再补一句更实用的：</strong> 判断该不该用指数，看的不是它涨得好不好，而是<strong>「我能不能持续跑赢平均」这个问题，答案是不是肯定的</strong>。如果答案不确定，那么主动接受「我只拿平均」这个结果，是一个非常合理的选择。</p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>指数是什么</strong> → 一份公开规则 + 一篮子公司按权重算出的平均表现</li>
+<li><strong>指数是「平均值」而不是「最好的那批」</strong> → 全部成分股成绩摊平的结果，不代表任何一家公司的水平</li>
+<li><strong>什么是成分股和权重</strong> → 篮子里的东西，以及各自占多大比重</li>
+<li><strong>主流指数怎么定权重</strong> → 按市值加权，公司越大权重越高</li>
+<li><strong>为什么「不用选」在数学上占便宜</strong> → 指数持续拿到「市场平均」，而持续跑赢平均极难</li>
+<li><strong>指数为什么能长期跑赢大多数参与者</strong> → 三个机制：不用择时、不用选股、成本低</li>
+<li><strong>ETF 是什么</strong> → 把一篮子资产装成可以像股票一样实时买卖的份额</li>
+<li><strong>什么是跟踪误差</strong> → 基金实际表现和它跟踪的指数之间的偏差，永远不为零</li>
+<li><strong>跟踪误差从哪来</strong> → 调仓滞后、交易成本与冲击、现金留存、分红与费用处理</li>
+<li><strong>指数有哪些自己的风险</strong> → 市场风险、估值位置、成分股调仓滞后与成本</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong>① 指数 ② 成分股与权重 ③ ETF ④ 跟踪误差 ⑤ 管理费</strong></p>
+<p><strong>其中最值钱的是第 4 个：「跟踪误差」。</strong></p>
+<p><strong>它是一个「承诺与兑现之间的距离」的概念，而这个词可以迁移到任何地方 —— 一份产品说明和它的实际表现之间、一家公司的口号和它的财报之间、一个老师的承诺和他的课堂之间。</strong> 学会问一句「它实际做到了多少」，你判断力会提升一个档次。</p>
+<h3 id="一张口袋卡评估一只指数-etf-的六个问题">一张口袋卡：评估一只指数 / ETF 的六个问题</h3>
+<table><thead><tr><th>问</th><th>答案指向什么</th></tr></thead><tbody><tr><td>它跟踪的指数包含哪些公司，行业集中吗</td><td>你到底持有了什么暴露</td></tr><tr><td>编制规则是什么，多久调整一次</td><td>调仓滞后和交易成本有多大</td></tr><tr><td>这个指数偏大盘还是偏中小盘、偏成长还是偏价值</td><td>你实际押注的是哪种风格</td></tr><tr><td>长期平均跟踪误差是多少</td><td>复制质量如何</td></tr><tr><td>管理费和总持有成本是多少</td><td>每年确定会漏掉多少收益</td></tr><tr><td>场内价格相对净值有没有明显偏离</td><td>交易时你能不能按接近真实价值成交</td></tr></tbody></table>
+<p><strong>这六个问题的顺序不重要，重要的是它们全部是「结构问题」，没有一个是「现在是不是买点」。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td>指数说自己是「全市场的平均」，那它为什么还会大涨大跌？</td><td>Day 15</td></tr><tr><td>2</td><td>一个 ETF 连续三年跑赢它跟踪的指数，这说明什么？你该高兴还是警惕？</td><td>Day 15</td></tr><tr><td>3</td><td>为什么「指数会自动淘汰差公司」这句话是只对了一半？</td><td>Day 15</td></tr><tr><td>4</td><td>你买了一个宽基指数 ETF，这是否等于你的风险已经分散了？</td><td>Day 15</td></tr><tr><td>5</td><td>某人说「我不会选股所以买指数，省心又安全」，他漏掉了哪两件事？</td><td>Day 15</td></tr></tbody></table>
+<p><strong>这五题，就是你 Phase 3 第三课的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 3 第四课：分散、相关性与组合。</strong></p>
+<p>今天讲的是「不选」这个办法，但留了一个问题没解决：<strong>你说 ETF 把风险分散了 —— 那你怎么知道它真的分散了，而不是五十只股票一起涨、一起跌？</strong></p>
+<p>用 Day 14 讲分散时那个「一桌人点菜」的例子就能问出来：<strong>十道菜如果全是川菜，那这桌饭的命运完全系在同一个厨子身上 —— 换了十道菜，还是只有十个厨子。</strong> 明天我们会给这个例子补上另一半：<strong>十个篮子放在同一辆车上，车一翻，十个篮子一起碎 —— 这在功能上还是一个篮子。</strong></p>
+<p><strong>今天我们说指数是「平均」，明天要问的是：这个平均里面的东西，是真的互不相干，还是只是换了一种方式抱团。</strong> 答案是：<strong>大部分时候，它们没那么互不相干；而且越到你最需要分散的时候，它们越会抱团。</strong></p>
+<p><strong>留一个可以自己想一想的问题：</strong></p>
+<p><strong>假设有两只 ETF，一只跟踪 500 家公司的大盘指数，一只跟踪 30 家行业各不相同的大盘指数。听起来后者更分散。</strong> 但是 ——<strong>如果这 30 家公司全都靠同一套宏观逻辑活着（都在同一个行业周期上、靠同一批客户、吃同一种原材料价格），那么哪一只更分散？</strong></p>
+<p><strong>如果你能答出这个问题，明天这一课你就已经会一半了。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。</strong></p>
+<p><strong>顺便说一句：Day 14 讲「周期决定水位」，Day 15 讲「不选也是一种办法」，Day 16 讲「笨办法之外，组合结构才是关键」。接下来 Day 17，我们把镜头从账本转到人身上 —— 看看那些让人算错账、也让人做错决定的心理机制。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-15-index-and-etf.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

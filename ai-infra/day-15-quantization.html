@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 15: 量化基础 —— INT8 / INT4</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 15: 量化基础 —— INT8 / INT4</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-15-量化基础-int8-int4">Day 15: 量化基础 —— INT8 / INT4</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-量化在省什么先算一笔账">1. 量化在省什么：先算一笔账</a>
+    <a class="lvl3" href="#2-精度从哪来scale-的粒度决定一切">2. 精度从哪来：scale 的粒度决定一切</a>
+    <a class="lvl3" href="#3-三条路线w4a16-w8a8-fp8">3. 三条路线：W4A16 / W8A8 / FP8</a>
+    <a class="lvl3" href="#4-精度掉了怎么救rtn-gptq-awq">4. 精度掉了怎么救：RTN / GPTQ / AWQ</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-15-量化基础-int8-int4">Day 15: 量化基础 —— INT8 / INT4</h1>
+<blockquote><p>先看一个具体的困境：你要部署一个 7B 模型到单张 24 GB 卡上。fp16 权重本身就要 <strong>14 GB</strong>，剩下的 10 GB 要装 KV cache、激活、框架开销——<strong>长上下文根本放不下</strong>。量化就是从这 14 GB 里抠空间。</p>
+<p>但抠的时候有个陷阱：很多团队做完量化发现&quot;吞吐没怎么变&quot;，然后得出&quot;量化没用&quot;的结论。<strong>真相是：量化省的是带宽，不是算力——它只在你的瓶颈本来就是带宽的时候才有效。</strong> 今天把这件事讲透，最后你能对着一个推理需求，在 30 秒内给出&quot;该不该量化、用哪种&quot;的判断。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：量化 —— 用更少的字节表示权重和激活，从而省显存、省带宽。今天先算清「量化到底省在哪」，再讲 scale 粒度决定精度、W4A16 / W8A8 / FP8 三条路线的取舍，以及精度掉了怎么救（RTN / GPTQ / AWQ）。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中职责第 2 条，且是<strong>推理侧</strong>最核心的带宽优化手段。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>... accelerate <strong>data movement</strong> - focusing on throughput, latency, and memory efficiency</td><td>量化把权重字节数砍到 1/4 或 1/8 → <strong>每次搬运的字节数直接降一个量级</strong>。在 memory-bound 的 decode 阶段，这是最直接的提速手段</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries</td><td>量化后的张量要跨卡传输 → 通信库必须理解这些 dtype 和打包格式。<strong>这条直接连到 NCCL/NIXL 的类型系统</strong></td></tr><tr><td><strong>B5</strong></td><td>... Inference and Training workloads and optimizations</td><td>推理栈（TensorRT-LLM、NVIDIA Dynamo）的核心手段之一</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：NVIDIA 推理栈的竞争力很大一部分来自量化支持。而 JD 要的不是「知道 INT8 是什么」，是<strong>「能算出一张卡能装下多大的模型，以及为此牺牲多少精度」</strong>。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>参数是什么、参数量与显存的关系</li>
+<li>损失函数对预测精度的敏感度</li>
+<li>推理时精度下降会有什么后果</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>看到一组权重或激活，能判断该用 per-tensor / per-channel / group-wise / per-token 里的哪一种，并说清每种多花多少 bit 换来了什么。</li>
+<li>能解释「为什么量化在 batch=1 解码时收益巨大、在大 batch 训练时接近零」——用算术强度说清楚，而不是靠背。</li>
+<li>能分辨 W4A16 / W8A8 / FP8 三条路线的适用场景，知道 <strong>LLM 推理为什么几乎清一色用 W4A16</strong>（提示：跟激活里的 outlier 有关）。</li>
+<li>拿到一个推理需求，能在 30 秒内回答：该量化哪些层、用什么位宽、预期收益多大、怎么验证精度没崩。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-量化在省什么先算一笔账">1. 量化在省什么：先算一笔账</h3>
+<p><strong>原理推导。</strong> 量化做的事只有一件：<strong>把浮点数映射到一个小得多的整数集合上</strong>。映射规则就是「除以一个步长 s 取整」：</p>
+<pre><code>对称量化:
+  X_int = clamp(round(X / s), -128, 127)      # 量化：浮点 → int8
+  X_deq = X_int * s                            # 反量化：int8 → 浮点
+  其中 s = max(|X|) / 127                      # 步长，由张量里最大的绝对值决定</code></pre>
+<p>先不管这个映射准不准，先算它能省多少。7B 模型、fp16 权重：</p>
+<pre><code>14 GB  (7e9 参数 × 2 bytes)
+→ INT8   7 GB
+→ INT4   3.5 GB</code></pre>
+<p><strong>这就是量化的主要价值：让模型装得下。</strong> 7B fp16 是 14 GB，70B fp16 是 140 GB（要两张 80GB 卡），70B INT4 是 35 GB（一张 40GB 卡绰绰有余，还能塞 KV cache）。<strong>这不是&quot;省一点显存&quot;，这是&quot;能不能部署&quot;的区别。</strong></p>
+<p><strong>但省显存 ≠ 省时间。</strong> 这两件事经常被混为一谈，而它正是&quot;量化没用&quot;这个误判的根源。</p>
+<p>算一下时间。取 Transformer 里最大的那个矩阵乘 <code>Y = X @ W.T</code>，<code>X</code> 是激活 <code>[B*T, d_in]</code>，<code>W</code> 是权重 <code>[d_in, d_out]</code>，fp16：</p>
+<pre><code>FLOPs      = 2 × B*T × d_in × d_out
+访存字节   = (B*T × d_in + d_in × d_out) × 2 bytes
+算术强度   = FLOPs / 访存字节</code></pre>
+<p>代入 <code>d_in = d_out = 4096</code>：</p>
+<table><thead><tr><th>场景</th><th>B*T</th><th>FLOPs</th><th>访存</th><th>算术强度</th><th>瓶颈</th></tr></thead><tbody><tr><td>大 batch 推理</td><td>2048</td><td>6.87e10</td><td>5.04e7</td><td><strong>1364</strong> FLOP/byte</td><td>compute-bound</td></tr><tr><td>batch=1 解码</td><td>1</td><td>3.36e7</td><td>3.36e7</td><td><strong>1.0</strong> FLOP/byte</td><td>memory-bound</td></tr></tbody></table>
+<p>（A100 的机器平衡点约 200 FLOP/byte。）</p>
+<p><strong>读这张表的关键在于「访存里是什么」</strong>：</p>
+<ul>
+<li>大 batch 时，访存主要是<strong>权重</strong>（<code>d_in × d_out</code> 项），权重是循环复用的，<strong>每个权重要读很多次</strong>——所以算术强度高。</li>
+<li>batch=1 时，访存 100% 是权重，<strong>每个权重只被用一次</strong>——算术强度掉到 1。</li>
+</ul>
+<p>所以：</p>
+<ul>
+<li><strong>batch=1 解码</strong>：权重从 2 bytes 变 0.5 bytes，访存直接降到 1/4，<strong>时间也跟着降到 ~1/4</strong></li>
+<li><strong>大 batch</strong>：算力是瓶颈，权重压小不省算力，甚至因为要 dequant 回 fp16 而<strong>更慢</strong></li>
+</ul>
+<blockquote><p><strong>误区</strong>：「量化是为了提速」 —— 错。量化首先是<strong>为了装得下</strong>，其次才可能提速。能不能提速取决于你的瓶颈是不是带宽。</p></blockquote>
+<p><strong>设计动机。</strong> 为什么主流架构没有 FP16 × INT4 的原生混合精度乘法？GPTQ 论文在 Limitations 里自己承认了。这意味着 INT4 的加速<strong>几乎全部来自&quot;少读字节&quot;，而不是&quot;少算&quot;</strong>——当前主流实现是 dequant 回 fp16 再交给 Tensor Core 做 GEMM。所以<strong>指望 INT4 让你的 FLOPs 变少，是想多了</strong>。</p>
+<p><strong>系统全局视角。</strong> 这三条判断标准（省显存 / 省带宽 / 省算力）在后面几天会反复出现：Day 16 讲通信时是同一套（省带宽 vs 省延迟），Day 14 讲 KV cache 时也是。<strong>先判断瓶颈，再选工具</strong>——这个顺序反了，后面所有优化都是白做。</p>
+<h3 id="2-精度从哪来scale-的粒度决定一切">2. 精度从哪来：scale 的粒度决定一切</h3>
+<p><strong>原理推导。</strong> 量化误差的本质是<strong>分辨率不足</strong>。步长 <code>s</code> 越大，能区分的相邻值越少，最大误差 <code>s/2</code>。</p>
+<p>关键在于 <code>s</code> 是怎么算的：</p>
+<ul>
+<li><strong>per-tensor</strong>：整个张量共用一个 <code>s</code>，由全局最大值决定</li>
+<li><strong>per-channel</strong>（per-row）：每一行权重一个 <code>s</code></li>
+<li><strong>group-wise</strong>：每 128 个权重一个 <code>s</code></li>
+</ul>
+<p><strong>为什么粒度这么重要？</strong> 看一个 LLM 权重的真实分布：</p>
+<pre><code>假设 99% 的权重在 [-0.05, 0.05]，有 1% 的权重达到 ±5.0
+
+per-tensor:  s = 5.0 / 127 ≈ 0.0394
+              → 99% 的权重全部落进 [-1.3, 1.3]，
+                int8 的 256 个格点里只用了不到 7 个  ← 有效位宽 ≈ 1.6 bit
+per-channel: 每行独立算 s → 正常行分辨率恢复
+group-wise:   每 128 个独立算 s → outlier 只污染它所在的 group</code></pre>
+<p><strong>&quot;有效位宽&quot;是理解量化的钥匙</strong>：一个 bit-width 只有在数据分布均匀铺满量化格点时才有意义。per-tensor INT8 在有 outlier 的张量上，有效位宽可能只有 2-3 bit——<strong>这就是为什么朴素的 round-to-nearest 在 4 bit 就崩、3 bit 直接归零</strong>。</p>
+<p>GPTQ 论文的数据很能说明问题（OPT-175B，WikiText2 perplexity）：</p>
+<table><thead><tr><th>方案</th><th>PPL</th><th>变化</th></tr></thead><tbody><tr><td>fp16</td><td>8.34</td><td>—</td></tr><tr><td>RTN 4-bit</td><td>10.52</td><td>+2.18</td></tr><tr><td><strong>GPTQ 4-bit</strong></td><td><strong>8.68</strong></td><td><strong>+0.34</strong></td></tr><tr><td>RTN 3-bit</td><td>35.42</td><td>彻底崩了</td></tr><tr><td><strong>GPTQ 3-bit</strong></td><td><strong>9.56</strong></td><td>+1.22</td></tr></tbody></table>
+<p>（OPT-30B 在 3-bit RTN 下的 LAMBADA zero-shot 准确率是 <strong>0.06</strong>——不是&quot;掉点&quot;，是模型彻底变成随机输出。）</p>
+<p><strong>代价是什么？</strong> 粒度越细，scale 越多，要单独存：</p>
+<pre><code>每参数实际比特数 = b + b_s / g        (b=位宽, b_s=scale 的 bit 数, g=group size)</code></pre>
+<table><thead><tr><th>位宽</th><th>粒度</th><th>每参数实际 bit</th><th>7B 权重显存</th></tr></thead><tbody><tr><td>INT4</td><td>per-channel</td><td>4.004</td><td>3.50 GB</td></tr><tr><td>INT4</td><td>group-wise 128</td><td><strong>4.125</strong></td><td>3.61 GB</td></tr><tr><td>INT4</td><td>group-wise 32</td><td>4.5</td><td>3.94 GB</td></tr><tr><td>INT8</td><td>group-wise 128</td><td>8.125</td><td>7.10 GB</td></tr></tbody></table>
+<blockquote><p><strong>误区</strong>：「INT4 模型是 fp16 的 1/4 大」 —— 不准确。<strong>权重数据是 1/4，模型文件是 3.61/16 ≈ 23%</strong>。因为 scale 要单独存。torchao 官方 README 说的&quot;减少 65% 显存&quot;（而不是 75%）就是这个道理。</p></blockquote>
+<p><strong>设计动机。</strong> 那为什么不干脆用最小的 group（32），精度最好？两个原因：<strong>元数据开销</strong>（每参数多花 0.375 bit），以及<strong>kernel 复杂度</strong>——per-channel 的 scale 可以在 GEMM 的 epilogue 里一次性乘掉，group-wise 的 scale 要在 K 维分段处理，fused dequant-GEMM 难写得多。<strong>128 是当前硬件与精度的平衡点</strong>（torchao 的 <code>Int4WeightOnlyConfig</code> 支持 256/128/64/32，实践中 128 是默认甜点）。</p>
+<p><strong>系统全局视角。</strong> 粒度选择的三条可执行规则：</p>
+<ol>
+<li><strong>权重</strong>：per-channel（INT8）或 group-wise 128（INT4）。<strong>几乎总有更好的选择，别用 per-tensor。</strong></li>
+<li><strong>激活</strong>：动态量化 + <strong>per-token</strong>（每行一个 scale）。因为不同 token 的激活幅值差别巨大——有的 token 落在 outlier 通道上，有的没有，用 per-tensor 的 scale 会被 outlier 拉爆，把正常 token 的分辨率压垮。</li>
+<li><strong>量化粒度必须和 kernel 的解量化方式匹配</strong>——精度方案的&quot;好看&quot;必须通过 kernel 的&quot;能跑&quot;检验，否则是纸上谈兵。</li>
+</ol>
+<h3 id="3-三条路线w4a16-w8a8-fp8">3. 三条路线：W4A16 / W8A8 / FP8</h3>
+<p><strong>原理推导。</strong> &quot;W4A16&quot; 里的 W 和 A 分别指 weight 和 activation 的位宽。三条路线的区别不只是精度，更是<strong>误差从哪来</strong>。</p>
+<p>先看最关键的实现细节。对称量化 <code>z=0</code>，非对称量化多一个 zero point。展开 GEMM：</p>
+<pre><code>对称:
+  Y = (X_deq @ W_int.T) * s_w
+    = (X @ W_int.T) * s_w
+
+非对称:
+  Y = X_int @ W_int.T * s_x * s_w
+      - z_x * sum(W_int.T, dim=0) * s_x * s_w    ← 可预计算的常量偏置
+      - z_w * sum(X_int, dim=1) * s_x * s_w      ← 一次 reduction
+      + 常数项</code></pre>
+<p><strong>关键在于中间那步 <code>X_int @ W_int.T</code> 是纯整数运算</strong>：INT8 × INT8 → INT32 精确（<code>127 × 127 = 16129</code> 远在 INT32 范围内），INT32 累加也精确。所以标准流程是：</p>
+<pre><code>1. 激活按 per-token 量化成 INT8
+2. 做一次纯 INT8 GEMM，累加器 INT32      ← 零浮点误差
+3. INT32 结果乘 s_x * s_w + 偏置         ← 只在最后做一次浮点运算</code></pre>
+<p>这就是 <strong>W8A8</strong>。它的误差来源可以精确拆成两段：<strong>权重量化误差 + 激活量化误差</strong>。</p>
+<p>而 <strong>W4A16</strong> 走另一条路：</p>
+<pre><code>1. 权重以 INT4 存储（省显存）
+2. 用之前把 INT4 反量化成 fp16（或用 fused dequant-GEMM kernel）
+3. fp16 GEMM</code></pre>
+<p><strong>注意：激活完全不量化。所以 W4A16 只有一段误差——权重量化误差。</strong></p>
+<p><strong>设计动机。</strong> 那为什么 LLM 推理几乎清一色用 W4A16？答案是<strong>激活里的 outlier</strong>。</p>
+<p>LLM 的激活分布有系统性的 outlier 通道：某些特征维度的幅值比其他维度大 10-100 倍，而且<strong>在所有输入上都是同一批</strong>（不是随机的）。<code>LLM.int8()</code> 论文说得很直接：</p>
+<blockquote><p>&quot;LLM.int8() observes that <strong>activation outliers in a few feature dimensions break the quantization of larger models</strong>, and proposes to fix this problem by keeping those dimensions in higher precision.&quot;</p></blockquote>
+<p>量化机制上它为什么致命？因为步长由最大值决定：</p>
+<pre><code>per-tensor INT8:  s = max|X| / 127
+若 max|X| = 100 而 99% 的 |X| &lt; 1:
+  → 99% 的值被量化成 {-2, -1, 0, 1, 2}  ← 有效位宽 ≈ 2.3 bit</code></pre>
+<p>per-token 能缓解 token 之间的差异，但<strong>缓解不了同一 token 内的通道 outlier</strong>。所以当前 W8A8 的最优折中是 <strong>per-token 激活 + per-channel 权重</strong>——而这条路在 LLM 上经常直接选 W4A16，因为激活误差干脆归零。</p>
+<p>GPTQ 论文为什么明确只做权重量化？原话：</p>
+<blockquote><p>&quot;our current results do not include activation quantization, <strong>as they are not a significant bottleneck in our target scenarios</strong>&quot;</p></blockquote>
+<p>翻译：batch=1 解码时瓶颈是读权重（几百 MB），不是读激活（几百 KB）。<strong>量化激活省的那点带宽毫无意义，却引入了误差。</strong></p>
+<p><strong>系统全局视角。</strong> 三条路线一句话总结：</p>
+<table><thead><tr><th>路线</th><th>误差来源</th><th>适合</th><th>注意</th></tr></thead><tbody><tr><td><strong>W4A16</strong></td><td>只有权重</td><td><strong>LLM 推理主流</strong></td><td>激活不量化，精度保得住</td></tr><tr><td><strong>W8A8</strong></td><td>权重 + 激活</td><td>激活分布温和的模型</td><td>激活有 outlier 时会崩</td></tr><tr><td><strong>FP8</strong></td><td>权重 + 激活（浮点格点）</td><td>Hopper+ 硬件，训练也在用</td><td>需要 CUDA ≥ 8.9 / MI350+</td></tr></tbody></table>
+<h3 id="4-精度掉了怎么救rtn-gptq-awq">4. 精度掉了怎么救：RTN / GPTQ / AWQ</h3>
+<p><strong>原理推导。</strong> 朴素的 round-to-nearest（RTN）就是套公式不做任何补偿。它在 4 bit 就掉 2.18 PPL、3 bit 直接归零。问题出在<strong>它把每个权重独立处理，忽略了权重之间的相互影响</strong>。</p>
+<p><strong>GPTQ 的一句话结论</strong>：量化一个权重之后，<strong>让剩下的权重去补偿它引入的误差</strong>。</p>
+<p>为什么这样能救回精度？因为不是每个权重对输出的贡献一样大。GPTQ 用激活的二阶统计（Hessian）算出「谁对输出更敏感」——敏感度高的权重<strong>优先量化</strong>（把误差大的先处理掉），剩下的权重<strong>多担一点补偿</strong>。整个过程是交替优化：量化一个 → 更新剩下的 → 再量化下一个。</p>
+<p><strong>AWQ 的一句话结论</strong>：<strong>不看权重，看激活</strong>。AWQ 的观察是：</p>
+<blockquote><p>&quot;weights are not equally important: <strong>protecting 1% of salient weights can greatly reduce quantization error</strong>. To identify salient weight channels, we should refer to the <strong>activation distribution, not weights</strong>.&quot;</p></blockquote>
+<p><strong>为什么看激活比看权重好？</strong> 因为权重幅值和它的<strong>实际贡献</strong>不成正比：一个权重对输出的贡献是 <code>w × x</code>。如果某个通道的激活 <code>x</code> 特别大，即使 <code>w</code> 不大，这个通道的舍入误差 <code>Δw × x</code> 也会被放大。<strong>只看 <code>|w|</code> 会保护错对象。</strong></p>
+<p>AWQ 的硬件问题和解法也很漂亮：只把 1% 权重保持 fp16 的话，kernel 要处理两种位宽（硬件不友好）。但 AWQ 用一个<strong>等价变换</strong>解决——放大 salient 列的 scale，然后把 <code>1/s</code> <strong>吸收进前一层的权重</strong>（RMSNorm 的 per-channel scale、逐元素激活前的线性层都能吸收对角缩放），数学上等价，硬件上零开销。这也是它「不需要反传、不需要重建、不会过拟合校准集」的原因。</p>
+<p><strong>设计动机。</strong> 两个方法的选择，体现了一个通用的工程哲学：<strong>用更多信息换更贵的计算，还是用更少的信息换更快的执行。</strong></p>
+<table><thead><tr><th></th><th>GPTQ</th><th>AWQ</th></tr></thead><tbody><tr><td>核心信息</td><td>二阶（Hessian 逆）</td><td>一阶（激活幅值）</td></tr><tr><td>校准数据</td><td>需要（128 × 2048 token）</td><td>需要（统计激活幅值）</td></tr><tr><td>计算开销</td><td>较高（175B ≈ 4 GPU 小时）</td><td>低（分钟级）</td></tr><tr><td>适合</td><td>追求极致精度、允许长校准</td><td>追求速度、端侧部署</td></tr></tbody></table>
+<p><strong>在生产环境里，&quot;几分钟能跑完的方案&quot;比&quot;精度高 0.1 PPL 但要跑 4 小时的方案&quot;更有用</strong>——AWQ 拿下 MLSys 2024 Best Paper，靠的就是这个取舍。</p>
+<blockquote><p>GPTQ 的三个工程改造（任意顺序量化 / 延迟批量更新 / Cholesky 重构）是这篇论文真正的技术贡献，细节见阅读任务。今天只需要知道：<strong>它的目标函数是关于权重的二次型，Hessian 只依赖激活而不依赖权重</strong>——这是所有优化的支点。</p></blockquote>
+<p><strong>系统全局视角。</strong> <strong>别忘了校准集本身会引入误差。</strong> GPTQ 用 128 个随机的 2048-token C4 片段。校准集选得不好，outlier 的判断就会偏。GPTQ 论文有个巧妙处理：逐块量化，每块量化完后<strong>把输入重新过一遍已量化的块</strong>——这样后面的层面的是&quot;已经退化的输入&quot;，误差累积得更真实。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「量化是为了提速」</td><td>首先是为了<strong>装得下</strong>；提速只在 memory-bound 时发生</td><td>省的是访存字节，不是 FLOPs</td></tr><tr><td>「INT4 就是 fp16 的 1/4」</td><td>是 <strong>1/4.3</strong>（group 128 + fp16 scale）</td><td>scale 要单独存，每参数 <code>b + 16/g</code> bit</td></tr><tr><td>「per-tensor INT8 就是 8 bit 精度」</td><td>有 outlier 时有效位宽可能只有 <strong>2-3 bit</strong></td><td>步长由最大值决定，99% 的值挤在少数格点里</td></tr><tr><td>「量化会毁掉模型」</td><td>RTN 4-bit 掉 2.18 PPL，GPTQ 4-bit 只掉 0.34</td><td>独立量化 vs 误差补偿，差别是「有没有让别的权重补锅」</td></tr><tr><td>「所有层都该量化」</td><td>通常只量化 <strong>transformer block 里的两个大线性层</strong></td><td>embedding/norm/lm_head 参数量小但精度敏感</td></tr><tr><td>「量化不能用于训练」</td><td>基本对，但 <strong>QLoRA</strong> 是例外</td><td>量化冻结的基座权重，只训 LoRA</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>最小但完整：手写一个对称量化器，验证「粒度决定精度」这个核心结论，再给出真实 API 的用法。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">quantize_symmetric</span>(x, bits<span class="tk-op">=</span><span class="tk-num">8</span>, group_size<span class="tk-op">=</span><span class="tk-kw">None</span>):
+    <span class="tk-str">&quot;&quot;&quot;对称量化。group_size=None 表示 per-tensor。返回 (int 值, scale)。&quot;&quot;&quot;</span>
+    qmin, qmax <span class="tk-op">=</span> <span class="tk-op">-</span>(<span class="tk-num">2</span> <span class="tk-op">**</span> (bits <span class="tk-op">-</span> <span class="tk-num">1</span>)), <span class="tk-num">2</span> <span class="tk-op">**</span> (bits <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">-</span> <span class="tk-num">1</span>
+
+    <span class="tk-kw">if</span> group_size <span class="tk-kw">is</span> <span class="tk-kw">None</span>:
+        <span class="tk-com"># per-tensor: 整个张量一个 scale</span>
+        scale <span class="tk-op">=</span> x.<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>() <span class="tk-op">/</span> qmax
+        q <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">clamp</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">round</span>(x <span class="tk-op">/</span> scale), qmin, qmax)
+        <span class="tk-kw">return</span> q, scale
+
+    <span class="tk-com"># group-wise: 沿最后一维切块，每块一个 scale</span>
+    <span class="tk-com"># 注意 scale 的形状: max(dim=1, keepdim=True) 得到 (N, 1) —— 每组一个标量,</span>
+    <span class="tk-com"># 所以返回时必须 squeeze 掉最后一维, 不能直接 reshape(-1, group_size)</span>
+    orig_shape <span class="tk-op">=</span> x.<span class="tk-attr">shape</span>
+    x <span class="tk-op">=</span> x.<span class="tk-attr">reshape</span>(<span class="tk-op">-</span><span class="tk-num">1</span>, group_size)
+    scale <span class="tk-op">=</span> x.<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>(dim<span class="tk-op">=</span><span class="tk-num">1</span>, keepdim<span class="tk-op">=</span><span class="tk-kw">True</span>).<span class="tk-attr">values</span> <span class="tk-op">/</span> qmax     <span class="tk-com"># (N, 1)</span>
+    q <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">clamp</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">round</span>(x <span class="tk-op">/</span> scale), qmin, qmax)
+    <span class="tk-kw">return</span> q.<span class="tk-attr">reshape</span>(orig_shape), scale.<span class="tk-attr">squeeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)              <span class="tk-com"># (N,) 每组一个 scale</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">dequantize_symmetric</span>(q, scale, group_size<span class="tk-op">=</span><span class="tk-kw">None</span>):
+    <span class="tk-str">&quot;&quot;&quot;scale 形状: per-tensor 是标量; group-wise 是 (N,) 每组一个。&quot;&quot;&quot;</span>
+    <span class="tk-kw">if</span> group_size <span class="tk-kw">is</span> <span class="tk-kw">None</span>:
+        <span class="tk-kw">return</span> q <span class="tk-op">*</span> scale
+    orig_shape <span class="tk-op">=</span> q.<span class="tk-attr">shape</span>
+    q <span class="tk-op">=</span> q.<span class="tk-attr">reshape</span>(<span class="tk-op">-</span><span class="tk-num">1</span>, group_size)
+    <span class="tk-fn">return</span> (q <span class="tk-op">*</span> scale.<span class="tk-attr">unsqueeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)).<span class="tk-attr">reshape</span>(orig_shape)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">reconstruction_error</span>(w, bits, group_size<span class="tk-op">=</span><span class="tk-kw">None</span>):
+    <span class="tk-str">&quot;&quot;&quot;量化-反量化后的相对误差。模拟&quot;权重被存成低精度再读回来&quot;。&quot;&quot;&quot;</span>
+    q, s <span class="tk-op">=</span> <span class="tk-fn">quantize_symmetric</span>(w, bits, group_size)
+    w_deq <span class="tk-op">=</span> <span class="tk-fn">dequantize_symmetric</span>(q, s, group_size)
+    <span class="tk-fn">return</span> ((w <span class="tk-op">-</span> w_deq).<span class="tk-attr">norm</span>() <span class="tk-op">/</span> w.<span class="tk-attr">norm</span>()).<span class="tk-attr">item</span>()
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    <span class="tk-com"># 模拟 LLM 权重分布: 主体集中 + 1% 的 outlier 通道</span>
+    w <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">512</span>, <span class="tk-num">4096</span>) <span class="tk-op">*</span> <span class="tk-num">0.02</span>
+    outlier_rows <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randperm</span>(<span class="tk-num">512</span>)[:<span class="tk-num">5</span>]      <span class="tk-com"># 0.98% 的行是 outlier</span>
+    w[outlier_rows] <span class="tk-op">*=</span> <span class="tk-num">100</span>
+
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{&#x27;方案&#x27;:&lt;28}{&#x27;相对误差&#x27;:&gt;12}&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;-&quot;</span> <span class="tk-op">*</span> <span class="tk-num">40</span>)
+    <span class="tk-kw">for</span> name, gs, bits <span class="tk-kw">in</span> [
+        (<span class="tk-str">&quot;per-tensor  int4&quot;</span>, <span class="tk-kw">None</span>, <span class="tk-num">4</span>),
+        (<span class="tk-str">&quot;per-channel int4&quot;</span>, <span class="tk-num">4096</span>, <span class="tk-num">4</span>),
+        (<span class="tk-str">&quot;group-128   int4&quot;</span>, <span class="tk-num">128</span>, <span class="tk-num">4</span>),
+        (<span class="tk-str">&quot;group-32    int4&quot;</span>, <span class="tk-num">32</span>, <span class="tk-num">4</span>),
+    ]:
+        err <span class="tk-op">=</span> <span class="tk-fn">reconstruction_error</span>(w, bits, gs)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{name:&lt;28}{err:&gt;11.2%}&quot;</span>)
+
+    <span class="tk-com"># 结论: 同样 4 bit, per-tensor 的误差是 group-wise 的几十倍</span>
+    <span class="tk-com"># 因为 per-tensor 的 scale 被 outlier 拉爆, 主体权重只用到少数格点</span></code></pre>
+<p><strong>真实 API（torchao，PyTorch 官方）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-com"># torchao 的量化 API —— 需要额外安装: pip install torchao</span>
+<span class="tk-com"># 注意 quantize_ 返回 None (原地修改模型), 不是新模型 —— 这是 torchao 的 API 约定。</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> torchao.<span class="tk-attr">quantization</span> <span class="tk-kw">import</span> quantize_, int4_weight_only, int8_weight_only
+
+model <span class="tk-op">=</span> <span class="tk-fn">SomeTransformer</span>().<span class="tk-attr">eval</span>()          <span class="tk-com"># 换成你自己的模型</span>
+
+<span class="tk-com"># INT4 group-wise (LLM 推理主流), 支持 group sizes 256/128/64/32</span>
+<span class="tk-fn">quantize_</span>(model, <span class="tk-fn">int4_weight_only</span>())       <span class="tk-com"># 原地修改, 返回 None</span>
+
+<span class="tk-com"># INT8 per-channel symmetric weight-only</span>
+<span class="tk-fn">quantize_</span>(model, <span class="tk-fn">int8_weight_only</span>())
+
+<span class="tk-com"># 显存不够时可在 CPU 上量化再搬过去</span>
+<span class="tk-com"># quantize_(model, int4_weight_only(), device=&quot;cpu&quot;)</span></code></pre>
+<blockquote><p><strong>踩坑提示</strong>：<code>quantize_</code> 是<strong>原地修改</strong>模型并返回它，所以 <code>quantize_(model, int8_weight_only())</code> 会把 <code>model</code> 本身换掉。要对比多种配置，必须<strong>每次重新构建模型</strong>。</p></blockquote>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」——完整的推导留给阅读任务。</p>
+<ol>
+<li>一个推理服务用 7B 模型、batch=1、要求 200 tok/s，显存只有 24 GB。你会选 INT4 weight-only 还是 INT8 + 激活量化？为什么？</li>
+<li><code>group_size=128</code> 的 INT4 权重，每参数实际占多少 bit？如果改成 32，多占多少？换来的是什么？</li>
+<li>某模型的激活里，99% 的值在 [-1, 1]，但有 1% 达到 100。用 per-token 动态量化 INT8 激活，有效位宽大概是多少？per-token 能解决什么、不能解决什么？</li>
+<li>一份权重 per-tensor INT8 重建误差 12%，改 group-wise 128 降到 1.5%。这个改进<strong>在推理时一定会更快吗</strong>？在什么情况下反而变慢？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>选 <strong>INT4 weight-only（W4A16）</strong>。24 GB 卡装 7B fp16（14 GB）虽然勉强，但留给 KV cache 的空间不够长上下文。W4A16 不量化激活 → 绕开 outlier 问题，误差只有一段。INT8+激活量化（W8A8）在 LLM 上有激活 outlier 风险。</li>
+<li><code>4 + 16/128 = 4.125 bit</code>；改成 32 是 <code>4 + 16/32 = 4.5 bit</code>，多花 0.375 bit。换来的是<strong>更小的 group 意味着 outlier 只污染更少的权重</strong>，精度更好；代价是 scale 元数据更多 + <strong>fused dequant-GEMM kernel 更难写</strong>。</li>
+<li>步长由最大值决定：<code>s = 100/127 ≈ 0.79</code>，而 99% 的值都在 [-1,1] 里 → 只能取 {-1, 0, 1} 附近的少数格点，<strong>有效位宽约 2-3 bit</strong>。per-token 能解决<strong>token 之间</strong>的幅值差异，缓解不了<strong>同一 token 内</strong>的通道 outlier —— 所以 W8A8 要配 per-channel 权重。</li>
+<li><strong>不一定</strong>。group-wise 减少的是<strong>权重数据</strong>的字节数。如果瓶颈是权重读取（batch=1 memory-bound），时间会跟着降；但如果瓶颈是别的（KV cache 读取、kernel launch overhead、或者已经是 compute-bound），权重变小不省时间。<strong>更极端的情况</strong>：group-wise 的 dequant kernel 效率低于 fp16 GEMM，小 batch 下可能<strong>反而变慢</strong>。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 GPTQ 论文（arXiv:2210.17323）的 <strong>Section 3.2（误差补偿）</strong> 和 <strong>Section 4（算法）</strong>，记 3 条：</p>
+<ol>
+<li>GPTQ 的目标函数 <code>||WX - ŴX||²</code> 展开后为什么是个关于 <code>Ŵ</code> 的二次型？Hessian 为什么只依赖激活？</li>
+<li>论文 Algorithm 1 里，<code>E[:, j-i] ← (W[:, j] - Q[:, j]) / [H⁻¹]_jj</code> 这一步的除法在做什么？（提示：分母是敏感度）</li>
+<li>论文 §5 里&quot;逐块量化、把已量化块的输出作为下一块输入&quot;这段，为什么这样能减少误差累积？</li>
+</ol>
+<p><strong>可选</strong>：AWQ 论文（arXiv:2306.00978）§3.2，看它怎么把 scale 吸收进前一层的数学推导。</p>
+<p><strong>再可选</strong>：torchao 官方 Quantized Inference 文档（docs.pytorch.org/ao/stable/workflows/inference.html）—— 里面那张 weight dtype × act dtype 表，能把今天所有概念对上号。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把权重的位宽压下去了，但<strong>激活和 KV cache 还在吃带宽</strong>——而这两块在长上下文场景里可能比权重还大。</p>
+<p>明天讲 KV Cache：为什么 batch=1 解码是纯 memory-bound，KV cache 怎么占显存，GQA/MQA 怎么把它砍掉，以及为什么它能 offload 到 CPU 而 attention 的 score 矩阵不能。</p>
+<p><strong>预告一个具体的坑</strong>：明天会看到 <code>all_gather</code> 的通信量与模型大小成正比、与 batch size 无关——而很多人以为它更小，恰好相反。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-15-quantization.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

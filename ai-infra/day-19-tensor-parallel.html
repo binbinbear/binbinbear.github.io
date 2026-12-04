@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 19: 张量并行（Tensor Parallelism）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 19: 张量并行（Tensor Parallelism）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-19-张量并行tensor-parallelism">Day 19: 张量并行（Tensor Parallelism）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-列切与行切all-reduce-为什么恰好在两个位置">1. 列切与行切：all-reduce 为什么恰好在两个位置</a>
+    <a class="lvl3" href="#2-通信量公式tp-batch-sizedp-模型大小">2. 通信量公式：TP ∝ batch size，DP ∝ 模型大小</a>
+    <a class="lvl3" href="#3-为什么-tp-只在节点内nvlink-vs-ib-的-10-倍差">3. 为什么 TP 只在节点内：NVLink vs IB 的 10 倍差</a>
+    <a class="lvl3" href="#4-pytorch-原生-tp四种-parallelstyle-的语义边界">4. PyTorch 原生 TP：四种 ParallelStyle 的语义边界</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-19-张量并行tensor-parallelism">Day 19: 张量并行（Tensor Parallelism）</h1>
+<blockquote><p>先看一张账单。你要训一个 70B 模型，bf16 + AdamW，模型状态 <strong>1.26 TB</strong>。8 张 80 GB 卡总共 640 GB。昨天的 ZeRO-3 给你 <code>Ψ + 15Ψ/N</code>——<strong>分片救不了你，因为 70B 的单个 Transformer 层的中间激活和某些张量根本没法再切</strong>。你需要的不是&quot;层与层之间分片&quot;，而是&quot;<strong>层内部切开</strong>&quot;。</p>
+<p>但账还没完。TP 切完之后，每个 Transformer 层要 <strong>4 次 all-reduce</strong>（前向 2 次、反向 2 次），每次搬 <code>B×S×d</code> 的激活张量。8 卡、<code>B=1, S=4096, d=8192</code>、bf16，单次就是 <strong>64 MB</strong>。<strong>4 次 × 32 层 = 8 GB 的激活流量，每个 step，每层都在关键路径上</strong>——不能像 FSDP 那样和计算重叠。</p>
+<p>于是今天的核心矛盾只有一句：<strong>TP 通信量与 batch size 成正比，而 DP 通信量与模型大小成正比</strong>。前者随 micro-batch 线性膨胀，后者随模型线性膨胀——<strong>这两个方向的斜率，决定了你能把卡加到多大</strong>。搞懂它，你就知道为什么标准答案是「<strong>TP 钉死在节点内（NVLink），DP/FSDP 放到节点间（IB）</strong>」，以及为什么「大规模训练几乎不做跨节点 TP」。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你第二把尺子——<strong>量&quot;层内切分&quot;这笔通信账</strong>。Day 16 的尺子量&quot;传多少字节&quot;，今天回答&quot;<strong>这个字节数落在链路的哪一段上</strong>&quot;。学完你会拿到三样东西：(1) Megatron 式列切/行切的代数推导，知道 all-reduce 为什么<strong>恰好插在两个位置</strong>；(2) 一个能在 30 秒内判断&quot;TP 该放在哪一级拓扑上&quot;的判据——<strong>看 NVLink 与 IB 的带宽比，而不是看模型大小</strong>；(3) 对&quot;TP 是不是免费的&quot;这类错误直觉的免疫。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 加分项第 5 条</strong>（JD 原文点名 &quot;Tensor parallelism&quot;）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of ... optimizations, like ... <strong>Tensor parallelism</strong></td><td>JD 原文点名的第三项。这一课把 TP 从&quot;听说过&quot;变成&quot;能算&quot;：<strong>每层 4 次 all-reduce、通信量 ∝ batch size</strong>，这两个数字就是判断训练配置是否合理的依据</td></tr><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>TP 是训练侧最纯粹的&quot;数据搬运 vs 显存效率&quot;权衡：<strong>切了就省显存，代价是层内同步通信</strong>——这正是 D2 说的&quot;accelerate data movement&quot;在训练侧的形态</td></tr><tr><td><strong>D1 / D5</strong></td><td>Enhance ... GPU Networking offerings ... / communication libraries</td><td>TP 把通信<strong>锁死在一个 process group 内、每 layer 触发一次</strong>——这是 NCCL / UCX 里&quot;高频小消息 + 严格同步&quot;最难调优的形态。<strong>知道调用点在哪，才知道该优化 collective 还是拓扑</strong></td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里 B5 那句把 &quot;Tensor parallelism&quot; 和 &quot;data parallelism&quot; 并列写出来，面试官就是想看你<strong>能不能自己推出这两者的分工</strong>，而不是背&quot;TP 切模型、DP 切数据&quot;。差的回答是&quot;TP 省显存、DP 省时间&quot;（<strong>错，DP 不省时间，DP 是最省通信的</strong>）。好的回答是：<strong>TP 的通信量正比于 batch size 且无法重叠，DP 的通信量正比于模型大小但可以重叠——所以 TP 必须在带宽最高的那段链路上</strong>。这个结论直接推导出你入职后要做的第一件事：<strong>一个 70B 训练集群的 NVLink 域该切多大</strong>。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>矩阵乘的形状推导</li>
+<li>层内每个权重被哪个输出用到</li>
+<li>TP 为什么要在层内插入通信</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能<strong>手推</strong> Megatron 的列切（column parallel）与行切（row parallel）：说清 <code>A = [A₁; A₂]</code> 和 <code>A = [A₁, A₂]</code> 各自切掉哪个维度、为什么一个不需要通信、另一个必须 all-reduce。</li>
+<li>能说清 <strong>TP 通信点的精确位置</strong>：为什么一层是 <strong>前向 2 次 all-reduce（attention 后、MLP 后）、反向 2 次</strong>（<code>f</code>/<code>g</code> 互为共轭），以及为什么这个&quot;4 次&quot;是理论下限而非实现凑巧。</li>
+<li>掌握<strong>通信量与扩展性的核心对比</strong>：TP ∝ <code>B×S×d</code>（激活），DP/FSDP ∝ <code>Ψ</code>（参数）。据此判断 <strong>TP 度应该等于几</strong>、<strong>为什么 TP 不该跨节点</strong>。</li>
+<li>能解释 <strong>NVLink vs InfiniBand 的带宽比</strong>（约 10:1）如何决定 TP 的拓扑边界，并算出&quot;跨节点 TP 慢几倍&quot;的具体数字。</li>
+<li>知道 <strong>PyTorch 原生 TP API</strong>（<code>ColwiseParallel</code> / <code>RowwiseParallel</code> / <code>SequenceParallel</code>）的语义边界，以及 <strong>TP 与序列并行的区别</strong>（后者切 LayerNorm/dropout 那段&quot;复制残留&quot;）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-列切与行切all-reduce-为什么恰好在两个位置">1. 列切与行切：all-reduce 为什么恰好在两个位置</h3>
+<p><strong>原理推导。</strong> 一个 Transformer 层的核心是两次矩阵乘。先看 MLP：<code>Y = GeLU(XA)</code>，<code>X ∈ ℝ^{B×S×k_in}</code>，<code>A ∈ ℝ^{k_in×k_out}</code>。现在有 <code>p</code> 张卡，要切开。</p>
+<pre><code>行切: A = [A₁; A₂] (k_in=2k, 每卡 k 行)   X = [X₁, X₂] (按列切激活)  Y = X₁A₁ + X₂A₂
+列切: A = [A₁, A₂] (k_out=2k, 每卡 k 列)  X 完整复制给每卡        [Y₁,Y₂] = [GeLU(XA₁), GeLU(XA₂)]</code></pre>
+<p><strong>行切</strong>每卡算出的是<strong>部分和</strong>，必须加起来才是 Y——需要一次 <strong>all-reduce</strong>；而且<strong>这里没有非线性夹在中间</strong>，<code>GeLU</code> 作用在<strong>行切之后</strong>的结果上，对 GeLU &quot;不友好&quot;。</p>
+<p><strong>列切</strong>的关键在于 GeLU 是逐元素的非线性，<code>GeLU(XA₁)</code> 可以独立算——每卡算自己那半，<strong>完全不需要通信</strong>。但 <code>Y₁</code> 和 <code>Y₂</code> 合起来才是完整的 <code>Y</code>，<strong>后续 GEMM 需要完整输出</strong>。</p>
+<p>论文 §3 说得很清楚：<strong>行切</strong>会被迫在 GeLU 前插入同步点，因为 <code>GeLU(X₁A₁+X₂A₂) ≠ GeLU(X₁A₁)+GeLU(X₂A₂)</code>（GeLU 非线性）；<strong>切列</strong>则允许 GeLU 独立作用于每一份，<em>&quot;this is advantageous as it <strong>removes a synchronization point</strong>&quot;</em>。于是 Megatron 的选择是：<strong>第一个 GEMM 列切，第二个 GEMM 行切</strong>——第二个直接吃 GeLU 的输出，<strong>中间零通信</strong>：</p>
+<pre><code>MLP: X --[列切 GEMM1]--&gt; 分片 --[GeLU 逐元素, 无通信]--&gt; 分片 --[行切 GEMM2]--&gt; 部分和 --[ALL-REDUCE]--&gt; Y</code></pre>
+<p><strong>一次通信，而不是两次。</strong> 论文原话（Megatron-LM §3）：</p>
+<blockquote><p>&quot;This approach splits both GEMMs in the MLP block across GPUs and requires <strong>only a single all-reduce operation in the forward pass</strong> (g operator) and a <strong>single all-reduce in the backward pass</strong> (f operator). These two operators are <strong>conjugates</strong> of each other.&quot;</p></blockquote>
+<p><strong>&quot;共轭&quot;是这里的关键工程概念。</strong> 论文定义：<code>f</code> = <strong>forward identity, backward all-reduce</strong>；<code>g</code> = <strong>forward all-reduce, backward identity</strong>。<strong>为什么共轭？</strong> 因为 <code>g</code> 是 <code>f</code> 的转置：前向做求和（all-reduce），反向就必须做&quot;把各卡结果分发回去&quot;（identity，因为 all-reduce 的结果人人相同）。<strong>这正是链式法则</strong>——<code>∂L/∂x = (∂L/∂y) · Aᵀ</code>，<code>A</code> 切开后转置对应&quot;把 split 变 concat、再变 split&quot;。</p>
+<p><strong>设计动机（为什么不用别的切法）。</strong> 三个候选：</p>
+<table><thead><tr><th>方案</th><th>通信点</th><th>为什么不用</th></tr></thead><tbody><tr><td>行切 + 行切</td><td>中间 1 次 all-reduce（GeLU 前）</td><td>GeLU 前多一个同步点，且 GeLU 被迫作用在部分和上——<strong>数值上也不对</strong>（<code>GeLU(a+b) ≠ GeLU(a)+GeLU(b)</code>）</td></tr><tr><td>列切 + 列切</td><td>中间 1 次 all-gather</td><td>流量是 all-reduce 的一半，但输出维度切开后下一个 GEMM 的输入要完整拼接，<strong>后面不能再切</strong></td></tr><tr><td><strong>列切 + 行切</strong></td><td><strong>末尾 1 次 all-reduce</strong></td><td>✅ Megatron 的选择：<strong>中间零同步点</strong>，末尾只求和一次</td></tr></tbody></table>
+<p><strong>注意力块的处理完全同构。</strong> <code>QKV</code> 三个投影用<strong>列切</strong>（每个 rank 拿到若干个 attention head），<code>Output</code> 投影用<strong>行切</strong>——论文 §3：注意力块利用多头注意力的<strong>内在并行性</strong>，沿 hidden 维切这些矩阵，<strong>等价于把 head 分到不同设备上</strong>。<strong>约束</strong>：<code>n_heads</code> 必须能被 TP 度整除——8 个 head 而 TP=16，<strong>你连一个 head 都切不开</strong>。TP 度硬上限是 <code>n_heads</code>（更准确说是 GQA 后的 <code>n_kv_heads</code>）。</p>
+<p><strong>系统全局视角。</strong> 一层的通信图：<code>[QKV 列切] → 分片 → [Attention 逐 head 计算, 无通信] → [O 行切] → ALL-REDUCE ①</code>；接残差 + LayerNorm 后 <code>[FC1 列切] → 分片 → [GeLU 逐元素, 无通信] → [FC2 行切] → ALL-REDUCE ②</code>。</p>
+<p><strong>前向 2 次 all-reduce。</strong> 反向由于 <code>f</code> 和 <code>g</code> 共轭<strong>正好镜像</strong>：<code>g</code> 在反向是 identity，<code>f</code> 在反向是 all-reduce——它们在层内的<strong>位置也镜像</strong>（<code>g</code> 在后、<code>f</code> 在前），所以反向也是 2 次（③ 对应 ② 的 <code>g</code>、④ 对应 ① 的 <code>f</code>）。</p>
+<p><strong>每层前向 2 次 + 反向 2 次 = 4 次 all-reduce。</strong> 这个&quot;4&quot;是 Megatron 论文的固有结论，不是实现细节——第三方拆解也是同样口径：<strong>每层前向两次 all-reduce</strong>（attention 后、FFN 后各一次）、<strong>反向两次 dual collective</strong>。</p>
+<h3 id="2-通信量公式tp-batch-sizedp-模型大小">2. 通信量公式：TP ∝ batch size，DP ∝ 模型大小</h3>
+<p><strong>原理推导。</strong> 现在算账——这是今天最有价值的一段。</p>
+<p><strong>一次 TP all-reduce 搬多少字节？</strong> all-reduce 的输入是那个&quot;完整&quot;的激活张量 <code>X ∈ ℝ^{B×S×d}</code>（bf16）。用 Day 16 的成本模型（每 rank 视角，总线流量 <code>2S(n-1)/n</code>，<code>n</code> = TP 度）：</p>
+<pre><code>TP 单次 all-reduce 每 rank 发出字节数 = 2 · (n-1)/n · (B·S·d·2 bytes)
+TP 每层总通信量（4 次 all-reduce）     = 4 · 2 · (n-1)/n · (B·S·d·2)</code></pre>
+<p><strong>关键性质：正比于 <code>B·S·d</code>（激活张量大小），</strong>和模型参数量 <code>Ψ</code> 完全无关**。DP/FSDP 呢：</p>
+<pre><code>DDP 单次梯度 all-reduce = 2 · (n-1)/n · (Ψ·2 bytes)  ← 正比于 Ψ，与 B 无关
+ZeRO-3 每步 3 次 collective = 3 · (n-1)/n · Ψ ...     ← 同量级</code></pre>
+<p><strong>两个方向的斜率完全不同：</strong></p>
+<table><thead><tr><th></th><th>通信量正比于</th><th>随 batch 增大</th><th>随模型增大</th><th>随卡数增大</th></tr></thead><tbody><tr><td><strong>TP</strong></td><td><code>B·S·d</code>（激活）</td><td><strong>线性膨胀</strong></td><td>不变（<code>d</code> 只变一点）</td><td>近似不变（<code>(n-1)/n</code> 收敛到 1）</td></tr><tr><td><strong>DP / FSDP</strong></td><td><code>Ψ</code>（参数）</td><td>不变</td><td><strong>线性膨胀</strong></td><td>近似不变</td></tr></tbody></table>
+<p><strong>这就是今天的灵魂</strong>：<strong>TP 的通信成本由&quot;数据量&quot;驱动，DP 由&quot;模型大小&quot;驱动。</strong></p>
+<p><strong>设计动机（为什么这个区别决定了所有选型）。</strong> 手上有 <code>N</code> 张卡：<strong>纯 DP</strong> 下 <code>Ψ</code> 必须装进单卡显存，<strong>模型大小是硬上限</strong>，超过就得靠 FSDP 分片（回到昨天的账）；<strong>纯 TP</strong> 下激活被切 <code>n</code> 份，但<strong>每层都要通信 4 次</strong>且在关键路径上，<strong>batch size 是硬上限</strong>——batch 一大，通信吃掉全部 step 时间。</p>
+<p>所以最优解一定是两者的组合，比例由这条斜率决定：</p>
+<pre><code>总通信量(TP=tp, DP=dp) ≈ [4 · 2(tp-1)/tp · B·S·d·2] · L   ← 每层，× L 层
+                        + [2 · (dp-1)/dp · Ψ·2]            ← 每步一次</code></pre>
+<p><strong>看这个式子最重要的结构：<code>B</code> 只出现在 TP 项里，<code>Ψ</code> 只出现在 DP 项里</strong>：<strong><code>Ψ</code> 大但 batch 小</strong> → DP 项主导 → <strong>增加 DP 度</strong>；<strong>batch 大但模型不大</strong> → TP 项主导 → <strong>减小 TP 度或 micro-batch</strong>。</p>
+<p><strong>系统全局视角（把这条斜率写成可执行的规则）。</strong> 标准布局是 <code>8 卡节点 × N 个节点 = 8N 卡</code>，<code>TP=8 (节点内) × DP=N (节点间) × PP=? (跨节点)</code>。<strong>为什么 TP=8 而不是 TP=64？因为 TP 度直接乘在 <code>B·S·d</code> 上，而跨节点的通信开销是 NVLink 的 10 倍以上。</strong></p>
+<p>但有个必须说清的点：<strong><code>B</code> 指的是 per-device micro-batch size，不是 global batch size。</strong> Global batch = <code>B × dp × (梯度累积步数)</code>。所以：</p>
+<p><strong>增加 DP 度 → global batch 变大 → 若要保持 global batch 不变，就得减小 per-device <code>B</code> → TP 的通信量跟着变小。</strong> 这就是为什么大集群的标准配置是<strong>&quot;DP 度吃满所有卡，TP 度固定在 8，per-device micro-batch 尽量小&quot;</strong>——<strong>DP 项被 FSDP 压住之后，TP 项就成了瓶颈</strong>。</p>
+<h3 id="3-为什么-tp-只在节点内nvlink-vs-ib-的-10-倍差">3. 为什么 TP 只在节点内：NVLink vs IB 的 10 倍差</h3>
+<p><strong>原理推导。</strong> 现在算那个决定性的数字。<strong>带宽数据（DGX H100 / GB200）：</strong></p>
+<pre><code>NVLink 4.0 (H100 SXM, 节点内):     900 GB/s 双向 (450 GB/s 单向 per GPU)
+NVLink 5.0 (GB200, 节点内):      1800 GB/s 双向
+InfiniBand NDR (节点间, 400Gbps):  50 GB/s
+InfiniBand XDR (节点间, 800Gbps): 100 GB/s</code></pre>
+<p><strong>比值：<code>900 / 50 = 18 倍</code></strong>（对 NDR IB），<code>900 / 100 = 9 倍</code>（对 XDR IB）。<strong>&quot;10 倍&quot;是保守说法，实际接近 10-20 倍。</strong></p>
+<p><strong>现在算一次跨节点 TP all-reduce 的代价。</strong> 70B 模型（<code>d_model = 8192</code>, <code>L = 80</code>），per-device micro-batch <code>B=1</code>, 序列 <code>S = 8192</code>，bf16：</p>
+<pre><code>单次 all-reduce 的激活张量 = B·S·d·2 bytes = 1 × 8192 × 8192 × 2 = 128 MiB
+每 rank 发出字节数（n=8）= 2 × (7/8) × 128 MiB = 224 MiB</code></pre>
+<table><thead><tr><th></th><th>带宽项</th><th>延迟项</th><th>每次 all-reduce</th><th>每层 4 次 × 80 层 = <strong>320 次</strong></th></tr></thead><tbody><tr><td><strong>节点内（NVLink 900 GB/s）</strong></td><td><code>224 MiB / 900 GB/s ≈ 0.26 ms</code></td><td><code>2(n-1)·α = 14 × 2μs = 0.028 ms</code></td><td>≈ <strong>0.29 ms</strong></td><td><strong>92 ms/step</strong></td></tr><tr><td><strong>跨节点（XDR IB 100 GB/s）</strong></td><td><code>224 MiB / 100 GB/s ≈ 2.35 ms</code>（直接 ×9）</td><td>同上</td><td>≈ <strong>2.38 ms</strong></td><td><strong>761 ms/step</strong></td></tr></tbody></table>
+<p><strong>同样的通信量，跨节点比节点内慢 8.2 倍</strong>，而且这些 all-reduce <strong>全在关键路径上</strong>——下一层必须等上一层。<strong>再看 761 ms/step 的纯通信</strong>，对照计算量：70B、<code>B=1, S=8192</code> 的 FLOPs ≈ <code>6 × 70e9 × 8192 ≈ 3.4e15</code>。8 张 H100（bf16 989 TFLOPS 峰值，按 50% MFU 算）≈ <code>8 × 495 TFLOPS ≈ 4e15 FLOP/s</code> → <strong>计算约 870 ms</strong>。</p>
+<p><strong>节点内 TP：通信 92 ms vs 计算 869 ms → 通信占 11%（可接受）；跨节点 TP：通信 761 ms vs 计算 869 ms → 通信占 88%（灾难）。</strong></p>
+<p><strong>跨节点 TP 的通信时间已接近计算时间本身。</strong> 再放大一层：通信<strong>不能与计算重叠</strong>，所以是<strong>相加</strong>不是取最大值 —— 实际 step 时间 <code>869 + 761 = 1630 ms</code>，比纯计算<strong>慢了 1.9 倍</strong>。<strong>&quot;通信占 88%&quot; 意味着效率只有理论值的 53%。</strong></p>
+<p><strong>设计动机（为什么不能&quot;重&quot;叠）。</strong> TP 和 FSDP 的根本差别在<strong>通信位置</strong>：</p>
+<pre><code>[FSDP/ZeRO] 通信在层与层之间：[算 blk_i] [AG(blk_{i+1}) ‖ 继续算 blk_i] [算 blk_{i+1}]
+               ↑ 独立 stream，能和计算重叠
+[TP]        通信在层内部： [算 blk_i 的 GEMM] → [ALL-REDUCE] → [算 blk_i 的下一个 GEMM]
+                          ↑ 阻塞在同一层内，下一步计算依赖它</code></pre>
+<p><strong>FSDP 的通信可以&quot;提前发起&quot;（blk_i 还在算时就发 blk_{i+1} 的 all-gather），TP 的通信不能</strong>——同一层内的下一个 GEMM 依赖 all-reduce 的输出。<strong>这是&quot;通信位置&quot;造成的，不是实现问题。</strong></p>
+<blockquote><p><strong>反直觉陷阱</strong>：很多人以为 TP 通信量小（一次只搬 <code>B·S·d</code> 而不是 <code>Ψ</code>）所以更好——<strong>这只看了单次大小，没看次数和位置</strong>。TP 一层 4 次 × L 层 = <code>4L</code> 次<strong>阻塞</strong> collective 全在关键路径上；DDP 每步 1 次且能重叠。<strong>&quot;总字节少&quot;≠&quot;时间少&quot;。</strong></p></blockquote>
+<p><strong>系统全局视角（那 DP 放跨节点就没事吗）。</strong> 也不对，但<strong>伤害小得多</strong>：</p>
+<table><thead><tr><th>跨节点通信（70B, XDR IB 100 GB/s）</th><th>每 rank 发出</th><th>耗时</th><th>能否重叠</th><th>暴露时间</th></tr></thead><tbody><tr><td><strong>TP</strong>（<code>B·S·d</code> 激活，每层 4 次 × 80 层 = 320 次）</td><td>224 MiB × 320</td><td><strong>761 ms/step</strong></td><td>❌ 层内阻塞</td><td><strong>761 ms</strong></td></tr><tr><td><strong>DP/FSDP</strong>（<code>2·(dp-1)/dp·Ψ·2</code>，28 GB / dp=8）</td><td>24.5 GB</td><td>245 ms</td><td>✅ 层间 all-gather 提前发起</td><td>几十 ms</td></tr></tbody></table>
+<p><strong>关键差别是 FSDP 的 245 ms 能藏进计算里</strong>（all-gather 在 CPU 领先量里发起，和下一段 backward 重叠，昨天的第 3 节），<strong>而 TP 的 761 ms 一分不藏</strong>。</p>
+<p><strong>结论</strong>：<strong>跨节点慢不要紧，只要通信能重叠；跨节点慢 + 通信不能重叠 = 灾难。</strong> 这就是为什么业界是&quot;<strong>TP 在节点内、DP/FSDP 在节点间</strong>&quot;。</p>
+<h3 id="4-pytorch-原生-tp四种-parallelstyle-的语义边界">4. PyTorch 原生 TP：四种 ParallelStyle 的语义边界</h3>
+<p><strong>原理推导。</strong> PyTorch 从 2.3 起提供原生 TP API（<code>torch.distributed.tensor.parallel</code>）——不用手写 <code>autograd.Function</code>，只需声明每个子模块用哪种风格：</p>
+<table><thead><tr><th>Style</th><th>切分方式</th><th>输出布局（默认）</th><th>对应 Megatron</th></tr></thead><tbody><tr><td><code>ColwiseParallel</code></td><td>切 <code>nn.Linear</code> 的<strong>输出维</strong></td><td>输出在<strong>最后一维</strong>分片</td><td>列切 GEMM</td></tr><tr><td><code>RowwiseParallel</code></td><td>切 <code>nn.Linear</code> 的<strong>输入维</strong></td><td>输入需在最后一维分片</td><td>行切 GEMM</td></tr><tr><td><code>SequenceParallel</code></td><td>切<strong>序列维</strong>，参数<strong>复制</strong></td><td>输入沿序列分片</td><td>Megatron SP</td></tr><tr><td><code>PrepareModuleInput</code></td><td>指定输入 layout</td><td>—</td><td>布局转换</td></tr></tbody></table>
+<p><strong>设计动机（为什么是&quot;声明式&quot;而不是&quot;改写模型&quot;）。</strong> Megatron 要求你<strong>改写模型代码</strong>（把 <code>nn.Linear</code> 换成 <code>ColumnParallelLinear</code>）；PyTorch 给一张&quot;模块名 → 并行风格&quot;的表，用 <code>parallelize_module(model, tp_mesh, plan)</code> 一次性套上去：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span>.<span class="tk-attr">device_mesh</span> <span class="tk-kw">import</span> init_device_mesh
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span>.<span class="tk-attr">tensor</span>.<span class="tk-attr">parallel</span> <span class="tk-fn">import</span> (
+    parallelize_module, ColwiseParallel, RowwiseParallel)
+
+<span class="tk-com"># 一维 mesh = 只做 TP；二维 mesh 可以再叠 FSDP（TP × DP）</span>
+tp_mesh <span class="tk-op">=</span> <span class="tk-fn">init_device_mesh</span>(<span class="tk-str">&quot;cuda&quot;</span>, (<span class="tk-num">8</span>,), mesh_dim_names<span class="tk-op">=</span>(<span class="tk-str">&quot;tp&quot;</span>,))
+
+plan <span class="tk-op">=</span> {
+    <span class="tk-com"># Attention：QKV 投影切输出维 → 每个 rank 拿到若干个 head（head 数须能被 TP 度整除）</span>
+    <span class="tk-str">&quot;qkv&quot;</span>: <span class="tk-fn">ColwiseParallel</span>(),   <span class="tk-com"># Output 投影切输入维 → 各卡算出&quot;部分和&quot;，DTensor 自动 all-reduce</span>
+    <span class="tk-str">&quot;o&quot;</span>:   <span class="tk-fn">RowwiseParallel</span>(),
+    <span class="tk-str">&quot;fc1&quot;</span>: <span class="tk-fn">ColwiseParallel</span>(),   <span class="tk-com"># MLP：同样是&quot;列切 + 行切&quot;配对</span>
+    <span class="tk-str">&quot;fc2&quot;</span>: <span class="tk-fn">RowwiseParallel</span>(),
+}
+model <span class="tk-op">=</span> <span class="tk-fn">parallelize_module</span>(model, tp_mesh, plan)</code></pre>
+<p><strong>模型代码一行不改。</strong> 代价是：<strong>你必须自己保证&quot;夹在中间的算子对分片是安全的&quot;</strong>——PyTorch 不替你检查。<strong><code>ColwiseParallel</code> 的输出天然沿最后一维分片，正好喂给 <code>RowwiseParallel</code></strong>，所以这个<strong>配对是必需的而非可选的</strong>。</p>
+<p><strong><code>SequenceParallel</code> 最容易被误解</strong>，官方 docstring 第一句就点破：</p>
+<blockquote><p>&quot;<strong>SequenceParallel replicates a compatible <code>nn.Module</code> parameters and runs the sharded computation with input sharded on the sequence dimension.</strong>&quot;</p></blockquote>
+<p><strong>参数是复制的，激活是切序列的。</strong> 所以它<strong>不是</strong>&quot;又一种模型并行&quot;——它解决 <strong>TP 切完后 LayerNorm / dropout 那段&quot;复制残留&quot;的显存浪费</strong>：</p>
+<pre><code>纯 TP:   LayerNorm 收到完整序列 → 每卡存完整激活 → 激活显存没省
+TP + SP: LayerNorm 只处理 1/p 的序列 → 每卡存 1/p 激活 → 显存 ÷ p</code></pre>
+<p><strong>代价是通信量不变。</strong> 还是 Day 16 那个恒等式：<strong>all-reduce = reduce-scatter + all-gather</strong>，SP 只是把它拆成&quot;入口的 all-gather + 出口的 reduce-scatter&quot;，<strong>总字节数一模一样</strong>（<code>2(n-1)/n·S</code>）。</p>
+<blockquote><p><strong>必须分清三件事</strong>：<strong>TP</strong> 切<strong>权重矩阵</strong>，通信在层内，省参数显存 + 省部分激活（<code>B·S·d</code> 被切），<strong>通信无法重叠</strong>；<strong>SP</strong> 切<strong>序列维</strong>、<strong>参数复制</strong>，只省 LayerNorm/dropout 段激活，<strong>通信量不变</strong>；<strong>CP</strong> 切<strong>序列维穿过注意力本身</strong>，解决 <code>O(S²)</code> 的 attention 矩阵——Day 21 的内容。</p></blockquote>
+<p><strong>系统全局视角（版本时效性）。</strong> API 演进（<strong>源码核对</strong>结果：<code>style.py</code> 的 <code>__all__</code> 与类签名，逐版本对比 v2.6.0 / v2.9.0）：</p>
+<table><thead><tr><th>版本</th><th>新增</th></tr></thead><tbody><tr><td><strong>2.3</strong>（2024-05）</td><td><code>torch.distributed.tensor.parallel</code>：<code>ColwiseParallel</code> / <code>RowwiseParallel</code> / <code>SequenceParallel</code> / <code>PrepareModuleInput</code></td></tr><tr><td><strong>2.5-2.6</strong></td><td><code>PrepareModuleOutput</code>；<code>SequenceParallel</code> 增 <code>sequence_dim</code> 参数（默认 1）</td></tr><tr><td><strong>2.9+</strong></td><td><code>PrepareModuleInputOutput</code>；<code>parallelize_module</code> 增 <code>src_data_rank</code>（<strong>加载检查点时按 rank 广播</strong>权重）；与 <code>DeviceMesh</code>/<code>DTensor</code> 深度整合（2D/3D mesh 组合 TP × FSDP）</td></tr></tbody></table>
+<p><strong>要确认某个 ParallelStyle 存在，直接看 <code>__all__</code>，别看文档目录</strong>——官方文档的侧边栏和搜索索引经常滞后。</p>
+<p><strong>选型判断</strong>：</p>
+<table><thead><tr><th>场景</th><th>选择</th><th>理由</th></tr></thead><tbody><tr><td>新写训练代码 + 标准模型结构（Llama/Mistral 风格）</td><td>PyTorch 原生 TP + FSDP2</td><td>代码改动最小、mesh 组合最自然</td></tr><tr><td>模型超大（≥ 100B）+ 追求极限吞吐</td><td><strong>Megatron-Core</strong>（<code>megatron/core/tensor_parallel/</code>）</td><td>手写 CUDA kernel、全局通信 buffer、通信与计算重叠（<code>--tp-comm-overlap</code>）</td></tr><tr><td>只是推理</td><td>语义完全不同（见 Day 28）</td><td>无反向传播就没有&quot;共轭&quot;，通信次数少一半</td></tr></tbody></table>
+<p><strong>一个必须记住的约束</strong>：<code>SequenceParallel</code> 的 docstring 明确警告——&quot;SequenceParallel style assumes <strong>ones initialization</strong> if there are weights in the <code>nn.Module</code>&quot;。<strong>因为参数是复制的，各 rank 用不同种子初始化就是不同的参数——数学上直接错。</strong> 开 SP 时必须保证所有 TP rank 初始化一致。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「TP 切了就省显存」</td><td><strong>切的是参数和部分激活，但换来每层 4 次阻塞 all-reduce</strong></td><td>TP 是&quot;用层内同步通信换显存&quot;</td></tr><tr><td>「TP 通信量小（一次只搬激活），所以优于 DP」</td><td>只看单次大小，忽略 <strong>4 次/层 × L 层</strong> 且<strong>无法重叠</strong></td><td>&quot;总字节少&quot; ≠ &quot;时间少&quot;</td></tr><tr><td>「TP 通信量与模型大小成正比」</td><td><strong>正比于 <code>B·S·d</code></strong>（激活），与 <code>Ψ</code> 无关</td><td>TP 与 DP 的根本区别</td></tr><tr><td>「大规模训练可以用跨节点 TP 省点卡」</td><td>NVLink/IB ≈ 10-20 倍带宽差，跨节点 TP 通信占 step 时间 <strong>~88%</strong>（761 ms vs 869 ms，不可重叠）</td><td><strong>不能重叠</strong>才要命</td></tr><tr><td>「TP 和序列并行是一回事」</td><td>SP <strong>切序列、切激活、参数复制</strong>；TP <strong>切权重矩阵</strong></td><td>SP 是 TP 的显存补充</td></tr><tr><td>「TP 度和 <code>n_heads</code> 可以随便设」</td><td><strong>必须整除</strong>，TP 度通常 ≤ <code>n_kv_heads</code></td><td>head 切不开就没法切注意力</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>两件事：<strong>验证列切+行切的数学等价性</strong>（不需要分布式环境），以及<strong>把通信量账算出来</strong>。纯 CPU 可跑。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 19: TP 的数学等价性验证 + 通信量账。
+
+运行: env -u PYTHONPATH python3 day-16-tensor-parallel.py
+&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+
+<span class="tk-kw">def</span> <span class="tk-fn">check_equivalence</span>(p<span class="tk-op">=</span><span class="tk-num">2</span>, k_in<span class="tk-op">=</span><span class="tk-num">8</span>, k_out<span class="tk-op">=</span><span class="tk-num">8</span>, k_hidden<span class="tk-op">=</span><span class="tk-num">16</span>, B<span class="tk-op">=</span><span class="tk-num">2</span>, S<span class="tk-op">=</span><span class="tk-num">4</span>):
+    <span class="tk-str">&quot;&quot;&quot;单进程模拟 p 路切分, 验证「TP 结果 == 非 TP 结果」。
+
+    模拟两个 GEMM: fc1 (k_in -&gt; k_hidden) 列切, fc2 (k_hidden -&gt; k_out) 行切。
+    关键: 列切后每张卡只拿到 fc2 输入的一半, 所以 fc2 的权重必须「按行再切一次」,
+    每张卡算出「部分和」, 最后把 p 个部分和相加 —— 这正是 all-reduce 的语义。
+    &quot;&quot;&quot;</span>
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    fc1 <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(k_in, k_hidden)
+    fc2 <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(k_hidden, k_out)
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(B, S, k_in)
+    ref <span class="tk-op">=</span> <span class="tk-fn">fc2</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">gelu</span>(<span class="tk-fn">fc1</span>(x)))      <span class="tk-com"># 非 TP 参考路径</span>
+
+    <span class="tk-com"># ---- 列切 fc1: 权重按输出维切 p 份, 每份算自己那半 (中间零通信) ----</span>
+    <span class="tk-com"># nn.Linear 的 weight 存成 (out_features, in_features), 而列切切的是</span>
+    <span class="tk-com"># 「输出维」= dim 0 —— 先 .t() 转成 (in, out) 再沿 dim1 切。</span>
+    h_shards <span class="tk-op">=</span> []
+    <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(p):
+        sl <span class="tk-op">=</span> <span class="tk-fn">slice</span>(i <span class="tk-op">*</span> (k_hidden <span class="tk-op">//</span> p), (i <span class="tk-op">+</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> (k_hidden <span class="tk-op">//</span> p))
+        w_col <span class="tk-op">=</span> fc1.<span class="tk-attr">weight</span>.<span class="tk-attr">t</span>()[:, sl].<span class="tk-attr">contiguous</span>()
+        h_shards.<span class="tk-attr">append</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">gelu</span>(x <span class="tk-op">@</span> w_col <span class="tk-op">+</span> fc1.<span class="tk-attr">bias</span>[sl]))
+
+    <span class="tk-com"># ---- 行切 fc2: 权重按输入维切 p 份, 每张卡吃对应的 h 分片 ----</span>
+    <span class="tk-com"># 行切切的是「输入维」= 权重的 dim 1, 同样先 .t() 再沿 dim0 切。</span>
+    partial_sums <span class="tk-op">=</span> []
+    <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(p):
+        sl <span class="tk-op">=</span> <span class="tk-fn">slice</span>(i <span class="tk-op">*</span> (k_hidden <span class="tk-op">//</span> p), (i <span class="tk-op">+</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> (k_hidden <span class="tk-op">//</span> p))
+        w_row <span class="tk-op">=</span> fc2.<span class="tk-attr">weight</span>.<span class="tk-attr">t</span>()[sl, :].<span class="tk-attr">contiguous</span>()
+        partial_sums.<span class="tk-attr">append</span>(h_shards[i] <span class="tk-op">@</span> w_row)   <span class="tk-com"># 部分和, 未求和</span>
+
+    <span class="tk-com"># ---- 通信点: all-reduce = 把 p 个部分和相加 (这里用 sum 模拟) ----</span>
+    out <span class="tk-op">=</span> <span class="tk-fn">sum</span>(partial_sums) <span class="tk-op">+</span> fc2.<span class="tk-attr">bias</span>                <span class="tk-com"># bias 只加一次</span>
+
+    diff <span class="tk-op">=</span> (out <span class="tk-op">-</span> ref).<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>().<span class="tk-attr">item</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  列切+行切 == 非 TP: max|diff| = %.3e&quot;</span> <span class="tk-op">%</span> diff)
+    <span class="tk-kw">assert</span> <span class="tk-typ">torch</span>.<span class="tk-attr">allclose</span>(out, ref, atol<span class="tk-op">=</span><span class="tk-num">1e-5</span>), <span class="tk-str">&quot;TP 路径与非 TP 路径不等价!&quot;</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  ✓ 等价性通过 (列切后非线性可独立应用; 行切输出必须求和)&quot;</span>)
+    <span class="tk-kw">return</span> out
+
+<span class="tk-kw">def</span> <span class="tk-fn">comm_account</span>(B<span class="tk-op">=</span><span class="tk-num">1</span>, S<span class="tk-op">=</span><span class="tk-num">8192</span>, d<span class="tk-op">=</span><span class="tk-num">8192</span>, layers<span class="tk-op">=</span><span class="tk-num">80</span>, tp<span class="tk-op">=</span><span class="tk-num">8</span>,
+                 nvlink_gbs<span class="tk-op">=</span><span class="tk-num">900.0</span>, ib_gbs<span class="tk-op">=</span><span class="tk-num">100.0</span>, alpha_us<span class="tk-op">=</span><span class="tk-num">2.0</span>, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">2</span>):
+    <span class="tk-str">&quot;&quot;&quot;TP 通信量账, 节点内 (NVLink) / 跨节点 (IB) 的时间对比。&quot;&quot;&quot;</span>
+    act_bytes <span class="tk-op">=</span> B <span class="tk-op">*</span> S <span class="tk-op">*</span> d <span class="tk-op">*</span> bytes_per_elem          <span class="tk-com"># 一次 all-reduce 的输入张量</span>
+    per_rank_sent <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (tp <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> tp <span class="tk-op">*</span> act_bytes    <span class="tk-com"># all-reduce: 2(n-1)/n * S</span>
+    collectives <span class="tk-op">=</span> <span class="tk-num">4</span> <span class="tk-op">*</span> layers                          <span class="tk-com"># 每层 4 次: 前向2 + 反向2</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">time_on</span>(bw_gbs):
+        bw_ms <span class="tk-op">=</span> per_rank_sent <span class="tk-op">/</span> (bw_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+        <span class="tk-kw">return</span> bw_ms <span class="tk-op">+</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (tp <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> alpha_us <span class="tk-op">/</span> <span class="tk-num">1e3</span>  <span class="tk-com"># 带宽项 + 延迟项</span>
+
+    t_nv, t_ib <span class="tk-op">=</span> <span class="tk-fn">time_on</span>(nvlink_gbs), <span class="tk-fn">time_on</span>(ib_gbs)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  激活张量 %.0f MiB, 每 rank 发出 %.0f MiB&quot;</span>
+          <span class="tk-op">%</span> (act_bytes <span class="tk-op">/</span> <span class="tk-num">2</span><span class="tk-op">**</span><span class="tk-num">20</span>, per_rank_sent <span class="tk-op">/</span> <span class="tk-num">2</span><span class="tk-op">**</span><span class="tk-num">20</span>))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  每层 4 次 all-reduce x %d 层 = %d 次&quot;</span> <span class="tk-op">%</span> (layers, collectives))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  NVLink %.0f GB/s -&gt; %.3f ms/次 -&gt; %.0f ms/step&quot;</span>
+          <span class="tk-op">%</span> (nvlink_gbs, t_nv, t_nv <span class="tk-op">*</span> collectives))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  IB     %.0f GB/s -&gt; %.3f ms/次 -&gt; %.0f ms/step&quot;</span>
+          <span class="tk-op">%</span> (ib_gbs, t_ib, t_ib <span class="tk-op">*</span> collectives))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  跨节点 TP 慢 %.1fx  &lt;- 这就是 TP 不能跨节点的原因&quot;</span> <span class="tk-op">%</span> (t_ib <span class="tk-op">/</span> t_nv))
+    <span class="tk-kw">return</span> t_nv <span class="tk-op">*</span> collectives, t_ib <span class="tk-op">*</span> collectives
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 数学等价性 (列切 + GeLU 独立应用) ===&quot;</span>)
+    <span class="tk-fn">check_equivalence</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 通信量账: 70B 级别 (d=8192, L=80, B=1, S=8192, TP=8) ===&quot;</span>)
+    <span class="tk-fn">comm_account</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== TP vs DP 的斜率对比 ===&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  TP   通信量 ∝ B·S·d   (激活) -&gt; 随 batch 线性膨胀&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  DP   通信量 ∝ Ψ       (参数) -&gt; 随 batch 不变&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  =&gt; batch 一大, TP 项主导 =&gt; TP 度应该小, DP 度应该大&quot;</span>)</code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 70B 模型（<code>d_model=8192</code>），8 卡 TP，每卡 micro-batch <code>B=1</code>，序列 <code>S=8192</code>，bf16。<strong>每层前向的 2 次 all-reduce 各搬多少字节？整个 step 的 TP 通信总量是多少？</strong> TP 度降到 4 会怎么变？</li>
+</ol>
+<ol>
+<li>有人说&quot;TP 通信量比 DDP 小，因为搬的是激活不是参数&quot;。<strong>什么条件下成立、什么条件下不成立？</strong> 用&quot;次数 × 位置&quot;回答，并给出&quot;跨节点 TP 比跨节点 DP 更糟&quot;的量化对比。</li>
+</ol>
+<ol>
+<li>Megatron 用&quot;第一个 GEMM 列切、第二个 GEMM 行切&quot;。如果<strong>两个都列切</strong>会多出什么问题？<strong>两个都行切</strong>呢？（提示：一个通信量问题，一个数学正确性问题）</li>
+</ol>
+<ol>
+<li><code>SequenceParallel</code> 文档说 &quot;SequenceParallel style assumes ones initialization if there are weights in the nn.Module&quot;。为什么？<strong>8 卡开 SP 但各 rank 用不同种子初始化 <code>nn.Linear</code>，会发生什么？</strong></li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>一次 all-reduce 的输入是 <code>B·S·d</code> 的 bf16 张量 = <code>1 × 8192 × 8192 × 2</code> = <strong>128 MiB</strong>；每 rank 发出 <code>2 × (7/8) × 128 MiB</code> = <strong>224 MiB</strong>。每步（前向 2×80 层 + 反向 2×80 层 = <strong>320 次</strong>）总通信 = <code>320 × 224 MiB</code> ≈ <strong>70 GiB/step</strong>；TP 度 8→4 时 <code>(n-1)/n</code> 从 <code>7/8</code> 变 <code>3/4</code>，<strong>每 rank 发出量只降 14%</strong>（<code>224 → 192 MiB</code>），但每卡要算的量减半。<strong>结论：TP 度不显著改变单次通信量（<code>(n-1)/n → 1</code>），它改变的是&quot;每卡算多少&quot;和&quot;每卡存多少&quot;。</strong></li>
+</ol>
+<ol>
+<li><strong>单次通信量维度上成立</strong>（小模型激活确实远小于参数），但<strong>次数</strong>上不成立（TP <code>4L</code> 次<strong>阻塞</strong> collective vs DDP 每步<strong>1</strong> 次），<strong>位置</strong>上也不成立（TP 在层内关键路径<strong>无法重叠</strong>，DDP/FSDP 在层间可重叠）。<strong>量化对比</strong>：70B、<code>B=1, S=8192</code>、TP=8 跨 XDR IB（100 GB/s）→ TP <strong>761 ms/step 且完全暴露</strong>（vs 计算 869 ms，占 88%）；DP/FSDP 跨节点 <code>2×(dp-1)/dp×Ψ</code> = 24.5 GB → 245 ms，<strong>但能重叠，暴露部分通常只有几十 ms</strong>。</li>
+</ol>
+<ol>
+<li><strong>两个都列切</strong>：GeLU 不成问题，但<strong>输出需要 all-gather</strong>——流量是 all-reduce 的一半（<code>(n-1)/n·S</code> vs <code>2(n-1)/n·S</code>），可<strong>通信位置从&quot;层末尾&quot;移到&quot;层中间&quot;</strong>，强制下一个 GEMM 之前同步——<strong>通信点从 1 个变 2 个，都在层内</strong>。<strong>两个都行切</strong>：第一个 GEMM 的输出是部分和，而 <strong>GeLU 是非线性</strong>——<code>GeLU(X₁A₁+X₂A₂) ≠ GeLU(X₁A₁)+GeLU(X₂A₂)</code>（论文 §3 原文），<strong>必须在 GeLU 前插入同步点做 all-reduce</strong>。</li>
+</ol>
+<ol>
+<li><strong>因为 <code>SequenceParallel</code> 的参数是&quot;复制&quot;而非&quot;分片&quot;</strong>，复制的语义要求<strong>每个 rank 持有完全相同的参数</strong>，否则不同 rank 用不同权重算同一份激活，结果就不一致——<strong>数值上直接错，而且不报错</strong>。所以开 SP 时必须所有 TP rank 用相同种子初始化，或初始化后广播参数——<strong>典型的&quot;静默错误&quot;，最难查。</strong></li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>Megatron-LM 论文</strong>（arXiv:1909.08053）§3 &quot;Model Parallel Transformers&quot; 全文（含 Figure 3、4），记 3 条：</p>
+<ol>
+<li>§3 里 <code>f</code> / <code>g</code> 算子的定义原文（论文的 Code 1），以及论文怎么论证它们是 <strong>conjugate</strong>（共轭）。<strong>为什么&quot;共轭&quot;正好对应&quot;前向 2 次 + 反向 2 次&quot;这个通信次数？</strong> 提示：把 <code>f</code>/<code>g</code> 当成两个 <code>p×p</code> 矩阵的转置关系看 —— <code>g</code> 的前向是&quot;跨卡求和&quot;，反向就必须是&quot;把结果原样分发&quot;，而&quot;原样分发&quot;恰好是 identity。</li>
+<li><strong>Figure 4 的图注</strong>：&quot;There are <strong>4 total communication operations</strong> in the forward and backward pass of a single model parallel transformer layer.&quot; 回到今天的推导 —— <strong>这 4 次分别落在哪两个位置</strong>（attention 后、MLP 后），<strong>为什么&quot;每个子层恰好一次&quot;是直接后果</strong>（列切输出天然分片 + 行切输出天然 Replicate，配对只留一个通信点）。</li>
+<li>§3 末尾讲 <strong>output embedding</strong> 的那一段：把并行 GEMM 的结果 all-gather 出完整 logits 再算 cross-entropy，<strong>通信量会是 <code>b × s × v</code> 个元素</strong>（<code>v</code> 是词表大小，GPT-2 是 50257），&quot;which is huge&quot;。他们的解法是<strong>把并行 GEMM 的输出和 cross-entropy 融合</strong>，只传 <code>b × s</code> 个标量 loss。<strong>自己算一下省了多少倍</strong>（提示：<code>v = 50257</code>，<code>b×s</code> 那一项和 <code>v</code> 无关）。<strong>再回答：这是&quot;减少次数&quot;还是&quot;减少单次大小&quot;？</strong> —— 这正是第 3 节&quot;TP 通信量不随 TP 度下降&quot;的对偶命题。</li>
+</ol>
+<p><strong>再可选</strong>：PyTorch 官方 TP 文档（<code>https://docs.pytorch.org/docs/stable/distributed.tensor.parallel.html</code>）的 <code>ColwiseParallel</code> / <code>RowwiseParallel</code> / <code>SequenceParallel</code> 三节——重点看每个类的 <code>Note:</code> 段落，那里全是&quot;什么时候会静默出错&quot;的警告。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把<strong>层内</strong>切分讲透了。但 TP 有个天生的尴尬：<strong>它把参数和激活都切了，却把&quot;模型&quot;这个整体还是留在每张卡上</strong>——每张卡都要跑完整的层结构和优化器逻辑。模型大到 TP 也救不了（<code>Ψ/N</code> 太大）怎么办？</p>
+<p>答案在另一个维度：<strong>切层与层之间</strong>。第 0-9 层放卡 0、第 10-19 层放卡 1……每个 stage 只存自己那几层的权重。但立刻冒出新问题：<strong>卡 0 算完前 10 层，得把激活传给卡 1 才能继续——这是一条串行依赖链</strong>，10 个 stage 就是 10 段串行，大部分时间都在等最慢的那个。</p>
+<p>明天讲<strong>流水线并行（Pipeline Parallelism）</strong>：怎么把这条串行链变成&quot;每个 stage 同时处理不同 micro-batch&quot;的水管，以及躲不掉的 <strong>pipeline bubble（气泡）</strong>——为什么它的比例是 <code>(p-1)/(m+p-1)</code>（<code>m</code> 是 micro-batch 数）。</p>
+<blockquote><p>今天的坑留给明天：<strong>TP 的 all-reduce 在层内、阻塞、无法重叠</strong>。明天的流水线并行会把<strong>层的边界</strong>变成天然的通信点——<strong>那里的通信可以重叠</strong>。所以 PP 的通信量比 TP 小得多，代价是气泡。<strong>这两课的通信点位置正好是两个极端</strong>：一个在层内最深处，一个在层与层的边界上。<strong>读懂位置，就读懂了所有并行策略的取舍。</strong></p></blockquote>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-19-tensor-parallel.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

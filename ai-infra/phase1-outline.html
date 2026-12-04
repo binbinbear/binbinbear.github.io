@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 1 地基大纲（33 天 · v2）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Phase 1 地基大纲（33 天 · v2）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#phase-1-地基大纲33-天-v2">Phase 1 地基大纲（33 天 · v2）</a>
+    <a class="lvl2" href="#week-0-预备课从零建立深度学习的地基day-1-3">Week 0 — 预备课：从零建立深度学习的地基（Day 1-3）</a>
+    <a class="lvl2" href="#week-1-pytorch-核心机制day-4-8">Week 1 — PyTorch 核心机制（Day 4-8）</a>
+    <a class="lvl2" href="#week-2-显存性能与算子优化day-9-15">Week 2 — 显存、性能与算子优化（Day 9-15）</a>
+    <a class="lvl2" href="#week-3-分布式训练day-16-22">Week 3 — 分布式训练（Day 16-22）</a>
+    <a class="lvl2" href="#week-4-推理与系统day-23-28">Week 4 — 推理与系统（Day 23-28）</a>
+    <a class="lvl2" href="#week-5-硬件与运行时day-29-33">Week 5 — 硬件与运行时（Day 29-33）</a>
+    <a class="lvl2" href="#与-v1-的对应关系旧-day-新-day">与 v1 的对应关系（旧 Day → 新 Day）</a>
+    <a class="lvl2" href="#质量标准v2-强制">质量标准（v2 强制）</a>
+    <a class="lvl3" href="#读者画像已修正">读者画像（已修正）</a>
+    <a class="lvl3" href="#概念定义规则">概念定义规则</a>
+    <a class="lvl3" href="#每课必带本课依赖的预备知识">每课必带「本课依赖的预备知识」</a>
+    <a class="lvl3" href="#硬性要求">硬性要求</a>
+    <a class="lvl3" href="#三段式是本课程的核心方法论">三段式是本课程的核心方法论</a>
+    <a class="lvl3" href="#术语约定">术语约定</a>
+  </nav>
+  <main>
+<h1 id="phase-1-地基大纲33-天-v2">Phase 1 地基大纲（33 天 · v2）</h1>
+<blockquote><p><strong>v2 变更（2026-10-28）</strong>：读者基础假设被推翻 —— 读者<strong>完全没有深度学习概念基础</strong>， 没训练过模型，不懂 epoch / batch / 反向传播 / attention / 优化器。 v1 大纲第 78 行写的「懂基础深度学习和 AI 概念」是错的，导致 Day 01-03 大量术语未定义即使用， 读者反馈「很多名词和概念都不懂」。</p>
+<p><strong>v2 做法</strong>： 1. <strong>插入 3 课预备课（Day 01-03）</strong>，从「什么是训练」开始讲，全部概念自带定义； 2. <strong>原 Day 01-03 顺延为 Day 04-06</strong>，每课开头加「本课依赖的预备知识」回指； 3. 原 Day 04-30 顺延为 Day 07-33，<strong>内容不改</strong>（它们假设的前置知识已在预备课里建立）。</p>
+<p>每天约 40 分钟阅读量。 篇幅：预备课 (Day 1-3) 50-70KB（从零讲概念，可以更厚，约 50 分钟读完）；其余课 28-38KB。 代码示例必须能跑。</p>
+<p>表格格式：<code>Day | 主题 | 英文slug | 核心问题 | JD标签</code> 英文 slug 用于文件名 <code>day-NN-&lt;slug&gt;.md</code>，只用小写字母、数字、连字符。 JD标签 指向目标岗位 <strong>NVIDIA System Software Architect, AI and GPU Networking (JR2013092)</strong>； 完整逐条对照见 <code>JD-MAP.md</code>。</p></blockquote>
+<hr>
+<h2 id="week-0-预备课从零建立深度学习的地基day-1-3">Week 0 — 预备课：从零建立深度学习的地基（Day 1-3）</h2>
+<p><strong>这三课的唯一使命：把后续 30 课默认使用的每一个名词，都在这里定义清楚。</strong> 不追求深入，只追求「读完后后面的课不再需要查字典」。</p>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>这一课要建立的词汇</th><th>核心问题</th></tr></thead><tbody><tr><td>1</td><td><strong>机器学习与深度学习是什么</strong></td><td>what-is-ml</td><td>模型、参数、层、激活、训练、推理、样本、标签、特征、损失、梯度、学习率、epoch、batch、batch size、迭代、损失下降、过拟合</td><td><strong>从头到尾走一遍「什么是训练」</strong>——一个模型怎么从一堆数字变成能预测的东西</td></tr><tr><td>2</td><td><strong>神经网络与反向传播</strong></td><td>neural-network-backprop</td><td>神经元、感知机、激活函数（ReLU/sigmoid/softmax）、前向传播、损失函数（交叉熵/MSE）、反向传播、链式法则、优化器（SGD/Adam）、训练循环全貌</td><td><strong>手写一个两层神经网络</strong>——手写前向、手写反向、亲眼看到权重被更新</td></tr><tr><td>3</td><td><strong>Attention 与 Transformer</strong></td><td>attention-transformer</td><td>token、embedding、位置编码、Q/K/V、self-attention、多头、softmax(QK^T)V、encoder/decoder、Transformer 块结构、KV cache 的直觉来源</td><td><strong>手写一个 mini self-attention</strong>——QKV 三个矩阵从哪来、为什么能关注不同位置</td></tr></tbody></table>
+<p><strong>这三课全部配可运行的完整代码</strong>（纯 PyTorch），读者跑一遍就得到 「我亲手训了一个模型」的实感。</p>
+<hr>
+<h2 id="week-1-pytorch-核心机制day-4-8">Week 1 — PyTorch 核心机制（Day 4-8）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>依赖预备课</th></tr></thead><tbody><tr><td>4</td><td>PyTorch 张量基础</td><td>pytorch-tensor-basics</td><td>tensor 和 ndarray 的本质分野；dtype/device 决定显存与带宽</td><td>预备课 1 的「参数/梯度是数字」</td></tr><tr><td>5</td><td>autograd 自动求导</td><td>autograd</td><td>计算图、<code>requires_grad</code>、梯度累积</td><td><strong>预备课 2 是它的手写版对照</strong></td></tr><tr><td>6</td><td>nn.Module 与训练循环</td><td>nn-module</td><td>参数注册、<code>train()</code>/<code>eval()</code> 切什么、训练循环五步</td><td>预备课 2 的手写训练循环是它的对照</td></tr><tr><td>7</td><td>DataLoader 与数据管线</td><td>dataloader</td><td><code>Dataset</code>/<code>num_workers</code>/<code>pin_memory</code>、数据吞吐瓶颈</td><td>预备课 1 的 epoch/batch 定义</td></tr><tr><td>8</td><td>混合精度训练（AMP）</td><td>mixed-precision-amp</td><td><code>autocast</code> 与 <code>GradScaler</code>、fp16 vs bf16 的取舍</td><td>预备课 1 的梯度概念</td></tr></tbody></table>
+<h2 id="week-2-显存性能与算子优化day-9-15">Week 2 — 显存、性能与算子优化（Day 9-15）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>依赖预备课</th></tr></thead><tbody><tr><td>9</td><td>显存管理与显存优化</td><td>memory-management</td><td>参数/梯度/optimizer state/激活值各占多少；caching allocator 与碎片</td><td>预备课 1 的「哪些是参数、哪些是激活」</td></tr><tr><td>10</td><td>性能剖析：PyTorch Profiler</td><td>profiler</td><td>到底哪一层慢——算子、显存带宽，还是数据等待</td><td>预备课 3 的 Transformer 块结构</td></tr><tr><td>11</td><td>显存优化：梯度检查点</td><td>gradient-checkpointing</td><td>activation memory 与重算的 trade-off，sqrt 规则</td><td>预备课 2 的反向传播中间量</td></tr><tr><td>12</td><td>算子融合与 torch.compile</td><td>torch-compile</td><td>为什么要融合、编译器在优化什么</td><td>预备课 2 的前向计算链</td></tr><tr><td>13</td><td>FlashAttention 原理</td><td>flash-attention</td><td>从朴素 attention 到 IO-aware 的设计</td><td><strong>预备课 3 是它的朴素版对照</strong></td></tr><tr><td>14</td><td>KV Cache 与自回归推理优化</td><td>kv-cache</td><td>解码阶段为什么是 memory-bound</td><td>预备课 3 的 QKV 直觉</td></tr><tr><td>15</td><td>量化基础：INT8 / INT4</td><td>quantization</td><td>精度换带宽，GPTQ / AWQ 的思路</td><td>预备课 1 的参数是什么</td></tr></tbody></table>
+<h2 id="week-3-分布式训练day-16-22">Week 3 — 分布式训练（Day 16-22）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>16</td><td>集合通信原语</td><td>collective-communication</td><td>all-reduce / all-gather / reduce-scatter 的成本模型</td><td><strong>D1/D4/D5 强</strong> 通信库语义</td></tr><tr><td>17</td><td>DDP 数据并行</td><td>ddp</td><td>梯度桶、梯度累积与通信重叠</td><td><strong>B5 强</strong> 数据并行</td></tr><tr><td>18</td><td>ZeRO 与 FSDP</td><td>zero-fsdp</td><td>参数/梯度/优化器状态的分片逻辑</td><td><strong>B5 强</strong> FSDP/ZeRO</td></tr><tr><td>19</td><td>张量并行（TP）</td><td>tensor-parallel</td><td>矩阵切分与 all-reduce 的插入点</td><td><strong>B5 强</strong> 张量并行</td></tr><tr><td>20</td><td>流水线并行（PP）</td><td>pipeline-parallel</td><td>bubble、micro-batch 与调度</td><td>B5 中 流水线并行</td></tr><tr><td>21</td><td>序列并行与上下文并行</td><td>sequence-parallel</td><td>长序列训练怎么切</td><td>B5 中 长序列训练</td></tr><tr><td>22</td><td>通信与计算重叠</td><td>comm-compute-overlap</td><td>3D/4D 并行拓扑，MoE 的 all-to-all</td><td><strong>D2 强</strong> 通信计算重叠</td></tr></tbody></table>
+<h2 id="week-4-推理与系统day-23-28">Week 4 — 推理与系统（Day 23-28）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>23</td><td>推理引擎架构</td><td>inference-engine</td><td>vLLM / TensorRT-LLM 的调度与分页</td><td>D4 中 推理运行时</td></tr><tr><td>24</td><td>KV Cache 管理与显存复用</td><td>paged-attention</td><td>PagedAttention 解决什么</td><td>D2 中 分页显存</td></tr><tr><td>25</td><td>Continuous Batching</td><td>continuous-batching</td><td>动态批处理如何提吞吐</td><td>D2 中 连续批处理</td></tr><tr><td>26</td><td>Prefill / Decode 分离</td><td>prefill-decode</td><td>两个阶段算力瓶颈为什么不同</td><td><strong>B5 强</strong> prefill/decode</td></tr><tr><td>27</td><td>投机采样</td><td>speculative-decoding</td><td>用小模型替大模型写草稿</td><td>D2 中 投机解码</td></tr><tr><td>28</td><td>推理并行策略</td><td>inference-parallelism</td><td>TP/PP/DP 在推理侧怎么选</td><td>D4 中 推理并行</td></tr></tbody></table>
+<h2 id="week-5-硬件与运行时day-29-33">Week 5 — 硬件与运行时（Day 29-33）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>29</td><td>GPU 架构与 SM 调度</td><td>gpu-architecture</td><td>线程束、warp 调度、Tensor Core</td><td><strong>R3 强</strong> 计算机体系结构</td></tr><tr><td>30</td><td>显存层级与访存</td><td>memory-hierarchy</td><td>HBM/L2/SMEM/寄存器，谁快谁慢</td><td><strong>R5 强</strong> 存储层次</td></tr><tr><td>31</td><td>CUDA kernel 入门</td><td>cuda-kernel</td><td>从一个 kernel 看 warp、bank conflict、occupancy</td><td><strong>R6 强</strong> CUDA 编程（Phase 1 唯一）</td></tr><tr><td>32</td><td>NCCL 与集合通信实现</td><td>nccl</td><td>通信原语在 GPU 上怎么落地</td><td><strong>D5 强</strong> 通信库</td></tr><tr><td>33</td><td>Phase 1 → Phase 2 桥梁</td><td>phase1-to-phase2-bridge</td><td>五层栈图 + JD 缺口账本</td><td>收尾</td></tr></tbody></table>
+<hr>
+<h2 id="与-v1-的对应关系旧-day-新-day">与 v1 的对应关系（旧 Day → 新 Day）</h2>
+<p>v1 的 Day 01→04、02→05、03→06、04→07、05→08，v1 的 Day 06-30 整体顺延为 v2 的 Day 09-33。 v1 的 Day 01-03 在 v2 里对应新增的预备课 Day 01-03（内容全新）。</p>
+<p><strong>文件重命名</strong>：旧 <code>day-NN-*.md</code> → <code>day-(NN+3)-*.md</code>，Day 01-03 新建。 旧大纲备份在 <code>phase1-outline.v1.md</code>（注意：该文件里的表格列数与 v2 不同， <code>aiinfra-prep.py</code> 只解析 <code>phase1-outline.md</code>，不会误读备份）。</p>
+<hr>
+<h2 id="质量标准v2-强制">质量标准（v2 强制）</h2>
+<h3 id="读者画像已修正">读者画像（已修正）</h3>
+<ul>
+<li>10 年编程经验的后端工程师，C++ 写过业务但不多，<strong>跳过语言基础</strong></li>
+<li><strong>完全没有深度学习概念基础</strong> —— 没训练过模型，不懂 epoch / batch / 反向传播 / attention / 优化器</li>
+<li><strong>没写过 CUDA</strong></li>
+<li>目标：先建立完整的深度学习概念地基，再往「模型为什么慢、卡在哪、怎么动硬件」走</li>
+</ul>
+<h3 id="概念定义规则">概念定义规则</h3>
+<p><strong>每个概念首次出现时，必须满足以下之一：</strong></p>
+<ol>
+<li>在<strong>同一课的前置章节</strong>里被定义过（给定义 + 例子 + 数字）；</li>
+<li>明确写出「这是预备课 Day X 讲过的概念」并回指；</li>
+<li>属于预备课三课词汇表覆盖范围。</li>
+</ol>
+<p><strong>不允许</strong>：未定义即使用的行话缩写（<strong>NCCL 除外</strong> —— 它是课程主角， 从 Day 16 开始会持续出现，届时必须给出全称与展开）。</p>
+<h3 id="每课必带本课依赖的预备知识">每课必带「本课依赖的预备知识」</h3>
+<p>列出本课会用到但不是本课讲的概念，注明来自哪一课 —— 读者读不懂可以回翻。</p>
+<h3 id="硬性要求">硬性要求</h3>
+<ul>
+<li>篇幅 <strong>28-38 KB</strong>（v1 是 15-30KB）；<strong>预备课 (Day 1-3) 上限 70KB</strong> —— 它们是唯一要从零解释所有概念的课。70KB 中文约 22000 字，一次读完约 50 分钟。 <strong>取舍记录</strong>：曾尝试压到 50KB，但压缩 8-17KB 必然要判断「哪个概念可以牺牲」， 风险大于收益（宁可 50 分钟读完，不要少一个概念）。</li>
+<li>每课开头写明「这一课服务于 JD 的哪一条」</li>
+<li>每篇结构：</li>
+</ul>
+<pre><code># Day N: [主题]
+
+## 这一课在 JD 里的位置
+## 本课依赖的预备知识      ← v2 新增
+## 今日目标        3-5 条，每条一句话
+## 核心概念        2-4 个 ### 小节
+                   每节三段式：原理推导 → 设计动机 → 系统全局视角
+## 代码示例        综合代码，能跑
+## 自测            3-4 题，能口述答案
+## 阅读任务        指定 1 篇英文原文，记 3 条 ≤30 字加深点
+## 明日预告        1-2 句，点出下一课会解开的坑</code></pre>
+<h3 id="三段式是本课程的核心方法论">三段式是本课程的核心方法论</h3>
+<ul>
+<li><strong>原理推导</strong> —— 这个东西在底层到底怎么工作的</li>
+<li><strong>设计动机</strong> —— 为什么不选另一种做法（这里最体现工程判断）</li>
+<li><strong>系统全局视角</strong> —— 这在 AI Infra 下游意味着什么（带宽账单 / 正确性陷阱 / 并行假设）</li>
+</ul>
+<h3 id="术语约定">术语约定</h3>
+<ul>
+<li>首次出现的中英对照：<code>集合通信（collective communication）</code></li>
+<li>缩写首次出现展开：FSDP（Fully Sharded Data Parallel）</li>
+<li>代码块统一 ```python</li>
+</ul>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 phase1-outline.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

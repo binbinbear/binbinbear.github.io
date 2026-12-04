@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 3（预备课）：Attention 与 Transformer</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 3（预备课）：Attention 与 Transformer</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-3预备课attention-与-transformer">Day 3（预备课）：Attention 与 Transformer</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-从词变成数字tokentokenizerembedding">1. 从「词变成数字」：token、tokenizer、embedding</a>
+    <a class="lvl3" href="#2-注意力要解决什么问题一句话里每个词该关注哪些词">2. 注意力要解决什么问题：「一句话里每个词该关注哪些词」</a>
+    <a class="lvl3" href="#3-qkv-三个矩阵从哪来">3. Q/K/V 三个矩阵从哪来</a>
+    <a class="lvl3" href="#4-softmaxqktdv-的逐步计算">4. softmax(QK^T/√d)V 的逐步计算</a>
+    <a class="lvl3" href="#5-多头multi-head在做什么">5. 多头（multi-head）在做什么</a>
+    <a class="lvl3" href="#6-因果掩码causal-mask为什么解码时不能看未来">6. 因果掩码（causal mask）：为什么解码时不能看未来</a>
+    <a class="lvl3" href="#7-kv-cache-的直觉来源本课最重要的一节">7. KV cache 的直觉来源（本课最重要的一节）</a>
+    <a class="lvl3" href="#8-transformer-块结构attention-ffn-残差-layernorm">8. Transformer 块结构：attention + FFN + 残差 + LayerNorm</a>
+    <a class="lvl3" href="#9-位置编码的系统视角补充">9. 位置编码的系统视角（补充）</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-3预备课attention-与-transformer">Day 3（预备课）：Attention 与 Transformer</h1>
+<blockquote><p>Day 1 搞清楚了「训练是什么」，Day 2 亲手推了一遍梯度怎么回传。但这两课留了一个洞：<strong>模型到底在算什么？</strong> Transformer 的答案是「算注意力」。这一课不讲怎么训练、也不讲怎么上 GPU，只做一件事：把 <code>softmax(QK^T/√d)V</code> 这五个字符，拆成你能用手指在纸上算出来的数字。因为后面 KV cache、FlashAttention、投机采样、推理引擎——每一课的核心机制都长在注意力这一个算子上。<strong>看不懂注意力，后面所有课你都只能背结论。</strong></p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：建立「Transformer 到底在算什么」这一层认知。不谈 API，不谈性能优化，只把注意力机制拆到能手算。</p>
+<p><strong>为什么它排在这个位置</strong>：AI Infra 的岗位分工是「模型侧的人定算法，系统侧的人让算法跑得动」。但<strong>系统侧的人如果不知道算法在算什么，就无法判断优化是否有效</strong>。举个具体例子：FlashAttention 的核心卖点是「不物化中间的 N×N 注意力矩阵」，省显存。这句话你如果不知道那个 N×N 矩阵是在哪一步被写出来的、它有多大，就只能记住结论；知道它是在 <code>QK^T</code> 之后、<code>softmax</code> 之前被物化的，你才能自己推算出「序列长度翻倍，这块显存翻四倍」。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>computer architecture</strong> and operating systems</td><td>注意力矩阵是 <code>seq_len × seq_len</code> 的<strong>二次方</strong>内存占用 —— 这是纯正的 computer architecture 问题（缓存层级、IO 复杂度），不是模型问题</td></tr><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>KV cache 的显存账单（<code>2 × seq_len × d_model × layers × bytes</code>）是推理侧第一大内存项。算不出这个数，就设计不出 PagedAttention</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and Training workloads and optimizations, like <strong>Prefill/Decode</strong>, ...</td><td>Prefill 阶段是「一次算一整段」（矩阵乘为主，compute-bound），Decode 阶段是「一次算一个 token」（访存为主，memory-bound）。<strong>这个差异的根因就在今天讲的因果掩码和自回归结构里</strong></td></tr></tbody></table>
+<p><strong>对应 JD 哪一条</strong>：R3（computer architecture）、 D2（memory efficiency —— KV cache 的显存账单）、B5（Prefill/Decode 的负载差异）—— 今天建立的「注意力在算什么」认知，是这三项优化的前提。</p>
+<p><strong>为什么面试会问到这里</strong>：架构师岗有个高频追问——「FlashAttention 到底快在哪？」。答得出「它省显存」的候选人里，十个有九个答不出「它到底省的是哪块显存、为什么能省」。因为 FlashAttention 的算法描述里全是 attention 的中间量。今天这节课就是让「省的是哪块显存」这个问题你有能力自己回答。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p>这一课是预备课序列的第 3 天。前面两课的概念会在下面反复用到，列在这里方便你回查。</p>
+<p><strong>来自 Day 1「机器学习与深度学习是什么」</strong></p>
+<table><thead><tr><th>概念</th><th>这里怎么用</th></tr></thead><tbody><tr><td><strong>参数（parameter）</strong></td><td>注意力里的 <code>W_Q / W_K / W_V</code>、embedding 表，全都是参数——训练时被梯度调整的那些数字。KV cache 算的是「参数的近亲」的显存</td></tr><tr><td><strong>损失函数与交叉熵</strong></td><td>注意力输出的下游就是「预测下一个 token」这个分类问题，损失是交叉熵。<strong>注意力权重本身不进 loss</strong>，它是中间量</td></tr><tr><td><strong>矩阵乘与点积</strong></td><td>注意力机制的<strong>全部</strong>运算就是矩阵乘和点积。Day 1 用二维坐标系画出来的点积，今天要升到 <code>(4,8) @ (8,4)</code> 这种形状</td></tr><tr><td><strong>一次训练 step ≈ 6P FLOPs</strong></td><td>Day 1 给的「训练比推理贵 3 倍」这个基准，今天用来解释为什么推理侧需要完全不同的算法（KV cache、投机采样）</td></tr><tr><td><strong>训练 vs 推理是两套路径</strong></td><td>训练时整段序列并行喂入；推理时一个 token 一个 token 生成。<strong>这个差异是 KV cache 存在的全部前提</strong></td></tr></tbody></table>
+<p><strong>来自 Day 2「神经网络与反向传播」</strong></p>
+<table><thead><tr><th>概念</th><th>这里怎么用</th></tr></thead><tbody><tr><td><strong>链式法则与反向传播</strong></td><td>注意力分数 <code>s = QK^T/√d</code> 经 softmax 后对 <code>Q</code>、<code>K</code> 求导，中间要穿过一个 Jacobian —— 这是 FlashAttention 反向传播难写的原因</td></tr><tr><td><strong>softmax 函数</strong></td><td>Day 2 讲过 softmax 把一组任意实数（logits）压成一个概率分布。这里要用它把「任意实数的匹配度」变成「注意力权重」，且<strong>必须是一组和为 1 的权重</strong>才能做加权平均</td></tr><tr><td><strong>「一层 = 一次矩阵乘法」</strong></td><td>今天整个 Transformer 块就是两次这样的层：一次 attention（含 3 次投影 + 2 次矩阵乘），一次 FFN。<strong>并行策略全部切在「层」的边界上</strong></td></tr><tr><td><strong>激活函数（ReLU / GELU）</strong></td><td>FFN 里的非线性。去掉它，FFN 就退化成一次线性变换，整个 Transformer 就塌成一个线性模型</td></tr><tr><td><strong>前向存下的中间量 = 显存账单</strong></td><td>注意力矩阵是训练时显存爆炸的常客（每个 head 一张 N×N 矩阵，每层都要保留给 backward）。这正是 gradient checkpointing 要重算的对象</td></tr></tbody></table>
+<p><strong>今天不需要的前置</strong>：不需要懂 CNN、不需要懂 RNN、不需要知道 Transformer 是在 NLP 里火的、也<strong>不需要会用 PyTorch</strong>（今天全程 numpy）。你只需要相信一件事：<strong>Transformer 是一个可训练的函数，网络结构是设计出来的，训练是自动发生的</strong>。</p>
+<blockquote><p><strong>一个提醒</strong>：今天你会第一次看到「参数」被当成「显存里的字节」来算账（<code>W_Q</code> 有多大、KV cache 有多大）。Day 1 讲参数时说的是「训练时被调整的数字」，今天开始它同时是<strong>要占显存的数字</strong>。这个视角转换，是整个 AI Infra 课程的主线。</p></blockquote>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能说清 <strong>token / tokenizer / embedding / 维度</strong> 这四个词各自指什么，并能算出一个词表 10000、维度 512 的 embedding 表占多少显存（答案：20.5 MB fp32）。</li>
+<li>能手动推导出给定 <code>seq_len=4, d_model=8</code> 时 <strong>Q、K、V、注意力矩阵</strong> 的每一个形状，并解释形状为什么是这样变来的。</li>
+<li>能手算 <code>softmax(QK^T/√d)V</code>，得到一个 4×4 的注意力分布矩阵，并解释「为什么词 2 主要关注词 1」这件事在数学上是怎么发生的。</li>
+<li>能解释<strong>因果掩码（causal mask）</strong>为什么必须存在，以及它如何把「双向注意力」变成「只能看过去」。</li>
+<li>能推出 <strong>KV cache 的显存公式</strong> <code>2 × seq_len × d_model × layers × bytes</code>，并用它算出 Llama-2-7B 在 32K 上下文下 KV cache 占 16 GB。</li>
+<li>知道<strong>多头（multi-head）</strong>为什么存在，以及它和「单头跑很多遍」的本质区别。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-从词变成数字tokentokenizerembedding">1. 从「词变成数字」：token、tokenizer、embedding</h3>
+<p><strong>原理推导。</strong> 神经网络不吃字符串，只吃浮点数。所以第一步是把文本切成「模型认识的最小单位」，这个单位叫 <strong>token（词元）</strong>。把文本切成 token 的工具叫 <strong>tokenizer（分词器）</strong>。注意 tokenizer 的切分粒度不一定是「词」：英文里 &quot;unbelievable&quot; 可能被切成 <code>un</code> + <code>believ</code> + <code>able</code> 三个 token；中文里一个字常常就是一个甚至半个 token（GPT 系列对中文偏不利，一个「你好」可能消耗 2 个 token）。</p>
+<p>每个 token 在模型内部对应一个 <strong>embedding（嵌入向量）</strong>，也就是一串浮点数。<strong>维度（dimension）</strong>就是这串浮点数的长度。常见的 <code>d_model = 512 / 768 / 4096</code> 说的就是这个。</p>
+<p>关键的一点是：<strong>embedding 不是查表查出来的固定值，它是一张可学习的表（embedding matrix）。</strong> 这张表的形状是 <code>(vocab_size, d_model)</code>——<code>vocab_size</code> 是词表大小（tokenizer 认识的 token 总数），<code>d_model</code> 是每个 token 向量的长度。</p>
+<p>举个具体的账。假设词表 10000 个 token，维度 512：</p>
+<pre><code>embedding matrix 形状: (10000, 512)
+元素个数:           10000 × 512 = 5,120,000
+fp32 (4 字节/元素): 5,120,000 × 4 = 20,480,000 字节 ≈ 20.5 MB</code></pre>
+<p>这个 20.5 MB 是<strong>纯参数</strong>，训练时还要为它存梯度（再 20.5 MB）和优化器状态（Adam 的 m 和 v，各 20.5 MB），共 4 份 ≈ <strong>82 MB</strong>。放到 Llama-3 那种 128256 词表 × 8192 维的规模，bf16 权重就是 <strong>1.96 GB</strong>——一个看起来「只是查表」的结构，比很多模型的隐藏层加起来的激活还大。</p>
+<p>还有一件事必须现在就建立：<strong>同一个 token 在不同位置的 embedding 是不一样的。</strong> 如果查表就固定，那「猫」这个字在「猫追狗」和「狗追猫」里表示同一个向量，模型分不清主谓。所以模型里<strong>永远先查表得到一个初始向量，再靠位置编码（positional encoding）把「位置」信息加进去</strong>。</p>
+<p><strong>为什么需要位置编码</strong>：注意力的计算方式（看谁、看多重）本身是<strong>顺序无关的（permutation-equivariant）</strong>——把输入的 token 顺序打乱，注意力算出来的结果只是跟着一起打乱，模型察觉不到顺序变化。但语言里顺序至关重要：「狗咬人」和「人咬狗」用词一样，意思完全相反。所以必须显式注入位置信息。</p>
+<p><strong>设计动机。</strong> 为什么位置信息要「加」进 embedding 而不是「拼」进去？——拼接会占掉维度预算（512 维里 128 维存位置，剩 384 维存语义），加法则不占位置。经典方案是<strong>正弦位置编码（sinusoidal）</strong>：给位置 <code>p</code> 和维度 <code>i</code> 定义</p>
+<pre><code>PE(p, 2i)     = sin(p / 10000^(2i/d_model))
+PE(p, 2i + 1) = cos(p / 10000^(2i/d_model))</code></pre>
+<p>每个维度用不同频率，高维位置转得快、低维转得慢，等于让不同维度编码不同尺度的时间。现在的主流已经换成<strong>可学习的绝对位置嵌入</strong>或 <strong>RoPE（旋转位置编码）</strong>——RoPE 的做法是把 Q 和 K 向量按位置做二维旋转，妙处是「相对距离」自然编码进了点积里，而点积正是注意力分数的计算方式。</p>
+<p><strong>系统全局视角。</strong> 这张 embedding 表在系统侧有非常具体的含义：</p>
+<ul>
+<li><strong>它是模型文件里最大的一块「查表型」参数</strong>，加载时是一次性的大块 IO，通常是 mmap 进来按需分页，而不是全量读进显存。</li>
+<li><strong>它是词表大小与隐藏维度之间的 trade-off 锚点</strong>：<code>vocab_size × d_model</code> 就是输出层（lm_head）矩阵的大小，而输出层要算 <code>(B, T, vocab_size)</code> 的 logits——<strong>词表越大，输出层的显存和算力开销越大</strong>。这是量化、加权 softmax（cascaded softmax）等优化的入口。</li>
+<li><strong>RoPE 的选择直接决定 KV cache 的兼容性</strong>：如果换模型必须换 RoPE 的 base 和 scaling 策略，否则老 cache 的位置编码对不上，推理直接乱码。这就是 vLLM 里 <code>--rope-scaling</code> 参数要小心配置的原因。</li>
+</ul>
+<h3 id="2-注意力要解决什么问题一句话里每个词该关注哪些词">2. 注意力要解决什么问题：「一句话里每个词该关注哪些词」</h3>
+<p><strong>原理推导。</strong> 考虑这个句子（我们等下会一直用它）：</p>
+<pre><code>猫 吃 了 鱼</code></pre>
+<p>如果只用词表查表得到的 embedding，「鱼」这个词在「鱼竿」「鱼塘」「金鱼」里都是同一个向量，模型不知道这里指的是被吃的那条鱼。要解决它，模型需要知道<strong>「鱼」和前面哪个词有关系</strong>。</p>
+<p>在 RNN 时代，解决办法是<strong>循环</strong>：一个隐藏状态 h_t 逐步往前传，h_t 看到 h_{t-1}，间接看到所有历史。问题有两个——<strong>串行</strong>（t=1000 必须算 1000 步，无法并行），且<strong>长距离信息衰减</strong>（h_1 的信息传到 h_1000 时被覆盖了）。</p>
+<p>注意力的解法完全不同：<strong>不传递状态，直接让每个词一次性看到所有词。</strong></p>
+<p>具体机制：一个词想「看」另一个词，需要两样东西——</p>
+<ol>
+<li>我想找什么（<strong>query</strong>）</li>
+<li>对方有什么（<strong>key</strong>）</li>
+<li>找到之后我真正要拿走的东西（<strong>value</strong>）</li>
+</ol>
+<p>匹配用 query 和 key，搬运用 value。这三样东西就是 <strong>Q（query）、K（key）、V（value）</strong>。</p>
+<p><strong>为什么叫这三个名字</strong>：这是信息检索系统的经典隐喻，直接对应到搜索引擎：</p>
+<table><thead><tr><th>检索概念</th><th>注意力概念</th><th>含义</th></tr></thead><tbody><tr><td><strong>Query</strong>（查询词）</td><td>Q</td><td>「我在找什么」——当前 token 发出的检索请求</td></tr><tr><td><strong>Key</strong>（索引关键词）</td><td>K</td><td>「我能被什么找到」——每个 token 挂在自己身上的标签</td></tr><tr><td><strong>Value</strong>（检索到的内容）</td><td>V</td><td>「找到之后真正取走的载荷」</td></tr></tbody></table>
+<p>举个检索例子：你在搜「<strong>苹果</strong>售后维修点」。你的 query 是「苹果售后维修点」这串字符（Q）；每个网页有 title 和 body，title+body 里被索引的词是它的 key（K）；但真正返回给你的是网页正文（V）。<strong>注意：匹配用的是 key，交付的是 value。</strong> 标题匹配度 100% 的网页，正文可能是一篇无关的广告。</p>
+<p>这就是为什么注意力要算两次矩阵乘：</p>
+<pre><code>第一步（匹配）：  scores = Q @ K^T     ← 谁和谁相关
+第二步（搬运）：  output = attn @ V    ← 按相关度搬东西</code></pre>
+<p><strong>设计动机。</strong> 为什么用「两步」而不是一步（直接 <code>Q @ V^T</code>）？——因为<strong>匹配用的特征和交付用的特征需要是两种不同的东西</strong>。如果一步到位，模型就没法分别调优「怎么找」和「拿什么」这两件事。这在检索系统里是铁律：关键词（title）和正文（content）完全不同。<strong>Q/K 和 V 用不同的投影矩阵，是注意力和「一步到位检索」的本质区别。</strong></p>
+<p><strong>系统全局视角。</strong> 注意力要解决的核心问题是<strong>依赖建模（dependency modeling）</strong>。Transformer 之前，序列依赖靠循环（RNN/LSTM），天然串行、无法并行、距离一远就衰减。Transformer 把这件事变成一次 N×N 的矩阵乘，于是：</p>
+<ul>
+<li><strong>算力从「与序列长度成正比的串行步数」变成「与序列长度平方成正比的并行 FLOPs」</strong>。序列越长，Transformer 越占优势——这就是它取代 RNN 的原因。</li>
+<li><strong>但内存从 O(N) 变成 O(N²)</strong>。<code>seq_len = 32768</code> 时，一张注意力矩阵 fp16 就是 <strong>2.0 GB</strong>；<code>seq_len = 131072</code> 时是 <strong>32 GB</strong>。这就是长上下文场景下所有工程技巧的发源地。</li>
+<li><strong>FlashAttention 的切入点就在这里</strong>：它不改变 O(N²) 的 FLOPs，只改变 O(N²) 的<strong>显存</strong>——通过分块（tiling）让 N×N 的矩阵<strong>永远不完整存在显存里</strong>，边算边流式消费。这个算法在 2022 年（Dao et al., <em>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</em>）之前，主流做法是把 QK^T 完整算出来存进 HBM 再做 softmax——那一步就要写 32 GB 到显存。<strong>FlashAttention 的核心洞察正是：把「写中间结果到 HBM 再读回来」变成「在 SRAM 里分块完成」。</strong> 不懂注意力，你读不懂这篇论文。</li>
+</ul>
+<h3 id="3-qkv-三个矩阵从哪来">3. Q/K/V 三个矩阵从哪来</h3>
+<p><strong>原理推导。</strong> Q、K、V 不是凭空来的，它们是<strong>同一个输入向量 X 经过三次不同的线性变换</strong>：</p>
+<pre><code>Q = X @ W_Q        K = X @ W_K        V = X @ W_V</code></pre>
+<p>其中 <code>W_Q, W_K, W_V</code> 的形状都是 <code>(d_model, d_model)</code>，是<strong>可学习的参数</strong>（训练出来的权重）。</p>
+<p>注意这一步的设计：X 是 <code>(seq_len, d_model)</code> 的矩阵，<strong>每个 token 的 embedding 都经过同一套权重</strong>（矩阵乘 = 对每一行做同样的线性变换）。这叫<strong>权重共享（weight sharing）</strong>，也是 Transformer 能处理任意长度输入的原因之一。</p>
+<p>现在做完整的形状推导。设 <code>seq_len = 4</code>，<code>d_model = 8</code>：</p>
+<pre><code>X:               (4, 8)      4 个 token，每个 8 维
+W_Q:  (8, 8)     d_model × d_model
+Q = X @ W_Q:     (4, 8) @ (8, 8) = (4, 8)      ← 形状不变！
+K = X @ W_K:     (4, 8) @ (8, 8) = (4, 8)      ← 形状不变！
+V = X @ W_V:     (4, 8) @ (8, 8) = (4, 8)      ← 形状不变！
+
+K^T:            (8, 4)      ← 转置
+scores = Q @ K^T: (4, 8) @ (8, 4) = (4, 4)      ← ★ 注意力矩阵诞生
+attn  = softmax(scores / √8):        (4, 4)
+output = attn @ V:      (4, 4) @ (4, 8) = (4, 8)   ← 回到输入形状</code></pre>
+<p><strong>形状变化的三条规律，记住这三条就够用了：</strong></p>
+<pre><code>(4, 8) --@W--&gt; (4, 8) --@K^T--&gt; (4, 4) --@V--&gt; (4, 8)
+ token 数    维度不变        ★ 二次方        维度不变</code></pre>
+<ol>
+<li><strong>Q/K/V 的形状和 X 一样</strong> —— <code>(seq_len, d_model)</code>。投影不改变维度，只改变内容。</li>
+<li><strong>注意力矩阵是 <code>(seq_len, seq_len)</code></strong> —— 行 = query 的数量，列 = key 的数量，两边都是 token 数，所以是<strong>方阵</strong>，而且是<strong>二次方大小</strong>。<code>seq_len</code> 从 4 变 8，这个矩阵的元素数从 16 变 64。</li>
+<li><strong>输出形状回到 <code>(seq_len, d_model)</code></strong> —— 因为最后是 <code>attn @ V</code>，V 的形状是 <code>(seq_len, d_model)</code>。<strong>注意这里输出是「和」不是「拼接」</strong>：多头情况下每个头输出 <code>d_model/H</code> 维，H 个头拼起来才是 <code>d_model</code>。</li>
+</ol>
+<p><strong>注意力矩阵长什么样</strong>。我们用一组精心构造的数字（代码示例里会跑出来）：</p>
+<pre><code>             key:  猫      吃      了      鱼
+                    (0)    (1)    (2)    (3)
+query 猫 (0):      0.25   0.25   0.25   0.25
+      吃 (1):      0.7112 0.0963 0.0963 0.0963
+      了 (2):      0.25   0.25   0.25   0.25
+      鱼 (3):      0.25   0.25   0.25   0.25</code></pre>
+<p>读法：<strong>第 1 行（query = &quot;吃&quot;）第 0 列（key = &quot;猫&quot;）是 0.7112</strong>，意思是「吃」这个词把 71% 的注意力权重给了「猫」。其余三行是完全均匀的 0.25 —— 这是因为我们构造的权重矩阵让除「吃」以外的 token 的 query 全是零向量，跟谁都没关系。</p>
+<p>每一行加起来都是 1.0，这是 softmax 保证的。</p>
+<p><strong>设计动机。</strong> 为什么注意力矩阵要做成方阵、行和为 1？——<strong>因为它本质上是一个加权平均</strong>。每个 token 最终的输出 = 「所有 token 的 value，按注意力权重加权求和」。加权平均要求权重非负且和为 1，这样输出落在所有 value 的凸包里（不会跑飞）。如果权重是任意实数（不归一化），输出可能为负、可能爆炸，训练就崩了。</p>
+<p>为什么一定要 softmax 而不是别的归一化？——softmax 有三个工程上极重要的性质：</p>
+<ol>
+<li><strong>可比性（可解释）</strong>：注意力权重能直接读成人话（71% 给了「猫」）。这是 attention 可解释性研究的基础。</li>
+<li><strong>平滑且可微</strong>：处处可导，梯度不会消失（相比 hardmax / argmax）。</li>
+<li><strong>尖锐化能力</strong>：当分数差距大时，softmax 自然趋近 one-hot；当分数接近时，自动软化。<strong>同一个算子同时实现了「硬选择」和「软选择」</strong>——这正是 attention 能取代 RNN 硬门控的关键。</li>
+</ol>
+<p><strong>softmax 的一个隐藏陷阱</strong>：<code>softmax([1000, 1001])</code> 在 fp32 下会得到 <code>[0, 1]</code>，但如果朴素实现先算 <code>exp(1000)</code> 就会溢出成 <code>inf</code>，<code>inf/inf</code> = <code>nan</code>。所以标准实现必须先减去最大值（max-subtraction trick）。<strong>这个技巧的数学依据是 softmax 的平移不变性</strong>：<code>softmax(x) = softmax(x - c)</code> 对任意常数 <code>c</code> 成立。代码示例里我会这么写。</p>
+<p><strong>系统全局视角。</strong> Q/K/V 三个投影矩阵的<strong>显存账</strong>：<code>3 × d_model × d_model × bytes</code>。Llama-3-8B（d_model=4096，bf16）：<code>3 × 4096 × 4096 × 2 = 100.7 MB</code> 每层，32 层就是 <strong>3.2 GB</strong>。这只是一层的 attention 部分，不含 FFN。</p>
+<p>对推理引擎来说，一个更重要的观察是：<strong>Q 是「一次性」的，K/V 是「可复用」的</strong>。在解码阶段，每生成一个新 token，只需要为<strong>这个新 token</strong> 算一行 Q（<code>1 × d_model</code>），但 K/V 需要跟之前所有 token 的 K/V 拼接（<code>seq_len × d_model</code>）。<strong>这个「只有 K/V 可复用」的性质，就是 KV cache 存在的全部理由。</strong> 下一节（§7）会把它展开算账。</p>
+<p>还有一个纯系统侧的观察：<strong>K^T 是一个转置视图</strong>——今天用 numpy 写 <code>K.T</code> 只是换了读取顺序，底层那段数字一个字节都没动（Day 4 讲 PyTorch 时会展开 <code>transpose</code> 之后为什么不连续）。但 <code>Q @ K^T</code> 的<strong>输出</strong> <code>(4,4)</code> 或 <code>(T,T)</code> 是一块真实的新显存——<strong>这块显存的大小与 <code>seq_len</code> 平方成正比，是 FlashAttention 要消灭的那个东西</strong>。</p>
+<h3 id="4-softmaxqktdv-的逐步计算">4. <code>softmax(QK^T/√d)V</code> 的逐步计算</h3>
+<p><strong>原理推导。</strong> 我们按上面那组数字，一步步算。</p>
+<p><strong>输入</strong>：<code>X</code> 是 <code>(4, 8)</code>，我们构造它为 <code>np.eye(4, 8)</code>——即 token 0 的第 0 维是 1，token 1 的第 1 维是 1，以此类推（这样每个 token 占据一个独立的正交方向，方便验证）。</p>
+<p><strong>投影</strong>。为了让「吃」主要关注「猫」，我们设：</p>
+<pre><code>W_Q: 第 1 行第 0 列 = 4.0     →  q_i[0] = 4 × x_i[1]
+W_K: 第 0 行第 0 列 = 1.0     →  k_j[0] = 1 × x_j[0]
+W_V: 单位矩阵                   →  v_j = x_j</code></pre>
+<p>（<code>W</code> 的下标约定是 <code>W[out_dim, in_dim]</code>，所以 <code>X @ W</code> 的第 <code>out_dim</code> 维 = <code>x · W[out_dim, :]</code>。）</p>
+<p>得到：</p>
+<pre><code>Q (4,8):                 K (4,8):                 V (4,8):
+[0 0 0 0 0 0 0 0]        [1 0 0 0 0 0 0 0]        [1 0 0 0 0 0 0 0]
+[4 0 0 0 0 0 0 0]        [0 0 0 0 0 0 0 0]        [0 1 0 0 0 0 0 0]
+[0 0 0 0 0 0 0 0]        [0 0 0 0 0 0 0 0]        [0 0 1 0 0 0 0 0]
+[0 0 0 0 0 0 0 0]        [0 0 0 0 0 0 0 0]        [0 0 0 1 0 0 0 0]</code></pre>
+<p><strong>第一步：算分数</strong> <code>scores = Q @ K^T</code></p>
+<p><code>K^T</code> 是 <code>(8, 4)</code>。<code>scores[i][j] = q_i · k_j</code>：</p>
+<ul>
+<li>第 0 行（q 全 0）：与任何 k 的点积都是 0 → <code>[0, 0, 0, 0]</code></li>
+<li>第 1 行（q = <code>[4,0,...]</code>）：与 k_0 = <code>[1,0,...]</code> 点积 = 4；与其余 k（都是 0）点积 = 0 → <code>[4, 0, 0, 0]</code></li>
+<li>第 2、3 行：q 全 0 → <code>[0, 0, 0, 0]</code></li>
+</ul>
+<pre><code>scores (4,4):
+[0 0 0 0]
+[4 0 0 0]
+[0 0 0 0]
+[0 0 0 0]</code></pre>
+<p><strong>第二步：缩放</strong> <code>scaled = scores / √d_k</code>，其中 <code>d_k = 4</code>（我们让 <code>d_k</code> 等于信号实际占据的维度数，而不是全部 8 维——这样数值更好看，原理完全一样），<code>√4 = 2</code>：</p>
+<pre><code>scaled (4,4):
+[0 0 0 0]
+[2 0 0 0]
+[0 0 0 0]
+[0 0 0 0]</code></pre>
+<p><strong>为什么要除以 √d_k？</strong> 这不是调参，是<strong>方差控制</strong>。假设 q 和 k 的每个分量都是独立的、均值 0、方差 1 的随机变量，那么它们的点积（长度为 <code>d_k</code> 的求和）的<strong>方差是 <code>d_k</code></strong>，标准差是 <code>√d_k</code>。当 <code>d_k = 4096</code> 时，点积的量级大约是 <code>±64</code>。把这个数丢进 softmax，指数是 <code>exp(±64)</code>——<strong>softmax 会退化成 one-hot</strong>，梯度几乎为 0，训练直接卡死。除以 <code>√d_k</code> 后，点积的方差重新变成 1，softmax 工作在有效区间。</p>
+<p>一句话：<strong>缩放因子 <code>1/√d_k</code> 的作用是让点积的方差保持在 1 附近，不随维度增长。</strong> 代码示例末尾有一个数值实验直接验证这件事（用 200 组随机种子统计，不缩放时 d=4096 有 93% 的样本 softmax 两项差距 &gt; 0.99；缩放后是 0%，而且平均差距稳定在 0.34 不随 d 变化）。</p>
+<p><strong>第三步：softmax</strong>（沿最后一维，即每行独立归一化）</p>
+<p>第 0 行：<code>softmax([0,0,0,0]) = [0.25, 0.25, 0.25, 0.25]</code>（4 个相同的指数，除以和） 第 1 行：<code>softmax([2, 0, 0, 0])</code> → <code>e² = 7.389</code>，<code>e⁰ = 1</code>，和 = <code>7.389 + 3 = 10.389</code></p>
+<ul>
+<li><code>7.389 / 10.389 = 0.7112</code></li>
+<li><code>1 / 10.389 = 0.0963</code></li>
+</ul>
+<pre><code>attn (4,4):
+[0.25   0.25   0.25   0.25  ]
+[0.7112 0.0963 0.0963 0.0963]
+[0.25   0.25   0.25   0.25  ]
+[0.25   0.25   0.25   0.25  ]</code></pre>
+<p><strong>第四步：加权求和</strong> <code>output = attn @ V</code></p>
+<p><code>V</code> 是 <code>(4, 8)</code>，<code>attn</code> 是 <code>(4, 4)</code>，结果 <code>(4, 8)</code>。</p>
+<p>第 1 行（query = &quot;吃&quot;）：<code>0.7112 × v_0 + 0.0963 × v_1 + 0.0963 × v_2 + 0.0963 × v_3</code></p>
+<pre><code>= 0.7112 × [1,0,0,0,0,0,0,0]
++ 0.0963 × [0,1,0,0,0,0,0,0]
++ 0.0963 × [0,0,1,0,0,0,0,0]
++ 0.0963 × [0,0,0,1,0,0,0,0]
+= [0.7112, 0.0963, 0.0963, 0.0963, 0, 0, 0, 0]</code></pre>
+<p><strong>这就是「吃确实主要关注了猫」的可验证证据</strong>：<code>output[1]</code> 的第 0 维是 0.7112（猫的方向），是其他三个方向（0.0963）的 <strong>7.4 倍</strong>。</p>
+<p><strong>设计动机。</strong> 为什么注意力矩阵的每一行是<strong>独立的</strong> softmax（而不是整个矩阵一起归一化）？——因为每一行回答的是一个独立的问题：「<strong>这个 token</strong> 该关注哪些 token？」不同 token 的答案之间没有竞争关系。如果全局归一化，整句话的所有注意力加起来只能是 1，长句子里每个 token 能分到的就趋近于 0，机制失效。</p>
+<p><strong>系统全局视角。</strong> 这四步的算力/访存账单：</p>
+<table><thead><tr><th>步骤</th><th>FLOPs</th><th>访存</th><th>瓶颈</th></tr></thead><tbody><tr><td><code>Q @ K^T</code></td><td><code>2 × T² × d</code></td><td>读 Q,K，写 T×T</td><td><strong>compute-bound</strong>（算术强度 2048 flop/byte）</td></tr><tr><td><code>softmax</code></td><td><code>~5 × T²</code></td><td>读 T×T，写 T×T</td><td><strong>memory-bound</strong>（算术强度 1.2 flop/byte）</td></tr><tr><td><code>attn @ V</code></td><td><code>2 × T² × d</code></td><td>读 attn,V，写 T×d</td><td>compute-bound</td></tr></tbody></table>
+<p><strong>这张表就是 FlashAttention 的全部动机。</strong> 注意 softmax 那一行：<strong>读一遍 T×T、写一遍 T×T，做 5 次浮点运算每个元素</strong>——算术强度 1.2 flop/byte，远低于 GPU 的 roofline 拐点（A100 上大约 10-20 flop/byte 取决于精度）。也就是说，<strong>朴素实现里有一大段时间 GPU 在等 HBM 搬数据，tensor core 闲着</strong>。</p>
+<p>FlashAttention 的做法：把 Q/K/V 分成块，<strong>在 SRAM（共享内存）里完成「算分 → softmax → 加权求和」的完整循环</strong>，让那块 T×T 的中间结果<strong>永远不落 HBM</strong>。FLOPs 完全不变（还是精确注意力，不是近似），省的是 HBM 读写和显存占用。</p>
+<p>用 <code>T = 8192, d = 4096</code> 算一笔账：朴素实现要往 HBM 写 <code>T×T×2 = 128 MB</code> 的注意力矩阵、再读回来做 softmax、再读回来做加权求和——<strong>光这一项就是几百 MB 的额外 HBM 流量</strong>。FlashAttention 把这块流量降为 0，代价是 kernel 变复杂。这正是 Day 13 的主题。</p>
+<h3 id="5-多头multi-head在做什么">5. 多头（multi-head）在做什么</h3>
+<p><strong>原理推导。</strong> 前面所有计算都是<strong>单头（single-head）</strong>——整个 <code>d_model</code> 维度一起算一次注意力。多头的做法是：把 <code>d_model</code> 切成 <code>H</code> 份，每份 <code>d_head = d_model / H</code>，<strong>每个头独立地做一遍完整的注意力</strong>，最后把 H 个头的输出拼接起来。</p>
+<p>设 <code>d_model = 8, H = 2</code>，则 <code>d_head = 4</code>。形状推导：</p>
+<pre><code>X:        (B, T, 8)                     原始输入
+W_Q:      (8, 8)                        投影后仍是 (B, T, 8)
+
+切头:  Q.reshape(B, T, H, d_head)       (B, T, 2, 4)
+       .transpose(0, 2, 1, 3)           (B, 2, T, 4)     ← 头维提到前面
+每个头:  scores = Q_h @ K_h^T           (B, H, T, T)
+输出:    out_h                         (B, H, T, d_head)
+合头:  out_h.transpose(0, 2, 1, 3)      (B, T, H, d_head)
+       .reshape(B, T, d_model)          (B, T, 8)</code></pre>
+<p>注意 <code>transpose</code> 之后张量<strong>不连续</strong>（Day 4 讲 PyTorch 张量时会详细展开这一点），<code>reshape</code> 内部会做一次拷贝。这在真实实现里是要注意的（后面的 <code>contiguous()</code> 调用）。</p>
+<p><strong>关键点：多头不是「把一个头跑 H 遍」。</strong> 单头和多头的区别在于：</p>
+<table><thead><tr><th></th><th>单头</th><th>多头</th></tr></thead><tbody><tr><td>每个头看的信息</td><td>全部 <code>d_model</code> 维</td><td>只有 <code>d_model/H</code> 维</td></tr><tr><td>头与头之间</td><td>——</td><td><strong>完全独立</strong>，不共享参数、不交流信息</td></tr><tr><td>拼接后</td><td>——</td><td>每个 token 拿到 <code>d_model</code> 维的完整输出</td></tr></tbody></table>
+<p>所以多头是<strong>并行地跑 H 个独立的注意力机制</strong>，而不是把同一个机制重复计算。</p>
+<p><strong>设计动机。</strong> 为什么要多头？——因为<strong>一个注意力头只能表达一种关注模式</strong>。设想一个头专门关注「语法依存」（动词看主语），另一个头专门关注「语义关联」（代词看先行词），第三个头专门关注「远距离照应」。如果只有一个头，它必须把 <code>d_model</code> 维的能量同时用来编码这几种模式，会互相干扰。多头给每种模式分配独立的子空间（独立的 Q/K/V 投影），<strong>互不干扰，最后合并</strong>。</p>
+<p>Transformer 原论文的实验支持这个解释：把注意力头可视化后，能看到有的头关注相邻词、有的头关注句法依存、有的头关注远距离指代。</p>
+<p><strong>系统全局视角。</strong> 多头这个结构对系统有直接影响：</p>
+<ol>
+<li><strong>它决定了 KV cache 的形状</strong>。KV cache 要为<strong>每个头</strong>存一份 K 和 V，所以 <code>d_model</code> 会被拆成 <code>H × d_head</code>——缓存大小和 <code>d_model</code> 成正比，但<strong>头数不影响总量，只影响布局</strong>。</li>
+<li><strong>它是张量并行的天然切分点</strong>。TP 策略最常见的就是<strong>按 head 切</strong>：把 <code>H</code> 个头平均分给 <code>H/TP_size</code> 张卡，每张卡只算自己那几个头。原因是 head 之间完全独立，切开之后<strong>通信量最小</strong>（只需要在最后合并输出时做一次 all-reduce）。这就是 Megatron-LM 的核心设计，也是 Day 19 讲 Tensor Parallel 时的起点。</li>
+<li><strong>它引入了一个工程陷阱</strong>：<code>transpose</code> 之后张量不连续，<code>reshape</code> 会触发拷贝。在 kernel 层面，这意味着每个 attention 前后都有潜在的额外内存搬运——FlashAttention 之所以要自己接管整个前向过程（而不是简单调用 <code>torch.matmul</code> + <code>torch.softmax</code>），原因之一就是它要避免这些中间量落回 HBM。</li>
+</ol>
+<h3 id="6-因果掩码causal-mask为什么解码时不能看未来">6. 因果掩码（causal mask）：为什么解码时不能看未来</h3>
+<p><strong>原理推导。</strong> 到目前为止我们的注意力是<strong>双向的</strong>：每个 token 都能看到句子里所有 token，包括它后面的。这对理解全文（比如做摘要、分类）是合理的。</p>
+<p>但对<strong>生成</strong>（next-token prediction）是不行的。训练时我们拿一句话「猫吃 了鱼」，让模型在每个位置预测下一个 token：</p>
+<pre><code>位置 0 输入「猫」，标签「吃」
+位置 1 输入「猫吃」，标签「了」
+位置 2 输入「猫吃了」，标签「鱼」</code></pre>
+<p>关键在于：<strong>位置 0 的预测「吃」，不应该用到位置 1 的信息「吃」</strong>——那等于开卷考试看答案。如果允许看到未来，模型只需要把下一个词抄过来，损失永远接近 0，训练就废了。</p>
+<p>所以要<strong>遮住右上三角</strong>：位置 <code>i</code> 只能看到位置 <code>0..i</code>，不能看到 <code>i+1..T-1</code>。这就是 <strong>causal mask（因果掩码）</strong>。</p>
+<p>实现方式极简：在 softmax <strong>之前</strong>，给不允许看的位置加一个 <code>-∞</code>（工程上用 <code>-1e9</code>）：</p>
+<pre><code>scaled (4,4):              加 causal mask（三角以外置 -1e9）:
+[0 0 0 0]                  [0     -1e9 -1e9 -1e9]
+[2 0 0 0]        --&gt;       [2     0    -1e9 -1e9]
+[0 0 0 0]                  [0     0    0    -1e9]
+[0 0 0 0]                  [0     0    0    0    ]
+
+softmax 之后:
+[1.     0.     0.     0.    ]
+[0.8808 0.1192 0.     0.    ]
+[0.3333 0.3333 0.3333 0.    ]
+[0.25   0.25   0.25   0.25  ]</code></pre>
+<p>（用 <code>-1e9</code> 而不是真 <code>-∞</code>：因为 <code>-∞</code> 在减法运算中会产生 <code>inf</code>，某些 kernel 里 <code>inf</code> 参与后续运算会传播 NaN；<code>-1e9</code> 足够大，<code>exp(-1e9)</code> 在 fp32 下就是 0。）</p>
+<p><strong>掩码后每行仍然和为 1</strong> —— softmax 自动把剩下的合法位置重新归一化。注意第 3 行（token「鱼」）：它的合法 key 只有 0/1/2 三个，被归一化成 <code>0.3333/0.3333/0.3333</code>；第 4 行有 4 个合法 key，是 <code>0.25</code> 各一份。</p>
+<p><strong>设计动机。</strong> 为什么用「加 -∞」而不是「把矩阵切开分别算」？——因为<strong>加法在 GPU 上是逐元素操作，不改变张量形状，可以一次 kernel launch 处理整个矩阵</strong>；而切开会引入变长输入、动态 shape，CUDA kernel 无法用统一配置编译。<strong>这就是「mask 作为加法」这种不起眼写法的全部工程理由。</strong></p>
+<p><strong>系统全局视角。</strong> 因果掩码是 <strong>prefill 与 decode 两个阶段性能特征分裂的根源</strong>，这一点极其重要：</p>
+<table><thead><tr><th></th><th>Prefill（预填充）</th><th>Decode（解码）</th></tr></thead><tbody><tr><td>干什么</td><td>一次处理整个 prompt（如 2000 token）</td><td>一次生成一个 token，重复 N 次</td></tr><tr><td>注意力矩阵形状</td><td><code>T × T</code></td><td><code>1 × T</code>（每步只算新 token 的 query）</td></tr><tr><td>计算特点</td><td>大矩阵乘，<strong>compute-bound</strong></td><td>矩阵极小，<strong>memory-bound</strong></td></tr><tr><td>瓶颈</td><td>tensor core 利用率</td><td>读 KV cache 的带宽</td></tr><tr><td>单 token 延迟</td><td>低（并行处理 2000 个）</td><td>高（要读几 GB 的 KV cache）</td></tr></tbody></table>
+<p><strong>为什么 decode 是 memory-bound？</strong> 因为每一步只算一个 token 的 Q，但必须把整个 KV cache（<code>T × d_model × 2</code>）读进来做注意力。加起来的 FLOPs 极少（<code>2 × T × d</code>），读的数据极多——<strong>算术强度极低，GPU 大部分时间在等 HBM</strong>。</p>
+<p>这不是一个可以忽略的细节：<strong>它就是为什么推理引擎要做 continuous batching、paged attention、投机采样这一整套事情</strong>。PagedAttention 的思路是「别让 KV cache 在显存里物理连续，用页表映射」；投机采样是「一次验证多个 token，把 memory-bound 的步骤摊薄」。<strong>这些技术的动机全部可以追溯到「因果掩码 + 自回归」造成的 decode 阶段访存瓶颈。</strong></p>
+<h3 id="7-kv-cache-的直觉来源本课最重要的一节">7. KV cache 的直觉来源（<strong>本课最重要的一节</strong>）</h3>
+<p><strong>原理推导。</strong> 先把「自回归生成（autoregressive generation）」这件事讲清楚。</p>
+<p><strong>自回归（autoregressive）</strong>的意思是：模型一次只生成一个 token，然后把生成的 token 接到输入后面，再生成下一个。形式化地说，若 <code>y = [y_1, y_2, ..., y_n]</code> 是要生成的序列，模型做的是：</p>
+<pre><code>p(y) = p(y_1) × p(y_2 | y_1) × p(y_3 | y_1, y_2) × ...</code></pre>
+<p>每一步条件概率都依赖前面所有的 token。这就是 ChatGPT 那种「一个字一个字往外蹦」的机制。</p>
+<p>现在算一下<strong>朴素实现的浪费有多大</strong>。</p>
+<p>假设要生成 1000 个 token。朴素实现是每一步都把<strong>整个前缀</strong>喂进模型，重新算一遍：</p>
+<pre><code>生成第 1 个 token:    输入 1 个 token    → 前向一次
+生成第 2 个 token:    输入 2 个 token    → 前向一次
+生成第 3 个 token:    输入 3 个 token    → 前向一次
+...
+生成第 1000 个 token: 输入 1000 个 token → 前向一次</code></pre>
+<p><strong>总计算量 = 1 + 2 + 3 + ... + 1000 = 500,500 个 token 的注意力计算</strong>——而真正只需要 1000 个。<strong>浪费了 500 倍。</strong></p>
+<p>浪费的本质：<strong>第 2 步重算的第 1 个 token 的 K/V，和第 1 步算出来的完全一样</strong>。前缀里每一个 token 的 K 和 V，在每一步都是<strong>相同的</strong>（因为因果掩码下，前缀内部的表示不随后面新增的 token 而改变）。既然相同，就没有理由重算。</p>
+<p><strong>cache 存的是什么</strong>：<strong>K 和 V</strong>。</p>
+<p>为什么不用存 Q？因为 Q 是「我要找什么」，是<strong>一次性的</strong>——每生成一个新 token，只需要为这个新 token 算一行 Q（<code>1 × d_model</code>），算完用完即弃。而 K/V 是「我是什么」，<strong>老 token 的 K/V 在后续每一步都要用</strong>（新 token 要去和所有老 token 比对）。</p>
+<p>所以 <strong>KV cache 的结构是</strong>：对每一层（layer），存一个 <code>K_cache</code> 和一个 <code>V_cache</code>，形状都是 <code>(seq_len, d_model)</code>（多头情况下等价于 <code>(seq_len, H, d_head)</code>）。每生成一个新 token，就往这两个张量<strong>追加一行</strong>。</p>
+<p><strong>cache 占多少显存</strong>。公式：</p>
+<pre><code>KV_cache_bytes = 2 × seq_len × d_model × n_layers × bytes_per_element</code></pre>
+<p>四个因子：</p>
+<table><thead><tr><th>因子</th><th>含义</th><th>典型值</th></tr></thead><tbody><tr><td><code>2</code></td><td>K 和 V 各一份</td><td>常数</td></tr><tr><td><code>seq_len</code></td><td>上下文长度</td><td>变长，<strong>随请求增长</strong></td></tr><tr><td><code>d_model</code></td><td>隐藏维度</td><td>模型固定</td></tr><tr><td><code>n_layers</code></td><td>层数</td><td>模型固定</td></tr><tr><td><code>bytes_per_element</code></td><td>dtype 大小</td><td>fp16/bf16 = 2</td></tr></tbody></table>
+<p><strong>代入具体数字。Llama-2-7B</strong>（32 层，d_model = 4096，MHA，fp16）：</p>
+<pre><code>KV_cache(seq=2048)  = 2 × 2048 × 4096 × 32 × 2 = 1,073,741,824 字节 = 1.0 GB
+KV_cache(seq=8192)  = 2 × 8192 × 4096 × 32 × 2 = 4,294,967,296 字节 = 4.0 GB
+KV_cache(seq=32768) = 2 × 32768 × 4096 × 32 × 2 = 17,179,869,184 字节 = 16.0 GB</code></pre>
+<p><strong>注意 32768 这个数字：KV cache 本身就 16 GB，已经超过一张 A100 80GB 的一半，而模型权重（7B fp16）才 13.5 GB。</strong> 这就是长上下文场景下「显存不够」的真正来源——不是模型太大，是<strong>历史对话太长</strong>。</p>
+<p><strong>GQA 让这个数字小 4 倍。</strong> 现代模型（Llama-3、Qwen、Mistral）用 <strong>GQA（Grouped-Query Attention，分组查询注意力）</strong>：<code>H</code> 个 query 头共享 <code>H_kv</code> 组 key/value 头。Llama-3-8B 是 32 个 Q 头、<strong>8 个 KV 头</strong>，head_dim = 128：</p>
+<pre><code>KV_cache(seq=8192) = 2 × 8192 × 8 × 128 × 32 × 2 = 1.0 GB     ← 只有 MHA 的 1/4</code></pre>
+<p>（用 <code>d_model</code> 算的 MHA 公式会得到 4.0 GB，是这个模型<strong>真实值的 4 倍</strong>——这就是为什么必须记住「KV cache 大小由 <code>n_kv_heads × head_dim</code> 决定，不是 <code>d_model</code>」这个反直觉点。）</p>
+<p>Llama-3-70B（80 层，d_model=8192，8 个 KV 头，head_dim=128）在 <strong>128K 上下文</strong>下：</p>
+<pre><code>KV_cache = 2 × 131072 × 8 × 128 × 80 × 2 = 40.0 GB</code></pre>
+<p><strong>40 GB 的 KV cache</strong>，对比 70B 模型 bf16 权重的 140 GB——<strong>缓存占了权重的 29%</strong>，而且它<strong>每个并发请求都要有一份</strong>。</p>
+<p><strong>为什么 KV cache 是 AI Infra 的头号问题</strong>：因为它有三个恶劣的性质——</p>
+<ol>
+<li><strong>它随序列长度线性增长，且不可预知</strong>。请求说「我要读一篇 100 页的 PDF」，你事先不知道要给多少显存。<strong>这与模型权重不同：权重是静态的、可以精确规划；cache 是动态的、必须在线管理。</strong></li>
+<li><strong>它占用的是最宝贵的资源（HBM）</strong>，和权重抢同一块显存。</li>
+<li><strong>它是「活」的</strong>：每个 decode 步都要往里追加一行，还要被读一遍。追加意味着<strong>显存布局要能增长</strong>——如果预留一段连续空间（naive 做法），就要么预留过多（浪费）、要么预留过少（装不下）。</li>
+</ol>
+<p><strong>这三条直接决定了 PagedAttention 的设计</strong>（把 cache 切成固定大小的页，用页表映射，逻辑连续物理离散）——这是 Day 24 的主题；也决定了 <strong>continuous batching</strong>（新请求来了就抢占已结束请求的页）——Day 25；以及 <strong>prefix caching</strong>（相同前缀共享 cache）——也是 Day 24。</p>
+<p><strong>设计动机。</strong> 为什么 KV cache 只在<strong>推理（decode）</strong>阶段需要，<strong>训练</strong>阶段不需要？因为训练是<strong>并行</strong>的：整个序列一次喂进去，attention 矩阵一次算完。KV cache 是<strong>自回归解码</strong>这个串行结构逼出来的补丁。而它带来的收益是巨大的：把 decode 阶段的计算量从 O(T²) 降到 O(T)——1000 个 token 的生成，从 500,500 token-次降到 1000 + （缓存读取），<strong>这是两个数量级的差别</strong>，没有 KV cache 的大模型推理在实践中不可行。</p>
+<p><strong>系统全局视角。</strong> KV cache 的存在<strong>改变了一类问题的性质</strong>。在训练侧，瓶颈是算力（tensor core 忙不忙）；在 decode 侧，瓶颈是<strong>访存带宽</strong>。具体地：</p>
+<ul>
+<li><strong>Decode 每一步要读的 KV cache 大小</strong> = <code>2 × T × d_model × n_layers × bytes</code>。Llama-2-7B 在 T=8192 时是 4 GB。A100 的 HBM 带宽是 2 TB/s → <strong>理论下限 2 ms/step</strong>。这就是为什么「输出 100 个 token 要等好几秒」——瓶颈不在算力，在搬数据。</li>
+<li><strong>这直接导致 speculative decoding（投机采样）成为热门</strong>：用一个小模型一次猜 5 个 token，再让大模型<strong>一次并行验证</strong>这 5 个——验证时是一次大矩阵乘（compute-bound），而不是 5 次小步骤（memory-bound）。<strong>本质是把 memory-bound 的串行步骤换成 compute-bound 的并行步骤。</strong></li>
+<li><strong>同样导致 KV cache 量化</strong>（把 fp16 的 cache 压到 int8/fp4）：直接砍一半搬运量。代价是精度。</li>
+<li><strong>同样导致 GQA / MQA</strong>：直接砍 KV 头的数量。</li>
+</ul>
+<p><strong>这一节是 Day 14「KV Cache 与自回归推理优化」的直接前置</strong>——那一课会把这笔账继续算下去：cache 怎么分页（Day 24）、怎么在并发请求间复用（Day 25）、以及怎么用投机采样把 memory-bound 的解码摊薄（Day 27）。</p>
+<p><strong>一句话总结这一节</strong>：KV cache 是「自回归解码的必然产物」，它把 AI 推理的主要瓶颈从算力搬到了<strong>显存带宽</strong>，从此以后所有推理优化技术（paged attention、continuous batching、speculative decoding、KV 量化、GQA）本质上都在跟这一笔账较劲。<strong>你现在看到的每一个推理引擎的卖点，都能追溯到这一节的公式。</strong></p>
+<h3 id="8-transformer-块结构attention-ffn-残差-layernorm">8. Transformer 块结构：attention + FFN + 残差 + LayerNorm</h3>
+<p><strong>原理推导。</strong> 到此为止我们只有注意力。但完整的 Transformer 层（block）还差几块。标准的一层长这样：</p>
+<pre><code>输入 x  (B, T, d_model)
+   │
+   ├──────────────────────────────┐
+   │                              │
+   ▼                              │
+x = LayerNorm(x + SelfAttention(x))  ← 残差 + LayerNorm（post-LN）
+   │                              │
+   ├──────────────────────────────┤  ← 这个「加回去」就是残差连接
+   ▼                              │
+x = LayerNorm(x + FFN(x))             ← 残差 + LayerNorm
+   │                              │
+   ▼                              │
+输出 x  (B, T, d_model)</code></pre>
+<p>四个部件，各自的作用：</p>
+<p><strong>残差连接（residual connection）</strong>：<code>y = x + F(x)</code>。它做两件事——<strong>梯度高速公路</strong>（反向传播时梯度可以沿 <code>+</code> 号直接穿过去，<code>∂y/∂x = 1 + F&#x27;(x)</code>，这条恒等路径让梯度不衰减，深层网络才训得起来）和<strong>信号保留</strong>（每一层只需学「在原表示上加什么修正」，而不是重新学整个表示）。</p>
+<p><strong>LayerNorm（层归一化）</strong>：对每个 token 的 <code>d_model</code> 维做标准化——减均值、除标准差、再乘可学习的 <code>γ</code> 加可学习的 <code>β</code>。作用是<strong>把激活值拉回稳定的尺度</strong>，避免深层网络里数值爆炸或消失。</p>
+<p><strong>注意 LayerNorm 是在 <code>d_model</code> 维上做的，不是 batch 维</strong>。这和 BatchNorm 有本质区别：<strong>BatchNorm 依赖 batch 统计量，推理时要用跑动均值，batch 大小会影响结果；LayerNorm 每个样本独立，所以序列长度和 batch 大小都不影响输出</strong>——这对推理引擎（动态 batch、变长序列）至关重要。</p>
+<p><strong>前馈网络（FFN, Feed-Forward Network）</strong>：一个逐位置的两层 MLP，标准配置是 <code>d_model → 4×d_model → d_model</code>：</p>
+<pre><code>FFN(x) = W_down · activation(W_up · x + b_up) + b_down</code></pre>
+<p>标准激活函数是 <strong>GELU</strong>（高斯误差线性单元，<code>x·Φ(x)</code>，Φ 是标准正态的累积分布函数）或 <strong>SiLU</strong>（<code>x·σ(x)</code>）。为什么是「逐位置」的？——<strong>FFN 不做 token 之间的交互</strong>，它对每个 token 独立地做同一套变换。<strong>token 之间的所有信息交换，全部由注意力负责</strong>；FFN 负责的是「每个 token 内部的特征变换」。</p>
+<p>这个分工是有实据的：<strong>FFN 贡献了模型约三分之二的参数和计算量</strong>。Llama-3-8B 的 FFN 参数：<code>3 × 4096 × 14336 = 176 M</code> 每层 × 32 层 = <strong>5.6 B</strong>，而注意力（含 QKV 和输出投影）只有 <code>4 × 4096² × 32 = 2.1 B</code>。</p>
+<p><strong>设计动机。</strong> 这个块的每个部件都不是「必须有」，而是为了解决一个具体失败：</p>
+<table><thead><tr><th>部件</th><th>解决什么</th><th>不加会怎样</th></tr></thead><tbody><tr><td><strong>残差连接</strong></td><td>深层网络的梯度衰减</td><td>10 层后梯度信号衰减到 0.35，深层训不起来</td></tr><tr><td><strong>LayerNorm</strong></td><td>激活值尺度随深度漂移</td><td>数值爆炸或消失，训练在某一层突然发散</td></tr><tr><td><strong>FFN</strong></td><td>单个 token 内部的特征变换</td><td>只有 token 间交互，没有位置内的加工，表达力受限</td></tr><tr><td><strong>4× 扩张比例</strong></td><td>FFN 的表达能力</td><td>参数量与计算量的分配比例</td></tr></tbody></table>
+<p><strong>为什么是 <code>d_model → 4×d_model → d_model</code> 这个比例？</strong> 这是「参数集中在 FFN」的来源 —— Llama-3-8B 里 FFN 占了 5.6B / 8B ≈ 70% 的参数。注意力只负责「谁该关注谁」， 真正做特征变换的是 FFN，所以把参数预算的大头给它是自然的。</p>
+<p><strong>为什么 attention 和 FFN 之间要交替？</strong> 因为它们做的是<strong>两种正交的事</strong>： attention 跨 token 聚合信息，FFN 在每个 token 内部做变换。 交替排列意味着每一步都先「收集外部信息」再「消化成新特征」。 只堆 attention 而不加 FFN，token 之间能交流但没有「思考」；只堆 FFN 则完全没有跨 token 的信息流动。</p>
+<p><strong>Post-LN vs Pre-LN</strong>：原始论文（Vaswani et al., 2017）用的是 <strong>post-LN</strong>（先残差后归一化，如上图）。现在的主流（GPT-2 之后、LLaMA、GPT-3/4）几乎都改成了 <strong>pre-LN</strong>（先归一化再进子层）：</p>
+<pre><code>post-LN:  x = LayerNorm(x + F(x))
+pre-LN:   x = x + F(LayerNorm(x))</code></pre>
+<p><strong>pre-LN 更好训</strong>，因为残差路径上完全没有归一化的缩放，梯度可以畅通无阻地回传到最底层。这是「LLM 训练稳定性」工程里的一个具体改动。</p>
+<p><strong>编码器与解码器（encoder / decoder）</strong>：Transformer 最早有两个变体——</p>
+<ul>
+<li><strong>Encoder（编码器，例：BERT）</strong>：<strong>双向注意力</strong>（每个词能看到全句），用来理解输入。适合分类、抽取式问答。</li>
+<li><strong>Decoder（解码器，例：GPT）</strong>：<strong>因果注意力</strong>（只能看过去），用来生成输出。</li>
+<li><strong>Encoder-Decoder（例：T5、原始 Transformer 翻译模型）</strong>：encoder 双向编码输入，decoder 通过 cross-attention 读 encoder 的输出，decoder 内部仍是因果的。</li>
+</ul>
+<p><strong>今天的 GPT 类模型基本都是 decoder-only</strong>。原因很务实：decoder-only 结构最简单、扩展性最好（加数据加参数就能变强），而 encoder 的双向注意力<strong>不能做自回归生成</strong>（因为看不了未来）。<strong>这个选择直接决定了今天所有的推理优化都基于因果掩码。</strong></p>
+<p><strong>系统全局视角。</strong> 这套块结构在推理引擎里的实现位置：</p>
+<ol>
+<li><strong>块结构决定了「层」的边界</strong>——KV cache 是<strong>每层各存一份</strong>的，这就是公式里 <code>n_layers</code> 这个因子的来源。</li>
+<li><strong>FFN 是 FFN</strong>：它是逐位置的大矩阵乘，形状 <code>(B*T, d_model) @ (d_model, 4*d_model)</code>。在 decode 阶段 <code>B*T = 1</code>，所以 FFN 变成一个 <strong>GEMV（矩阵-向量乘）</strong>——<strong>纯粹的 memory-bound</strong>，一次 forward 要把整个 FFN 权重（Llama-3-8B：5.6 B 参数 = 11.2 GB bf16）读一遍，只为算出一个 token。<strong>这是 decode 慢的主要原因，比 KV cache 还狠。</strong></li>
+<li><strong>归一化和残差是「小算子」</strong>——它们访存多、计算少，是典型的 memory-bound 小 kernel。<strong>算子融合（Day 12 的 torch.compile / Triton）的主要目标就是把 LayerNorm、residual add、GELU 这些小算子融合进 GEMM 的 epilogue</strong>，减少 HBM 往返。</li>
+<li><strong>pre-LN 让「最后一层的输出」可以直接接 lm_head</strong>——不需要额外归一化，这是工程上的小便利。</li>
+</ol>
+<h3 id="9-位置编码的系统视角补充">9. 位置编码的系统视角（补充）</h3>
+<p>§1 提过位置编码，这里补一个更硬的视角，因为它在系统侧有实实在在的代价。</p>
+<p><strong>RoPE 为什么比「把 PE 加到 embedding」更好</strong>：它对 Q 和 K 的每个二维子空间按位置 <code>p</code> 做旋转，旋转角与 <code>p</code> 成正比。于是 <code>q_p · k_q</code>（两个位置分别为 p、q 的点积）自然只依赖 <code>p - q</code>（相对距离）——<strong>这是数学上的恒等式，不是近似</strong>。而加法方式下，注意力分数是 <code>sum((x_p+PE_p)·(x_q+PE_q))</code>，相对位置和绝对位置纠缠在一起。</p>
+<p><strong>系统全局视角。</strong></p>
+<ul>
+<li><strong>RoPE 直接影响 KV cache 的正确性</strong>：cache 里存的 K 是<strong>已经旋转过</strong>的（带位置的 K）。如果你在恢复 cache 时改变了位置编号（比如从「续写」变成「重新 prefill」），或者换了 rope base，<strong>缓存里的 K 就对不上了</strong>——输出乱码且不报错。vLLM / SGLang 里 <code>--rope-scaling</code> 参数、<code>enable_prefix_caching</code> 的兼容性检查，都是这一层的具体表现。</li>
+<li><strong>「超出训练长度」的 scaling 策略</strong>（linear / dynamic NTK / YaRN）本质是<strong>在位置维度上做插值</strong>——把旋转角按比例缩小。Dynamic NTK 还会<strong>随实际序列长度调整 base</strong>，这意味着<strong>同一个 prompt 在不同长度下会算出不同的 K</strong>——所以 KV cache 一旦建立，续写时必须沿用当时的长度设置，不能中途改。这是推理引擎里一个很具体的坑。</li>
+</ul>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>环境</strong>：Python 3.12.16 + NumPy 2.5.4（无 PyTorch 依赖——这一课刻意用 numpy 手写，因为明天你会看到这些矩阵乘法在 PyTorch 里是一行代码）。 跑法：<code>cd ~/Documents/curriculum &amp;&amp; env -u PYTHONPATH ./.venv/bin/python3 &lt;脚本名&gt;</code></p>
+<p><strong>这段代码要让你亲眼看到三件事</strong>： 1. 注意力矩阵是 <code>(4, 4)</code> 的数字矩阵，而且「吃」那一行明显偏向「猫」； 2. 因果掩码把右上三角清零，且每行仍然和为 1； 3. 多头拆分前后的形状变化。</p>
+<p>数字都是<strong>精心构造</strong>的：为了让「吃主要关注猫」这件事一眼可见，而不是被 0.2 vs 0.25 这种微弱的差别淹没。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> numpy <span class="tk-kw">as</span> <span class="tk-typ">np</span>
+
+<span class="tk-typ">np</span>.<span class="tk-attr">set_printoptions</span>(precision<span class="tk-op">=</span><span class="tk-num">4</span>, suppress<span class="tk-op">=</span><span class="tk-kw">True</span>, linewidth<span class="tk-op">=</span><span class="tk-num">140</span>)
+
+TOKENS <span class="tk-op">=</span> [<span class="tk-str">&quot;猫&quot;</span>, <span class="tk-str">&quot;吃&quot;</span>, <span class="tk-str">&quot;了&quot;</span>, <span class="tk-str">&quot;鱼&quot;</span>]
+SEQ_LEN, D_MODEL <span class="tk-op">=</span> <span class="tk-num">4</span>, <span class="tk-num">8</span>
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 1) 输入 X: (seq_len, d_model)</span>
+<span class="tk-com">#    构造为 eye(4, 8)：token i 只在第 i 维上是 1，其余是 0。</span>
+<span class="tk-com">#    这样每个 token 占据一个正交方向，方便后面逐项验算。</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+X <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">eye</span>(SEQ_LEN, D_MODEL, dtype<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">float64</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;X.shape =&quot;</span>, X.<span class="tk-attr">shape</span>)
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 2) 三个投影权重 W_Q / W_K / W_V，形状都是 (d_model, d_model)</span>
+<span class="tk-com">#    约定：W[out_dim, in_dim]，所以 (X @ W)[:, k] = X @ W[:, k]</span>
+<span class="tk-com">#</span>
+<span class="tk-com">#    W_Q[1, 0] = 4  -&gt;  q_i[0] = 4 * x_i[1]</span>
+<span class="tk-com">#                   即只有 token 1（&quot;吃&quot;）的 query 非零，且在第 0 维上是 4</span>
+<span class="tk-com">#    W_K[0, 0] = 1  -&gt;  k_j[0] = 1 * x_j[0]</span>
+<span class="tk-com">#                   即只有 token 0（&quot;猫&quot;）的 key 非零，且在第 0 维上是 1</span>
+<span class="tk-com">#    W_V = 单位阵   -&gt;  v_j = x_j（原样搬运）</span>
+<span class="tk-com">#</span>
+<span class="tk-com">#    预期：q_1 · k_0 = 4 * 1 = 4，是全场唯一的非零分数</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+W_Q <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>((D_MODEL, D_MODEL), dtype<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">float64</span>)
+W_K <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>((D_MODEL, D_MODEL), dtype<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">float64</span>)
+W_V <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">eye</span>(D_MODEL, dtype<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">float64</span>)
+W_Q[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">=</span> <span class="tk-num">4.0</span>
+W_K[<span class="tk-num">0</span>, <span class="tk-num">0</span>] <span class="tk-op">=</span> <span class="tk-num">1.0</span>
+
+Q <span class="tk-op">=</span> X <span class="tk-op">@</span> W_Q          <span class="tk-com"># (4, 8) @ (8, 8) -&gt; (4, 8)</span>
+K <span class="tk-op">=</span> X <span class="tk-op">@</span> W_K          <span class="tk-com"># (4, 8) @ (8, 8) -&gt; (4, 8)</span>
+V <span class="tk-op">=</span> X <span class="tk-op">@</span> W_V          <span class="tk-com"># (4, 8) @ (8, 8) -&gt; (4, 8)</span>
+<span class="tk-kw">assert</span> Q.<span class="tk-attr">shape</span> <span class="tk-op">==</span> K.<span class="tk-attr">shape</span> <span class="tk-op">==</span> V.<span class="tk-attr">shape</span> <span class="tk-op">==</span> (SEQ_LEN, D_MODEL)
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nQ =\n&quot;</span>, Q)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;K =\n&quot;</span>, K)
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 3) 注意力分数: scores = Q @ K^T</span>
+<span class="tk-com">#    K^T 形状 (8, 4)；(4, 8) @ (8, 4) -&gt; (4, 4)  ★ 注意力矩阵在这里诞生</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+scores <span class="tk-op">=</span> Q <span class="tk-op">@</span> K.<span class="tk-attr">T</span>
+<span class="tk-kw">assert</span> scores.<span class="tk-attr">shape</span> <span class="tk-op">==</span> (SEQ_LEN, SEQ_LEN)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nscores = Q @ K^T  shape&quot;</span>, scores.<span class="tk-attr">shape</span>, <span class="tk-str">&quot;\n&quot;</span>, scores)
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 4) 缩放: 除以 sqrt(d_k)</span>
+<span class="tk-com">#    d_k 取 4（信号实际占据的维度数）。生产里 d_k = d_model / n_heads。</span>
+<span class="tk-com">#    作用：把点积的方差压回 1 附近，防止 softmax 退化成 one-hot。</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+D_K <span class="tk-op">=</span> <span class="tk-num">4.0</span>
+scale <span class="tk-op">=</span> <span class="tk-num">1.0</span> <span class="tk-op">/</span> <span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(D_K)
+scaled <span class="tk-op">=</span> scores <span class="tk-op">*</span> scale
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nscaled (÷ %.4f) =\n&quot;</span> <span class="tk-op">%</span> <span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(D_K), scaled)
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 5) softmax（沿最后一维，每行独立归一化）</span>
+<span class="tk-com">#    减去每行最大值：softmax(x) == softmax(x - c)，防 exp 溢出成 inf</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-kw">def</span> <span class="tk-fn">softmax</span>(x, axis<span class="tk-op">=-</span><span class="tk-num">1</span>):
+    m <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">max</span>(x, axis<span class="tk-op">=</span>axis, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+    e <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">exp</span>(x <span class="tk-op">-</span> m)
+    <span class="tk-kw">return</span> e <span class="tk-op">/</span> <span class="tk-typ">np</span>.<span class="tk-attr">sum</span>(e, axis<span class="tk-op">=</span>axis, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+attn <span class="tk-op">=</span> <span class="tk-fn">softmax</span>(scaled, axis<span class="tk-op">=-</span><span class="tk-num">1</span>)
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">allclose</span>(attn.<span class="tk-attr">sum</span>(axis<span class="tk-op">=-</span><span class="tk-num">1</span>), <span class="tk-num">1.0</span>)      <span class="tk-com"># 每行是一个概率分布</span>
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">all</span>(attn <span class="tk-op">&gt;=</span> <span class="tk-num">0.0</span>)
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nattention matrix (row = query, col = key):&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;      &quot;</span> <span class="tk-op">+</span> <span class="tk-str">&quot;&quot;</span>.<span class="tk-attr">join</span>(f<span class="tk-str">&quot;{t:&gt;9}&quot;</span> <span class="tk-kw">for</span> t <span class="tk-kw">in</span> TOKENS))
+<span class="tk-kw">for</span> i, t <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(TOKENS):
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{t:&gt;4}  &quot;</span> <span class="tk-op">+</span> <span class="tk-str">&quot;&quot;</span>.<span class="tk-attr">join</span>(f<span class="tk-str">&quot;{v:9.4f}&quot;</span> <span class="tk-kw">for</span> v <span class="tk-kw">in</span> attn[i]))
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 6) 关键断言：「吃」主要关注「猫」</span>
+<span class="tk-com">#    attn[1, 0] 应远大于 attn[1, 1] / attn[1, 2] / attn[1, 3]</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-kw">assert</span> attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">&gt;</span> attn[<span class="tk-num">1</span>, <span class="tk-num">1</span>] <span class="tk-op">*</span> <span class="tk-num">5</span>, attn
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">-</span> <span class="tk-num">0.7112</span>) <span class="tk-op">&lt;</span> <span class="tk-num">1e-3</span>, attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>]
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">allclose</span>(attn[<span class="tk-num">0</span>], [<span class="tk-num">0.25</span>, <span class="tk-num">0.25</span>, <span class="tk-num">0.25</span>, <span class="tk-num">0.25</span>])
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n&gt;&gt;&gt; attn[&#x27;吃&#x27;,&#x27;猫&#x27;] = %.4f  vs  attn[&#x27;吃&#x27;,&#x27;了&#x27;] = %.4f  (%.1fx)&quot;</span>
+      <span class="tk-op">%</span> (attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>], attn[<span class="tk-num">1</span>, <span class="tk-num">2</span>], attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">/</span> attn[<span class="tk-num">1</span>, <span class="tk-num">2</span>]))
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 7) 加权求和: output = attn @ V   (4, 4) @ (4, 8) -&gt; (4, 8)</span>
+<span class="tk-com">#    output[1] = 0.7112*v_0 + 0.0963*v_1 + 0.0963*v_2 + 0.0963*v_3</span>
+<span class="tk-com">#              = [0.7112, 0.0963, 0.0963, 0.0963, 0, 0, 0, 0]</span>
+<span class="tk-com">#    —— 第 0 维（&quot;猫&quot;的方向）是其余的 7.4 倍，这就是「关注」的具体含义</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+output <span class="tk-op">=</span> attn <span class="tk-op">@</span> V
+<span class="tk-kw">assert</span> output.<span class="tk-attr">shape</span> <span class="tk-op">==</span> (SEQ_LEN, D_MODEL)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\noutput =\n&quot;</span>, output)
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(output[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">-</span> attn[<span class="tk-num">1</span>, <span class="tk-num">0</span>]) <span class="tk-op">&lt;</span> <span class="tk-num">1e-9</span>
+<span class="tk-kw">assert</span> output[<span class="tk-num">1</span>, <span class="tk-num">0</span>] <span class="tk-op">&gt;</span> output[<span class="tk-num">1</span>, <span class="tk-num">1</span>] <span class="tk-op">*</span> <span class="tk-num">5</span>
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 8) 因果掩码: 位置 i 只能看到 0..i</span>
+<span class="tk-com">#    在 softmax 之前给右上三角加 -1e9（不用真 -inf，避免 NaN 传播）</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+NEG <span class="tk-op">=</span> <span class="tk-op">-</span><span class="tk-num">1e9</span>
+causal_mask <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">tril</span>(<span class="tk-typ">np</span>.<span class="tk-attr">ones</span>((SEQ_LEN, SEQ_LEN), dtype<span class="tk-op">=</span><span class="tk-typ">bool</span>))
+masked_scaled <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">where</span>(causal_mask, scaled, NEG)
+attn_causal <span class="tk-op">=</span> <span class="tk-fn">softmax</span>(masked_scaled, axis<span class="tk-op">=-</span><span class="tk-num">1</span>)
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\ncausal attention matrix:&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;      &quot;</span> <span class="tk-op">+</span> <span class="tk-str">&quot;&quot;</span>.<span class="tk-attr">join</span>(f<span class="tk-str">&quot;{t:&gt;9}&quot;</span> <span class="tk-kw">for</span> t <span class="tk-kw">in</span> TOKENS))
+<span class="tk-kw">for</span> i, t <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(TOKENS):
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{t:&gt;4}  &quot;</span> <span class="tk-op">+</span> <span class="tk-str">&quot;&quot;</span>.<span class="tk-attr">join</span>(f<span class="tk-str">&quot;{v:9.4f}&quot;</span> <span class="tk-kw">for</span> v <span class="tk-kw">in</span> attn_causal[i]))
+
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">allclose</span>(attn_causal.<span class="tk-attr">sum</span>(axis<span class="tk-op">=-</span><span class="tk-num">1</span>), <span class="tk-num">1.0</span>)     <span class="tk-com"># 掩码后仍然归一化</span>
+<span class="tk-kw">assert</span> attn_causal[<span class="tk-num">0</span>, <span class="tk-num">1</span>] <span class="tk-op">==</span> <span class="tk-num">0.0</span>                        <span class="tk-com"># 第 0 位看不到未来</span>
+<span class="tk-kw">assert</span> attn_causal[<span class="tk-num">1</span>, <span class="tk-num">2</span>] <span class="tk-op">==</span> <span class="tk-num">0.0</span>
+<span class="tk-kw">assert</span> attn_causal[<span class="tk-num">3</span>, <span class="tk-num">3</span>] <span class="tk-op">&gt;</span> <span class="tk-num">0.0</span>                        <span class="tk-com"># 自己总能看到自己</span>
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">allclose</span>(<span class="tk-typ">np</span>.<span class="tk-attr">triu</span>(attn_causal, <span class="tk-num">1</span>), <span class="tk-num">0.0</span>)       <span class="tk-com"># 右上三角全 0</span>
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 9) 多头：拆头 -&gt; 独立算 -&gt; 合头</span>
+<span class="tk-com">#    (B, T, C) -&gt; (B, T, H, C//H) -&gt; transpose -&gt; (B, H, T, C//H)</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+B, T, C, H <span class="tk-op">=</span> <span class="tk-num">1</span>, SEQ_LEN, D_MODEL, <span class="tk-num">2</span>
+D_HEAD <span class="tk-op">=</span> C <span class="tk-op">//</span> H
+<span class="tk-kw">assert</span> C <span class="tk-op">%</span> H <span class="tk-op">==</span> <span class="tk-num">0</span>
+
+q_multi <span class="tk-op">=</span> X.<span class="tk-attr">reshape</span>(B, T, H, D_HEAD).<span class="tk-attr">transpose</span>(<span class="tk-num">0</span>, <span class="tk-num">2</span>, <span class="tk-num">1</span>, <span class="tk-num">3</span>)   <span class="tk-com"># (1, 2, 4, 4)</span>
+<span class="tk-kw">assert</span> q_multi.<span class="tk-attr">shape</span> <span class="tk-op">==</span> (B, H, T, D_HEAD)
+<span class="tk-com"># 合头回去必须能还原出原 tensor（transpose 后不连续，reshape 内部会拷贝）</span>
+<span class="tk-kw">assert</span> <span class="tk-typ">np</span>.<span class="tk-attr">allclose</span>(q_multi.<span class="tk-attr">transpose</span>(<span class="tk-num">0</span>, <span class="tk-num">2</span>, <span class="tk-num">1</span>, <span class="tk-num">3</span>).<span class="tk-attr">reshape</span>(B, T, C), X)
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nmulti-head split: (B,T,C) -&gt;&quot;</span>, q_multi.<span class="tk-attr">shape</span>,
+      <span class="tk-str">&quot;  (每头 d_head =&quot;</span>, D_HEAD, <span class="tk-str">&quot;)&quot;</span>)
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 10) KV cache 显存账</span>
+<span class="tk-com">#     bytes = 2 (K和V) * seq_len * d_model * n_layers * bytes_per_elem</span>
+<span class="tk-com">#     GQA 下要把 d_model 换成 n_kv_heads * head_dim</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-kw">def</span> <span class="tk-fn">kv_cache_gib</span>(seq_len, n_kv_heads, head_dim, n_layers, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">2</span>):
+    total <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> seq_len <span class="tk-op">*</span> n_kv_heads <span class="tk-op">*</span> head_dim <span class="tk-op">*</span> n_layers <span class="tk-op">*</span> bytes_per_elem
+    <span class="tk-kw">return</span> total <span class="tk-op">/</span> <span class="tk-num">1024</span> <span class="tk-op">**</span> <span class="tk-num">3</span>
+
+<span class="tk-kw">def</span> <span class="tk-fn">kv_cache_gib_mha</span>(seq_len, d_model, n_layers, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">2</span>):
+    total <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> seq_len <span class="tk-op">*</span> d_model <span class="tk-op">*</span> n_layers <span class="tk-op">*</span> bytes_per_elem
+    <span class="tk-kw">return</span> total <span class="tk-op">/</span> <span class="tk-num">1024</span> <span class="tk-op">**</span> <span class="tk-num">3</span>
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n--- KV cache 显存账单 ---&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;Llama-2-7B  (MHA: 32 layers, d_model=4096, fp16)&quot;</span>)
+<span class="tk-kw">for</span> s <span class="tk-fn">in</span> (<span class="tk-num">2048</span>, <span class="tk-num">8192</span>, <span class="tk-num">32768</span>):
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;   seq=%6d -&gt; %6.1f GiB&quot;</span> <span class="tk-op">%</span> (s, <span class="tk-fn">kv_cache_gib_mha</span>(s, <span class="tk-num">4096</span>, <span class="tk-num">32</span>)))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;Llama-3-8B  (GQA: 32 layers, 8 kv heads, head_dim=128, fp16)&quot;</span>)
+<span class="tk-kw">for</span> s <span class="tk-fn">in</span> (<span class="tk-num">2048</span>, <span class="tk-num">8192</span>, <span class="tk-num">32768</span>):
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;   seq=%6d -&gt; %6.1f GiB&quot;</span> <span class="tk-op">%</span> (s, <span class="tk-fn">kv_cache_gib</span>(s, <span class="tk-num">8</span>, <span class="tk-num">128</span>, <span class="tk-num">32</span>)))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;Llama-3-70B (GQA: 80 layers, 8 kv heads, head_dim=128, fp16)&quot;</span>)
+<span class="tk-kw">for</span> s <span class="tk-fn">in</span> (<span class="tk-num">8192</span>, <span class="tk-num">131072</span>):
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;   seq=%6d -&gt; %6.1f GiB&quot;</span> <span class="tk-op">%</span> (s, <span class="tk-fn">kv_cache_gib</span>(s, <span class="tk-num">8</span>, <span class="tk-num">128</span>, <span class="tk-num">80</span>)))
+
+<span class="tk-com"># 手算校验 seq=8192 的 MHA 情形</span>
+manual <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> <span class="tk-num">8192</span> <span class="tk-op">*</span> <span class="tk-num">4096</span> <span class="tk-op">*</span> <span class="tk-num">32</span> <span class="tk-op">*</span> <span class="tk-num">2</span>
+<span class="tk-kw">assert</span> manual <span class="tk-op">==</span> <span class="tk-num">4</span> <span class="tk-op">*</span> <span class="tk-num">1024</span> <span class="tk-op">**</span> <span class="tk-num">3</span>
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(<span class="tk-fn">kv_cache_gib_mha</span>(<span class="tk-num">8192</span>, <span class="tk-num">4096</span>, <span class="tk-num">32</span>) <span class="tk-op">-</span> <span class="tk-num">4.0</span>) <span class="tk-op">&lt;</span> <span class="tk-num">1e-9</span>
+<span class="tk-com"># GQA 应当正好是 MHA 的 1/4（8 kv heads vs 32 heads）</span>
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(<span class="tk-fn">kv_cache_gib</span>(<span class="tk-num">8192</span>, <span class="tk-num">8</span>, <span class="tk-num">128</span>, <span class="tk-num">32</span>) <span class="tk-op">-</span> <span class="tk-fn">kv_cache_gib_mha</span>(<span class="tk-num">8192</span>, <span class="tk-num">4096</span>, <span class="tk-num">32</span>) <span class="tk-op">/</span> <span class="tk-num">4</span>) <span class="tk-op">&lt;</span> <span class="tk-num">1e-9</span>
+
+<span class="tk-com"># ------------------------------------------------------------------</span>
+<span class="tk-com"># 11) 自回归解码的浪费量化：无 cache vs 有 cache</span>
+<span class="tk-com">#     无 cache：第 i 步要把前 i 个 token 全部重算一遍</span>
+<span class="tk-com"># ------------------------------------------------------------------</span>
+T <span class="tk-op">=</span> <span class="tk-num">1000</span>
+naive <span class="tk-op">=</span> T <span class="tk-op">*</span> (T <span class="tk-op">+</span> <span class="tk-num">1</span>) <span class="tk-op">//</span> <span class="tk-num">2</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n--- 自回归解码的计算量 ---&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;无 KV cache, 生成 %d token: %d token-次的前向计算&quot;</span> <span class="tk-op">%</span> (T, naive))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;有 KV cache, 生成 %d token: %d token-次 (省 %.0fx)&quot;</span>
+      <span class="tk-op">%</span> (T, T, naive <span class="tk-op">/</span> T))</code></pre>
+<p><strong>跑完你应该能看到这些关键输出</strong>（数字我逐条核对过）：</p>
+<pre><code>attention matrix (row = query, col = key):
+         猫      吃      了      鱼
+  猫   0.2500  0.2500  0.2500  0.2500
+  吃   0.7112  0.0963  0.0963  0.0963
+  了   0.2500  0.2500  0.2500  0.2500
+  鱼   0.2500  0.2500  0.2500  0.2500
+
+&gt;&gt;&gt; attn[&#x27;吃&#x27;,&#x27;猫&#x27;] = 0.7112  vs  attn[&#x27;吃&#x27;,&#x27;了&#x27;] = 0.0963  (7.4x)
+
+causal attention matrix:
+         猫      吃      了      鱼
+  猫   1.0000  0.0000  0.0000  0.0000
+  吃   0.8808  0.1192  0.0000  0.0000
+  了   0.3333  0.3333  0.3333  0.0000
+  鱼   0.2500  0.2500  0.2500  0.2500
+
+--- KV cache 显存账单 ---
+Llama-2-7B  (MHA: 32 layers, d_model=4096, fp16)
+   seq=  2048 -&gt;    1.0 GiB
+   seq=  8192 -&gt;    4.0 GiB
+   seq= 32768 -&gt;   16.0 GiB
+Llama-3-8B  (GQA: 32 layers, 8 kv heads, head_dim=128, fp16)
+   seq=  2048 -&gt;    0.2 GiB
+   seq=  8192 -&gt;    1.0 GiB
+   seq= 32768 -&gt;    4.0 GiB
+Llama-3-70B (GQA: 80 layers, 8 kv heads, head_dim=128, fp16)
+   seq=  8192 -&gt;    2.5 GiB
+   seq=131072 -&gt;   40.0 GiB</code></pre>
+<p><strong>读输出时请注意三件事</strong>：</p>
+<ol>
+<li><strong>第 2 行（query = &quot;吃&quot;）是唯一有偏向的一行</strong>——因为只有它的 q 向量非零。这正是我们构造数字的目的：<strong>让「词 2 确实主要关注了词 1」变成一个可以断言、可以打印、可以复现的数字</strong>，而不是一句模糊的描述。</li>
+<li><strong>因果掩码后的第 1 行变成了 <code>[1, 0, 0, 0]</code></strong>——「猫」只能看到自己。注意掩码改变的不只是「清零」，而是<strong>softmax 会在剩余的合法位置上重新归一化</strong>（第 2 行从 <code>0.7112</code> 变成 <code>0.8808</code>，因为现在只有两个合法竞争者了）。</li>
+<li><strong>KV cache 那三组数字</strong>是今天最该记住的表：Llama-2-7B 在 32K 上下文下 KV cache 就要 <strong>16 GB</strong>，比 7B 模型的 fp16 权重（13.5 GB）还大。</li>
+</ol>
+<p><strong>再补一个「为什么 <code>1/√d</code> 不能省」的数值实验</strong>（独立可跑，用 200 组随机种子统计）：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> numpy <span class="tk-kw">as</span> <span class="tk-typ">np</span>
+
+<span class="tk-kw">def</span> <span class="tk-fn">softmax</span>(x, axis<span class="tk-op">=-</span><span class="tk-num">1</span>):
+    m <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">max</span>(x, axis<span class="tk-op">=</span>axis, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+    e <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">exp</span>(x <span class="tk-op">-</span> m)
+    <span class="tk-kw">return</span> e <span class="tk-op">/</span> <span class="tk-typ">np</span>.<span class="tk-attr">sum</span>(e, axis<span class="tk-op">=</span>axis, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+<span class="tk-com"># 不缩放 vs 缩放，对比 softmax 的尖锐程度</span>
+<span class="tk-kw">for</span> d <span class="tk-fn">in</span> (<span class="tk-num">64</span>, <span class="tk-num">1024</span>, <span class="tk-num">4096</span>):
+    raws, diffs_raw, diffs_scaled <span class="tk-op">=</span> [], [], []
+    <span class="tk-kw">for</span> seed <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">200</span>):
+        rng <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(seed)
+        q <span class="tk-op">=</span> rng.<span class="tk-attr">standard_normal</span>(d)
+        k <span class="tk-op">=</span> rng.<span class="tk-attr">standard_normal</span>(d)
+        raw <span class="tk-op">=</span> <span class="tk-fn">float</span>(<span class="tk-typ">np</span>.<span class="tk-attr">dot</span>(q, k))
+        raws.<span class="tk-attr">append</span>(raw)
+        p_raw <span class="tk-op">=</span> <span class="tk-fn">softmax</span>(<span class="tk-typ">np</span>.<span class="tk-attr">array</span>([raw, <span class="tk-num">0.0</span>]))
+        diffs_raw.<span class="tk-attr">append</span>(<span class="tk-fn">abs</span>(p_raw[<span class="tk-num">0</span>] <span class="tk-op">-</span> p_raw[<span class="tk-num">1</span>]))
+        p_sc <span class="tk-op">=</span> <span class="tk-fn">softmax</span>(<span class="tk-typ">np</span>.<span class="tk-attr">array</span>([raw <span class="tk-op">/</span> <span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(d), <span class="tk-num">0.0</span>]))
+        diffs_scaled.<span class="tk-attr">append</span>(<span class="tk-fn">abs</span>(p_sc[<span class="tk-num">0</span>] <span class="tk-op">-</span> p_sc[<span class="tk-num">1</span>]))
+    raws <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">array</span>(raws)
+    diffs_raw <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">array</span>(diffs_raw)
+    diffs_scaled <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">array</span>(diffs_scaled)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;d=%5d |raw| mean=%6.2f | 不缩放: diff mean=%.4f frac(&gt;0.99)=%.2f &quot;</span>
+          <span class="tk-str">&quot;| 缩放后: diff mean=%.4f frac(&gt;0.99)=%.2f&quot;</span>
+          <span class="tk-op">%</span> (d, <span class="tk-typ">np</span>.<span class="tk-attr">abs</span>(raws).<span class="tk-attr">mean</span>(), diffs_raw.<span class="tk-attr">mean</span>(),
+             (diffs_raw <span class="tk-op">&gt;</span> <span class="tk-num">0.99</span>).<span class="tk-attr">mean</span>(), diffs_scaled.<span class="tk-attr">mean</span>(),
+             (diffs_scaled <span class="tk-op">&gt;</span> <span class="tk-num">0.99</span>).<span class="tk-attr">mean</span>()))</code></pre>
+<p>实测输出：</p>
+<pre><code>d=  64 |raw| mean= 5.96 | 不缩放: diff mean=0.8541 frac(&gt;0.99)=0.46 | 缩放后: diff mean=0.3301 frac(&gt;0.99)=0.00
+d= 1024 |raw| mean=26.02 | 不缩放: diff mean=0.9547 frac(&gt;0.99)=0.83 | 缩放后: diff mean=0.3480 frac(&gt;0.99)=0.00
+d= 4096 |raw| mean=51.15 | 不缩放: diff mean=0.9741 frac(&gt;0.99)=0.93 | 缩放后: diff mean=0.3431 frac(&gt;0.99)=0.00</code></pre>
+<p><strong>读这张表</strong>：不缩放时，<code>|q·k|</code> 的均值随 <code>d</code> 增长（5.96 → 26.02 → 51.15，理论标准差 <code>√d</code> 是 8/32/64，量级吻合），softmax 随之崩塌——<code>d=4096</code> 时 <strong>93% 的样本两项差距超过 0.99</strong>，也就是 softmax 已经退化成 one-hot，梯度消失。缩放之后，<code>frac(&gt;0.99)</code> 是 <strong>0%</strong>，而且平均差距稳定在 <strong>0.34</strong>，<strong>不随 d 变化</strong>。这就是 <code>1/√d</code> 的全部作用：<strong>把 softmax 拉回可学习的区间，且这个区间与维度无关。</strong></p>
+<h2 id="自测">自测</h2>
+<ol>
+<li><strong>形状推导。</strong> 已知 <code>seq_len = 128</code>、<code>d_model = 768</code>、单头。写出 <code>Q</code>、<code>K</code>、<code>K^T</code>、<code>scores</code>、<code>attn</code>、<code>output</code> 这六个张量的形状。再回答：注意力矩阵里一共有多少个元素？如果 <code>seq_len</code> 翻倍到 256，这个元素数变成多少？其中 <code>attn</code> 这一张矩阵在 fp16 下占多少字节？</li>
+</ol>
+<p><strong>答案</strong>：</p>
+<ul>
+<li><code>Q</code>: <code>(128, 768)</code>；<code>K</code>: <code>(128, 768)</code>；<code>K^T</code>: <code>(768, 128)</code>；<code>scores</code>: <code>(128, 128)</code>；<code>attn</code>: <code>(128, 128)</code>；<code>output</code>: <code>(128, 768)</code>。</li>
+<li><code>attn</code> 有 <code>128 × 128 = 16,384</code> 个元素。</li>
+<li><code>seq_len</code> 翻倍 → <code>256 × 256 = 65,536</code> 个元素，是原来的 <strong>4 倍</strong>（平方关系）。</li>
+<li>fp16 下 <code>16,384 × 2 = 32,768</code> 字节 = <strong>32 KB</strong>；翻倍后是 128 KB。</li>
+<li><strong>追加一问（送分但区分度很高）</strong>：为什么 <code>Q</code> 和 <code>K</code> 的形状始终是 <code>(seq_len, d_model)</code> 而 <code>scores</code> 是 <code>(seq_len, seq_len)</code>？——因为投影是「逐 token 的线性变换」，不改变 token 数；而 <code>Q @ K^T</code> 把 <code>d_model</code> 维<strong>收缩</strong>成了一个标量（点积），所以输出维度变成了「token 数 × token 数」。</li>
+</ul>
+<ol>
+<li><strong>KV cache 显存。</strong> 某个模型：24 层，<code>d_model = 4096</code>，单头（每个头 <code>head_dim = 128</code>），权重用 bf16。分别计算 <code>seq_len = 4096</code> 和 <code>seq_len = 16384</code> 时 KV cache 占多少 GB？然后回答：这个模型每生成一个 token，KV cache 增加多少字节？</li>
+</ol>
+<p><strong>答案</strong>：</p>
+<ul>
+<li><code>seq_len = 4096</code>：<code>2 × 4096 × 4096 × 24 × 2 = 805,306,368</code> 字节 = <strong>0.75 GB</strong></li>
+<li><code>seq_len = 16384</code>：<code>2 × 16384 × 4096 × 24 × 2 = 3,221,225,472</code> 字节 = <strong>3.0 GB</strong></li>
+<li>每 token 增量 = <code>2 × 4096 × 24 × 2 = 393,216</code> 字节 = <strong>384 KB</strong>。</li>
+<li><strong>送分点</strong>：注意 0.75 GB → 3.0 GB 是 4 倍关系（seq 翻 4 倍），但从 4096 到 16384 序列长度是 4 倍，不是 2 倍——如果面试官给你的是「seq 翻倍」，答案就是「KV cache 也翻倍」。<strong>KV cache 对 seq_len 是线性的，但对 attention 矩阵是平方的</strong>——这个区别要能一句话说清。</li>
+<li><strong>加分点</strong>：如果这个模型改成 GQA（<code>n_kv_heads = 8</code>，<code>head_dim = 128</code>，即 <code>8 × 128 = 1024 ≠ d_model</code>），<code>seq_len = 16384</code> 时 KV cache 变成 <code>2 × 16384 × 1024 × 24 × 2 = 1.5 GB</code>，<strong>正好是原来的一半</strong>。</li>
+</ul>
+<ol>
+<li><strong>因果掩码与「训练标签」的关系。</strong> 训练时我们拿「猫吃 了鱼」这句话，模型在每个位置预测下一个字。为什么必须加因果掩码？如果不加（让每个位置看到全句），会发生什么？另外，为什么掩码里用 <code>-1e9</code> 而不是 <code>-inf</code>？</li>
+</ol>
+<p><strong>答案</strong>：</p>
+<ul>
+<li><strong>不加掩码 = 开卷考试</strong>：位置 0 的输入是「猫」，标签是「吃」，而「吃」就在句子的第 1 位。不加掩码时注意力能直接看到它，模型只要学一个「复制下一个字」的平凡解，损失就接近 0。<strong>模型学不到任何语言规律</strong>——因为有捷径可走。</li>
+<li>更精确地说：因果掩码保证了「位置 i 的预测只依赖位置 0..i 的信息」，这与推理时自回归生成的条件分布 <code>p(y_i | y_&lt;i)</code> <strong>严格一致</strong>。<strong>训练和推理的分布不一致</strong>是比「学不到东西」更严重的问题——不加掩码，训练指标漂亮，推理时（一句话都没有未来可看）行为完全对不上。</li>
+<li><strong>为什么用 <code>-1e9</code> 而不是 <code>-inf</code></strong>：<code>-inf</code> 参与减法运算时，<code>x - (-inf) = inf</code>，某些 kernel 里 <code>inf</code> 参与后续运算会产生 <code>NaN</code> 传播；而 <code>exp(-1e9)</code> 在 fp32 下就精确地是 0（因为 <code>e^-1e9</code> 小于任何可表示的正数）。<code>-1e9</code> 是一个<strong>行为等价但数值安全</strong>的替代。</li>
+<li><strong>加分点</strong>：掩码是加在 <strong>softmax 之前</strong>的分数矩阵上，不是加在权重上。因为 softmax 的 <code>exp</code> 会让任何足够小的负数变成 0——加在分数上才有效。</li>
+</ul>
+<ol>
+<li><strong>「为什么 Q/K/V 要用三个不同的矩阵」。</strong> 假设我们只用一个矩阵 <code>W</code>（即 <code>Q = K = V = X @ W</code>），注意力会退化成什么样？请从「注意力矩阵的内容」和「输出向量的含义」两个角度分析，并说明这个结论对「检索」这个类比意味着什么。</li>
+</ol>
+<p><strong>答案</strong>：</p>
+<ul>
+<li><strong>注意力矩阵会退化成一个 Gram 矩阵的 softmax</strong>：<code>scores[i][j] = (x_i·W)·(x_j·W)</code> = 变换后向量的<strong>对称</strong>内积。于是 <code>scores[i][j] = scores[j][i]</code>，<strong>注意力矩阵变成对称矩阵</strong>。对称意味着「A 关注 B 的程度 = B 关注 A 的程度」——但语言的实际情况是<strong>不对称的</strong>：「他」关注「苹果」多，「苹果」关注「他」少。所以自注意力必然是非对称的，Q≠K 是结构性的要求。</li>
+<li><strong>输出会退化</strong>：<code>output_i = sum_j attn[i][j] * x_j</code>，即每个 token 的输出是<strong>原始 token 向量的加权平均</strong>。由于 attention 矩阵对称，输出的信息量不会超过输入——<strong>模型没有学到任何「变换」，只是做了一次平滑/模糊</strong>。这与「注意力本应是一个信息聚合的变换」相悖。</li>
+<li><strong>对检索类比的意义</strong>：如果 Q=K，检索就变成了「<strong>对称相似度</strong>」（查 A 和查 B 的排序完全一样），而真实的检索是<strong>非对称</strong>的：query 和 document 是不同角色的两份数据，可以分别优化。用检索的话说：<strong>Q 和 K 是「查询侧」和「索引侧」，它们本就不该是同一份东西</strong>。</li>
+<li><strong>加分点</strong>：V 也不能等于 Q/K。V 决定「被取走的载荷是什么」。如果 V = Q，注意力就变成了「按相似度加权平均相似度向量」——<strong>检索到的内容变成了相似度分数本身，而不是内容</strong>。<strong>匹配用 key，交付用 value</strong>——这就是检索系统的铁律，也是注意力机制的设计基础。</li>
+</ul>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>指定原文</strong>（读这一篇，不要读论文全集）：</p>
+<blockquote><p>Jay Alammar, <em>The Illustrated Transformer</em> — https://jalammar.github.io/illustrated-transformer/</p>
+<p>这篇是英文的，图多、公式少、正文口语化，适合作为今天内容的「第二遍」。它把 self-attention 的每一步画成了图，正好补上你看不懂矩阵推导的那块。</p></blockquote>
+<p><strong>读完记 3 条 ≤ 30 字的要点</strong>，从下面三个切入点里选（也可以自己写）：</p>
+<ol>
+<li><strong>形状追踪</strong>：文章里每张图都标了张量的形状（<code>(1, 4, 8)</code> 这种）。请把「self-attention: keys, values, queries」到「self-attention: softmax」这 5 张图上的形状<strong>按顺序抄下来</strong>，并标出哪一步从 <code>(1, 4, 8)</code> 变成了 <code>(1, 4, 4)</code>。<strong>对照今天 §3 的推导，看你的抄写和推导是否一致。</strong></li>
+<li><strong>位置编码</strong>：文章用了 sinusoidal 位置编码。注意它和文章开头的 embedding 图是怎么结合的——是「加」还是「拼」？为什么？</li>
+<li><strong>multi-head attention</strong>：文章最后那节把多头画成了几个并排的注意力。请找到它解释「每个头学到了不同的关注模式」的那句话，并用自己的话说明：<strong>如果多头退化成「同一个头跑 H 遍」，会失去什么？</strong></li>
+</ol>
+<blockquote><p>额外可选（如果你想直接看原始论文，只读 §3.2.1 和 §3.2.3 即可）： Vaswani et al., <em>Attention Is All You Need</em> (2017), arXiv:1706.03762 — 重点看 §3.2.1（Multi-Head Attention，注意 §3.2.3 那句「we employ h=8 parallel attention layers...」和「each of these projections is performed using d_model = 512 dimensional vectors」）以及 §5.3（Table 1 的层数/head 数配置）。 读论文时对照今天的 §7 找一找：论文里<strong>有</strong>提到推理时缓存 K/V 的代价吗？（答：有，在 §5.4 附近，作者提到「incremental computations」和「cache results from previous computations」——这就是 KV cache 的原始表述。<strong>注意它是 2017 年写的，但里面就已经把「每步重算 vs 缓存」的权衡算成了下界。</strong>）</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>明天进 <strong>Day 4：PyTorch 张量基础</strong>——你会发现今天手写的这些矩阵乘法，明天用 tensor 表达就是一行代码：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> math
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+d_k <span class="tk-op">=</span> <span class="tk-num">8</span>
+Q <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, d_k)
+K <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, d_k)
+V <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, d_k)
+
+<span class="tk-com"># 今天用 numpy 写了 20 行</span>
+<span class="tk-com"># scores = Q @ K.T</span>
+<span class="tk-com"># attn = softmax(scores / np.sqrt(d_k))</span>
+<span class="tk-com"># output = attn @ V</span>
+
+<span class="tk-com"># 明天用 PyTorch</span>
+attn <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(Q <span class="tk-op">@</span> K.<span class="tk-attr">transpose</span>(<span class="tk-op">-</span><span class="tk-num">2</span>, <span class="tk-op">-</span><span class="tk-num">1</span>) <span class="tk-op">/</span> math.<span class="tk-attr">sqrt</span>(d_k), dim<span class="tk-op">=-</span><span class="tk-num">1</span>)
+output <span class="tk-op">=</span> attn <span class="tk-op">@</span> V
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;attn.shape =&quot;</span>, attn.<span class="tk-attr">shape</span>)      <span class="tk-com"># (4, 4)</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;output.shape =&quot;</span>, output.<span class="tk-attr">shape</span>)  <span class="tk-com"># (4, 8)</span></code></pre>
+<p><strong>同一条数学，两种写法。</strong> 但明天真正要学的东西不是 API，而是<strong>这些矩阵在显存里长什么样</strong>：<code>transpose</code> 之后为什么不连续、<code>reshape(B, T, H, C//H)</code> 什么时候会偷偷拷贝、attention 矩阵在 GPU 上到底是几维 tensor。<strong>今天你在纸上算的每一个数字，明天都会对应到一块具体的显存。</strong></p>
+<p>明天还要埋一个坑：<strong>你在 numpy 里写 <code>X @ W</code> 是「矩阵乘矩阵」，但在推理引擎里，decode 阶段的 <code>X</code> 是 <code>(1, d_model)</code>——那就不是 GEMM 而是 GEMV</strong>，是完全不同的 kernel、不同的瓶颈。所以明天讲 tensor 形状时，请始终问一句：<strong>「这个形状在训练和推理时一样吗？」</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-03-attention-transformer.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

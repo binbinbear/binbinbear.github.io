@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 28: 模型并行推理与多卡服务</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 28: 模型并行推理与多卡服务</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-28-模型并行推理与多卡服务">Day 28: 模型并行推理与多卡服务</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-推理的并行三个根本差异">1. 推理的并行：三个根本差异</a>
+    <a class="lvl3" href="#2-tp-推理通信在-decode-阶段是致命的">2. TP 推理：通信在 decode 阶段是致命的</a>
+    <a class="lvl3" href="#3-dp-attention把通信次数砍半把模型复制">3. DP attention：把通信次数砍半，把模型复制</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-28-模型并行推理与多卡服务">Day 28: 模型并行推理与多卡服务</h1>
+<blockquote><p>你的推理服务上了 8 张 H100。7B 权重 15 GB，单卡就装得下——但账单显示 <strong>GPU 利用率只有 18%</strong>，客户抱怨 P99 延迟不达标。于是你上 TP=8：利用率到 61%，然后发现问题——<strong>TTFT 反而变差</strong>，而且请求一多，<strong>跨节点的那几个直接慢 4 倍</strong>。</p>
+<p>更糟的是：训练集群那套&quot;TP=8 钉在节点内、DP 铺节点间&quot;的配置，<strong>搬到推理侧几乎是错的</strong>。训练里 batch 大，TP 通信能被算力盖住；推理里 batch 小，<strong>每生成一个 token 都要在层内付一次 all-reduce</strong>。</p>
+<p>今天讲这件看起来像&quot;配置题&quot;、实际是<strong>架构题</strong>的事：为什么推理的并行策略不能照搬训练，以及 2026 年推理集群真正长成什么形状。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你第三把尺子——<strong>量&quot;推理场景下并行策略的代价&quot;</strong>。Day 19 的尺子量&quot;训练里 TP 通信量 ∝ <code>B·S·d</code>&quot;，Day 16 的尺子量&quot;一次 collective 搬多少字节&quot;。今天把两者合起来回答：<strong>推理里 batch 小、token 数在变、每个请求的 KV 越来越长，这三个特性如何共同决定并行策略选型</strong>。读完你会拿到三样东西：① 算出&quot;TP 在 decode 阶段吃掉多少 TPOT&quot;的账，解释为什么<strong>推理里 TP 的相对代价比训练高一个数量级</strong>；② 一张选型表——TP / DP attention / PP / PD 分离各自在什么边界上失效；③ 看到 Dynamo / NIXL 时说清<strong>它们在推理集群里填的是哪个洞</strong>。</p>
+<p><strong>对应 JD 哪一条</strong>：</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D1</strong></td><td>Enhance NVIDIA&#x27;s GPU Networking offerings ... <strong>Dynamo</strong>, <strong>NIXL</strong> and <strong>UCX</strong>, tailored to the unique requirements of AI workloads</td><td>推理集群的形态<strong>就是</strong> Dynamo 的设计对象：多引擎编排 + KV 跨节点路由 + NIXL 传输。今天&quot;DP attention + PD 分离&quot;两条主线的收敛点全在这个团队的工作面上</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>推理侧的通信<strong>不是</strong> NCCL 的 all-reduce，而是<strong>点对点、带生命周期语义的 KV 搬运</strong>。今天算的 KV 字节数与跨节点带宽差，就是 NIXL 要优化的量</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and Training workloads and optimizations, like <strong>Prefill/Decode</strong>, data parallelism, <strong>Tensor parallelism</strong>, FDSP</td><td>把 B5 点名的&quot;DP / TP&quot;从<strong>训练语义</strong>翻译到<strong>推理语义</strong>——<strong>同一组词，两套含义</strong>。这是这一课存在的根本理由</td></tr><tr><td><strong>D2</strong></td><td>...accelerate data movement — focusing on <strong>throughput, latency, and memory efficiency</strong></td><td>并行策略 = <strong>数据怎么摆</strong>。摆错了，吞吐、延迟、显存效率三个轴同时受损</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 把 &quot;data parallelism, Tensor parallelism&quot; 和 &quot;Prefill/Decode&quot; 写在同一句里——面试官在等的不是背出&quot;TP 切矩阵&quot;，而是<strong>你能说出推理和训练在并行上的根本差异</strong>。差的回答：「训练用 TP，推理也用 TP，切得一样」。好的回答：「训练里 TP 通信能被大 batch 的算力盖住；推理 decode 每步只生成一个 token，batch 小、算力用不满，<strong>all-reduce 直接暴露在关键路径上</strong>。所以推理的默认形态是 attention 做 DP 复制、只对 MLP 做 TP，<strong>每层通信从 2 次降到 1 次</strong>；跨节点彻底放弃 TP，走 PP 或 PD 分离，代价是 KV 要跨节点搬——<strong>这就是 NIXL 存在的理由</strong>。」<strong>最后那一句把并行策略和通信库连起来，就是这个岗位要的。</strong></p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>参数切分</li>
+<li>推理的批处理</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>说清<strong>推理并行与训练并行的三个根本差异</strong>：token 数动态变化（切分需动态调整）、batch 小（TP 相对代价高）、通信无法重叠（decode 是串行依赖链）。</li>
+<li>用数字算出 <strong>TP 在 decode 阶段吃掉多少 TPOT</strong>——带宽项 + 延迟项，为什么它对 batch 不敏感、对 TP 度线性敏感。</li>
+<li>掌握 <strong>DP attention（attention 复制 + MLP 切分）</strong>：为什么能把每层通信次数从 2 降到 1，代价是什么（KV 副本、<code>n_kv_heads</code> 限制 TP 度）。</li>
+<li>判断<strong>跨节点该用什么</strong>：PP（层切，延迟叠加）、PD 分离（KV 跨节点，两阶段解耦）、还是放弃跨节点 TP。</li>
+<li>识别<strong>分布式推理的 KV cache 一致性</strong>这个 open problem（请求路由到哪个副本、prefix cache 跨副本如何共享），并说清 <strong>Dynamo / NIXL 填的是哪个洞</strong>——正是目标岗位的工作面。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-推理的并行三个根本差异">1. 推理的并行：三个根本差异</h3>
+<p><strong>原理推导。</strong> 先把差异摆清楚，因为后面所有选型都是它们的推论。</p>
+<p>训练里，模型切分是<strong>编译期一次性决定</strong>的：TP=8、DP=16、PP=4，写进 config，跑一年不动。<strong>推理不行——每个请求的 token 数在变，切分必须能动态调整。</strong></p>
+<p>差异有三层，重要性递增：</p>
+<p><strong>差异①：batch 尺度不同 → 通信的相对代价不同。</strong> Day 19 的结论是 &quot;TP 通信量 ∝ <code>B·S·d</code>，DP 通信量 ∝ <code>Ψ</code>&quot;。训练时 per-device <code>B ≥ 1</code> 且 <code>S</code> 很长（4096~8192），一次 all-reduce 搬<strong>几百 MB</strong> 激活，计算量大到能盖住通信。推理 decode 阶段：<code>B=64, d=4096</code> 时 all-reduce 只搬 <strong>512 KiB</strong>，带宽项 0.57 μs；但<strong>延迟项 <code>2(n-1)α = 14×2μs = 28 μs</code></strong>。</p>
+<p><strong>两个数都变小了，但延迟项不随 batch 缩放。</strong> 所以真实情况是：<strong>TP 在 decode 里不是&quot;带宽瓶颈&quot;，而是&quot;延迟瓶颈&quot;</strong>。而且 28 μs 是<strong>每个 rank 的等待</strong>——ring 里任何一 rank 慢，整个 all-reduce 就慢。<strong>32 层 × 2 次 = 64 次 all-reduce × 28 μs = 1.8 ms 纯同步延迟。</strong></p>
+<p><strong>差异②：通信无法重叠。</strong> 训练的 FSDP 通信在层间可提前发起；TP 的 all-reduce 在层内，下一个 GEMM 依赖它的结果。<strong>推理 decode 更极端——本身就是一条严格串行链</strong>：token t 的第 32 层输出不产生，token t+1 根本不会开始，<strong>没有任何&quot;下一个 batch&quot;可以填坑</strong>。Day 19 说&quot;跨节点慢不要紧，不能重叠才要命&quot;——<strong>推理跨节点同时踩中这两条</strong>。</p>
+<p><strong>差异③：切分必须动态。</strong> 训练的 TP 度由模型结构决定（<code>n_heads</code> 能否整除）；推理还要考虑<strong>请求的序列有多长</strong>——序列短时把模型切到 8 张卡，每卡只算 1 个 token，<strong>通信开销相对那点计算完全失衡</strong>。<strong>训练的 TP 配置是&quot;对模型的最优&quot;，推理是&quot;对 (模型, 负载) 的最优&quot;。</strong></p>
+<p><strong>设计动机。</strong> 三条差异合起来指向一个结论：<strong>推理的并行策略必须把&quot;通信&quot;当成一等公民，而训练里的默认直觉（TP 省显存、DP 提吞吐）在推理里经常反着来：</strong></p>
+<table><thead><tr><th></th><th>训练</th><th>推理 decode</th></tr></thead><tbody><tr><td>加 batch</td><td>摊薄权重读取，<strong>提 GPU 利用率</strong></td><td>摊薄权重读取，但 <strong>DRAM 已在小 batch 饱和</strong>（Day 14/23）</td></tr><tr><td>TP 度加大</td><td>通信量几乎不变，显存线性下降</td><td>延迟项 <code>2(n-1)α</code> <strong>线性上升</strong>，显存线性下降</td></tr><tr><td>通信能否重叠</td><td>FSDP 能，TP 不能</td><td><strong>都不能</strong>——decode 是串行链</td></tr><tr><td>复制 vs 切模型</td><td>显存紧张 → 切</td><td><strong>KV 显存紧张 → 复制可能更好</strong>（第 3 节）</td></tr></tbody></table>
+<p><strong>注意最后一行：推理里&quot;复制&quot;有时比&quot;切&quot;更好。</strong> 这在训练里几乎不可能成立（要同步梯度）。推理没有梯度同步——<strong>每个副本就是独立的推理引擎</strong>，请求在副本间路由。<strong>这个反转是今天所有内容的枢纽。</strong></p>
+<p><strong>系统全局视角。</strong> 推理集群的目标函数和训练完全不同。训练要<strong>吞吐</strong>，损失函数决定收敛；推理要<strong>同时</strong>满足 TTFT、TPOT、吞吐、成本四个指标，而<strong>它们由不同的资源约束</strong>——于是推理集群的架构从&quot;一个大模型摊到 N 张卡&quot;变成&quot;<strong>多个小副本 + 智能路由</strong>&quot;。今天的结尾会连到 Dynamo。</p>
+<h3 id="2-tp-推理通信在-decode-阶段是致命的">2. TP 推理：通信在 decode 阶段是致命的</h3>
+<p><strong>原理推导。</strong> 设 TP 度 <code>p</code>，decode 每层需要 <strong>2 次 all-reduce</strong>（attention 输出后、MLP 后）。<strong>注意：推理没有反向传播，所以是 2 次而不是 Day 19 训练侧的 4 次——这是训练和推理在通信上的第一个差异。</strong></p>
+<p>用 Day 16 的成本模型。all-reduce 输入张量 <code>S = B × 1 × d × 2 bytes</code>（decode 每步只生成 1 个 token），每 rank 发出 <code>2·(p-1)/p · S</code>，ring 步数 <code>2(p-1)</code>：</p>
+<pre><code>t = α·2(p-1) + 2·(p-1)/p · S / B_link</code></pre>
+<p>代入 Llama-3.1-8B（<code>d=4096</code>）、8 卡 TP、NVLink 900 GB/s、<code>α = 2 μs</code>：</p>
+<table><thead><tr><th>B（并发）</th><th>激活张量</th><th>带宽项</th><th>延迟项</th><th>通信合计</th></tr></thead><tbody><tr><td>1</td><td>8 KiB</td><td>0.018 μs</td><td>28 μs</td><td><strong>28.0 μs</strong></td></tr><tr><td>16</td><td>128 KiB</td><td>0.29 μs</td><td>28 μs</td><td><strong>28.3 μs</strong></td></tr><tr><td>64</td><td>512 KiB</td><td>1.14 μs</td><td>28 μs</td><td><strong>29.1 μs</strong></td></tr><tr><td>256</td><td>2 MiB</td><td>4.55 μs</td><td>28 μs</td><td><strong>32.6 μs</strong></td></tr></tbody></table>
+<p><strong>这是今天最重要的结论之一：decode 的 TP 通信是纯延迟受限的，延迟项 <code>2(p-1)α</code> 与 batch 完全无关。</strong> 32 层 × 2 次 = <strong>64 次 all-reduce</strong> → B=64 时 <code>64 × 29.1 μs = 1.86 ms</code>。</p>
+<p>对照 decode step 的访存部分：权重 15 GB + KV（<code>B=64, T=4096</code> 时 32 GiB）→ <code>(15+32) GB / 3.35 TB/s = 14.0 ms</code>（加上小项约 14.7 ms）。<strong>加上 TP 通信 1.86 ms → 16.6 ms，TPOT 劣化 13%。</strong></p>
+<p><strong>跨节点 TP 更糟。</strong> IB XDR 100 GB/s、<code>α</code> 涨到 8 μs（RDMA 重传、网卡排队）：TP=4 时带宽项 1.14×8=9.2 μs + 延迟项 <code>14×8=112 μs</code> = <strong>每次 121 μs × 64 次 = 7.7 ms</strong>，把 decode step 从 12.20 ms 推到 <strong>14.95 ms（+23%）</strong>。<strong>而它省下的只是&quot;权重从 15 GB 拆成每卡 1.9 GB&quot;——可 decode 阶段本来就不受显存限制。跨节点 TP 在推理里几乎必然是错的。</strong></p>
+<p><strong>设计动机。</strong> TP 度该定多大？三条约束按优先级：</p>
+<ol>
+<li><strong><code>n_kv_heads</code> 整除性（硬上限）</strong>。Llama-3.1-8B 的 KV head 只有 8 个 → TP ≤ 8——<strong>不是性能选择，是结构约束</strong>。</li>
+<li><strong>延迟项 <code>2(p-1)α</code></strong>。p=2: 2 μs；p=4: 6 μs；p=8: 14 μs；p=16: 30 μs。<strong>p 从 8 到 16，每步多付 1.0 ms（64 次 × 16 μs）</strong>，而收益只是显存再省一半。</li>
+<li><strong>节点内带宽</strong>。p=8 时 NVLink 流量占 900 GB/s 的 7/8，但因为张量只有 512 KiB，实际只用了 0.1% 的带宽。<strong>带宽从来不是约束，延迟才是。</strong></li>
+</ol>
+<p><strong>所以推理 TP 的判据是&quot;p 尽量小，但要装下模型&quot;。</strong> 8B 单卡装得下 → <strong>p=1 往往最优</strong>；70B（140 GB）装不下 → p=2（每卡 70 GB，H100 80 GB 刚好）；405B → p=8。</p>
+<blockquote><p><strong>反直觉陷阱</strong>：「TP 度越大，推理越快。」——<strong>decode 阶段这是错的。</strong> TP 加速的是&quot;装得下模型&quot;和&quot;prefill 算力聚合&quot;，<strong>decode 里它只加通信、不加算力</strong>（decode 的 FLOPs 只和 batch 有关，与 TP 度无关——TP 是把同一个 token 的计算切到多卡，<strong>总量不变</strong>）。<strong>decode 是 memory-bound，切到多卡后每卡只读 1/p 的权重，理论上更快——但 all-reduce 的延迟吃掉大部分收益，甚至吃成负数。</strong> 下面那张表会算出：<strong>p=8 相对 p=4 反而慢 0.47 ms</strong>。<strong>训练里&quot;TP 度越大越省&quot;在推理里不成立——最优点是延迟项刚好吃掉带宽项收益的那个 p，不是结构允许的上限。</strong></p></blockquote>
+<p><strong>系统全局视角。</strong> 合成一张<strong>推理 TP 的收益-代价表</strong>（Llama-3.1-8B, H100, decode, B=64, T=4096，KV 项 32 GiB 单独计）：</p>
+<table><thead><tr><th>TP 度</th><th>访存 ms</th><th>TP 通信 ms（节点内）</th><th>decode step</th><th>相对 p=1</th></tr></thead><tbody><tr><td>1</td><td>14.73</td><td>0</td><td>14.73</td><td>基准</td></tr><tr><td>2</td><td>12.50</td><td>0.29</td><td>12.79</td><td><strong>-13%</strong></td></tr><tr><td>4</td><td>11.38</td><td>0.82</td><td><strong>12.20（最优）</strong></td><td><strong>-17%</strong></td></tr><tr><td>8</td><td>10.82</td><td>1.86</td><td>12.67</td><td><strong>-14%（反而变差）</strong></td></tr></tbody></table>
+<p><strong>p=4 到 p=8：访存多省 0.56 ms，通信多付 1.04 ms——净亏 0.47 ms，decode step 反而从 12.20 涨到 12.67 ms。</strong> 这就是&quot;TP 度不是越大越好&quot;的定量版本，而且<strong>最优点不是&quot;能用的上限&quot;，是&quot;延迟项刚好吃掉带宽项收益&quot;的那个点</strong>。<strong>训练追求的&quot;最大化通信效率&quot;，在推理要让位给&quot;最小化同步延迟&quot;。</strong></p>
+<h3 id="3-dp-attention把通信次数砍半把模型复制">3. DP attention：把通信次数砍半，把模型复制</h3>
+<p><strong>原理推导。</strong> 先回顾 TP 的两个 all-reduce 分别在哪：</p>
+<pre><code>[QKV 列切] → 分片 → [Attention 逐 head] → [O 行切] → ALL-REDUCE ①
+[残差 + LayerNorm]
+[FC1 列切] → 分片 → [GeLU 逐元素] → [FC2 行切] → ALL-REDUCE ②</code></pre>
+<p><strong>关键观察：① 需要 all-reduce 是因为 attention 输出必须完整才能进残差。而 attention 的输入（QKV）本来就按 head 切，head 之间的 attention 计算完全独立。</strong> 那么能不能<strong>让 attention 复制、MLP 切分</strong>？这就是 <strong>DP attention（数据并行注意力）</strong>：</p>
+<pre><code>纯 DP attention（每个副本持有完整模型）：
+   Attention: 每副本独立算（不同请求）  ← 0 通信
+   MLP:       每副本独立算（不同请求）  ← 0 通信
+   → 每层 0 次 all-reduce，但模型权重被复制
+
+DP attention + TP（混合，业界主流）：
+   Attention: TP=2，按 head 切 → ALL-REDUCE ①
+   MLP:       DP=2 + TP，按列/行切 → ALL-REDUCE ②
+   → 每层 2 次，但两次在不同的 group 内</code></pre>
+<p><strong>核心数字：传统 TP 每层 2 次 all-reduce（attention 后 + MLP 后），DP attention 把 attention 改成数据并行（0 次）+ MLP 保留 TP（1 次）——每层只剩 1 次，通信次数直接砍半。</strong> 前面算过：<strong>64 次 → 32 次，延迟项从 1.86 ms 降到 0.93 ms</strong>。</p>
+<p><strong>为什么这是&quot;推理专属&quot;的策略？</strong> 它利用了推理特有的性质：<strong>不同请求完全独立，不需要梯度同步</strong>。训练的 DP 必须 all-reduce 梯度；推理的 DP <strong>什么都不用同步</strong>——每个副本就是一个独立的推理引擎。</p>
+<p><strong>设计动机。</strong> DP attention 的代价是<strong>模型权重被复制</strong>，以及一个更隐蔽的问题：<strong>KV cache 也被复制了。</strong></p>
+<p>vLLM 的 RFC #16037（&quot;Data Parallel Attention and Expert Parallel MoEs&quot;）把动机说得很直接：</p>
+<blockquote><p>A key motivation for DP attention is reduced memory footprint in MLA models like DeepSeek V2, V3, and R1. <strong>If Tensor Parallelism is used in an MLA model, we duplicate the KV cache across GPUs, wasting memory.</strong></p></blockquote>
+<p><strong>注意这个反转：在 MLA 模型上，TP 才是&quot;复制 KV&quot;的那个，DP attention 反过来省显存。</strong> 因为 <strong>MLA 的 KV 是 &quot;latent&quot; 形式（每 token 一个压缩向量），天然不可切</strong>——只能选：<strong>要么复制 KV（DP attention），要么切层（PP）</strong>。</p>
+<p>DP attention 也带来新约束，vLLM 官方文档原句：</p>
+<blockquote><p>In these cases, the data parallel ranks are not completely independent. <strong>Forward passes must be aligned, and expert layers across all ranks are required to synchronize during every forward pass</strong>, even when there are fewer requests to be processed than DP ranks.</p></blockquote>
+<p><strong>&quot;即使某些 rank 没有请求，也必须做 dummy forward pass&quot;</strong>——DP attention 的隐性成本：<strong>所有副本必须步调一致</strong>，一个副本请求多、其他空闲，也得一起等。<strong>训练里不存在这种浪费，推理里是纯损失。</strong></p>
+<p><strong>系统全局视角。</strong> 把 DP attention 放进完整推理集群，得到 2026 年的主流形态：</p>
+<pre><code>Router（按 请求类型 / KV 亲和性 / 负载 路由）
+   │  ┌──────┐┌──────┐┌──────┐┌──────┐┌──────┐
+   └──►│副本0 ││副本1 ││副本2 ││副本3 ││副本4 │  ← DP attention:
+      │完整模 ││完整模 ││完整模 ││完整模 ││完整模 │    attention 独立
+      │型+独立││型+独立││型+独立││型+独立││型+独立│    MLP 按 TP 切
+      │ KV   ││ KV   ││ KV   ││ KV   ││ KV   │    每层 1 次 all-reduce
+      └──────┘└──────┘└──────┘└──────┘└──────┘</code></pre>
+<p><strong>这个结构带出今天最后一个、也是最难的 open problem：KV cache 的放置与一致性。</strong></p>
+<ul>
+<li><strong>路由</strong>：请求送到哪个副本？纯负载均衡会把 prefix cache 命中率打散——<strong>送错副本，KV 要重算</strong>。</li>
+<li><strong>前缀共享</strong>：副本 0 上算好的 32K 提示词 KV，副本 3 想复用怎么办？<strong>要么把 KV 搬过去（T=32K 是 4 GiB / 80 ms），要么把请求路由回副本 0。</strong></li>
+<li><strong>一致性</strong>：同一前缀在两个副本独立计算，<strong>浮点非确定性使两份 KV 不逐位相同</strong>——不是正确性问题，但<strong>让 prefix cache 的 hash 匹配语义模糊</strong>。</li>
+</ul>
+<p>Dynamo 的 <code>PrefillRouter</code> 用的正是 <strong>KV-aware routing</strong>——官方文档原句：&quot;The router selects a prefill worker using <strong>KV-aware routing (based on cache overlap scores and load)</strong> or simple load balancing.&quot;</p>
+<p><strong>这就是你投的这个团队的工作面。</strong> Dynamo 干<strong>编排</strong>（谁处理哪个请求），NIXL 干<strong>搬运</strong>（KV 怎么零拷贝、非阻塞地跨节点）。官方对 NIXL 的定位原句：</p>
+<blockquote><p>Dynamo leverages NIXL to transfer KV cache <strong>directly from the VRAM of the prefill engine to the VRAM of the decode engine</strong>. The KV transfer is <strong>non-blocking</strong>, allowing GPU forward passes to continue serving other requests during the transfer.</p></blockquote>
+<p><strong>&quot;non-blocking&quot; 是这里最值钱的词</strong>——KV 搬运与 decode 计算重叠，TPOT 在传输期间保持平坦。<strong>若传输是阻塞的，PD 分离就毁掉了自己的目的。</strong></p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一段代码，把今天的三笔账变成可执行的算术：① TP 在 decode 阶段的通信代价（带宽项 + 延迟项），以及 TP 度为什么存在最优值；② 跨节点 TP 的劣化倍数；③ DP attention 把每层 all-reduce 从 2 次降到 1 次的效果。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;推理侧并行策略的成本模型：TP 在 decode 里是延迟受限，DP attention 靠&quot;减半次数&quot;取胜。
+改一个标称参数就能重算结论 —— 这就是今天要带走的尺子。&quot;&quot;&quot;</span>
+<span class="tk-com"># ---- 硬件与模型（Llama-3.1-8B on H100 SXM）----</span>
+D_MODEL, LAYERS, N_KV_HEADS <span class="tk-op">=</span> <span class="tk-num">4096</span>, <span class="tk-num">32</span>, <span class="tk-num">8</span>   <span class="tk-com"># n_kv_heads 是 TP 度的硬上限</span>
+WEIGHT_BYTES, KV_PER_TOKEN <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> <span class="tk-num">7.5e9</span>, <span class="tk-num">2</span> <span class="tk-op">*</span> LAYERS <span class="tk-op">*</span> N_KV_HEADS <span class="tk-op">*</span> <span class="tk-num">128</span> <span class="tk-op">*</span> <span class="tk-num">2</span>  <span class="tk-com"># 15 GB / 128 KiB per token</span>
+HBM_BW, NVLINK_BW, IB_BW <span class="tk-op">=</span> <span class="tk-num">3.35e12</span>, <span class="tk-num">900e9</span>, <span class="tk-num">100e9</span>
+ALPHA_NV, ALPHA_IB <span class="tk-op">=</span> <span class="tk-num">2e-6</span>, <span class="tk-num">8e-6</span>             <span class="tk-com"># 节点内 / 跨节点 RTT</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">decode_step_ms</span>(batch, seq, tp, link_bw, alpha, allreduce_per_layer<span class="tk-op">=</span><span class="tk-num">2</span>):
+    <span class="tk-str">&quot;&quot;&quot;一次 decode step：访存 ms + TP 通信 ms。★ 权重除以 tp，KV 不除。&quot;&quot;&quot;</span>
+    kv_bytes <span class="tk-op">=</span> batch <span class="tk-op">*</span> KV_PER_TOKEN <span class="tk-op">*</span> seq
+    mem_ms <span class="tk-op">=</span> (WEIGHT_BYTES <span class="tk-op">/</span> tp <span class="tk-op">+</span> kv_bytes) <span class="tk-op">/</span> HBM_BW <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    act <span class="tk-op">=</span> batch <span class="tk-op">*</span> <span class="tk-num">1</span> <span class="tk-op">*</span> D_MODEL <span class="tk-op">*</span> <span class="tk-num">2</span>             <span class="tk-com"># all-reduce 输入 = B×1×d（decode 只生成 1 token）</span>
+    per_call <span class="tk-op">=</span> alpha <span class="tk-op">*</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (tp <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">+</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (tp <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> tp <span class="tk-op">*</span> act <span class="tk-op">/</span> link_bw
+    comm_ms <span class="tk-op">=</span> per_call <span class="tk-op">*</span> LAYERS <span class="tk-op">*</span> allreduce_per_layer <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    <span class="tk-kw">return</span> mem_ms, comm_ms, mem_ms <span class="tk-op">+</span> comm_ms
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    B, T <span class="tk-op">=</span> <span class="tk-num">64</span>, <span class="tk-num">4096</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 1. TP 在 decode：延迟项主导，与 batch 无关 ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{&#x27;TP&#x27;:&gt;4} {&#x27;访存ms&#x27;:&gt;8} {&#x27;通信ms&#x27;:&gt;8} {&#x27;合计ms&#x27;:&gt;8} {&#x27;vs p=1&#x27;:&gt;8}&quot;</span>)  <span class="tk-com"># 通信列随 TP 线性涨</span>
+    base <span class="tk-op">=</span> <span class="tk-kw">None</span>
+    <span class="tk-kw">for</span> tp <span class="tk-kw">in</span> [<span class="tk-num">1</span>, <span class="tk-num">2</span>, <span class="tk-num">4</span>, <span class="tk-num">8</span>]:
+        m, c, tot <span class="tk-op">=</span> <span class="tk-fn">decode_step_ms</span>(B, T, tp, NVLINK_BW, ALPHA_NV)
+        base <span class="tk-op">=</span> base <span class="tk-kw">or</span> tot
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{tp:&gt;4} {m:&gt;8.2f} {c:&gt;8.2f} {tot:&gt;8.2f} {tot/base:&gt;7.2f}x&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → p=4→8 访存多省 0.56 ms、通信多付 1.04 ms → 净亏 0.47 ms：&quot;</span>
+          <span class="tk-str">&quot;2(p-1)α 吃掉了带宽项的收益&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 2. 跨节点 TP：带宽 9× 差 + 延迟 4× 差，双输 ===&quot;</span>)
+    <span class="tk-kw">for</span> tp <span class="tk-kw">in</span> [<span class="tk-num">2</span>, <span class="tk-num">4</span>]:
+        _, cn, tn <span class="tk-op">=</span> <span class="tk-fn">decode_step_ms</span>(B, T, tp, NVLINK_BW, ALPHA_NV)
+        _, ci, ti <span class="tk-op">=</span> <span class="tk-fn">decode_step_ms</span>(B, T, tp, IB_BW, ALPHA_IB)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  TP={tp}: 节点内 {tn:.2f} ms vs 跨节点 {ti:.2f} ms ({ti/tn:.2f}x 劣化)&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 3. DP attention：每层 2 次 all-reduce → 1 次 ===&quot;</span>)
+    <span class="tk-kw">for</span> tp <span class="tk-kw">in</span> [<span class="tk-num">2</span>, <span class="tk-num">4</span>]:
+        _, c_tp, tot_tp <span class="tk-op">=</span> <span class="tk-fn">decode_step_ms</span>(B, T, tp, NVLINK_BW, ALPHA_NV)
+        _, c_dp, tot_dp <span class="tk-op">=</span> <span class="tk-fn">decode_step_ms</span>(B, T, tp, NVLINK_BW, ALPHA_NV, allreduce_per_layer<span class="tk-op">=</span><span class="tk-num">1</span>)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  TP={tp}: 通信 {c_tp:.2f} → {c_dp:.2f} ms（省 {(c_tp-c_dp)/c_tp*100:.0f}%），&quot;</span>
+              f<span class="tk-str">&quot;合计 {tot_tp:.2f} → {tot_dp:.2f} ms&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 代价：DP 副本必须步调对齐，空闲副本要陪跑 dummy forward pass&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  → TP 度硬上限 = n_kv_heads = {N_KV_HEADS}（结构约束，非性能选择）&quot;</span>)</code></pre>
+<p><strong>设计注释（为什么这么写）</strong>：</p>
+<ul>
+<li><code>decode_step_ms</code> 里<strong>权重除以 <code>tp</code> 而 KV 不除</strong>——最容易写错的一行。TP 切的是<strong>模型权重</strong>；<strong>每个请求的 KV 总量不变</strong>，只是拆到各卡。<strong>DP attention 下 KV 完全复制——副本越多，KV 显存总占用线性增长。</strong></li>
+<li><code>per_call</code> 里 <code>alpha*2*(tp-1)</code> 是<strong>延迟项</strong>，<code>2*(tp-1)/tp*act/link_bw</code> 是<strong>带宽项</strong>。decode 的 <code>act</code> 只有几百 KB，<strong>延迟项是主导项</strong>——<strong>训练里两者关系相反</strong>。</li>
+<li><code>allreduce_per_layer=2 → 1</code> 就是 <strong>DP attention 的全部收益</strong>：attention 复制（0 通信）+ MLP 保留 TP（1 次）。</li>
+</ul>
+<h2 id="自测">自测</h2>
+<ol>
+<li>8 卡 H100 上跑 Llama-3.1-70B（<code>d_model=8192</code>，<code>n_kv_heads=8</code>），决定用 TP=8。有人说&quot;70B 单卡放不下，TP=8 是必然&quot;。指出这句话的两个问题，给出你的 TP 度建议及理由。</li>
+<li>一个 8 卡节点（NVLink 900 GB/s）上跑 4 个 DP attention 副本（每个副本 TP=2）。有人抱怨&quot;利用率只有 45%，明明有 8 张卡&quot;。解释这个 45% 怎么来的，给出两个改进方向。</li>
+<li>有人说&quot;推理的并行策略应该照搬训练：TP 在节点内、DP 在节点间&quot;。指出这条策略在推理里哪一部分是错的，并解释为什么&quot;DP 在节点间&quot;在推理里反而是<strong>默认正确答案</strong>。</li>
+<li>Dynamo 的 <code>PrefillRouter</code> 用 &quot;KV-aware routing (based on cache overlap scores and load)&quot;。集群有 8 个 DP 副本，各副本 prefix cache 里有不同的系统提示词 KV。一个请求要发出去时，路由决策和 KV 一致性之间存在什么张力？最终由哪一层（引擎 / NIXL / Dynamo）解决？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>① TP=8 是结构上限，不是性能最优。</strong> <code>n_kv_heads=8</code> → TP ≤ 8，这是&quot;能跑的极限&quot;。70B bf16 = 140 GB，<strong>TP=2 时每卡 70 GB（H100 80 GB 装得下，余 10 GB 给 KV）</strong>，延迟项 2 μs/次 vs p=8 的 14 μs/次（64 次差 0.77 ms/step）。<strong>建议 p=2 或 p=4</strong>——带宽收益在 p=4 已饱和，延迟项却线性上升。<strong>② &quot;单卡放不下&quot;是对的</strong>（140 &gt; 80 GB），TP ≥ 2 是硬需求；<strong>错的是&quot;所以 TP=8&quot;</strong>：从&quot;必须 ≥2&quot;直接跳到&quot;取上限&quot;，没有代价分析。</li>
+<li><strong>45% 来自 dummy forward pass。</strong> vLLM 官方文档：&quot;expert layers across all ranks are required to synchronize during every forward pass, <strong>even when there are fewer requests to be processed than DP ranks</strong>&quot;。<strong>负载不均时空闲副本也要跑 dummy pass 陪等，GPU 时间浪费在空转上</strong>；再叠加 TP=2 组内同步，两层同步叠乘。<strong>改进①：均衡负载</strong>——更细调度粒度、请求动态迁移、prefix-aware 路由（共享前缀的请求发往同一副本，兼得缓存命中与均衡）。<strong>②：减少副本数、增大 TP</strong>——同步点少、KV 副本少，但 TP 延迟项上升。<strong>③（架构级）：PD 分离</strong>——decode 侧纯 DP 不带 TP，彻底去掉同步链。</li>
+<li><strong>错的是&quot;TP=8&quot;这半句的照搬；&quot;DP 在节点间&quot;在推理里恰好对，但理由完全不同。</strong> 训练里 DP 跨节点对，是因为 DP 通信量 ∝ <code>Ψ</code> 且可重叠；<strong>推理里对，是因为 DP 副本之间根本不需要通信</strong>——每个副本是独立引擎，请求在副本间路由，<strong>&quot;跨节点&quot;只表示副本分布在不同机器，没有任何 collective</strong>。推理的 TP 度该由&quot;显存装得下权重 + KV&quot;倒推，<strong>8B 可能 p=1 就最优</strong>。<strong>核心差异：训练要跨副本同步梯度，推理什么都不用同步——所以推理的默认答案是&quot;多副本独立 + 智能路由&quot;，不是&quot;一个大模型摊到所有卡&quot;。</strong></li>
+<li><strong>张力：KV-aware routing 求&quot;命中率高&quot;，负载均衡求&quot;延迟低&quot;，而 prefix cache 分布是历史累积、不可预测的。</strong> 副本 0 缓存了请求 A 的前缀 → A 的后续请求都发给它 → <strong>副本 0 成热点，其他空闲</strong>，负载均衡被破坏；坚持轮询则<strong>命中率下降、KV 重算</strong>（长前缀 = 几秒 TTFT 损失）。<strong>一致性张力</strong>：同一前缀在两副本独立计算，浮点非确定性使两份 KV 不逐位相同——不违反模型语义，但<strong>让&quot;按 hash 匹配前缀&quot;的语义模糊</strong>。<strong>分层解决：路由在 Dynamo</strong>（cache overlap score + load 联合打分、租约与 worker 发现）；<strong>搬运在 NIXL</strong>（零拷贝非阻塞 GPU-to-GPU 传输，且带生命周期语义——<strong>KV 何时可释放由&quot;对方是否已接管&quot;决定，这就是 lease 语义</strong>）。<strong>这正是 D1/D5 的字面工作内容。</strong></li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>推荐（最贴今天的核心）：NVIDIA Dynamo 的 Disaggregated Serving 官方文档</strong></p>
+<p>读 <code>https://docs.nvidia.com/dynamo/latest/knowledge-base/concepts/system-architecture/disaggregated-serving</code>（及配套的 <code>disagg-serving.md</code>），记 3 条，每条 ≤ 40 字：</p>
+<ol>
+<li><strong>KV 传输路径</strong>——<code>PrefillRouter</code> 的四步编排（worker 选择 → prefill 执行 → decode 路由 → KV 传输）里，NIXL 负责哪一步？用哪个 backend（UCX？LIBFABRIC？），走哪条链路（NVLink / RDMA / IB）？</li>
+<li><strong>Backend-specific transfer metadata</strong>——为什么 SGLang 用 <code>bootstrap_info</code>（含 <code>room_id</code>）、vLLM 用 <code>kv_transfer_params</code>（含 block IDs）、TRT-LLM 用 <code>opaque_state</code>？<strong>三种格式的差异反映什么底层差异</strong>（提示：RDMA bootstrap、block 管理、内部状态序列化各自需要什么）？</li>
+<li><strong>&quot;Capacity effects of disaggregation&quot;</strong>——官方说 &quot;At low concurrency, an aggregated worker often avoids transfer and pool-fragmentation overhead&quot;。为什么<strong>低并发下 PD 分离是负收益</strong>？这和你算的&quot;KV 搬运被输出长度摊薄&quot;是同一件事吗？</li>
+</ol>
+<p><strong>备选：vLLM RFC #16037 &quot;Data Parallel Attention and Expert Parallel MoEs&quot;</strong>（<code>https://github.com/vllm-project/vllm/issues/16037</code>）：① Motivation 说 TP 在 MLA 模型上会 &quot;duplicate the KV cache across GPUs&quot;——<strong>为什么 MLA 的 KV 特别难切</strong>（对比普通 GQA）？② Roadmap 里 &quot;Dummy Batch Overlap&quot; / &quot;Dual Batch Overlap&quot; 分别对应哪个 PR，解决的是不是同一个问题？③ &quot;Forward passes must be aligned&quot; 这个约束在<strong>纯 dense 模型</strong>上还成立吗，还是只针对 MoE 的 expert 层？</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把推理侧的并行策略摆平了：TP 在 decode 里是<strong>延迟受限</strong>的，DP attention 靠&quot;复制模型 + 通信次数砍半&quot;取胜，跨节点必须靠 PD 分离，而 PD 分离的核心成本是 <strong>KV 要跨节点搬</strong>。<strong>整个推理集群的性能，最终都落在&quot;数据怎么在卡之间动&quot;上。</strong></p>
+<p>但我们一直在用抽象数字说话：<strong>900 GB/s 的 NVLink、3.35 TB/s 的 HBM、2 μs 的延迟</strong>——背后是一套具体的硬件结构：多少个 SM、多少条显存通道、warp 怎么调度、一次 kernel launch 多少开销。<strong>没有这些，&quot;通信延迟 2 μs&quot; 只是一个没人能验证的常数。</strong></p>
+<p>明天进 <strong>Day 29 GPU 架构：SM、warp 调度与硬件特性</strong>。埋一个坑：今天说 TP 通信&quot;延迟项 = <code>2(n-1)α</code>，α = 2 μs&quot;——<strong>这个 α 是链路的延迟，但 GPU 上的 collective 还有另一层：kernel launch 和同步栅栏的开销</strong>。TP 度从 8 涨到 16，多出的 8 次 all-reduce 里，<strong>多少时间花在&quot;等&quot;、多少花在&quot;搬&quot;</strong>？答案取决于 SM 数量和 warp 调度方式——<strong>明天见。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-28-inference-parallelism.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

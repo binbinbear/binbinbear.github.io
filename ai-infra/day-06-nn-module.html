@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 6：nn.Module 与训练循环</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 6：nn.Module 与训练循环</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-6nnmodule-与训练循环">Day 6：nn.Module 与训练循环</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-6nnmodule-与训练循环">Day 6：nn.Module 与训练循环</h1>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：nn.Module 和训练循环。但真正重要的不是 API —— 是「<strong>参数是怎么被登记和找到的</strong>」。<code>named_parameters()</code> 返回的那个列表，就是后面 ZeRO 分片、FSDP 包装、通信桶切分的<strong>切分单位</strong>。今天讲的每一条机制，都在给 Day 18 做铺垫。</p>
+<p><strong>对应 JD 哪一条</strong>：间接命中 JD 加分项第 5 条（FSDP）和硬性要求第 3 条。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of ... <strong>FDSP</strong> [FSDP] and others</td><td>FSDP 分的是<strong>参数</strong>，而参数的定义来自 nn.Module 的登记机制。今天理解了登记，后面才知道 wrap 粒度为什么是 <code>TransformerBlock</code> 而不是 <code>Linear</code></td></tr><tr><td><strong>R3</strong></td><td>... system programming, computer architecture</td><td><code>train()</code> / <code>eval()</code> 切换的到底是什么（BN 统计量、dropout）—— 这是运行时状态管理</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里 FSDP 那一条不是让你背 API，是让你解释<strong>「为什么这么切分能省显存，省的显存从哪来」</strong>。答案的起点就在这一课。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>层（layer）与权重（weight）、偏置（bias）的关系</li>
+<li>激活函数 ReLU 的作用</li>
+<li>优化器（SGD / Adam）在做什么</li>
+<li>训练循环五步：forward → loss → backward → step → zero_grad</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ul>
+<li>弄清 <code>nn.Module</code> 作为&quot;含参数的 Python 类&quot;的物理形态——为什么 PyTorch 一切模型都从它继承，<code>parameters()</code> 递归收集子模块参数的原理在哪。</li>
+<li>掌握 <code>__init__</code> / <code>forward</code> 这套约定的设计意图：为什么是 <code>forward</code> 而不是覆盖 <code>__call__</code>？为什么子模块赋值即注册？</li>
+<li>区分 <code>nn.Parameter</code>（要学的权重）与 <code>register_buffer</code>（BN 的 running_mean 之类不学的状态）这两个常被混淆的&quot;非临时状态&quot;。</li>
+<li>看懂 <code>loss / optimizer</code> 的边界：为什么 <code>loss</code> 是 <code>nn.Module</code>、<code>optimizer</code> 却不是？解耦设计给分布式训练留下了什么接口。</li>
+<li>理解 <code>model.train()</code> / <code>model.eval()</code> 切换的是 <code>self.training</code> 这个布尔——以及为什么必须配合 <code>torch.no_grad()</code> 才是纯推理。</li>
+</ul>
+<h2 id="核心概念">核心概念</h2>
+<h4 id="1-nnmodule-基类与状态管理">1. `<code>nn.Module</code>` 基类与状态管理</h4>
+<p><strong>原理推导。</strong> <code>nn.Module</code> 本质上是一个<strong>自带状态收集机制的容器类</strong>：你写 <code>class MLP(nn.Module): def __init__(self): super().__init__(); self.fc1 = nn.Linear(10, 5)</code>，当你给 <code>self</code> 赋一个 <code>nn.Linear</code> 子模块时，<code>nn.Module.__setattr__</code> 被重写——它会把 <code>Linear</code> 注册到内部字典 <code>self._modules[&#x27;fc1&#x27;]</code>。<code>self.parameters()</code> 就是一个递归遍历：先看 <code>self._parameters</code>（直接挂在 module 上的 <code>nn.Parameter</code>），再看 <code>self._modules</code> 里每个子 module，调它们的 <code>parameters()</code>，把结果拼起来。所以&quot;为什么 <code>model.parameters()</code> 能看到 <code>fc1</code> 的权重&quot;——是因为子模块赋值那一行已经在 <code>_modules</code> 里留了索引，<code>parameters()</code> 顺着这条索引递归下去找。同一套机制也让 <code>model.to(&#x27;cuda&#x27;)</code>、<code>model.state_dict()</code>、<code>model.train()</code> 这些方法只写一次就对整棵树生效。</p>
+<p><strong><code>state_dict()</code> 是什么？</strong> —— <strong>一个「名字 → 数值张量」的字典</strong>， 它就是模型的全部持久状态。比如 <code>{&quot;fc1.weight&quot;: tensor(...), &quot;fc1.bias&quot;: tensor(...), ...}</code>。 <strong>它的 key 就是模型结构的骨架</strong> —— 你 <code>print(model)</code> 看到的层名，和 <code>state_dict()</code> 的 key 完全一致。 所以「加载 checkpoint」本质是「按名字把数值填回对应的位置」， <strong>这也意味着改模型结构会让旧 checkpoint 对不上</strong>（多了或少了某个 key 就加载失败）。</p>
+<p><strong>注意 buffer 也在 <code>state_dict()</code> 里</strong> —— 这就是为什么 Day 2 讲的 「BatchNorm 的 <code>running_mean</code> 要存下来」：推理时要用它，而它是模型状态的一部分。</p>
+<p><strong>设计动机。</strong> 为什么非要一个超类？——因为 PyTorch 要统一一套&quot;模型应有的行为&quot;：参数迭代、设备迁移、状态保存 / 加载、训练 / 推理切换、hook 注册、序列化到磁盘、与 torch.compile / torch.fx / DDP / FSDP 等下游工具对接。如果让用户自己实现，一个项目一套写法，框架层就做不了任何优化（统一 dtype、保存 checkpoint、做分布式切片都得假设模型有 <code>parameters()</code> 这个接口）。<code>nn.Module</code> 是一份<strong>契约</strong>：只要你继承它、按 <code>__init__</code> / <code>forward</code> 写，下游所有 PyTorch 生态（torchvision / timm / huggingface / torch.compile / DDP / FSDP）自动兼容。这条契约比&quot;提供 forward 计算&quot;重要得多——它定义的是 PyTorch 模型的<strong>接口形状</strong>，而不是实现细节。</p>
+<p><strong>系统全局视角。</strong> <code>nn.Module</code> 是整个 PyTorch 模型组件的根类——<code>nn.Linear</code>、<code>nn.Conv2d</code>、<code>nn.MultiheadAttention</code>、<code>nn.Transformer</code> 全部继承它；torchvision 的 <code>ResNet</code>、timm 的 <code>EfficientNet</code>、huggingface 的 <code>BertModel</code> 都是它的子类。<strong>整个开源模型生态都是 <code>nn.Module</code> 子类组成的森林</strong>，层数从几十到几百层不等、嵌套深度从 2 到 20 都有，但骨架始终遵循 <code>__init__</code> / <code>forward</code>。这意味着——只要你会写一个自定义 <code>nn.Module</code>，你就能读懂任何 PyTorch 模型的源码（<code>state_dict</code> 的 keys 就是结构骨架）。反过来，今天学的&quot;自动注册机制&quot;也是后面所有模型层魔改（custom attention、custom loss、custom optimizer）的起点。</p>
+<h4 id="2-__init__-forward-约定与参数管理">2. <code>__init__</code> / <code>forward</code> 约定与参数管理</h4>
+<p><strong>先把三个名字钉死</strong>（这一课后面全靠它们）：</p>
+<ul>
+<li><strong><code>nn.Module</code></strong> —— PyTorch 所有模型的基类。它本身只是一个 Python 类， 唯一特殊之处是<strong>重写了属性赋值</strong>（<code>__setattr__</code>），从而能自动收集子模块和参数。 下面 §1 讲的就是这个机制。</li>
+<li><strong><code>__init__</code></strong> —— Python 的构造函数惯例。PyTorch 要求你<strong>在这里</strong>创建所有层并赋给 <code>self</code> （<code>self.fc1 = nn.Linear(10, 5)</code>）。<strong>这一段只执行一次</strong>，执行完模型结构就定型了。</li>
+<li><strong><code>forward(self, x)</code></strong> —— <strong>前向计算的实际代码</strong>。你把它写成 <code>model(x)</code> 就能调用， 但<strong>不要</strong>直接调 <code>model.forward(x)</code>（会跳过 hook 机制）。</li>
+</ul>
+<p><strong><code>__call__</code> 是谁？</strong> —— Python 的「对象可调用」协议（<code>model(x)</code> 实际走的是 <code>model.__call__(x)</code>）。 <strong><code>nn.Module</code> 自己实现了 <code>__call__</code></strong>，它做的事是：跑前向 hook → 调 <code>forward</code> → 跑后向 hook。 <strong>所以你永远不要重写 <code>__call__</code>，只写 <code>forward</code>。</strong></p>
+<p><strong>hook 是什么？</strong> —— 一个「回调点」：在 forward 前后挂上你自己的函数， 让框架在特定时刻通知你。<strong>本课不展开 hook 怎么用</strong>（实战里最常见的是 <code>register_forward_hook</code> 做特征提取、<code>register_full_backward_hook</code> 做梯度检查）， 但你要知道它存在 —— <strong>「为什么不重写 <code>__call__</code>」这个设计决定，就是为了给 hook 留位置。</strong></p>
+<p><strong>原理推导。</strong> PyTorch 的写法是：所有&quot;层&quot;在 <code>__init__</code> 里实例化并赋给 <code>self</code>（触发自动注册），所有&quot;计算流&quot;写在 <code>forward(self, x)</code> 里。<code>__call__</code> <strong>不</strong>被用户覆盖——它是 <code>nn.Module</code> 自己实现的，内部调用 <code>forward</code> 之前会跑前向 hook、之后会跑后向 hook。也就是说：<strong><code>forward</code> 是计算逻辑，<code>__call__</code> 是 hook 编排 + 计算</strong>。另一条隐藏约定：直接给 <code>self.xxx = some_tensor</code>（普通 tensor）不会自动注册——必须用 <code>nn.Parameter</code> 才会进 <code>_parameters</code>，必须用 <code>nn.Module</code> 子类才会进 <code>_modules</code>。换句话说，<code>__setattr__</code> 重写后，<strong>类型决定了注册到哪里</strong>。</p>
+<p><strong>设计动机。</strong> 为什么非要拆 <code>__init__</code> + <code>forward</code> 两段？——&quot;声明式 vs 命令式&quot;的分离。<code>__init__</code> 是<strong>声明</strong>：这个模型由哪些层组成、各层什么 shape（这一段执行完，结构就定型了，跟输入数据无关）；<code>forward</code> 是<strong>命令</strong>：拿到输入数据后怎么流过这些层（每次调用都可能不同，因为输入变了）。这种分离让 PyTorch 能做很多事：torch.save 只用 pickle <code>_modules</code> 就够、torch.compile 在第一次 forward 时 <strong>trace</strong>（执行一遍、记录下调用序列）出整张<strong>静态图</strong>、torch.fx 做 symbolic tracing 也是 trace <code>forward</code>。</p>
+<p><strong>注意这里的「计算图」和 Day 5 的「计算图」不是一回事</strong>： Day 5 讲的是 <strong>autograd 运行时动态构建的图</strong>（每次 forward 现场建，用完即弃）； 这里讲的是 <strong>trace 出来的静态图</strong>（第一次执行时录下来，之后每次都按同一张图跑）。 <strong>前者是「边算边记」，后者是「先录一遍再照着跑」</strong> —— 前者是 PyTorch 的默认模式， 后者是 <code>torch.compile</code> 用来做优化的前提。如果用 <code>__call__</code> 写计算，这些都没法做——因为 <code>__call__</code> 是统一入口，PyTorch 必须保留 hook 等扩展点。<strong>这就是&quot;不重写 <code>__call__</code>&quot;为什么是 PyTorch 性能调优的前提</strong>。</p>
+<p><strong>系统全局视角。</strong> 这套约定是后续 28 天几乎所有性能优化的入口。<code>torch.compile</code> 的 inductor 后端会 trace <code>forward</code> 把它编译成 fused Triton / CUDA kernel；<code>torch.fx.symbolic_trace</code> 通过分析 <code>forward</code> 里的 Python 调用建计算图；<code>torch.export</code>（ONNX 导出）从 <code>forward</code> 抽 TorchScript；分布式框架（DTensor / FSDP）通过递归遍历 <code>_modules</code> 做参数切片。<strong>所有这些工具都假设模型遵循 <code>__init__</code> / <code>forward</code> 约定</strong>——只要任何一行写成&quot;在 <code>__init__</code> 里做计算&quot;或&quot;在 <code>forward</code> 里用全局变量持有层&quot;，这些优化全部失灵。</p>
+<h4 id="3-nnparameter-与-leaf-tensor">3. `<code>nn.Parameter</code>` 与 leaf tensor</h4>
+<p><strong>原理推导。</strong> <code>nn.Parameter</code> 是 <code>torch.Tensor</code> 的子类，唯一区别是它构造时<strong>默认 <code>requires_grad=True</code></strong>。被赋给 <code>nn.Module</code> 的属性（<code>self.weight = nn.Parameter(...)</code>）后，<code>__setattr__</code> 把它注册到 <code>self._parameters</code> 字典里——这一步跟 <code>_modules</code> 同源、但桶分开。所以 <code>model.parameters()</code> 递归遍历能捞到它，<code>optimizer</code> 拿到的就是这批 leaf tensor。从 Day 5 的角度看：<code>nn.Parameter</code> 就是&quot;声明我要训练这个张量&quot;的类型层表达——<code>optimizer.step()</code> 拿到的就是 <code>parameters()</code> 返回的这批 leaf tensor，gradient 也只累加在它们身上。</p>
+<p><strong>设计动机。</strong> 为什么需要单独的 <code>Parameter</code> 类？——<strong>让&quot;这是要训练的参数&quot;在类型层面明确</strong>。如果不区分，你写 <code>self.w = torch.randn(5, 10)</code>，其 <code>requires_grad=False</code>、且不会被注册——optimizer 看不到它，它也不会被 <code>state_dict()</code> 保存，模型等于没这层。区分 <code>nn.Parameter</code> 后，<strong>类型本身就是契约</strong>：看到 <code>nn.Parameter</code> 就知道它要被学、看到普通 <code>Tensor</code> 就知道它是临时计算中间量（除非显式 <code>register_buffer</code> 升级为模型状态）。这条契约让静态分析工具、模型可视化工具、<code>torch.fx</code> 都能可靠地识别&quot;哪些是参数、哪些不是&quot;。</p>
+<p><strong>系统全局视角。</strong> <code>nn.Parameter</code> 跟 Day 5 的 leaf tensor 是同一件事的两面：optimizer 只更新 <code>parameters()</code> 返回的 leaves。还有一个常被忽略的近亲：<code>register_buffer(name, tensor)</code>。Buffer 也是模型状态（被 <code>state_dict()</code> 保存、随 <code>model.to(device)</code> 迁移），但 <code>requires_grad=False</code>、<code>optimizer</code> 看不到。<strong>BatchNorm 的 <code>running_mean</code> / <code>running_var</code> 就是 buffer，不是 parameter</strong>——它们是推理时用的统计量、不是学出来的。区分 parameter vs buffer 在分布式训练中是显式分桶的：FSDP / DeepSpeed 把 parameter 切片到各卡，buffer 走另一条路（replicate / broadcast）。Day 18 / Day 22 会详细回到这条边界。</p>
+<h4 id="4-loss-optimizer-选型">4. loss / optimizer 选型</h4>
+<p><strong>先消歧：这一课的 <code>loss</code> 指两个不同的东西，正文里会混用，必须分清。</strong></p>
+<table><thead><tr><th>写法</th><th>指什么</th><th>类型</th><th>在代码里长什么样</th></tr></thead><tbody><tr><td><strong><code>criterion</code></strong>（损失函数对象）</td><td>一个「怎么算损失」的规则</td><td><code>nn.Module</code> 子类</td><td><code>crit = nn.CrossEntropyLoss()</code></td></tr><tr><td><strong><code>loss</code></strong>（损失值）</td><td>这一次算出来的那个数字</td><td>一个标量 tensor</td><td><code>loss = crit(pred, y)</code></td></tr></tbody></table>
+<p><strong><code>criterion</code> 是规则（对象），<code>loss</code> 是结果（数值）。</strong> 下面正文里说「<code>loss</code> 是个 <code>nn.Module</code>」， 指的是<strong>前者</strong>；说「<code>loss.backward()</code>」指的是<strong>后者</strong>。PyTorch 的官方文档在这一点上也不够统一， 所以几乎所有人第一次读都会绕进去。</p>
+<p><strong>原理推导。</strong> <code>criterion</code> 是个 <code>nn.Module</code>（有可配置的 <code>reduction</code> 参数——<code>&#x27;mean&#x27;</code> / <code>&#x27;sum&#x27;</code> / <code>&#x27;none&#x27;</code>， 决定怎么把多个样本的损失聚合成一个数：<code>&#x27;mean&#x27;</code> 求平均（默认）、<code>&#x27;sum&#x27;</code> 直接求和、 <code>&#x27;none&#x27;</code> 不聚合、每个样本各返回一个数；forward 返回标量），<code>optimizer</code> 是个 <code>torch.optim.Optimizer</code> 子类，构造时接收 <code>model.parameters()</code> 与 <code>lr</code>（学习率，就是「每步往梯度方向走多远」）。</p>
+<p><strong><code>lr</code> 是什么、为什么它对所有参数是同一个值</strong>：Day 2 讲过「梯度 = 最陡上升方向」， 学习率就是<strong>步长</strong>。默认 <code>lr=0.01</code> 对多数任务偏大，对预训练大模型常用 <code>1e-5</code> 量级 —— <strong>学习率没有「正确值」，只有和参数量级、batch size 匹配的范围。</strong>三件套是 <code>optimizer.step()</code>（参数更新）、<code>optimizer.zero_grad()</code>（清梯度）、<code>loss.backward()</code>（算梯度，本质上还是 autograd）。注意 optimizer 自己有 <code>state_dict()</code>——里面存的是<strong>优化器状态</strong>，不是参数。</p>
+<p><strong>「优化器状态」是什么？</strong> Day 2 讲 Adam 时提过：Adam 为每个参数额外存两个张量 <code>m</code>（梯度的一阶矩滑动平均）和 <code>v</code>（梯度平方的二阶矩滑动平均）， SGD with momentum 存一个 <code>v</code>（梯度本身滑动平均）。 <strong>这些张量不是模型的权重，是优化器为了「记住上一步的走势」而维护的内部账本。</strong></p>
+<p><strong>两套 state_dict 的区别，用一张表说清</strong>：</p>
+<table><thead><tr><th></th><th><code>model.state_dict()</code></th><th><code>optimizer.state_dict()</code></th></tr></thead><tbody><tr><td>装什么</td><td>权重、偏置、buffer</td><td>momentum、Adam 的 <code>m</code>/<code>v</code>、step 计数</td></tr><tr><td>大小（7B 模型）</td><td>权重 ~14 GB</td><td>Adam 再加 ~56 GB</td></tr><tr><td>谁在用</td><td>推理时只需要这个</td><td><strong>只有继续训练时需要</strong></td></tr></tbody></table>
+<p><strong>这个区别直接决定了 checkpoint 该存什么</strong>： 存了模型权重但没存优化器状态，就只能做推理，不能无损续训 —— 因为 Adam 的 <code>m</code>/<code>v</code> 丢了，重新开始训等于前功尽弃（<code>lr</code> 调度器的 step 计数也会错位）。</p>
+<p><strong>设计动机。</strong> 为什么 <code>loss</code> 是 <code>nn.Module</code>、<code>optimizer</code> 却不是？——因为职责完全不同。<code>nn.Module</code> 表示&quot;有参数、要 forward、可能要被分布式切片的模型&quot;；optimizer 表示&quot;持有参数引用、按规则更新、不需要 forward、也不需要被切片&quot;。把两者解耦后：optimizer 可独立于模型保存（中断训练从 checkpoint 恢复时，能精确保存 step 进度、momentum、Adam 二阶矩），也可独立切换（同一个模型换 AdamW → SGD，只换 optimizer 实例、不动模型一行代码）。还有一条隐藏收益——optimizer 不继承 <code>nn.Module</code>，意味着它<strong>不参与 <code>_modules</code> 递归遍历</strong>，不会跟模型切片搅在一起，这对 DDP / FSDP 的参数分组逻辑至关重要（参数分组 param_groups 跟 module 树完全正交）。</p>
+<p><strong>系统全局视角。</strong> <code>optimizer.state_dict()</code> / <code>model.state_dict()</code> 的<strong>分离保存</strong>，是分布式训练的工程基础。DDP（Day 21）每张卡有完整模型 + 完整 optimizer state，梯度靠 <code>all-reduce</code> 同步；FSDP（Day 22）把 parameter / gradient / optimizer state 三种状态分别切片到各卡。三种状态的存储 / 通信调度模型都不一样，所以<strong>模型和优化器一开始就是分开的两套 <code>state_dict</code></strong>，是这个分层设计的物理基础。今天学的是接口形状，分片 / 通信是后面 16 天的内容。</p>
+<h4 id="5-modeltrain-modeleval">5. <code>model.train()</code> / <code>model.eval()</code></h4>
+<p><strong>先认识这两个会被切换的模块</strong>（它们是 train/eval 差异的全部来源）：</p>
+<p><strong><code>nn.Dropout(p)</code> —— 训练时随机「关掉」一部分神经元。</strong> 具体做法：训练时每个神经元以概率 <code>p</code> 被置零（剩下的再乘 <code>1/(1-p)</code> 保持期望不变）， <strong>推理时完全不做这件事</strong>（恒等映射）。 <strong>目的</strong>：强迫网络不能依赖某几个特定的神经元，等价于给网络加了随机噪声的正则化。 你写 <code>model(x)</code> 却忘了 <code>model.eval()</code>，推理结果就会带随机性 —— <strong>这是线上事故的常见来源</strong>。</p>
+<p><strong><code>nn.BatchNorm2d(...)</code> —— 用 batch 统计量做归一化。</strong> 训练时它用<strong>当前 batch 的均值和方差</strong>做归一化，同时把这两个统计量<strong>累积</strong>到 <code>running_mean</code> / <code>running_var</code> 里（这两个是 buffer，不是 parameter）； 推理时改用累积好的 <code>running</code> 统计量。 <strong>所以 BatchNorm 的输出依赖 batch 里的其他样本</strong> —— batch size 变了，结果也会变。 （Day 3 讲的 LayerNorm 就没有这个问题：它在单个样本的特征维上做归一化，与 batch 无关。）</p>
+<p><strong>原理推导。</strong> <code>nn.Module</code> 内部有个 <code>self.training</code> 布尔。<code>model.train()</code> 把它置 <code>True</code>、<code>model.eval()</code> 置 <code>False</code>——且<strong>递归到所有子模块</strong>（因为是走 <code>__setattr__</code> 触发的，跟 <code>parameters()</code> 同源）。<code>nn.Dropout</code> / <code>nn.BatchNorm2d</code> 等模块在 <code>forward</code> 里第一件事就是 <code>if self.training:</code> 判断行为：Dropout 训练时随机置零、推理时是恒等；BatchNorm 训练时用 batch 统计量更新 <code>running_mean</code>、推理时用 running 统计量做归一化。<strong>一行 <code>model.eval()</code> 触发整棵子树切换——这就是&quot;无 explicit 标签&quot;的设计</strong>。</p>
+<p><strong>设计动机。</strong> 为什么不是 <code>model.is_train = True/False</code> 让用户自己赋值？——因为要<strong>递归</strong>到所有子模块。如果让用户手动调 <code>model.fc1.training = False; model.fc2.training = False; ...</code>，每加一层都要改调用方代码——这对 100 层的 ResNet 是不可行的。<code>nn.Module.train()</code> 递归遍历 <code>_modules</code> 一次搞定，<strong>模型结构的任何变化都被自动覆盖</strong>，调用方不需要知道内部有多少子层。这条设计是 PyTorch &quot;self-contained container&quot; 哲学的代表——一个 module 应该只需要被外部推一下，自身就能完整地切换状态，调用方不必深入内部修改。</p>
+<p><strong>系统全局视角。</strong> 这是 PyTorch 跟 TF / JAX &quot;explicit mode&quot; 完全不同的两条哲学路线。TensorFlow 1.x 用 <code>tf.placeholder</code> 显式标记输入、<code>tf.GradientTape</code> 显式开启梯度跟踪；JAX 的 <code>jax.jit</code> 也是显式标记可编译函数。PyTorch 的 train/eval / <code>requires_grad</code> / <code>no_grad</code> 全是&quot;环境隐式&quot;——你推一下 module，行为就变。<strong>两种哲学各有代价</strong>：explicit mode 调试方便（一眼看清哪个块在跑梯度）、implicit mode 写起来快（不需要每层标）。工程上更关键的一点：<strong>推理部署的快</strong>（vLLM / TensorRT-LLM / llama.cpp）就是依赖 <code>model.eval()</code> 配合 <code>torch.no_grad()</code> / <code>torch.inference_mode()</code>——前者关 BN / Dropout 逻辑，后者不建计算图，<strong>两件事一起开才是纯推理</strong>。</p>
+<h4 id="6-最小训练循环综述">6. 最小训练循环（综述）</h4>
+<p><strong>先把三个时间单位钉死</strong>（Day 1 预备课定义过，这里再对一次代码）：</p>
+<ul>
+<li><strong>iteration / step（一次迭代）</strong> —— <strong>处理一个 batch 的前向 + 反向 + 更新</strong>， 是训练循环的最小单位。代码里循环体跑一次 = 一次迭代。</li>
+<li><strong>epoch（一轮）</strong> —— <strong>把整个数据集过一遍</strong>。 数据集有 10000 个样本、batch size = 100，那一个 epoch 就是 <strong>100 次迭代</strong>。</li>
+<li><strong>batch（一批）</strong> —— 一次喂进模型的样本数。<strong>batch size 是显存占用的主要驱动因素</strong> （Day 9 讲显存账单时的第一个变量）。</li>
+</ul>
+<p><strong>三者关系</strong>：<code>总迭代数 = 数据集大小 ÷ batch size × epoch 数</code>。</p>
+<p><strong>原理推导。</strong> 标准 5 行：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">for</span> x, y <span class="tk-kw">in</span> loader:
+    pred <span class="tk-op">=</span> <span class="tk-fn">model</span>(x)              <span class="tk-com"># forward, 算输出</span>
+    loss <span class="tk-op">=</span> <span class="tk-fn">criterion</span>(pred, y)    <span class="tk-com"># forward, 算标量 loss</span>
+    loss.<span class="tk-attr">backward</span>()              <span class="tk-com"># backward, 算梯度并累加到 .grad</span>
+    optimizer.<span class="tk-attr">step</span>()             <span class="tk-com"># 用 .grad 更新参数</span>
+    optimizer.<span class="tk-attr">zero_grad</span>()        <span class="tk-com"># 清梯度, 准备下个 iter</span></code></pre>
+<p><strong>每行都不是装饰</strong>：forward 算图（autograd）、backward 反向传播算梯度、step 应用更新、zero_grad 重置 <code>.grad</code>（PyTorch 1.7+ 默认置 <code>None</code>，下一次 backward 再新建）。任何一行缺了都跑不起来——漏 backward、参数永远不变；漏 zero_grad、<code>.grad</code> 跨 iter 累加；漏 step、有梯度但参数不动。</p>
+<p><strong>设计动机。</strong> 为什么是 5 行而不是 1 行（像 <code>model.fit()</code> 那样）？——<strong>每步都有独立语义</strong>，要留给用户插入逻辑的位置。验证集评估要 hook 在 step 之后、optimizer 切换要 hook 在某个 epoch 之后、梯度裁剪要 hook 在 backward 之后 step 之前、混合精度要 hook 在 forward / backward 两侧……<strong>PyTorch 的训练循环是把控制权完全交给用户</strong>：你写哪一行做什么、就做什么。这是 PyTorch &quot;research-friendly&quot; 的根——任何新想法（gradient checkpointing、LoRA、EfficientZero 的多步 rollout）都能塞进这 5 行的某个空隙。</p>
+<p><strong>系统全局视角。</strong> <strong>这是 AI Infra 课程的&quot;总入场券&quot;</strong>。Day 7（DataLoader）在这 5 行前面塞 <code>DataLoader</code> 拿 batch；Day 8（混合精度）在 forward 两侧包 <code>autocast</code>、在 backward 后塞 <code>GradScaler.scale</code>；Day 9（pinned memory）在 DataLoader 那一行后面塞 <code>pin_memory=True</code> + <code>non_blocking=True</code>；Day 18（DDP）在 backward 后塞 <code>all-reduce</code>；Day 21（FSDP）把 <code>model.parameters()</code> 这一行替换成分片版本。<strong>所有后续 27 天的优化都是在这 5 行上加东西</strong>。掌握这 5 行 = 能跑任何 PyTorch 模型；掌握全套 hook 之后 = 能写 PyTorch。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>这段代码不拆解、不解释——只用来对应今天 6 个核心概念的真实调用形态，方便后文引用。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+
+<span class="tk-kw">class</span> <span class="tk-fn">MLP</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc1</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">10</span>, <span class="tk-num">5</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">5</span>, <span class="tk-num">2</span>)
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">relu</span>(<span class="tk-typ">self</span>.<span class="tk-attr">fc1</span>(x)))
+
+model <span class="tk-op">=</span> <span class="tk-fn">MLP</span>()
+opt   <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">optim</span>.<span class="tk-attr">SGD</span>(model.<span class="tk-attr">parameters</span>(), lr<span class="tk-op">=</span><span class="tk-num">0.01</span>)
+crit  <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">CrossEntropyLoss</span>()
+
+model.<span class="tk-attr">train</span>()
+<span class="tk-kw">for</span> x, y <span class="tk-kw">in</span> [(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">10</span>), <span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">0</span>, <span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">1</span>]))] <span class="tk-op">*</span> <span class="tk-num">3</span>:
+    loss <span class="tk-op">=</span> <span class="tk-fn">crit</span>(<span class="tk-fn">model</span>(x), y)
+    loss.<span class="tk-attr">backward</span>(); opt.<span class="tk-attr">step</span>(); opt.<span class="tk-attr">zero_grad</span>()
+
+model.<span class="tk-attr">eval</span>()
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">no_grad</span>():
+    _ <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">2</span>, <span class="tk-num">10</span>))</code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li><strong><code>nn.Module</code> 自动注册。</strong> 为什么 <code>self.fc = nn.Linear(10, 5)</code> 之后 <code>model.parameters()</code> 就能看到权重？如果改成 <code>self.fc_weight = torch.randn(5, 10)</code> 会怎样？——答：<code>nn.Linear</code> 本身是 <code>nn.Module</code> 子类，赋值时 <code>__setattr__</code> 重写触发注册到 <code>self._modules[&#x27;fc1&#x27;]</code>。普通 <code>torch.randn</code> 创建的是 <code>Tensor</code>、不是 <code>nn.Module</code>、也不是 <code>nn.Parameter</code>——不会被注册，<code>parameters()</code> 看不到。<strong>必须是 <code>nn.Module</code> 子类才会进 <code>_modules</code>，必须是 <code>nn.Parameter</code> 才会进 <code>_parameters</code></strong>。</li>
+</ol>
+<ol>
+<li><strong>Parameter vs Buffer。</strong> 把 <code>self.register_buffer(&#x27;running_mean&#x27;, torch.zeros(10))</code> 注册的 <code>running_mean</code> 加到 <code>model.parameters()</code> 里会怎样？optimizer 会更新它吗？——答：不会。buffer 跟 parameter <strong>分开注册</strong>：buffer 进 <code>_buffers</code> 字典、parameter 进 <code>_parameters</code> 字典；<code>parameters()</code> 只递归 <code>_modules</code> + <code>_parameters</code>，<strong>完全不看 <code>_buffers</code></strong>。所以 optimizer 看不到 running_mean、不会更新它。区分意义：<code>Linear.weight</code> 是 parameter（要学）、BatchNorm 的 <code>running_mean</code> 是 buffer（不学、推理用）——分布式训练中两者走完全不同的路径。</li>
+</ol>
+<ol>
+<li><strong><code>model.train()</code> vs <code>no_grad</code> 区别。</strong> <code>with torch.no_grad(): y = model(x)</code> 跟 <code>model.eval(); y = model(x)</code> 都能&quot;不更新参数&quot;，但本质区别是什么？——答：<code>no_grad</code> 关的是 autograd（作用域内不挂 grad_fn），但 <code>model.training</code> 仍然是 True——所以 BatchNorm 还在用 batch 统计量、Dropout 还在随机置零。<code>model.eval()</code> 切的是 <code>self.training</code>，BN 用 running 统计量、Dropout 是恒等，但 forward 仍然建图（只是不 <code>.backward()</code>）。<strong>两件事正交</strong>：必须 <code>model.eval()</code> + <code>torch.no_grad()</code>（或 <code>inference_mode</code>）同时开才是纯推理。</li>
+</ol>
+<ol>
+<li><strong><code>optimizer.zero_grad()</code> 位置（Day 5 伏笔）。</strong> 为什么 zero_grad 必须在 step <strong>之后</strong>？反过来&quot;先 zero 再 step&quot;有什么问题？——答：zero_grad 清 <code>.grad</code> 是为了下一次累加做准备。如果先 zero 再 step，<code>step()</code> 用的是&quot;上一步的残影梯度&quot;——已经被 zero 清成 None/0，参数不会变。<strong>正确顺序永远是 <code>backward → step → zero_grad</code></strong>：backward 把新梯度累加到 <code>.grad</code>、step 用累加后的 <code>.grad</code> 更新、zero_grad 重置 <code>.grad</code> 给下个 iter 用。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑 1 个主题到 PyTorch 官方文档对应章节精读，记 3 条加深理解的小点（每条 ≤ 30 字）。例如：</p>
+<ul>
+<li><em>主题 1（<code>nn.Module</code>）</em>：读 https://pytorch.org/docs/stable/generated/torch.nn.Module.html ，写下 3 处关于 <code>_modules</code> / <code>_parameters</code> / <code>_buffers</code> 三个字典的关键行为（什么时候建、谁会动它们）。</li>
+<li><em>主题 5（train/eval）</em>：读 https://pytorch.org/docs/stable/generated/torch.nn.Module.html#torch.nn.Module.train ，记 3 条 <code>self.training</code> 递归传播的细节（是否影响 <code>Buffer</code> 子模块、是否会触发 hook）。</li>
+</ul>
+<blockquote><p>Day 7 之前不需要额外跑代码。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 7 进入 <strong>DataLoader 与数据管线</strong>，重点是 <code>Dataset</code> 抽象 / <code>DataLoader</code> 多进程 / <code>collate_fn</code> 拼 batch / 与 Day 9 pinned memory 预热的关系。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-06-nn-module.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

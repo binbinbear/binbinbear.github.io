@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 7: DataLoader 与数据管线</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 7: DataLoader 与数据管线</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-7-dataloader-与数据管线">Day 7: DataLoader 与数据管线</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-dataset-抽象-python-协议而非继承">1. Dataset 抽象 — Python 协议而非继承</a>
+    <a class="lvl3" href="#2-dataloader-的多进程num_workers">2. DataLoader 的多进程（num_workers）</a>
+    <a class="lvl3" href="#3-collate_fn-拼-batch-的代码">3. collate_fn — 拼 batch 的&quot;代码&quot;</a>
+    <a class="lvl3" href="#4-预处理-vs-dataset-加载的边界">4. 预处理 vs Dataset 加载的边界</a>
+    <a class="lvl3" href="#5-sampler-与-batch_sampler-shuffle-控制">5. sampler 与 batch_sampler — shuffle 控制</a>
+    <a class="lvl3" href="#6-pin_memory伏笔联到-day-9">6. pin_memory（伏笔，联到 Day 9）</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测问题">自测问题</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-7-dataloader-与数据管线">Day 7: DataLoader 与数据管线</h1>
+<blockquote><p>Day 4 我们学 tensor 是 PyTorch 的&quot;数据原子&quot;，Day 5 算子是&quot;计算原子&quot;，Day 6 nn.Module 把算子组装成&quot;可学习层&quot;。今天我们把视角从&quot;模型侧&quot;转向&quot;数据侧&quot;——训练循环每一步从哪读数据、怎么拼 batch、怎么并行、什么时候送 GPU。这是模型训练流水线的另一半，理解了今天的内容，&quot;模型&quot;和&quot;数据&quot;两条管线就接上了。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：数据管线 —— <code>Dataset</code> / <code>num_workers</code> / <code>pin_memory</code> / <code>sampler</code>。表面是数据加载，实际藏着一个 AI Infra 的经典矛盾：<strong>数据到达速度跟不上 GPU 计算速度，GPU 就空转</strong>。这个矛盾和 Day 10 的 profiler 结论直接接上。</p>
+<p><strong>对应 JD 哪一条</strong>：弱命中 JD 硬性要求第 4 条（virtualization, networking and <strong>storage</strong>）和职责第 2 条。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R4</strong></td><td>Experienced in virtualization, <strong>networking and storage</strong></td><td>数据管线是存储与网络在训练链路里的第一站。JD 点名的「storage」在 AI Infra 语境下，最先接触到的就是这块</td></tr><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on <strong>throughput</strong></td><td><code>num_workers</code> 和 <code>pin_memory</code> 是纯粹的数据搬运吞吐问题 —— 与 Day 22 的通信计算重叠是同一类问题（一个搬 H2D，一个搬卡间）</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：真实训练里最常见的浪费不是算力不够，是 GPU 饿着。<strong>诊断「GPU 利用率只有 40%」是架构师的基本功</strong>，而这一课是诊断的第一步。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>epoch / batch / 迭代的关系</li>
+<li>样本集、batch size 的含义</li>
+<li>训练时数据要分成小批的原因（显存 + 梯度噪声）</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>理解 PyTorch 数据管线的三层抽象（Dataset / DataLoader / collate_fn）为什么是&quot;协议 + 组合&quot;而不是&quot;继承 + 重写&quot;——这是 PyTorch 设计哲学的关键</li>
+<li>能解释 <code>num_workers</code>、<code>pin_memory</code>、<code>shuffle</code>、<code>DistributedSampler</code> 各自在 CPU↔GPU 流水线里的位置，以及它们之间的依赖关系</li>
+<li>掌握&quot;何时该写自定义 collate_fn&quot;的判断标准，以及为什么 v2 transforms 把增广挪到 collate 之后（不是&quot;风格选择&quot;而是&quot;性能边界&quot;）</li>
+<li>为 Day 8（混合精度）和 Day 18（DDP）预留两个明确的接口——pin_memory 与 DistributedSampler，今天种下这两个概念种子，明天/15 天后直接对接</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-dataset-抽象-python-协议而非继承">1. Dataset 抽象 — Python 协议而非继承</h3>
+<p><strong>原理推导：</strong> 一个对象只要实现 <code>__len__</code> 和 <code>__getitem__</code> 两个魔法方法，PyTorch 的 DataLoader 就把它当 Dataset 使用。不需要写 <code>class MyDS(torch.utils.data.Dataset)</code> 这种继承——鸭子类型让&quot;协议&quot;比&quot;基类&quot;宽松得多。DataLoader 内部只是简单地 <code>dataset[idx]</code>，至于 dataset 是 list、是 dict、是你写的类、还是某个远程数据库的代理，它一概不管。换句话说，PyTorch 把&quot;什么是 Dataset&quot;的定义权完全交给用户。</p>
+<p><strong>设计动机：</strong> 数据形态千差万别：图像可以是 PIL Image / numpy / tensor；标签可能是 int / string / 多标签向量；多模态场景一个样本本身就是 dict；推荐系统的样本是 (user_id, item_id, label) 三元组。如果用强类型继承，每加一种数据源就要碰一次框架代码，用户体验会很差。Python 的协议风格让 DataLoader 不关心 <code>__getitem__</code> 返回什么——tuple、dict、PIL Image、numpy 都行。它只承诺&quot;按 idx 取一个样本&quot;，怎么实现、返回什么结构、要不要做缓存，都是你的事。</p>
+<p><strong>系统全局视角：</strong> 这套设计是 PyTorch &quot;用户友好&quot;的根。HuggingFace datasets、torchvision 的 ImageFolder、webdataset 的流式 shard 都是按这个协议插进来的。换到 C++/Java 风格你得显式 <code>implements IDataset</code>——每加一种数据源都要修改框架代码，扩展性差一个量级。这也是为什么 PyTorch 在研究社区比 TensorFlow（早期强类型）更受欢迎的一个重要原因——研究者能快速接入新数据集，不用等框架发版。代价是 PyTorch 的文档必须把&quot;协议&quot;讲清楚，否则用户会以为&quot;没继承就不是 Dataset&quot;。理解这一点之后你再看任何 PyTorch 数据相关的 API（DataLoader / DistributedSampler / IterableDataset），都会发现它们都是&quot;协议&quot;而非&quot;接口&quot;——这才是 PyTorch 数据栈的统一设计语言。</p>
+<h3 id="2-dataloader-的多进程num_workers">2. DataLoader 的多进程（num_workers）</h3>
+<p><strong>原理推导：</strong> 主进程跑训练循环，额外 fork 或 spawn 出 N 个 worker 进程各自独立执行 <code>__getitem__</code>，通过共享队列把拼好的 batch 喂回主进程。Linux 默认用 fork（复制主进程内存快照，快但有共享状态隐患，比如全局变量在 fork 后的行为），Windows/Mac 受限于 Python 实现只能用 spawn（干净启动，慢但隔离，每次都要重新 import 模块）。<code>num_workers=0</code> 表示主进程同步加载——没有并行，也没有进程间通信开销，但 GPU 会空转。</p>
+<p><strong>设计动机：</strong> 训练一个 batch 在 GPU 上跑 0.05s，但 CPU 端 decode + 预处理可能需要 0.1s——GPU 50% 的时间在空转等数据。多 worker 并行准备数据，让预取始终领先 GPU 一到两个 batch，瓶颈就从&quot;GPU 等数据&quot;变成&quot;GPU 满载&quot;。这是 GPU 训练中性价比最高的优化之一，几乎不要钱（多花点 RAM），但回报巨大。本质是把 CPU 和 GPU 这两个原本串行的设备，通过 batch 队列解耦成&quot;流水线&quot;，让它们各自跑在满载。</p>
+<p><strong>系统全局视角：</strong> <code>num_workers</code> 不是越大越好。每个 worker 复制一份 Python 解释器状态 + 各自维护内存缓存，太多会吃光 RAM 而且 fork/spawn 的启动开销陡升。更深的调优要观察 GPU 利用率（<code>nvidia-smi</code>）和数据队列长度——队列空 = worker 不够，队列一直满 = worker 过量。经验值是 <code>2 × GPU 数</code>，再叠加 Day 9 的 <code>pin_memory=True</code> 是最常见的 DataLoader 调参组合。<code>persistent_workers=True</code> 可以让 worker 跨 epoch 复用，避免每个 epoch 重新 fork 的开销——大数据集训练常开。</p>
+<h3 id="3-collate_fn-拼-batch-的代码">3. collate_fn — 拼 batch 的&quot;代码&quot;</h3>
+<p><strong>原理推导：</strong> DataLoader 默认的 collate 是 <code>torch.stack</code>：把 N 个样本的同一个字段沿 batch 维拼成 <code>[N, ...]</code>。这隐含一个前提——所有样本同 shape。当 dataset 返回 dict of varying-size tensors（比如 NLP 的句子长度不同、目标检测的 bbox 数量不同、对话的轮次不同），<code>stack</code> 直接报错，因为维度对不齐。<code>collate_fn</code> 参数让你接管&quot;如何把 N 个 sample 拼成一个 batch&quot;——你可以写 padding 到 max_len、嵌套 list 拼装、过滤掉异常样本、按长度分桶，全凭你定。</p>
+<p><strong>设计动机：</strong> <code>stack</code> 是&quot;齐整假设&quot;的最快路径，但现实数据几乎都不齐——句子长度不等、bbox 数量不等、mask 区域不等、对话轮次不等。collate_fn 是把&quot;各自定义的 Dataset&quot;翻译成&quot;训练能吃的 batch tensor&quot;的胶水层。它站在 DataLoader 的最末端、batch 即将送入模型的入口，是用户代码与框架约定的边界。把&quot;如何拼 batch&quot;留给用户，是因为这块逻辑高度领域相关——NLP 关心 pad token 和 attention mask，检测关心 box 归一化和 label 拼接，分类关心 label smoothing。</p>
+<p><strong>系统全局视角：</strong> HuggingFace tokenizer 的 <code>padding=&#x27;max_length&#x27;</code> 和目标检测里&quot;每张图 boxes 数量不同&quot;的 batch 拼装，都是 collate_fn 的实战场景。不写它，要么训练直接报错，要么 stack 出错 shape 让显存瞬间 OOM。掌握 collate_fn 等于掌握了&quot;非规则数据 → 规则 batch&quot;的最后一公里。进阶玩法是配合 <code>BucketSampler</code>（按长度分桶，让一个 batch 内样本长度接近，padding 浪费最小）。还可以写&quot;过滤版 collate_fn&quot;——遇到损坏样本就跳过而不是让整个 batch 报错，这在爬虫数据集 / 大规模 web 数据集里几乎是标配。</p>
+<h3 id="4-预处理-vs-dataset-加载的边界">4. 预处理 vs Dataset 加载的边界</h3>
+<p><strong>原理推导：</strong> &quot;按样本独立&quot;的操作（如读文件、decode、tokenize、padding id）放 <code>__getitem__</code>；&quot;需要看 batch 才能做&quot;或&quot;增广需要随机性&quot;的操作（如 resize / normalize / augment / mixup / cutmix）放 collate_fn 之后或独立的 transform pipeline。判断标准很简单：这个操作要不要被 N 个 worker 各自重复算一遍？如果要，就挪到 collate 之后；如果不要，留在 <code>__getitem__</code> 里做一次性 cache。</p>
+<p><strong>设计动机：</strong> 重量处理放 <code>__getitem__</code> 会被 num_workers 个 worker 重复算同一份图像——多核做重复劳动，RAM 峰值也高（每 worker 都缓存一份增强后的 tensor）。挪到 collate 之后，每个 batch 只算一次，配合 num_workers 只剩 decode 的小开销，内存峰值也只多一份 batch。理想边界是：<code>__getitem__</code> 只 decode（几 MB 原始数据），augment 作为 CPU→GPU 传输前的最后一步——单次、单 batch、低内存峰值。</p>
+<p><strong>系统全局视角：</strong> <code>torchvision.transforms.v2</code> 强制这个边界，transform 跑在 collate 之后（batch 级），是 PyTorch 2.0 后的官方方向。老教程里 <code>transforms.v1</code> 把 transform 放 <code>__getitem__</code> 里——错但常见，新代码不要再这么写。这个边界同时也是 Day 8 混合精度（增广要不要走 fp16）和 Day 12 GPU 显存规划（增广后 tensor 占多少）的关键决策点。Batch-level 增广的另一好处是：GPU 上做 augmentation（用 Kornia）成为可能，因为 batch 已经在 GPU 上，可以原地改——但成本是要占显存，按需权衡。</p>
+<h3 id="5-sampler-与-batch_sampler-shuffle-控制">5. sampler 与 batch_sampler — shuffle 控制</h3>
+<p><strong>原理推导：</strong> DataLoader 拿到 Dataset 后，默认按 <code>__getitem__</code> 顺序采 idx（epoch 内按 0..N 遍历）。<code>shuffle=True</code> 等价于传入 <code>RandomSampler</code>，每个 epoch 用基于 epoch + seed 的 RNG 洗牌，顺序不同。<code>batch_sampler</code> 是&quot;先用 sampler 抽 idx 列表，再按 batch_size 切片&quot;的二阶段抽象，可以组合出&quot;按长度排序再分桶&quot;&quot;课程学习按难度递增&quot;等高级策略。DDP 专用 <code>DistributedSampler</code> 保证每个 rank 拿到不重叠的子集，并把当前 epoch 喂给内部 RNG。</p>
+<p><strong>设计动机：</strong> 用户只想说&quot;shuffle=True 或 False&quot;，不想管&quot;用哪个 RNG、怎么切片、跨进程怎么分&quot;。但 DDP 场景下 trainer 必须能精确控制&quot;每 rank 看到不同 shuffle 顺序&quot;且&quot;每个 epoch shuffle 不同&quot;——sampler 把&quot;洗牌策略&quot;做成可插拔对象，DataLoader 只负责按 sampler 给的 idx 列表取数据。这样不同训练范式（普通 SGD / DDP / 课程学习）能用同一套 DataLoader 代码。</p>
+<p><strong>系统全局视角：</strong> <code>DistributedSampler</code> 是 Day 18（DDP）的硬前置。它需要你在每个 epoch 开始前调一次 <code>sampler.set_epoch(epoch)</code>，否则所有 epoch 的 shuffle 顺序一样——会出现&quot;训练 loss 下降但验证集分数不涨&quot;的诡异 bug，因为每个 rank 看到的样本顺序冻结，等于没学。同时 <code>BatchSampler</code> 还是&quot;课程学习&quot;（先学简单样本再学难样本）和&quot;按难度分桶&quot;（同 batch 内难度接近）等高级采样策略的入口——这俩都是研究阶段的常见调参手段。还要注意 <code>WeightedRandomSampler</code> 用于类别不平衡场景（少数类按权重被多采），与 collate_fn 无关，但常在同一管线里组合使用。</p>
+<h3 id="6-pin_memory伏笔联到-day-9">6. pin_memory（伏笔，联到 Day 9）</h3>
+<p><strong>原理推导：</strong> <code>pin_memory=True</code> 让 DataLoader 把拼好的 batch tensor 放到 pinned（page-locked）CPU 内存。GPU 通过 DMA（直接内存访问）从 pinned 内存读取数据时无需临时 page-lock，可直通。<code>pin_memory=False</code> 是普通 pageable 内存，GPU 读取时要先做一次 page-lock，多一次 CPU-GPU 同步，性能损失明显——在小 batch 上甚至能看到 30% 的开销。</p>
+<p><strong>设计动机：</strong> pin_memory 是 CPU→GPU 边界的性能优化，但只有 DataLoader &quot;知道&quot;自己正处在 batch 装配完、即将送 GPU 的瞬间——所以把这个 flag 内置在这里最合适。你手动 <code>__getitem__</code> 出来再 <code>.to(&#x27;cuda&#x27;)</code> 享受不到这个优化，因为时机不对（那时 batch 已经被 Python 对象化、脱离了 DataLoader 的内存管理上下文）。框架把&quot;什么时机 pin&quot;封装进 DataLoader，用户只需开一个开关。</p>
+<p><strong>系统全局视角：</strong> pin_memory 是 Day 9（pinned memory 主题）从 DataLoader 入口进入的最常见桥梁。<code>pin_memory=True</code> 必须配 <code>num_workers&gt;0</code> 才有效——worker 进程才有&quot;提前 pin 内存、等主进程异步取走&quot;的时间窗口；0 worker 时主进程一边 pin 一边送，等于没 pin，反而可能更慢。这两个开关是 DataLoader 调优的&quot;黄金组合&quot;，也是 Day 9 主题最实际的落地场景。Day 9 会从硬件层讲为什么 page-lock 能加速 DMA——这里只需要记住&quot;开 + 多 worker 才有用&quot;。注意 pin_memory 会占用更多物理内存（pinned 内存不能 swap），机器 RAM 紧张时反而可能 OOM，按需开关。</p>
+<h2 id="代码示例">代码示例</h2>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">data</span> <span class="tk-kw">import</span> DataLoader
+
+
+<span class="tk-kw">class</span> VarLenDS:
+    <span class="tk-kw">def</span> <span class="tk-fn">__len__</span>(<span class="tk-typ">self</span>): <span class="tk-kw">return</span> <span class="tk-num">32</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__getitem__</span>(<span class="tk-typ">self</span>, i):
+        L <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randint</span>(<span class="tk-num">3</span>, <span class="tk-num">8</span>, ()).<span class="tk-attr">item</span>()
+        <span class="tk-kw">return</span> {<span class="tk-str">&quot;ids&quot;</span>: <span class="tk-typ">torch</span>.<span class="tk-attr">randint</span>(<span class="tk-num">0</span>, <span class="tk-num">1000</span>, (L,))}
+
+<span class="tk-kw">def</span> <span class="tk-fn">collate</span>(batch):
+    L <span class="tk-op">=</span> <span class="tk-fn">max</span>(b[<span class="tk-str">&quot;ids&quot;</span>].<span class="tk-attr">size</span>(<span class="tk-num">0</span>) <span class="tk-kw">for</span> b <span class="tk-kw">in</span> batch)
+    pad <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros</span>(<span class="tk-fn">len</span>(batch), L, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">long</span>)
+    <span class="tk-kw">for</span> i, b <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(batch): pad[i, :b[<span class="tk-str">&quot;ids&quot;</span>].<span class="tk-attr">size</span>(<span class="tk-num">0</span>)] <span class="tk-op">=</span> b[<span class="tk-str">&quot;ids&quot;</span>]
+    <span class="tk-kw">return</span> pad
+
+<span class="tk-fn">DataLoader</span>(<span class="tk-fn">VarLenDS</span>(), batch_size<span class="tk-op">=</span><span class="tk-num">4</span>, collate_fn<span class="tk-op">=</span>collate)</code></pre>
+<blockquote><p>VarLenDS 返回 dict 含变长 ids，collate_fn padding 到 max_len 拼成规则 tensor——这就是&quot;非规则样本 → 规则 batch&quot;的标准模板。</p></blockquote>
+<h2 id="自测问题">自测问题</h2>
+<blockquote><p>四题全部是推理题，不考代码除错。重点是看你能否用今天学的三个视角（原理 / 动机 / 系统全局）解释设计选择。</p></blockquote>
+<ol>
+<li><strong>Dataset 协议边界：</strong> 写了 <code>class MyData</code>，只实现 <code>__getitem__</code> 没 <code>__len__</code>，传给 DataLoader 会怎样？ 答：报 <code>NotImplementedError</code> 或 <code>TypeError</code>，因为 DataLoader 内部要 <code>len(dataset)</code> 用于循环计数和 sampler 划分。修法：要么补 <code>__len__</code> 返回样本数，要么改继承 <code>IterableDataset</code>（用 <code>__iter__</code> 协议，不要求 <code>__len__</code>，适合流式 / 超大数据集 / 远程流）。这是 Map-style vs Iterable 的边界选择。</li>
+</ol>
+<ol>
+<li><strong>num_workers 调优估算：</strong> GPU 每 step 0.05s，DataLoader 单 worker 加载 0.1s。设 <code>num_workers=4</code> 理论上能加速多少？ 答：理论上限约 2 倍——<code>0.05 + 0.1/4 ≈ 0.075s</code>，因为 GPU 那 0.05s 是硬下限。实际还要扣掉 worker fork/spawn 启动开销、IPC 序列化代价、内存拷贝。设 0 → GPU 闲置 50%；设 16 → 启动慢、RAM 吃紧，反而更差。经验值是 <code>2 × GPU 数</code>，再叠 <code>pin_memory=True</code>。</li>
+</ol>
+<ol>
+<li><strong>collate_fn 触发场景：</strong> dataset 返回 <code>{&quot;image&quot;: PIL.Image, &quot;label&quot;: int}</code>，默认 collate 会怎样？为什么？ 答：报错，PIL 对象不能 stack（不是 tensor）。修法是写 collate_fn：把 image 用 <code>transforms.ToTensor()</code> 转 tensor、<code>label</code> 收成 list 再 stack 成 <code>[N]</code>。NLP（每句 <code>list[int]</code> 长度不同）、目标检测（每图 bbox 数量不同）都是同一个套路——这就是 collate_fn 存在的全部理由。</li>
+</ol>
+<ol>
+<li><strong>pin_memory 与 non_blocking 配套：</strong> 想让 DataLoader 输出到 GPU 走 DMA 直通，需要同时开哪两个开关？哪个缺了会怎样？ 答：<code>DataLoader(pin_memory=True)</code> 加上 <code>tensor.to(&#x27;cuda&#x27;, non_blocking=True)</code>，缺一不可。缺前者：tensor 在 pageable 内存，non_blocking 形同虚设，仍要同步 page-lock；缺后者：CPU 等同步传输完才返回下一步，pin 的内存没有时间窗口优势，等于没 pin。两者必须配套才能让 GPU 真正异步等 DMA。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑一个主题精读 PyTorch 官方文档对应章节，记 3 条 ≤ 30 字的要点：</p>
+<ul>
+<li>主题 1（Dataset）：读 <code>pytorch.org/docs/stable/data.html#torch.utils.data.Dataset</code>，记 3 条关于 <code>IterableDataset</code> vs Map-style dataset 的边界</li>
+<li>主题 2（DataLoader）：读 <code>pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader</code>，记 3 条关于 <code>num_workers</code> 在 Linux fork vs Windows/Mac spawn 上的行为差异</li>
+<li>主题 3（collate_fn）：读 <code>pytorch.org/docs/stable/data.html#torch.utils.data.default_collate</code>，记 3 条关于 default collate 处理的类型（tensor / numpy / int / str）</li>
+</ul>
+<blockquote><p>Day 8 之前不需要额外跑代码。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 8 进入混合精度训练（<code>autocast</code> + <code>GradScaler</code>）。我们会从 IEEE 754 浮点数的位级表示讲起，搞清楚 fp16 的&quot;数值范围窄、精度低&quot;具体指什么、为什么会梯度 underflow、GradScaler 如何用 loss scaling 抢救这些 underflow 的梯度；以及 <code>autocast</code> 自动判定哪些算子可以走 fp16、哪些必须留在 fp32（loss / softmax / layer norm 是经典例外）。最后会讲 bf16 和 fp16 的取舍——bf16 范围大但精度更低，H100/A100 之后 bf16 成为默认混合精度选择。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-07-dataloader.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

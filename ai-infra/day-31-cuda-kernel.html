@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 31: CUDA kernel 基础</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 31: CUDA kernel 基础</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-31-cuda-kernel-基础">Day 31: CUDA kernel 基础</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-编程模型thread-block-grid-三级以及索引的语义">1. 编程模型：thread / block / grid 三级，以及索引的语义</a>
+    <a class="lvl3" href="#2-合并访问coalescing访存模式直接决定你有没有带宽">2. 合并访问（Coalescing）：访存模式直接决定你有没有带宽</a>
+    <a class="lvl3" href="#3-共享内存bank-conflictwarp-divergence共享内存的两个坑">3. 共享内存、bank conflict、warp divergence：共享内存的两个坑</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-31-cuda-kernel-基础">Day 31: CUDA kernel 基础</h1>
+<blockquote><p>你接手了一个 PyTorch 推理服务，用户说&quot;这个 <code>LayerNorm</code> 明明是 memory-bound，怎么比预期慢 3 倍&quot;。你打开 Nsight Compute，看到三个数字：L1 命中 12%、shared memory 带宽利用率 9%、achieved occupancy 37%。三个数字指向同一个结论：<strong>这个 kernel 写错了</strong>。</p>
+<p>但要动手改，你必须先能回答：为什么相邻线程访问相邻地址就能跑满 HBM？为什么 32 个 bank 会冲突？occupancy 37% 意味着什么？——<strong>这些问题的答案不在 PyTorch 里，在 CUDA C++ 里。</strong></p>
+<p>Phase 1 写了 27 天 Python，今天第一次碰 CUDA 编译器。这不是&quot;学一门新语言&quot;，是<strong>第一次拿到能直接问硬件要答案的工具</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：Phase 1 唯一一次真正写 CUDA C++。今天给你三样东西：① 一个能编译能跑的最小 kernel，以及 thread/block/grid 三级层次和索引计算的准确语义；② 三个&quot;kernel 为什么慢&quot;的高频诊断答案——<strong>合并访问（coalescing）、bank conflict、occupancy</strong>，每个都带可手算的公式；③ <code>load_inline</code> 的接入骨架，让自写 kernel 能进 PyTorch 模型。今天不追求写出快 kernel，只追求<strong>看到 profiler 数字时知道它在说什么</strong>。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 硬性要求第 6 条</strong>，这是 Phase 1 唯一一处直接补 R6 的课。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R6</strong></td><td>Strong programming background in C++, Python, and <strong>ideally CUDA</strong> or other GPU programming models</td><td>Phase 1 前 27 天只有 Python，<strong>一行 CUDA C++ 都没写过</strong>。今天写出可编译的 <code>__global__</code> kernel、共享内存、warp shuffle，并给出 <code>load_inline</code> 把 kernel 接进 PyTorch 的完整骨架 —— 把 R6 从 🔴 变成 🟡</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>Day 10 教了「时间花在哪」，今天补「<strong>为什么慢</strong>」：合并访问、bank conflict、occupancy 三个硬件特性，正是 Nsight Compute 报的那三个数字</td></tr><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate data movement - focusing on <strong>throughput, latency, and memory efficiency</strong></td><td>kernel 层面的数据搬运优化就是这个岗位的日常。<strong>「同样的计算、少搬字节」在单卡上是 kernel 写法，在多卡上是 NIXL</strong> —— 同一套判断力，两个层次</td></tr><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>system programming</strong>, computer architecture and operating systems</td><td><code>__syncthreads()</code> 的 barrier 语义、warp divergence 的串行化、寄存器文件的分配粒度 —— 这些是<strong>操作系统 + 计算机体系结构的交汇点</strong>，和 Day 29/27 的硬件课形成闭环</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：R6 写的是 &quot;<strong>ideally</strong> CUDA&quot;，但 R5 里那句 &quot;defining and using hardware features&quot; 是硬要求。面试官不会考 <code>__global__</code> 语法（那是查文档的事），他会问：<strong>&quot;一个 kernel 跑出来只有预期带宽的 30%，你怎么定位？&quot;</strong> 差的回答是&quot;我用 Nsight 看了一下&quot;；好的回答是&quot;先看 achieved occupancy——37% 意味着 SM 上只有 23 个 warp 驻留，latency hiding 不够；再查 L1 sector 效率，如果相邻线程没有访问相邻地址，合并访问就是首要嫌疑&quot;。<strong>这三个数字的因果链，就是今天这一课的内容。</strong></p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>前向传播里每一步是一次矩阵乘或逐元素操作</li>
+<li>激活值在寄存器 / shared memory / 显存之间的流动</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能写出一个<strong>真能编译</strong>的 CUDA kernel，并说清 <code>&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;</code> 里每一维对应硬件哪一级，以及全局唯一索引 <code>blockIdx.x * blockDim.x + threadIdx.x</code> 为什么必须用 <code>blockDim.x</code> 而不是硬编码 256。</li>
+<li>能<strong>手算</strong>合并访问的字节数：warp 32 线程各读 4 B 连续地址 = 128 B = <strong>4 个 32 B sector</strong>；改成 stride 访问后变成多少个 sector。</li>
+<li>能<strong>手算</strong> shared memory 的 bank conflict：<code>bank = (byte_addr / 4) % 32</code>，什么时候是 32-way 冲突，padding（+1）为什么能解，以及广播（broadcast）为什么不算冲突。</li>
+<li>能<strong>手算</strong>寄存器压力如何吃掉 occupancy：每 SM 65536 个寄存器、256 线程/block、每线程 96 个寄存器 → 只能驻留 2 个 block → occupancy 25%（SM 满载 64 warp，此时只有 16 warp）。</li>
+<li>能解释 <strong>warp divergence 的代价</strong>：分支内活跃线程数不同，硬件必须串行执行各条路径。</li>
+<li>能用 <code>torch.utils.cpp_extension.load_inline</code> 把自写 kernel 接进 PyTorch 模型，并说清 dispatch 时<strong>必须传当前 stream</strong> 的原因。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-编程模型thread-block-grid-三级以及索引的语义">1. 编程模型：thread / block / grid 三级，以及索引的语义</h3>
+<p><strong>原理推导。</strong> CUDA 的执行模型是三级嵌套，每一级都有对应的硬件实体：</p>
+<table><thead><tr><th>级别</th><th>语法</th><th>硬件实体</th><th>上限（SM 7.0+）</th></tr></thead><tbody><tr><td>thread</td><td><code>threadIdx.x</code></td><td>一条执行流（lane）</td><td>每 warp 32 条</td></tr><tr><td>warp</td><td><code>threadIdx.x / 32</code></td><td><strong>硬件调度单位</strong></td><td>SM 最多 64 warp</td></tr><tr><td>block</td><td><code>blockIdx.x</code></td><td>驻留在一个 SM 上的线程组</td><td>1024 线程/block</td></tr><tr><td>grid</td><td><code>gridDim.x</code></td><td>一次 launch 的全部 block</td><td>2³¹-1 (x)</td></tr></tbody></table>
+<p>关键的一句：<strong>硬件调度和分支判断的单位是 warp，不是 thread。</strong> SM 挑一个空闲 warp 发射指令，这个 warp 的 32 条 lane 一起执行同一条指令（SIMT，Single Instruction Multiple Threads）。所以 warp 是<strong>一致性（coherence）单位</strong>，不是并行度单位——CUDA 说的&quot;并行&quot;是 32 条 lane 共享一条指令流，不是 32 条独立指令流。</p>
+<p>三级层次各解决一个问题：<strong>grid 决定&quot;要处理多少个独立任务&quot;，block 决定&quot;一个任务需要多少协作线程&quot;，thread 决定&quot;线程在任务里的位置&quot;</strong>。block 是<strong>协作与同步的边界</strong>——<code>__syncthreads()</code> 的作用域就是 block，block 之间<strong>没有任何同步原语</strong>，也<strong>不能互相通信</strong>（除非通过 global memory）。</p>
+<p>索引计算必须写成：</p>
+<pre><span class="lang">cuda</span><code>int idx = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
+<p>为什么不能用 <code>blockIdx.x * 256 + threadIdx.x</code>？因为<strong><code>blockDim.x</code> 是运行时值</strong>，编译期不知道。硬编码 256 的后果是：一旦你改成 <code>&lt;&lt;&lt;(n+511)/512, 512&gt;&gt;&gt;</code>，索引立刻错位，而且是<strong>静默错误</strong>——不崩，只是结果错。这类 bug 在 PyTorch 里根本不会遇到，因为 Python 没有&quot;硬编码并行度&quot;这个坑。</p>
+<p>还要记一条硬规则：<strong><code>gridDim.x * blockDim.x</code> 可能大于数组长度</strong>，所以每个 kernel 都要做边界检查 <code>if (idx &lt; n)</code>。但边界检查本身有代价——检查放在最外层，让 warp 整体提前退出（<code>__syncthreads()</code> 之前），而不是每个线程各自判断。</p>
+<p><strong>设计动机。</strong> 为什么硬件要设计成 warp 而不是让每条线程独立调度？因为<strong>每条指令的发射开销是固定的</strong>。让 32 条 lane 一起发射一条指令，发射开销被摊薄 32 倍；让每条线程独立调度，调度器（每个 SM 只有一个）会成为瓶颈。这就是 SIMT 的全部动机，<strong>也是理解 divergence 代价的前提</strong>（见第 3 节）。</p>
+<p><strong>系统全局视角。</strong> 这个三级模型在多卡通信库里原样重现，只是把&quot;block&quot;换成&quot;rank&quot;：<strong>block ↔ rank</strong>（NCCL 的 communicator 成员），<strong><code>__syncthreads()</code> ↔ barrier</strong>（rank 间的一次集合操作）。所以 Day 16 那把 <code>α/β</code> 尺子，在 CUDA 这边对应的是&quot;block 之间的 barrier 成本&quot;和&quot;grid 大小与 SM 数量的匹配&quot;。一个 grid 只启动 1 个 block（16 线程），而 GPU 有 108 个 SM —— <strong>97 个 SM 在空转</strong>。这类&quot;并行度不足&quot;和通信库里的&quot;只用了 1 张卡&quot;是同一类错误。</p>
+<h3 id="2-合并访问coalescing访存模式直接决定你有没有带宽">2. 合并访问（Coalescing）：访存模式直接决定你有没有带宽</h3>
+<p><strong>原理推导。</strong> 内存系统的最小传输单位是 <strong>32 B sector</strong>（Ampere 及以后）。当一个 warp 执行一条 load 指令时，硬件把 32 条 lane 的地址合并成尽可能少的 sector 请求。<strong>一个 warp 的 32 条 lane 各读 4 B 连续地址</strong>：</p>
+<pre><code>lane:      0    1    2    3   ...  30   31
+地址(字节): 0    4    8   12   ...  120   124</code></pre>
+<p>这 32 个地址覆盖 <code>[0, 128)</code>，共 <strong>128 B</strong>。按 32 B sector 切分：<code>[0,32) [32,64) [64,96) [96,128)</code> → <strong>恰好 4 个 sector</strong>，每个的 32 B 全被用上。<strong>4 次 sector 请求换回 128 B 有效数据，效率 100%。</strong></p>
+<p>改成 <code>idx * 2</code>（stride = 2 个 float = 8 B）：</p>
+<pre><code>lane:      0    1    2    3   ...  30   31
+地址(字节): 0    8   16   24   ...  240   248</code></pre>
+<p>跨度是 256 B，但<strong>有效数据只有 128 B</strong>。sector 覆盖 <code>[0,32) [32,64) ... [224,256)</code> = <strong>8 个 sector</strong>，<strong>只用掉一半</strong>。有效带宽直接砍半。</p>
+<p>再改成 <code>idx * 32</code>（stride = 128 B）：每个 lane 落在<strong>不同</strong> sector 上 → <strong>32 个 sector 请求，每次只取 32 B 里的 4 B</strong> → 有效带宽只剩 <strong>1/8</strong>。</p>
+<p>CUDA C++ Programming Guide 的原话是：</p>
+<blockquote><p>When a warp executes an instruction that accesses global memory, it coalesces the memory accesses of the threads within the warp into one or more of these memory transactions depending on the size of the word accessed by each thread and the distribution of the memory addresses across the threads.</p></blockquote>
+<p>这就是<strong>合并访问</strong>的本质：<strong>相邻线程访问相邻地址 → 一个 warp 的所有访问打包进最少的内存事务</strong>。它不是&quot;优化技巧&quot;，它是<strong>访存带宽能拿到的唯一方式</strong>——你写的代码不合并，硬件不会帮你合并。</p>
+<p>注意这与 Day 4 讲的 stride 概念是同一件事的硬件侧：<strong>PyTorch 里 <code>tensor.stride()</code> 非连续 → 底层 kernel 就无法合并</strong>。<code>x.transpose(0,1)</code> 之后 elementwise 算子变慢 10 倍，根因就在这里。</p>
+<p><strong>设计动机。</strong> 为什么硬件不做完美的任意地址收集器？地址可能<strong>横跨任意数量的 cache line 和 page</strong>，硬件得逐个做 TLB 和 cache lookup，延迟爆炸。硬件的折中是：<strong>在&quot;lane 索引单调递增&quot;这个便宜假设下做完美合并</strong>，把复杂度推给程序员——典型的&quot;特化硬件 + 软件负责&quot;。</p>
+<p><strong>系统全局视角。</strong> 合并访问是<strong>整个 CUDA 世界的地基规则</strong>，往上是三层：</p>
+<ul>
+<li><strong>kernel 层</strong>：Day 12 讲的 <code>torch.compile</code> 融合，一个 kernel 里多个算子的输出天然相邻 → 融合本身就是一次合并访问优化。</li>
+<li><strong>共享内存层</strong>：从 global 读进 shared 时用合并访问，从 shared 读出时避免 bank conflict——<strong>这两件事是同一个问题的两面</strong>（下一节）。</li>
+<li><strong>多卡层</strong>：Day 16 的 all-reduce 里，ring 把数据切成 <code>n</code> 块，<strong>第 i 块发给第 i+1 号 rank</strong>——这是&quot;相邻 rank 访问相邻内存块&quot;，即跨卡版的合并访问。</li>
+</ul>
+<h3 id="3-共享内存bank-conflictwarp-divergence共享内存的两个坑">3. 共享内存、bank conflict、warp divergence：共享内存的两个坑</h3>
+<p><strong>原理推导。</strong> shared memory 是 SM 内部的 SRAM，被划分成 <strong>32 个 bank，每个 bank 4 B 宽</strong>。CUDA C++ Best Practices Guide 的原文：</p>
+<blockquote><p>Shared memory has 32 banks that are organized such that successive 32-bit words map to successive banks. Each bank has a bandwidth of 32 bits per clock cycle.</p></blockquote>
+<p>于是 bank 编号 = <code>(字节地址 / 4) % 32</code>。一个 warp 的 32 条 lane 访问 shared memory 时：</p>
+<ul>
+<li><strong>32 条 lane 落在 32 个不同的 bank</strong> → <strong>1 个周期</strong>完成，无冲突。</li>
+<li><strong>多条 lane 落在同一个 bank 且地址不同</strong> → 硬件<strong>串行化</strong>，N 条 lane 撞同一 bank 就是 <strong>N-way 冲突</strong>，耗时 N 个周期。</li>
+<li><strong>所有 lane 读同一个地址</strong> → <strong>broadcast</strong>，硬件一拍广播给所有 lane，<strong>不算冲突</strong>。</li>
+</ul>
+<p>经典例子：32×32 的 float tile，行距是 32 个 float = 128 B。</p>
+<pre><code>读一列: s_data[lane * 32]
+bank(lane) = (lane * 32 * 4 / 4) % 32 = (lane * 32) % 32 = 0
+→ 32 条 lane 全在 bank 0 → 32-way 冲突，慢 32 倍</code></pre>
+<p><strong>padding 解法</strong>：把行距从 32 改成 33。</p>
+<pre><code>bank(lane) = (lane * 33) % 32 = (lane * 1 + lane*32) % 32 = lane % 32
+→ 32 条 lane 落在 32 个不同 bank → 无冲突</code></pre>
+<p><strong>一般化</strong>：stride 是 32 的<strong>倍数</strong>（在 float 数组里）→ 32-way 冲突；stride 与 32 <strong>互质</strong>（奇数）→ 无冲突。<code>gcd(stride, 32) = 1</code> 是无冲突的充分条件。这就是为什么所有 tiled GEMM 的 shared memory 都写成 <code>[32][33]</code> 而不是 <code>[32][32]</code>——<strong>一个 +1 的代价，换 32 倍的共享内存带宽</strong>。</p>
+<p><strong>warp divergence</strong> 是共享内存之外的第二个坑：当一个 warp 的 32 条 lane 走了<strong>不同的分支路径</strong>，硬件必须<strong>串行执行每条路径</strong>，把各路径的执行时间<strong>相加</strong>。</p>
+<pre><code>if (threadIdx.x &lt; 8)  { A }   // 8 条 lane 走这条
+else if (threadIdx.x &lt; 24) { B }  // 16 条 lane 走这条
+else { C }                       // 8 条 lane 走这条</code></pre>
+<p>代价：<strong>3 条路径串行，总耗时 ≈ A + B + C，而不是 max(A,B,C)</strong>。最坏情况是 32 条 lane 各走一条不同路径 → 串行 32 次。CUDA 手册原话：<em>the paths are executed serially</em>。</p>
+<p><strong>设计动机。</strong> 为什么硬件不并行执行多条分支路径？因为 warp 的 lane 是<strong>锁步（lock-step）</strong>执行组，指令发射给整个 warp，只有所有 lane 到达同一个 PC 才能继续。支持多路径并行就得拆散 warp，而拆散后 lane 调度和寄存器分配全部失效——<strong>SIMT 的效率建立在&quot;lane 不分叉&quot;这个前提上</strong>。所以硬件选择：<strong>遇到分叉就串行，代价由程序员承担</strong>。</p>
+<p>这也解释了 Volta 之后的一个语义变化：<strong>独立线程调度（Independent Thread Scheduling）</strong>。Volta 起，warp 内的 lane 可以真正独立前进（不再严格锁步），但 <code>__syncthreads()</code> 语义随之收紧。手册原文：</p>
+<blockquote><p>Starting with Volta, the CUDA built-in __syncthreads() and PTX instruction bar.sync (and their derivatives) are enforced per thread and thus will not succeed until reached by all non-exited threads in the block. Code exploiting the previous behavior will likely deadlock and must be modified to ensure that all non-exited threads reach the barrier.</p></blockquote>
+<p><strong>Pascal 及之前，只有 warp 级同步</strong>（一个 warp 里只要有一条 lane 到达 barrier 就算到达了），<strong>Volta 起是真正的 thread 级 barrier</strong>。所以老代码在 Volta 上会死锁。<strong>这就是本课最重要的&quot;版本时效&quot;陷阱</strong>：任何&quot;提前 return 之后再 <code>__syncthreads()</code>&quot;的写法，在 Volta 之后都可能 hang。</p>
+<p><strong>设计动机（续）。</strong> 那 <code>__syncthreads()</code> 应该放在哪？答案是：<strong>放在所有参与线程都会经过的位置</strong>。典型模式是&quot;load → sync → compute → sync&quot;：</p>
+<pre><span class="lang">cuda</span><code>__shared__ float tile[TILE];
+tile[threadIdx.x] = global_in[global_idx];   // 阶段 1：写 shared
+__syncthreads();                              // 屏障：确保所有 lane 的写都完成
+float v = tile[(threadIdx.x + 1) % TILE];     // 阶段 2：读 shared（可能读到别的 lane 写的）</code></pre>
+<p><strong><code>__syncthreads()</code> 同时提供内存序保证</strong>：手册写明它 &quot;strongly happens before any participating thread is unblocked from the wait&quot;——它不只&quot;等一等&quot;，还保证 shared memory 的写对其他线程可见。<strong>没有 barrier 的 shared memory 通信，是最常见的 CUDA 竞态 bug</strong>，而且通常<strong>不报错、只是偶尔算错</strong>。</p>
+<p><strong>系统全局视角。</strong> bank conflict 和 divergence 是<strong>同一个问题的两副面孔</strong>：都在说&quot;warp 内部的 lane 行为不一致时，硬件要花额外代价&quot;。而&quot;让 lane 行为一致&quot;的手段在 CUDA 里有三种：</p>
+<table><thead><tr><th>手段</th><th>解决什么</th><th>代价</th></tr></thead><tbody><tr><td><strong>padding / XOR swizzle</strong></td><td>shared memory 读写的 bank 冲突</td><td>多占一点 shared memory</td></tr><tr><td><strong>warp 内数据交换（<code>__shfl_sync</code>）</strong></td><td>绕开 shared memory，直接在寄存器间搬数据</td><td>只能在 warp 内，且要写对 mask</td></tr><tr><td><strong>按 warp 整除设计 blockDim</strong></td><td>避免&quot;半个 warp&quot;</td><td>block 太小会撞上 max blocks/SM 的硬上限</td></tr></tbody></table>
+<p><code>__shfl_sync</code> 是最优雅的那个：<strong>warp 内 32 条 lane 的寄存器可直接交换，不经过 shared memory、不需要 barrier</strong>。<code>__shfl_down_sync(mask, val, delta)</code> 让 lane <code>i</code> 拿到 lane <code>i+delta</code> 的值——这是 warp 内前缀和（scan）、归约（reduce）、transpose 的标准积木。<code>__ballot_sync(mask, pred)</code> 返回 32 位掩码，告诉你 warp 里<strong>哪些 lane 的谓词为真</strong>——一次操作拿到全 warp 的分支信息。</p>
+<p><strong>陷阱</strong>：所有 <code>__shfl_*</code> / <code>__ballot_*</code> / <code>__all_sync</code> 的第一个参数是 <strong>mask（参与线程的位图）</strong>，且<strong>必须精确</strong>。手册的例子明确警告：</p>
+<blockquote><p>if (threadIdx.x &lt; 4) {           // threads 0, 1, 2, 3 are active     __all_sync(0b0000011, pred); // WRONG, threads 2, 3 are active but not set in mask</p></blockquote>
+<p>mask 写错的后果不是报错，而是<strong>未定义行为</strong>（读到垃圾值或挂死）。规则：<strong>mask 必须包含且仅包含实际会到达这条指令的线程</strong>。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一块可编译的 CUDA C++：带共享内存的向量归约 kernel。<strong>三个要点都在注释里</strong> —— 合并访问、padding 消 bank conflict、<code>__syncthreads()</code> 的位置。</p></blockquote>
+<blockquote><p>⚠️ <strong>运行环境</strong>：本课的 CUDA 代码需要 <strong>Linux + CUDA toolkit</strong>（<code>nvcc</code> 可用）。 <strong>macOS 没有 CUDA</strong>（Apple Silicon 只有 Metal），<code>load_inline</code> 在 macOS 上必然失败。 想在 Mac 上验证思路，可以把 kernel 逻辑用 NumPy 重写一遍对照数值 —— 但 bank conflict、 occupancy 这些<strong>只有真机才能测</strong>。这本身就是这门课的一个现实：<strong>GPU 编程是必须在目标硬件上练的</strong>。</p></blockquote>
+<pre><span class="lang">cuda</span><code>// reduce.cu —— nvcc -O3 -arch=sm_80 reduce.cu -o reduce
+#include &lt;cstdio&gt;
+#include &lt;cmath&gt;
+
+#define WARP  32
+#define BLOCK 256
+
+// 每个 warp 一段共享内存，行距取 33 而不是 32（33 与 32 互质）：
+//   访问 tile[w][lane]：bank = (lane*33) % 32 = lane → 32 条 lane 落 32 个不同 bank，无冲突。
+//   若行距是 32：bank = (lane*32) % 32 = 0 → 32 条 lane 全落 bank 0，32-way 冲突（慢 32 倍）。
+// 真实的 2D tile（如 GEMM 的 [32][33]）用的是同一条规则：让行距与 bank 数互质。
+#define NWARP (BLOCK / WARP)
+#define PITCH 33                       // 32 → 32-way 冲突；33 → 无冲突
+__shared__ float tile[NWARP][PITCH];
+
+__global__ void reduce_kernel(const float* __restrict__ in,
+                              float* __restrict__ out, int n) {
+    int tid    = threadIdx.x;
+    // 全局唯一索引。必须用 blockDim.x（运行时值）而不是硬编码 256：
+    // 硬编码和实际 launch 配置不一致时，是静默错误而不是崩溃。
+    int gid    = blockIdx.x * blockDim.x + threadIdx.x;
+    int stride = gridDim.x * blockDim.x;
+
+    // 阶段 1：grid-stride 循环 + 合并访问。
+    // 同一 warp 内相邻 lane 的地址连续（stride = gridDim*blockDim ≫ 32），
+    // 所以 warp 的 32 次访问落在连续 128 B 上 = 4 个 32 B sector，效率 100%。
+    float acc = 0.0f;
+    for (int i = gid; i &lt; n; i += stride) acc += in[i];   // ← 合并访问
+
+    // 阶段 2：把本 warp 的 32 个累加值写进本 warp 的共享内存段。
+    // 边界检查必须在 __syncthreads() 之前 —— 所有线程都要到达 barrier，
+    // 否则 Volta 之后会死锁（bar.sync 是 thread 级 barrier）。
+    // w = 本 warp 编号，lane = warp 内列号。写 tile[w][lane]：行距 33 → 无 bank conflict。
+    // （若行距是 32，32 条 lane 会全落 bank 0 → 32-way 冲突，慢 32 倍。）
+    int lane = tid % WARP, w = tid / WARP;
+    if (gid &lt; n) tile[w][lane] = acc;
+    __syncthreads();                  // ← 屏障：同时提供 smem 写的内存序保证
+
+    // 阶段 3：读回自己的值（真实 kernel 里这里会读整列做归约，bank 数学相同）。
+    float v = tile[w][lane];
+
+    // 阶段 4：warp 内归约。__shfl_down_sync 在寄存器间直接交换，
+    // 不经过 shared memory，也不需要 barrier。mask 必须是全体 32 lane。
+    for (int off = WARP / 2; off &gt; 0; off &gt;&gt;= 1)
+        v += __shfl_down_sync(0xffffffff, v, off);
+
+    // 阶段 5：每个 block 写一个值 → 用 atomicAdd（否则要额外 barrier 汇总）。
+    if (tid == 0) atomicAdd(out, v);
+}</code></pre>
+<p><code>main()</code> 部分（宿主侧）：</p>
+<pre><span class="lang">cuda</span><code>int main() {
+    const int n = 1 &lt;&lt; 22;                        // 4M float = 16 MB
+    float *in = nullptr, *out = nullptr;
+    cudaMalloc(&amp;in, n * sizeof(float));
+    cudaMalloc(&amp;out, sizeof(float));
+    cudaMemset(out, 0, sizeof(float));
+    float* h = (float*)malloc(n * sizeof(float));
+    for (int i = 0; i &lt; n; ++i) h[i] = 1.0f;      // 和 = n，方便对答案
+    cudaMemcpy(in, h, n * sizeof(float), cudaMemcpyHostToDevice);
+
+    // grid 按 SM 数量 × 每 SM 可驻留 block 数定，而不是按 n。
+    // ★ 太小 → 大量 SM 空转；太大 → 调度开销上升。grid-stride 循环补齐剩余元素。
+    reduce_kernel&lt;&lt;&lt;1024, BLOCK&gt;&gt;&gt;(in, out, n);
+    cudaDeviceSynchronize();
+
+    float s = 0.0f;
+    cudaMemcpy(&amp;s, out, sizeof(float), cudaMemcpyDeviceToHost);
+    printf(&quot;sum = %.1f, expected = %d\n&quot;, s, n);
+    return 0;
+}</code></pre>
+<p><strong>编译与运行：</strong></p>
+<pre><span class="lang">bash</span><code>nvcc -O3 -arch=sm_80 reduce.cu -o reduce   # sm_80 = A100；sm_90 = H100
+nvcc -O3 -arch=sm_80 -Xptxas -v reduce.cu   # 打印每线程寄存器数、smem 用量
+./reduce
+cuda-memcheck --tool memcheck ./reduce     # 查越界、竞态、未初始化读
+cuobjdump -sass reduce                      # 看编译出的 SASS 机器码</code></pre>
+<p><code>-Xptxas -v</code> 是<strong>算 occupancy 的第一步</strong>——它直接告诉你每线程用了多少寄存器。PTX 是<strong>虚拟指令集</strong>，SASS 是<strong>真实机器码</strong>：两者不同通常因为 <code>-arch</code> 不同，或编译器为不同架构做了调度差异。</p>
+<p><strong>接进 PyTorch（Phase 1 → Phase 2 的桥）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">cpp_extension</span> <span class="tk-kw">import</span> load_inline
+
+CUDA_SRC <span class="tk-op">=</span> r<span class="tk-str">&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;c10/cuda/CUDAStream.h&gt;   // at::cuda::getCurrentCUDAStream()
+#include &lt;cuda_runtime.h&gt;
+
+__global__ void add_kernel(const float* __restrict__ a,
+                           const float* __restrict__ b,
+                           float* __restrict__ c, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) c[i] = a[i] + b[i];   // 合并访问：相邻 lane 读相邻地址
+}
+
+torch::Tensor add_cuda(torch::Tensor a, torch::Tensor b) {
+    TORCH_CHECK(a.is_cuda() &amp;&amp; b.is_cuda(), &quot;inputs must be CUDA tensors&quot;);
+    TORCH_CHECK(a.sizes() == b.sizes(), &quot;shape mismatch&quot;);
+    auto c = torch::empty_like(a);
+    int n = a.numel();
+    int threads = 256;                       // 必须是 32 的倍数（warp size）
+    int blocks  = (n + threads - 1) / threads;
+    // ★ 必须传当前 stream：PyTorch 可能在非默认 stream 上跑这个算子，
+    //   在默认 stream 上 launch 会与主计算产生竞态（这是最常见的自写 kernel bug）。
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+    add_kernel&lt;&lt;&lt;blocks, threads, 0, stream&gt;&gt;&gt;(
+        a.data_ptr&lt;float&gt;(), b.data_ptr&lt;float&gt;(), c.data_ptr&lt;float&gt;(), n);
+    return c;
+}
+&quot;&quot;&quot;</span>
+
+CPP_SRC <span class="tk-op">=</span> <span class="tk-str">&quot;torch::Tensor add_cuda(torch::Tensor a, torch::Tensor b);&quot;</span>
+
+mod <span class="tk-op">=</span> <span class="tk-fn">load_inline</span>(
+    name<span class="tk-op">=</span><span class="tk-str">&quot;day28_add&quot;</span>,
+    cpp_sources<span class="tk-op">=</span>CPP_SRC,
+    cuda_sources<span class="tk-op">=</span>CUDA_SRC,
+    functions<span class="tk-op">=</span>[<span class="tk-str">&quot;add_cuda&quot;</span>],          <span class="tk-com"># 导出给 Python 的函数名</span>
+    extra_cuda_cflags<span class="tk-op">=</span>[<span class="tk-str">&quot;-O3&quot;</span>, <span class="tk-str">&quot;--use_fast_math&quot;</span>],
+    verbose<span class="tk-op">=</span><span class="tk-kw">False</span>,
+)
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    a <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1024</span>, <span class="tk-num">1024</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)
+    b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1024</span>, <span class="tk-num">1024</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)
+    out <span class="tk-op">=</span> mod.<span class="tk-attr">add_cuda</span>(a, b)
+    <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+    <span class="tk-kw">assert</span> <span class="tk-typ">torch</span>.<span class="tk-attr">allclose</span>(out, a <span class="tk-op">+</span> b, atol<span class="tk-op">=</span><span class="tk-num">1e-5</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;ok, max err =&quot;</span>, (out <span class="tk-op">-</span> a <span class="tk-op">-</span> b).<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>().<span class="tk-attr">item</span>())</code></pre>
+<p>三个关键点：<strong>① <code>TORCH_CHECK</code> 做形状和 device 校验</strong>（自写 kernel 最常见的 bug 来源）；<strong>② 一定要用 <code>at::cuda::getCurrentCUDAStream()</code></strong>，不能在默认 stream 上 launch；<strong>③ <code>load_inline</code> 会现场调 nvcc 编译并缓存</strong>，第一次调用慢（几十秒），之后走缓存。</p>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>一个 warp 的 32 条 lane 各读一个 <code>float</code>，但地址是 <code>in[threadIdx.x * 2]</code>。和 <code>in[threadIdx.x]</code> 相比，sector 请求数变了几倍？有效带宽损失多少？</li>
+<li>你写了一个 <code>__shared__ float s[1024]</code>，访问模式是 <code>s[threadIdx.x * 32]</code>。这是几路 bank conflict？为什么 <code>s[threadIdx.x * 33]</code> 就没冲突？</li>
+<li>你的 kernel 每线程用了 96 个寄存器，block 大小 256，跑在 A100 上。算出 achieved occupancy 的上限（假设无 shared memory 限制），并说明这个数字意味着什么。</li>
+<li>同事的 kernel 里写着 <code>if (threadIdx.x &lt; 10) { ... __syncthreads(); ... }</code>。在 Volta 之前的卡上跑得好好的，换到 H100 上挂死。为什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>sector 请求从 4 个变成 8 个，有效带宽损失一半。</strong> 连续访问时 32 个地址覆盖 128 B = 4 个 32 B sector，每 sector 全用满；stride=2 时跨度变成 256 B = 8 个 sector，有效数据仍只有 128 B。<strong>注意损失的是&quot;有效带宽&quot;而非&quot;请求数&quot;</strong>——请求数翻倍，每请求搬的字节减半，总时间翻倍。</li>
+<li><strong>32 路冲突。</strong> <code>bank = (地址/4) % 32</code>，stride=32 个 float 时 <code>bank(lane) = (lane*32) % 32 = 0</code>，32 条 lane 全在 bank 0，硬件必须串行 32 次。改成 33：<code>bank(lane) = (lane*33) % 32 = lane % 32</code>，32 条 lane 落在 32 个不同 bank，一拍完成。<strong>一般规则：stride 与 32 互质（奇数）就无冲突。</strong> 代价是 shared memory 多占 4 B。</li>
+<li><strong>occupancy 上限 25%。</strong> 每 SM 65536 个寄存器；每 block 需要 <code>96 × 256 = 24576</code> 个；<code>65536 / 24576 = 2.67 → 2</code> 个 block 驻留 → <code>2 × 256 = 512</code> 线程 → SM 最多 2048 线程 → <strong>occupancy = 512 / 2048 = 25%</strong>。对照另一个上限：<code>2048 / 256 = 8</code> 个 block 也放得下，所以<strong>寄存器才是瓶颈</strong>。<strong>25% occupancy 意味着 SM 上只有 16 个 warp</strong>（满载 64 warp），latency hiding 的能力大幅下降——这正是 <code>__launch_bounds__</code> 存在的理由（强制编译器少用寄存器换 occupancy）。</li>
+<li><strong>因为 <code>__syncthreads()</code> 的语义在 Volta 变了。</strong> Pascal 及之前是 warp 级同步——一个 warp 里只要有一条 lane 到达 barrier 就算到达。Volta 起 <code>bar.sync</code> 是 thread 级 barrier，必须等<strong>所有未退出线程</strong>到达。<code>if (threadIdx.x &lt; 10)</code> 让 22 条 lane 永远到不了 barrier → 死锁。<strong>修法：把 barrier 移出条件分支</strong>，或者用 <code>__syncwarp()</code> 替代（只同步 warp 内的线程）。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>读 CUDA C++ Programming Guide 的 &quot;Compute Capability&quot; 附录 + &quot;Warp Functions&quot; 一节</strong>（<code>https://docs.nvidia.com/cuda/cuda-c-programming-guide</code>），记 3 条 ≤30 字的加深点：</p>
+<ol>
+<li><strong>Compute Capability 附录的 &quot;Physical Limits for GPU Compute Capability&quot; 表格</strong>：找出你要用的那张卡（A100 = 8.0 / H100 = 9.0）的 <strong>resident threads per SM、registers per SM、maximum warps per SM、shared memory per SM</strong> 四行，把今天算 occupancy 的数字<strong>对一遍</strong>（不同架构这四个数不完全一样）。</li>
+<li><strong>&quot;Warp Functions&quot; 一节</strong>：<code>__shfl_sync</code> 的四个变体（<code>_sync</code> / <code>_up</code> / <code>_down</code> / <code>_xor</code>）各自语义；<code>width</code> 参数（默认 32）什么时候要改；以及手册给出的 &quot;Warp <code>__sync</code> Intrinsic Constraints&quot; 里关于 mask 的那段警告原文。</li>
+<li><strong>&quot;Independent Thread Scheduling&quot; 一节</strong>：读 Volta 的独立线程调度改变了哪些语义（除了 <code>__syncthreads()</code>，还有 <code>__syncwarp()</code> 的必要性、warp 内原子操作的保证）。</li>
+</ol>
+<blockquote><p><strong>读的时候注意版本时效</strong>：CUDA 12.x 起 Programming Guide 的章节编号变了（&quot;Compute Capability&quot; 移到附录，章节号从 5.x 变成 05-appendices/），老博客里的锚点链接大多失效。<strong>引手册时以当前在线版为准，不要引用记忆里的章节号。</strong></p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>今天写的这个 kernel 是<strong>单卡的</strong>。明天进 NCCL——你会看到一件今天用 Python 根本想象不到的事：<strong>一个 collective 操作在硬件上其实是几十上百个 kernel 的组合</strong>，每个 rank 上还有 proxy thread 在搬数据。</p>
+<p>具体埋两个坑：① <strong>NCCL 的 all-reduce 是 ring 还是 tree，不是&quot;NCCL 选的&quot;，而是按消息大小和拓扑现算的</strong>——今天学的&quot;延迟步数 vs 带宽项&quot;（Day 16 的 <code>α/β</code> 尺子）会直接决定它选哪个；② <strong>NCCL 的 kernel 本身就有 occupancy 和合并访问问题</strong>，今天这三条诊断链会原样用上。</p>
+<p>然后是那个更大的问题：<strong>Day 32 讲的是训练侧的 NCCL，而你投的团队做的是 NIXL / UCX / GPUnetIO</strong>——推理侧的、数据搬运侧的库。明天先把 NCCL 打通，下一步就该问：<strong>为什么推理场景不用 NCCL？</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-31-cuda-kernel.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

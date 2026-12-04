@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 9: 显存管理与显存优化</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 9: 显存管理与显存优化</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-9-显存管理与显存优化">Day 9: 显存管理与显存优化</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-显存账单把账算清楚">1. 显存账单：把账算清楚</a>
+    <a class="lvl3" href="#2-激活值为什么它长成-b-t-d-l">2. 激活值：为什么它长成 B × T × d × L</a>
+    <a class="lvl3" href="#3-激活重计算checkpointing用算力换显存">3. 激活重计算（Checkpointing）：用算力换显存</a>
+    <a class="lvl3" href="#4-pytorch-的-caching-allocator为什么-nvidia-smi-和-pytorch-对不上">4. PyTorch 的 caching allocator：为什么 nvidia-smi 和 PyTorch 对不上</a>
+    <a class="lvl3" href="#5-分片zero-与-fsdp-的显存数学">5. 分片：ZeRO 与 FSDP 的显存数学</a>
+    <a class="lvl3" href="#6-offload拿-pcie-带宽换显存">6. Offload：拿 PCIe 带宽换显存</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-9-显存管理与显存优化">Day 9: 显存管理与显存优化</h1>
+<blockquote><p>Day 8 我们用 AMP 把激活值从 fp32 砍到 bf16，显存占用直接减半。但真正的账还没算清：一个 7B 模型按最朴素的写法训练，<strong>光 optimizer state 就要吃掉 100 GB+</strong>。今天把整笔账摊开算，然后逐一介绍省显存的手段——<strong>每一项都在拿别的东西换</strong>（换算力、换带宽、换通信量）。今天不追求&quot;把显存压到最小&quot;，而追求&quot;知道自己为什么占、占在哪一格、该用哪把刀&quot;。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：把训练的显存账<strong>摊开算</strong> —— 参数、梯度、optimizer state、激活值各占多少，caching allocator 为什么会和 <code>nvidia-smi</code> 对不上，以及分片（ZeRO/FSDP）是怎么用通信换显存的。这一课是整个课程里<strong>最像架构师工作的一课</strong>：一切决策都归结为「拿什么换什么」。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中职责第 2 条（memory efficiency），并为加分项第 5 条（FSDP）铺路。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate data movement - focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>「显存效率」是 JD 原文出现的三个优化轴之一。这一课把显存拆成账本，你才能判断一次优化到底省了什么、代价是什么</td></tr><tr><td><strong>B5</strong></td><td>... <strong>FDSP</strong> [FSDP] and others</td><td>这一课的 ZeRO/FSDP 数学是 Day 18 的直接前置</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance <strong>profiling</strong> and optimization techniques</td><td>caching allocator 的碎片问题，是典型的「profile 之后才知道该优化什么」</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：面试官问「你怎么优化显存占用」，差的回答是「用 ZeRO-3」，好的回答是<strong>当场算出这个模型的账，指出哪一项最大，再给出对应的换法</strong>。今天这一课就是练这个。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>哪些是「参数」、哪些是「激活值」、哪些是「梯度」</li>
+<li>训练一次要同时持有哪几类数据</li>
+<li>batch size 与显存占用的关系</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能在纸上算出任意模型的显存账单：参数 / 梯度 / optimizer state / 激活值各占多少字节，并说清 Adam 为什么比 SGD 贵 3 倍以上。</li>
+<li>理解 PyTorch <strong>caching allocator</strong> 的设计（segment / block / split / 释放时机），能解释&quot;<code>nvidia-smi</code> 显示 60 GB 但 PyTorch 说只用了 20 GB&quot;这个经典现象。</li>
+<li>分清 <code>memory_allocated</code> / <code>memory_reserved</code> / <code>max_memory_allocated</code> 三个口径，知道什么时候该调 <code>empty_cache()</code>、什么时候调了也没用。</li>
+<li>掌握四条省显存主线各自的<strong>代价</strong>：激活重计算（换算力，+33%）、梯度检查点的 sqrt 规则、ZeRO/FSDP 分片（换通信量）、optimizer state offload（换 PCIe 带宽）。</li>
+<li>能读懂 <code>PYTORCH_ALLOC_CONF</code> 的关键选项，知道 <code>expandable_segments</code> 为什么能治&quot;变长 batch 导致的碎片&quot;，以及 <code>max_split_size_mb</code> 什么时候值得开。</li>
+<li>埋一个伏笔：<code>empty_cache()</code> 只解决&quot;碎片&quot;，不解决&quot;真占满&quot;——明天进入 <strong>算子与 kernel 层面的性能</strong>时会看到，<code>torch.compile</code> 融合算子如何同时减少显存与时间。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-显存账单把账算清楚">1. 显存账单：把账算清楚</h3>
+<p><strong>原理推导。</strong> 训练时 GPU 显存里同时住着四类东西，它们<strong>生命周期完全不同</strong>，这一点是后面所有优化技术的基础：</p>
+<table><thead><tr><th>类别</th><th>什么时候产生</th><th>什么时候消失</th><th>大小量级</th></tr></thead><tbody><tr><td><strong>参数</strong>（weights）</td><td>模型初始化时</td><td>训练结束</td><td><code>P × bytes</code></td></tr><tr><td><strong>梯度</strong>（grads）</td><td>backward 时</td><td><code>zero_grad()</code> 后（<code>set_to_none=True</code>）</td><td><code>P × bytes</code></td></tr><tr><td><strong>optimizer state</strong></td><td>第一次 <code>step()</code> 后</td><td>训练结束</td><td><code>k × P × bytes</code></td></tr><tr><td><strong>激活值</strong>（activations）</td><td>forward 时逐层堆积</td><td>backward 时逐层释放</td><td><code>∝ B × T × d × L</code></td></tr></tbody></table>
+<p>其中 <code>P</code> 是参数量，<code>bytes</code> 是每个参数的字节数。</p>
+<p>先看 <strong>optimizer state 为什么这么贵</strong>。SGD（不带 momentum）只需要存参数本身 → <code>1P</code>。SGD with momentum 多存一个 velocity buffer → <code>2P</code>。<strong>Adam</strong> 要存 <code>exp_avg</code>（一阶矩）和 <code>exp_avg_sq</code>（二阶矩）→ <code>3P</code>。<strong>AdamW</strong> 额外要一份 fp32 master weight（因为我们用 bf16 做前反向，但更新需要高精度累积）→ <code>4P</code>。</p>
+<p>所以纯 fp32 训练（不用 AMP）的 Adam 模型状态是：</p>
+<pre><code>参数量 P，dtype = 4 bytes (fp32)
+  参数        1P × 4 =  4P bytes
+  梯度        1P × 4 =  4P bytes
+  exp_avg     1P × 4 =  4P bytes
+  exp_avg_sq  1P × 4 =  4P bytes
+  ─────────────────────────────
+  合计              = 16P bytes = 16 bytes/param</code></pre>
+<p>加上 AMP（参数用 bf16 做前反向，但更新要 fp32 累加器）之后是 <strong>18 bytes/param</strong>：</p>
+<pre><code>  bf16 参数    1P × 2 =  2P bytes   ← 前反向用
+  fp32 master  1P × 4 =  4P bytes   ← 累加器
+  梯度(fp32)   1P × 4 =  4P bytes
+  exp_avg      1P × 4 =  4P bytes
+  exp_avg_sq   1P × 4 =  4P bytes
+  ─────────────────────────────
+  合计              = 18P bytes</code></pre>
+<p>注意这里有个反直觉的结论：<strong>开 AMP 之后 optimizer state 反而没省多少</strong>——省下的只是&quot;前反向用的那份参数&quot;（4P → 2P），而 optimizer state 那 12P bytes（master + m + v）一分没少。<strong>AMP 省的是激活值和计算带宽，不是 optimizer state。</strong></p>
+<p><strong>设计动机。</strong> 为什么 Adam 需要 4 份而不是 1 份？因为 Adam 的更新量是 <code>lr × m̂ / (√v̂ + ε)</code>——<code>m̂</code>（动量方向）和 <code>v̂</code>（逐元素自适应步长）<strong>必须跨 step 保留</strong>，它们是优化器的&quot;记忆&quot;。你可以把参数和梯度临时压缩，但<strong>优化器的记忆不能压</strong>，因为压了就改变了算法本身。这是精度与算法的硬约束，不像激活值那样可以随便扔。</p>
+<p>这里有个 Day 8 埋下的伏笔要解开：<strong>为什么 fp16/bf16 训练，参数却要留 fp32 master weight？</strong> 因为 bf16 只有 7 位尾数（相对精度 ~3.9e-3）。如果直接用 bf16 权重做 <code>w -= lr * update</code>，当 <code>lr * update</code> 比 <code>w</code> 小 1000 倍时，更新量在 bf16 里会被直接吃掉（<strong>catastrophic cancellation</strong>）——参数&quot;看起来没更新&quot;，训练极慢地收敛甚至看起来不收敛。所以必须保留一份 fp32 权重做累加器，bf16 只用于前反向计算。<strong>这就是 AMP 里 &quot;master weights 必须 fp32&quot; 的原因</strong>，不是保守，是数值必需。</p>
+<p><strong>系统全局视角。</strong> 算完这笔账就知道 7B 模型为什么上不了 40GB 的卡：</p>
+<pre><code>7B 参数 × 18 bytes/param = 126 GB = 117 GiB   ← 光模型状态（AMP + AdamW）
++ 激活值（batch=4, seq=2048, 32 层）  ≈ 48 GiB
++ 碎片 + 临时 buffer          ≈ 5-10 GiB
+─────────────────────────────────────────
+总计                          ≈ 170-180 GiB</code></pre>
+<p><strong>所以&quot;7B 模型要几张卡&quot;这个问题，答案不是&quot;看参数能不能放下&quot;，而是&quot;看 18 bytes/param 除以每卡 40 GB&quot;</strong>——7B × 18 = 126 GB（117 GiB），光模型状态就要 3-4 张 40GB 卡。这就是为什么 2022 年之前大家都在讨论&quot;如何把 7B 微调到消费级显卡上&quot;，而今天 FSDP 让 7B 在单张 80GB A100 上微调成为常规操作——<strong>分片把 18 bytes/param 的账单除以了卡数</strong>。这个&quot;账单除法&quot;就是 ZeRO / FSDP 的全部思想。</p>
+<h3 id="2-激活值为什么它长成-b-t-d-l">2. 激活值：为什么它长成 <code>B × T × d × L</code></h3>
+<p><strong>原理推导。</strong> backward 要算每一层的梯度，就必须有那一层的输入来反推。所以 forward 产生的<strong>每一个需要参与反向的中间张量都必须活到 backward</strong>。Transformer 里，每层至少要保存：QKV 三个投影输出（<code>3 × B×T×d</code>）、attention 后的输出（<code>B×T×d</code>）、MLP 的中间层（<code>B×T×4d</code>）、以及几个 LayerNorm 的输入输出。粗略加起来大约 <strong>每层每 token 12 个元素</strong>（<code>d</code> 宽）：</p>
+<pre><code>M_act ≈ 12 × B × T × d × L × bytes_per_element</code></pre>
+<p>bf16（2 bytes）下：<code>M_act ≈ 24 × B × T × d × L</code> 字节。</p>
+<p><strong>设计动机（关键陷阱）。</strong> 注意这里有<strong>两个</strong> <code>T</code> 的来源：MLP 项是线性的 <code>∝ T</code>，但 attention score 矩阵 <code>B × h × T × T</code> 是<strong>平方的</strong> <code>∝ T²</code>。这就是长上下文训练显存爆炸的主因：seq_len 从 2048 翻到 8192（4 倍），MLP 项涨 4 倍，但 attention score 项涨 <strong>16 倍</strong>。这也是为什么 FlashAttention 是个大事——它<strong>根本不 materialize 这个 T×T 矩阵</strong>（分块计算 + 在线 softmax），直接把平方项从显存账本里划掉了。后面 Day 12-13 讲 kernel 时会详细拆。</p>
+<p><strong>系统全局视角。</strong> 这决定了不同场景的优化优先级：</p>
+<ul>
+<li><strong>长序列训练（长文档、长视频）</strong>：activation 是大头 → 优先上 activation checkpointing + FlashAttention。</li>
+<li><strong>大模型微调（短序列、参数巨大）</strong>：model state 是大头 → 优先上 FSDP/ZeRO，checkpointing 帮不上多少忙。</li>
+</ul>
+<p><strong>选错工具是最贵的浪费</strong>——给一个 7B 微调任务开 gradient checkpointing，激活本来只占 10 GB，省下来的还不够付 33% 的算力成本；给一个 64K 长序列训练不开 checkpointing，则直接 OOM。<strong>先算账，再选刀。</strong></p>
+<h3 id="3-激活重计算checkpointing用算力换显存">3. 激活重计算（Checkpointing）：用算力换显存</h3>
+<p><strong>原理推导。</strong> Chen et al. 2016（<em>Training Deep Nets with Sublinear Memory Cost</em>）的想法：既然 forward 的中间结果只是&quot;为了 backward 能重算&quot;，那<strong>不存它们，backward 时重算一遍不就行了</strong>？计算是确定性的，重算得到的结果和原来一模一样，梯度完全正确。</p>
+<p>具体做法：把网络切成若干段，每段只保存<strong>段边界</strong>的激活；backward 走到某段时，从最近的边界重跑这一段的 forward，重建段内的中间激活，用完立刻释放。</p>
+<p><strong>sqrt 规则（要记住的核心结论）：</strong> 设网络有 <code>L</code> 层，每 <code>s</code> 层设一个 checkpoint：</p>
+<ul>
+<li>存储的 checkpoint 数：<code>L/s</code></li>
+<li>重算时同时存在的段内激活：<code>s</code> 层</li>
+</ul>
+<pre><code>峰值激活显存 ≈ (L/s + s) × 每层激活量</code></pre>
+<p>这个式子在 <code>s = √L</code> 时取最小值：</p>
+<pre><code>峰值 ≈ 2√L × 每层激活量     （而不是 L × 每层激活量）</code></pre>
+<p>所以激活显存从 <code>O(L)</code> 降到 <code>O(√L)</code>。以 <code>L = 32</code> 为例：不 checkpoint 是 32 单位，√32 ≈ 5.7，最优是 ~11.4 单位——<strong>省了约 2.8 倍</strong>。</p>
+<p><strong>设计动机。</strong> 为什么&quot;重算一遍&quot;比&quot;存着&quot;更划算？因为 <strong>forward 的算力成本远低于 backward 存储的显存成本</strong>。典型 Transformer 里 forward ≈ 1 单位算力、backward ≈ 2 单位算力。存储全部激活 = 付 3 单位算力 + L 单位显存；checkpoint = 付 4 单位算力 + 2√L 单位显存。<strong>多付的 1 单位算力换掉了 (L − 2√L) 单位显存</strong>——对大 L 极其划算。</p>
+<p>还有一个反直觉的点：<strong>重算的计算量与 checkpoint 数量 k 无关</strong>（每层都只重算一次），所以<strong>既然付了算力代价，就应该一路压到内存最优</strong>，没有&quot;少 checkpoint 省时间&quot;这回事。</p>
+<p><strong>系统全局视角。</strong> 这就是 <code>torch.utils.checkpoint</code> 的全部原理。PyTorch 官方文档明确说：<strong>checkpointing is a technique that trades compute for memory</strong>。</p>
+<p>官方文档还给了两个必须知道的实现差异（<code>use_reentrant</code> 参数）：</p>
+<ol>
+<li><code>use_reentrant=False</code>（<strong>官方推荐</strong>，不传 <code>use_reentrant</code> 会警告并默认落到重入版）：非重入版本<strong>会记录 autograd graph</strong>，且能在算完所有需要的中间量后<strong>提前停止重算</strong>（early stop），还能在 checkpointed 区域内做 <code>backward()</code>。</li>
+<li><code>use_reentrant=True</code>：在 <code>torch.no_grad()</code> 下跑 forward，<strong>不记录 graph</strong>，必须整段重算；且要求至少一个输入和输出的 <code>requires_grad=True</code>，否则梯度直接消失。</li>
+</ol>
+<p>还有一个隐蔽的坑（官方 Warning）：<strong>如果 <code>function</code> 的行为依赖 forward 时的全局变量，backward 时的重算可能与 forward 不一致</strong> → 梯度静默错误。典型翻车场景：模型里用了 <code>self.training</code> 判断做 dropout/BN 分支，而 backward 时 <code>self.training</code> 状态变了。</p>
+<p><strong>设计动机（续）：RNG 状态。</strong> 官方还专门处理了 RNG：checkpoint 默认 <code>preserve_rng_state=True</code>，会在 forward 时存下 CPU 和 CUDA 的 RNG 状态，backward 重算时恢复——这样 dropout 在重算时产生<strong>同样的随机 mask</strong>，保证梯度正确。代价是有性能开销（存/恢复 RNG 状态），如果不要求确定性可以传 <code>preserve_rng_state=False</code> 省掉。</p>
+<h3 id="4-pytorch-的-caching-allocator为什么-nvidia-smi-和-pytorch-对不上">4. PyTorch 的 caching allocator：为什么 <code>nvidia-smi</code> 和 PyTorch 对不上</h3>
+<p><strong>原理推导。</strong> 这是新手最常撞的困惑：<strong>PyTorch 说用了 20 GB，<code>nvidia-smi</code> 却显示 60 GB</strong>。原因是 PyTorch <strong>不用</strong> <code>cudaMalloc</code>/<code>cudaFree</code> 直接管理显存——那两个调用<strong>极其昂贵</strong>（会触发全局设备同步，耗时可达毫秒级），在训练循环里每步调几次就足以毁掉性能。</p>
+<p>所以 PyTorch 自己实现了一个 <strong>caching allocator</strong>（<code>CUDACachingAllocator</code>）：</p>
+<ul>
+<li><strong>Segment</strong>：一块从 CUDA 拿到的连续大块内存（默认按 2MB / 20MB 阈值分成 small pool / large pool）。<code>cudaMalloc</code> 只在 segment 层面调用。</li>
+<li><strong>Block</strong>：segment 内部的子块，追踪每一次具体的 tensor 分配。</li>
+<li>释放 tensor 时，PyTorch <strong>不还给 CUDA</strong>，而是把 block 放回自己的空闲链表缓存起来。</li>
+<li>下次要同样大小的 block，直接从缓存拿，<strong>零 CUDA 调用</strong>。</li>
+</ul>
+<p><strong>设计动机。</strong> 为什么按 segment/block 两级设计？因为要同时满足两个矛盾的诉求：既要 <code>cudaMalloc</code> 少（避免昂贵调用），又要能服务各种大小的 tensor（避免浪费）。两级的意义是：<strong>大块从 segment 里切出来复用，小块打包进 small pool</strong>。这直接对应了下面两个官方术语：</p>
+<ul>
+<li><code>memory_allocated()</code> / <code>max_memory_allocated()</code>：<strong>tensor 真正占用的</strong>字节数（活跃 block 之和）。</li>
+<li><code>memory_reserved()</code> / <code>max_memory_reserved()</code>：<strong>caching allocator 管理的</strong>总字节数（含空闲缓存）。</li>
+</ul>
+<p><code>reserved ≥ allocated</code> 永远成立，差值就是<strong>缓存 + 碎片</strong>。</p>
+<p><strong>为什么 <code>empty_cache()</code> 有时候没用？</strong> 官方文档说得很精确：</p>
+<blockquote><p>Calling <code>empty_cache()</code> releases all <strong>unused</strong> cached memory from PyTorch so that those can be used by other GPU applications. However, the occupied GPU memory by tensors will not be freed so it can not increase the amount of GPU memory available for PyTorch.</p></blockquote>
+<p>也就是说 <code>empty_cache()</code> 只把<strong>空闲的</strong>缓存块还给 CUDA。<strong>如果你已经 OOM 了、内存被活跃 tensor 占着，<code>empty_cache()</code> 一点用都没有。</strong> 反过来，如果你的进程正在和另一个进程抢同一张卡（比如你在同一台 8 卡机上开了两个训练任务），<code>empty_cache()</code> 是唯一能让出显存的手段。</p>
+<p><strong>系统全局视角（碎片化）。</strong> 这里有一个非常隐蔽的机制，也是 ZeRO 论文专门开一节处理的（<em>4.2.3 Managing fragmented Memory</em>）：<strong>碎片来自长短生命周期 tensor 的交错</strong>。</p>
+<ul>
+<li>forward 阶段：checkpoint 边界激活是<strong>长命</strong>的，段内的临时激活是<strong>短命</strong>的。</li>
+<li>backward 阶段：激活的梯度是<strong>短命</strong>的，参数的梯度是<strong>长命</strong>的。</li>
+</ul>
+<p>长短命内存交错分配，就会出现&quot;<code>nvidia-smi</code> 显示还有 20 GB 空闲，但没有任何一个连续块足够大&quot;的情况——<strong>明明够用却 OOM</strong>。这正是 ZeRO-R 的 <code>MD</code>（Memory Defragmentation）要做的事：把 checkpoint 和梯度搬到预分配的连续 buffer 里。</p>
+<p>PyTorch 2.x 给的官方解药是 <strong><code>expandable_segments</code></strong>（<code>PYTORCH_ALLOC_CONF=expandable_segments:True</code>，实验特性）。官方描述很形象：</p>
+<blockquote><p>Normally for large (&gt;2MB) allocations, the allocator calls cudaMalloc to get allocations that are the same size as what the user requests. […] However, one common exception is when the batch size changes slightly from one iteration to the next […] When the program runs initially with batch size N […] If in the future, it runs at size N - 1, the existing allocations will still be [sized for N] […] With models 50+ layers deep, this pattern might repeat 50+ times creating many slivers.</p></blockquote>
+<p><code>expandable_segments</code> 的做法是：<strong>先建一个 segment，之后需要更大时把它扩展</strong>，而不是每次都新建一个精确大小的 segment。这样&quot;变长 batch&quot;就不再产生一堆尺寸不匹配的 sliver。</p>
+<p>另外两个值得知道的 knob：</p>
+<ul>
+<li><code>max_split_size_mb</code>：禁止切分超过此尺寸的 block。<strong>代价明确</strong>——官方说 &quot;Performance cost can range from &#x27;zero&#x27; to &#x27;substantial&#x27;&quot;，而且<strong>只能作为最后手段</strong>（&quot;should be used as a last resort&quot;）。因为它把大块锁死不让切分，降低了碎片但牺牲了复用率。</li>
+<li><code>garbage_collection_threshold</code>：设成 0.8 就是&quot;显存占用超过 80% 时主动回收空闲 block&quot;，避免触发昂贵的全量 <code>release_cached_blocks</code> 同步。默认 1.0（不主动回收）。</li>
+</ul>
+<h3 id="5-分片zero-与-fsdp-的显存数学">5. 分片：ZeRO 与 FSDP 的显存数学</h3>
+<p><strong>原理推导。</strong> 回到第 1 节那张账单。ZeRO（Rajbhandari et al. 2020）的洞察是：<strong>数据并行里，每个 rank 都存了完整的一份模型状态，这是纯冗余</strong>。ZeRO 分三级拆掉这个冗余：</p>
+<table><thead><tr><th>ZeRO 阶段</th><th>拆了什么</th><th>显存（<code>N</code> 个 rank）</th><th>通信量</th></tr></thead><tbody><tr><td><strong>P_os</strong></td><td>optimizer state 分片</td><td><code>4Ψ + 12Ψ/N</code></td><td>与 DP 相同</td></tr><tr><td><strong>P_os+g</strong></td><td>+ gradient 分片</td><td><code>2Ψ + 14Ψ/N</code></td><td>与 DP 相同</td></tr><tr><td><strong>P_os+g+p</strong></td><td>+ parameter 分片</td><td><code>Ψ + 15Ψ/N</code></td><td><strong>+50%</strong></td></tr></tbody></table>
+<p>（<code>Ψ</code> = 参数量，<code>N</code> = DP degree）</p>
+<p><strong>关键设计：通信量为什么基本不变？</strong> 因为 ZeRO 用<strong>桶化（bucketization）</strong>把梯度分块，每块凑够一定大小再通信一次，把 reduce-scatter 和 all-gather 都和计算重叠起来。论文原话是 &quot;This is similar in spirit to how NVIDIA&#x27;s AMP optimizer bucketizes the all-reduce gradient computation to overlap communication and computation.&quot;</p>
+<p><strong>设计动机（为什么 P_os 阶段通信量能不变）？</strong> 传统 DP 是 all-reduce 梯度（通信量 <code>2Ψ</code>），然后每个 rank 各自更新完整的参数和 optimizer state。ZeRO Stage 1 改成 <strong>reduce-scatter</strong>（通信量 <code>Ψ</code>）+ <strong>all-gather</strong> 更新后的参数（通信量 <code>Ψ</code>）——总量还是 <code>2Ψ</code>，<strong>但梯度不用在每个 rank 上都保留完整副本</strong>，所以省了 <code>2Ψ/N</code>。<strong>同样的通信量，换来了省显存。</strong> 这是分布式系统里最漂亮的交易之一。</p>
+<p>到 Stage 3（<code>P_os+g+p</code>，即 FSDP <code>FULL_SHARD</code>）时，参数也要分片，所以 forward 前要 all-gather 参数、backward 后要 reshard——<strong>通信量增加了约 50%</strong>，这是分片参数的代价。</p>
+<p><strong>系统全局视角（PyTorch FSDP2）。</strong> FSDP2 的设计（PyTorch 官方教程）：</p>
+<blockquote><p>Outside of forward and backward computation, parameters are fully sharded. Before forward and backward, sharded parameters are all-gathered into unsharded parameters. Inside backward, local unsharded gradients are reduce-scattered into sharded gradients. Optimizer updates sharded parameters with sharded gradients, resulting in sharded optimizer states.</p></blockquote>
+<p>注意 FSDP2 相对 FSDP1 的一个关键改进：<strong>它把分片参数表示成 <code>DTensor</code></strong>（<code>Shard(0)</code> placement），所以：</p>
+<ul>
+<li><code>torch.optim.Adam</code> 和 <code>clip_grad_norm_</code> 对 DTensor 参数<strong>开箱即用</strong>——单卡和分布式训练代码一致，不用改。</li>
+<li><code>model.state_dict()</code> 返回 DTensor 状态字典，可以用 <code>full_tensor()</code> 转回普通 tensor（内部发一次 all-gather），checkpoint 也能分片保存（<code>torch.distributed.checkpoint</code>），<strong>不用额外通信</strong>。</li>
+<li>FSDP2 的内存管理避免了 <code>recordStream</code>，达到&quot;更低且确定的 GPU 显存&quot;，且<strong>不需要 CPU 同步</strong>。</li>
+</ul>
+<p>还有 <code>MixedPrecisionPolicy</code> 的妙处：<strong>分片参数保持 fp32（用于 optimizer 更新），但 all-gather 出来的 unsharded 参数是 bf16</strong>（用于计算）。这样<strong>精度策略和分片策略正交</strong>——各管各的，不用互相妥协。</p>
+<p><strong>必须记住的 FSDP 使用顺序</strong>（官方强调，且容易踩坑）：</p>
+<pre><span class="lang">python</span><code><span class="tk-com"># 1. 先 fully_shard 模型</span>
+<span class="tk-kw">for</span> layer <span class="tk-kw">in</span> model.<span class="tk-attr">layers</span>:
+    <span class="tk-fn">fully_shard</span>(layer, <span class="tk-op">**</span>fsdp_kwargs)
+<span class="tk-fn">fully_shard</span>(model, <span class="tk-op">**</span>fsdp_kwargs)
+
+<span class="tk-com"># 2. 再建 optimizer —— 顺序反了，optimizer 会拿到普通 tensor 而不是 DTensor</span>
+optim <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">optim</span>.<span class="tk-attr">Adam</span>(model.<span class="tk-attr">parameters</span>(), lr<span class="tk-op">=</span><span class="tk-num">1e-2</span>)</code></pre>
+<p>官方原文：&quot;Note the optimizer is constructed after applying <code>fully_shard</code>.&quot;</p>
+<h3 id="6-offload拿-pcie-带宽换显存">6. Offload：拿 PCIe 带宽换显存</h3>
+<p><strong>原理推导。</strong> 分片的极限是&quot;每卡存 1/N&quot;，卡数不够就还是装不下。剩下的招是<strong>把东西挪到 CPU 内存</strong>——但这里有个关键的可行性判断：</p>
+<p><strong>为什么 optimizer state 可以 offload，而参数/激活 offload 收益有限？</strong></p>
+<p>ZeRO-Infinity 的洞察：<strong>optimizer state 的访问模式对延迟不敏感</strong>。Adam 的更新每步只做一次：</p>
+<pre><code>读 m, v, w（各 Ψ/N 大小）→ 算出 update → 写回 m, v, w</code></pre>
+<p>这个操作<strong>本身就是 memory-bound 的</strong>（读一遍、写一遍，不算密集），所以把它放到 CPU 上用 PCIe 传，<strong>PCIe 带宽（~32-64 GB/s）反而比 GPU 随机访问显存更合适</strong>，总时间是&quot;传输时间 + CPU 计算时间&quot;，而 CPU 计算时间可以被传输重叠。</p>
+<p>反过来，<strong>参数在 forward 里每个层都要用一次</strong>——offload 参数意味着每层每次 forward 都要传一次，通信量是 <code>O(L × Ψ)</code> 而不是 <code>O(Ψ)</code>，彻底爆炸。<strong>激活同理</strong>：backward 里每层都要重算/读取，offload 激活的通信量与层数成正比。</p>
+<p><strong>设计动机。</strong> 所以 offload 是有选择性的工程手段，不是万能药。ZeRO-Offload（参数+optimizer offload 到 CPU）/ ZeRO-Infinity（利用 NVMe）都遵循同一个判据：<strong>只 offload &quot;每步只碰一次&quot;的东西</strong>。</p>
+<p><strong>系统全局视角。</strong> 这条判据在 AI Infra 里是通用的，值得单独记住：</p>
+<blockquote><p><strong><strong>offload 的可行性 = 数据访问频率 × 传输带宽 vs. 原位置访问延迟。访问越稀疏，越适合 offload。</strong></strong></p></blockquote>
+<p>同一个判据也解释了 KV cache 为什么能 offload 到 CPU（推理时每个 token 只读写一次），而为什么 attention 内部的 score 矩阵不能 offload（每层每步都要用）。</p>
+<p><strong>一个工程结论：先别急着 offload。</strong> 优先级应该是：</p>
+<ol>
+<li><strong>混合精度</strong>（Day 8）—— 直接砍掉一半，且几乎无代价。</li>
+<li><strong>FSDP/ZeRO 分片</strong>—— 砍掉 <code>N</code> 倍，代价是通信量 +50%。</li>
+<li><strong>激活重计算</strong>（如果 activation 是大头）—— 代价是 +33% 算力。</li>
+<li><strong>offload</strong>—— 代价是 PCIe 带宽，通常是&quot;实在没办法&quot;的最后手段。</li>
+</ol>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>这段代码把上面四个概念串起来：<strong>算账 → 观测 → 诊断 → 干预</strong>。全部用 CPU 也能跑大部分逻辑（GPU 部分需要 CUDA）。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> gc
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 1. 算账：一张表把 7B 模型的显存账单列清楚</span>
+<span class="tk-com">#    这个&quot;公式&quot;比任何 API 都重要——它决定你该用哪把刀</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">memory_budget</span>(params_b, dtype_bytes<span class="tk-op">=</span><span class="tk-num">2</span>, optimizer<span class="tk-op">=</span><span class="tk-str">&quot;adamw&quot;</span>,
+                  seq<span class="tk-op">=</span><span class="tk-num">2048</span>, batch<span class="tk-op">=</span><span class="tk-num">4</span>, hidden<span class="tk-op">=</span><span class="tk-num">4096</span>, layers<span class="tk-op">=</span><span class="tk-num">32</span>):
+    P <span class="tk-op">=</span> params_b <span class="tk-op">*</span> <span class="tk-num">1e9</span>                      <span class="tk-com"># 参数量</span>
+    calc_bytes <span class="tk-op">=</span> dtype_bytes <span class="tk-op">*</span> <span class="tk-num">2</span>            <span class="tk-com"># 前向/反向的激活：bf16 = 2 bytes</span>
+
+    <span class="tk-com"># --- 模型状态：把每一项拆开列，optimizer state 一律 fp32</span>
+    <span class="tk-com"># 梯度在所有优化器下都要存（占 1 份 fp32）</span>
+    <span class="tk-kw">if</span> optimizer <span class="tk-op">==</span> <span class="tk-str">&quot;sgd&quot;</span>:
+        fp32_copies <span class="tk-op">=</span> <span class="tk-num">2</span>                     <span class="tk-com"># 参数 + 梯度</span>
+    <span class="tk-kw">elif</span> optimizer <span class="tk-op">==</span> <span class="tk-str">&quot;sgd_momentum&quot;</span>:
+        fp32_copies <span class="tk-op">=</span> <span class="tk-num">3</span>                     <span class="tk-com"># 参数 + 梯度 + velocity</span>
+    <span class="tk-kw">elif</span> optimizer <span class="tk-op">==</span> <span class="tk-str">&quot;adam&quot;</span>:
+        fp32_copies <span class="tk-op">=</span> <span class="tk-num">4</span>                     <span class="tk-com"># 参数 + 梯度 + m + v</span>
+    <span class="tk-kw">else</span>:                                   <span class="tk-com"># adamw</span>
+        fp32_copies <span class="tk-op">=</span> <span class="tk-num">4</span>                     <span class="tk-com"># 参数 + 梯度 + m + v</span>
+
+    <span class="tk-com"># AMP 下参数用 bf16(2B) 做前反向，但更新需要 fp32 累加器 → 额外 1 份 fp32</span>
+    fp32_copies <span class="tk-op">+=</span> <span class="tk-num">1</span> <span class="tk-kw">if</span> dtype_bytes <span class="tk-op">&lt;</span> <span class="tk-num">4</span> <span class="tk-kw">else</span> <span class="tk-num">0</span>
+
+    <span class="tk-com"># 算总的字节数：bf16 参数只占 dtype_bytes，fp32 的每份占 4 bytes</span>
+    model_state <span class="tk-op">=</span> (fp32_copies <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> P <span class="tk-op">*</span> <span class="tk-num">4</span> <span class="tk-op">+</span> P <span class="tk-op">*</span> dtype_bytes
+
+    <span class="tk-com"># --- 激活值：12 个元素/token/层（Transformer 的经验系数）</span>
+    act <span class="tk-op">=</span> <span class="tk-num">12</span> <span class="tk-op">*</span> batch <span class="tk-op">*</span> seq <span class="tk-op">*</span> hidden <span class="tk-op">*</span> layers <span class="tk-op">*</span> calc_bytes
+
+    total <span class="tk-op">=</span> model_state <span class="tk-op">+</span> act
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;=== {params_b}B 模型显存账单 (bf16 计算, {optimizer}) ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  参数+梯度+opt state : {model_state/2**30:8.2f} GiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  激活值              : {act/2**30:8.2f} GiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  合计                : {total/2**30:8.2f} GiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  → 需要 ≥ {total/2**30/40:.1f} 张 40GB 卡（仅模型状态）&quot;</span>)
+    <span class="tk-kw">return</span> total
+
+
+<span class="tk-fn">memory_budget</span>(<span class="tk-num">7</span>)
+<span class="tk-fn">print</span>()
+<span class="tk-fn">memory_budget</span>(<span class="tk-num">7</span>, optimizer<span class="tk-op">=</span><span class="tk-str">&quot;sgd&quot;</span>)
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 2. 观测：allocated vs reserved 为什么对不上</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">observe_allocator</span>():
+    <span class="tk-kw">if</span> <span class="tk-kw">not</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>():
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n[无 CUDA] 跳过 allocator 观测&quot;</span>)
+        <span class="tk-kw">return</span>
+
+    <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">reset_peak_memory_stats</span>()
+    a <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1024</span>, <span class="tk-num">1024</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)     <span class="tk-com"># 4 MB</span>
+
+    <span class="tk-com"># 循环分配各种&quot;尺寸不匹配&quot;的 tensor —— 制造碎片的典型场景</span>
+    <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">20</span>):
+        _ <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1000</span> <span class="tk-op">+</span> i <span class="tk-op">*</span> <span class="tk-num">37</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)
+
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== allocator 三个口径 ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  allocated (tensor 真占用)   : {torch.cuda.memory_allocated()/2**20:8.2f} MiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  reserved  (allocator 管理)  : {torch.cuda.memory_reserved()/2**20:8.2f} MiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  max_allocated (峰值)        : {torch.cuda.max_memory_allocated()/2**20:8.2f} MiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  → 差值 = 缓存 + 碎片: &quot;</span>
+          f<span class="tk-str">&quot;{(torch.cuda.memory_reserved()-torch.cuda.memory_allocated())/2**20:.2f} MiB&quot;</span>)
+
+    <span class="tk-com"># empty_cache 只还空闲块，不动活跃 tensor</span>
+    <span class="tk-kw">del</span> a
+    gc.<span class="tk-attr">collect</span>()
+    <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">empty_cache</span>()
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  empty_cache 后 reserved     : {torch.cuda.memory_reserved()/2**20:8.2f} MiB&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 若这里 reserved 没降，说明空闲块本来就没有；&quot;</span>
+          <span class="tk-str">&quot;empty_cache 对&#x27;真占满&#x27;的 OOM 毫无帮助&quot;</span>)
+
+
+<span class="tk-fn">observe_allocator</span>()
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 3. 诊断：memory_stats 里的关键计数器</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">diagnose</span>():
+    <span class="tk-kw">if</span> <span class="tk-kw">not</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>():
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n[无 CUDA] 跳过 memory_stats 诊断&quot;</span>)
+        <span class="tk-kw">return</span>
+
+    stats <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">memory_stats</span>()
+    <span class="tk-com"># 这些计数器是判断&quot;碎片还是真占满&quot;的直接证据</span>
+    <span class="tk-kw">for</span> key <span class="tk-kw">in</span> [<span class="tk-str">&quot;num_alloc_retries&quot;</span>, <span class="tk-str">&quot;num_ooms&quot;</span>,
+                <span class="tk-str">&quot;segment.all.allocated&quot;</span>, <span class="tk-str">&quot;segment.all.current&quot;</span>]:
+        <span class="tk-kw">if</span> key <span class="tk-kw">in</span> stats:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {key:32s} = {stats[key]}&quot;</span>)
+    <span class="tk-com"># inactive_split_bytes 特别有用：切分后闲置但没合并的块 = 碎片的量化值</span>
+    <span class="tk-kw">for</span> key <span class="tk-kw">in</span> [<span class="tk-str">&quot;inactive_split_bytes&quot;</span>, <span class="tk-str">&quot;inactive_split.count&quot;</span>]:
+        <span class="tk-kw">if</span> key <span class="tk-kw">in</span> stats:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {key:32s} = {stats[key]}&quot;</span>)
+
+
+<span class="tk-fn">diagnose</span>()
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 4. 干预：激活重计算 —— 用算力换显存</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">class</span> <span class="tk-fn">Block</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;一个迷你 transformer block，故意做得&quot;激活很多&quot;以便观察效果&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d<span class="tk-op">=</span><span class="tk-num">512</span>, mult<span class="tk-op">=</span><span class="tk-num">4</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc1</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d, d <span class="tk-op">*</span> mult)
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d <span class="tk-op">*</span> mult, d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">norm</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">LayerNorm</span>(d)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-com"># 故意留几个中间量在图上，制造典型的 activation 堆积</span>
+        h <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc1</span>(x)
+        h <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">gelu</span>(h)
+        h <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span>(h)
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">norm</span>(x <span class="tk-op">+</span> h)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">measure_activation_memory</span>(use_checkpoint: <span class="tk-typ">bool</span>):
+    <span class="tk-str">&quot;&quot;&quot;对比开/关 checkpoint 的显存与耗时&quot;&quot;&quot;</span>
+    <span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">checkpoint</span> <span class="tk-kw">import</span> checkpoint
+
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    layers <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">ModuleList</span>([<span class="tk-fn">Block</span>() <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">12</span>)])
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">8</span>, <span class="tk-num">256</span>, <span class="tk-num">512</span>, requires_grad<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+    <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>():
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">reset_peak_memory_stats</span>()
+        base <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">memory_allocated</span>()
+
+    t0 <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">Event</span>(enable_timing<span class="tk-op">=</span><span class="tk-kw">True</span>) <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>() <span class="tk-kw">else</span> <span class="tk-kw">None</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">run</span>():
+        h <span class="tk-op">=</span> x
+        <span class="tk-kw">for</span> blk <span class="tk-kw">in</span> layers:
+            <span class="tk-kw">if</span> use_checkpoint:
+                <span class="tk-com"># use_reentrant=False：官方推荐；会记录 graph、支持 early stop</span>
+                h <span class="tk-op">=</span> <span class="tk-fn">checkpoint</span>(blk, h, use_reentrant<span class="tk-op">=</span><span class="tk-kw">False</span>)
+            <span class="tk-kw">else</span>:
+                h <span class="tk-op">=</span> <span class="tk-fn">blk</span>(h)
+        h.<span class="tk-attr">sum</span>().<span class="tk-attr">backward</span>()
+
+    <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>():
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+        start <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">Event</span>(enable_timing<span class="tk-op">=</span><span class="tk-kw">True</span>)
+        end <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">Event</span>(enable_timing<span class="tk-op">=</span><span class="tk-kw">True</span>)
+        start.<span class="tk-attr">record</span>()
+        <span class="tk-fn">run</span>()
+        end.<span class="tk-attr">record</span>()
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+        ms <span class="tk-op">=</span> start.<span class="tk-attr">elapsed_time</span>(end)
+        peak <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">max_memory_allocated</span>() <span class="tk-op">-</span> base
+        label <span class="tk-op">=</span> <span class="tk-str">&quot;checkpoint&quot;</span> <span class="tk-kw">if</span> use_checkpoint <span class="tk-kw">else</span> <span class="tk-str">&quot;no ckpt    &quot;</span>
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {label}: peak = {peak/2**20:7.2f} MiB, time = {ms:7.2f} ms&quot;</span>)
+    <span class="tk-kw">else</span>:
+        <span class="tk-fn">run</span>()
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {&#x27;checkpoint&#x27; if use_checkpoint else &#x27;no ckpt&#x27;}: (CPU, 仅验证梯度正确)&quot;</span>)
+
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 激活重计算：显存 vs 算力 ===&quot;</span>)
+<span class="tk-fn">measure_activation_memory</span>(use_checkpoint<span class="tk-op">=</span><span class="tk-kw">False</span>)
+<span class="tk-fn">measure_activation_memory</span>(use_checkpoint<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 5. 正确性验证：checkpoint 必须给出和普通反传一模一样的梯度</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">verify_checkpoint_gradients</span>():
+    <span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">checkpoint</span> <span class="tk-kw">import</span> checkpoint
+
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">42</span>)
+    blk <span class="tk-op">=</span> <span class="tk-fn">Block</span>()
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">16</span>, <span class="tk-num">512</span>)
+    target <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">16</span>, <span class="tk-num">512</span>)
+
+    <span class="tk-com"># 普通前反向</span>
+    x1 <span class="tk-op">=</span> x.<span class="tk-attr">clone</span>().<span class="tk-attr">requires_grad_</span>(<span class="tk-kw">True</span>)
+    (<span class="tk-fn">blk</span>(x1) <span class="tk-op">-</span> target).<span class="tk-attr">pow</span>(<span class="tk-num">2</span>).<span class="tk-attr">mean</span>().<span class="tk-attr">backward</span>()
+
+    <span class="tk-com"># checkpoint 前反向</span>
+    x2 <span class="tk-op">=</span> x.<span class="tk-attr">clone</span>().<span class="tk-attr">requires_grad_</span>(<span class="tk-kw">True</span>)
+    out <span class="tk-op">=</span> <span class="tk-fn">checkpoint</span>(blk, x2, use_reentrant<span class="tk-op">=</span><span class="tk-kw">False</span>)
+    (out <span class="tk-op">-</span> target).<span class="tk-attr">pow</span>(<span class="tk-num">2</span>).<span class="tk-attr">mean</span>().<span class="tk-attr">backward</span>()
+
+    max_diff <span class="tk-op">=</span> (x1.<span class="tk-attr">grad</span> <span class="tk-op">-</span> x2.<span class="tk-attr">grad</span>).<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>().<span class="tk-attr">item</span>()
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== checkpoint 梯度一致性 ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  max|grad_normal - grad_ckpt| = {max_diff:.3e}&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  → 应当 ≈ 0（非重入版本重算的是同一组算子，梯度按位一致或极接近）&quot;</span>)
+
+
+<span class="tk-fn">verify_checkpoint_gradients</span>()</code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li><strong>一个 13B 模型用 AdamW + bf16 训练，<code>model_state</code> 恰好占多少 GiB？如果改成 SGD（不带 momentum），会变成多少？</strong> 先别算，思考一下&quot;哪一项消失了&quot;：SGD 不需要 <code>exp_avg</code> 和 <code>exp_avg_sq</code>，也不需要 fp32 master weight（因为 SGD 的更新量 <code>lr * grad</code> 与权重尺度可比，不像 Adam 的自适应除法会造出大量微小更新量）。所以从 AMP+AdamW 的 <code>18 bytes/param</code> 降到 SGD 的 <code>bf16 参数(2) + fp32 梯度(4) = 6 bytes/param</code>——<strong>只剩三分之一</strong>。13B × 18 = 234 GB → 13B × 6 = 78 GB。这个对比的意义在于：<strong>SGD 省显存不是因为它更聪明，而是因为它没有记忆</strong>。用它换来的收敛代价（需要更多 epoch、无法自适应调学习率）在实践中往往不划算——这正是 Adam 统治 LLM 训练的原因，也是 ZeRO 必须存在的理由。</li>
+</ol>
+<ol>
+<li><strong><code>nvidia-smi</code> 显示进程占了 55 GB，<code>torch.cuda.memory_allocated()</code> 只有 18 GB。这 37 GB 去哪了？</strong> 正确回答不是&quot;显存泄漏&quot;，而是：caching allocator <strong>保留</strong>（reserved）了这 37 GB 用于复用——避免每步都调昂贵的 <code>cudaMalloc</code>。要验证：看 <code>torch.cuda.memory_reserved()</code>，它应该 ≈ 55 GB。要区分&quot;缓存&quot;和&quot;碎片&quot;，看 <code>memory_stats()</code> 里的 <code>inactive_split_bytes</code>。<strong>关键追问：直接 <code>empty_cache()</code> 能把 55 GB 降回 18 GB 吗？</strong> 能——只要那 37 GB 里确实是空闲 block。但这会<strong>牺牲后续 step 的分配速度</strong>（重新 cudaMalloc 很贵）。所以 <code>empty_cache()</code> 是<strong>在进程要退出、或者要和别的进程抢卡</strong>时用的，不是常规操作。</li>
+</ol>
+<ol>
+<li><strong>checkpoint 数从 1 个增到 8 个，重算的算力代价会增加吗？为什么？</strong> 不会。每个 layer 的 forward 在整个训练步里<strong>最多被算两次</strong>（一次原始 forward，一次 backward 时的重算），无论你把网络切成几段。总代价恒定是&quot;多一次前向&quot;≈ +33%。但<strong>显存</strong>会变：checkpoint 太少 → 段内激活多，峰值高；checkpoint 太多 → 存储的边界激活多，峰值高。所以正确姿势是<strong>直接开到最优</strong>（<code>s = √L</code>），不要&quot;保守地少开几个省时间&quot;——那是没有收益的自我安慰。</li>
+</ol>
+<ol>
+<li><strong>假设你 offload 了 optimizer state 到 CPU，训练时间从 1.0 变成 1.15；现在想 offload 参数到 CPU，能省更多显存，但训练时间变成 2.5。</strong> 为什么 offload optimizer 的代价远小于 offload 参数？回到第 6 节的判据：<strong>访问频率</strong>。optimizer state 每步只读写一次（且是 memory-bound 的顺序访问），传输能和计算重叠；而参数<strong>每一层 forward 都要用一次</strong>，offload 参数的通信量是 <code>O(L × Ψ)</code>——层数越多越糟。这就是&quot;offload 只对低频访问的数据划算&quot;的量化版本。<strong>推广一问：KV cache 为什么在推理里适合 offload 到 CPU？</strong> 因为每个 token 只读写一次。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑一个主题精读英文原文，记 3 条 ≤ 30 字的加深点：</p>
+<ul>
+<li><strong>主题 1（allocator 碎片，强烈推荐）</strong>：读 PyTorch DevLog 的 <em>&quot;When does fragmentation occur in the CUDA caching allocator?&quot;</em>（<code>https://pytorch.org/devlogs/eager/2026-06-01-cuda-caching-allocator/</code>），记 3 条关于 <strong>segment / block 的切分与合并规则</strong>的细节——特别是&quot;为什么 freed block 不能和相邻的 free block 合并&quot;这件事。</li>
+<li><strong>主题 2（PyTorch 官方内存管理）</strong>：读 <code>https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management</code> 和 <code>#optimizing-memory-usage-with-pytorch-alloc-conf</code>，记 3 条关于 <code>PYTORCH_ALLOC_CONF</code> 各选项的<strong>适用条件与代价</strong>（尤其 <code>max_split_size_mb</code> 官方为什么说&quot;只能作为最后手段&quot;）。</li>
+<li><strong>主题 3（ZeRO 的显存数学）</strong>：读 ZeRO 论文的 §5.1–5.2（<code>https://arxiv.org/abs/1910.02054</code>），记 3 条&quot;为什么 reduce-scatter + all-gather 的通信量与 all-reduce 相同但省了显存&quot;的推导。</li>
+</ul>
+<blockquote><p>三选一即可。Day 10 之前不需要跑 GPU 代码；上面那段综合代码在 CPU 上也能跑通大部分逻辑。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 10 进入 <strong>性能剖析（PyTorch Profiler）</strong>。今天我们一直在说&quot;显存&quot;，但显存为什么不够？很多情况下不是&quot;数据太多&quot;，而是<strong>同一个数据被反复读写了几十次</strong>——注意力一次 softmax 要读写 <code>T×T</code> 矩阵好几遍，LayerNorm 要做两次遍历。明天我们会先学<strong>怎么测</strong>：用 <code>torch.profiler</code> 区分&quot;算子慢&quot;、&quot;搬数据慢&quot;、&quot;CPU 下发慢&quot;、&quot;数据没喂进来&quot;这四种完全不同的病——因为<strong>认错病 = 白优化两周</strong>。今天学的 <code>expandable_segments</code>、caching allocator 行为，明天会在 profiler 的 table 里以&quot;哪个算子占显存&quot;、&quot;哪条泳道在空转&quot;的形式显形。</p>
+<p>而 kernel fusion（把一串小算子融成一个 kernel，让中间结果<strong>根本不进显存</strong>）会放到 Day 12（<code>torch.compile</code>）讲——因为它需要先知道&quot;慢在哪一层&quot;才谈得上优化方向。届时会解开一个坑：为什么开了 <code>torch.compile</code> 之后显存反而可能涨。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-09-memory-management.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

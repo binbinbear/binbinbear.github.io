@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 08：资产负债表：这家公司家底几何</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 08：资产负债表：这家公司家底几何</h1>
+  <span class="meta">Day 8 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-8资产负债表这家公司家底几何">Day 8：资产负债表：这家公司家底几何</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-7">本课依赖的前课（Day 7）</a>
+    <a class="lvl3" href="#类比-1搬家清点-资产负债表是一张今天你家有什么的清单">类比 1：搬家清点 —— 资产负债表是一张「今天你家有什么」的清单</a>
+    <a class="lvl3" href="#类比-2花呗和信用卡-负债就是你欠别人的账">类比 2：花呗和信用卡 —— 负债就是「你欠别人的账」</a>
+    <a class="lvl3" href="#类比-3二手手机-资产有账面价和能卖的钱两回事">类比 3：二手手机 —— 资产有「账面价」和「能卖的钱」两回事</a>
+    <a class="lvl3" href="#类比-4自住房-vs-出租房-同样是资产一个不产一分钱">类比 4：自住房 vs 出租房 —— 同样是资产，一个不产一分钱</a>
+    <a class="lvl3" href="#类比-5球星的合同-球队欠球员的钱也是负债">类比 5：球星的合同 —— 球队欠球员的钱，也是负债</a>
+    <a class="lvl3" href="#类比-6拼单群里已付款但还没发货-钱在谁手里差得很远">类比 6：拼单群里已付款但还没发货 —— 钱在谁手里，差得很远</a>
+    <a class="lvl3" href="#类比-7奶茶店三个合伙人-净资产是我自己的那一份">类比 7：奶茶店三个合伙人 —— 净资产是「我自己的那一份」</a>
+    <a class="lvl3" href="#类比-8抵押买房-家底和欠款可以一起被放大">类比 8：抵押买房 —— 家底和欠款，可以一起被放大</a>
+    <a class="lvl3" href="#收一下今天这一节">收一下今天这一节</a>
+    <a class="lvl3" href="#走一遍把机制装进一张具体的表">走一遍：把机制装进一张具体的表</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-10-个词">必须记住的 10 个词</a>
+    <a class="lvl3" href="#把这-10-个词连起来就是资产负债表的骨架">把这 10 个词连起来，就是资产负债表的骨架</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-会计恒等式为什么这条等式永远不会错">3.1 会计恒等式：为什么这条等式永远不会错</a>
+    <a class="lvl3" href="#32-流动这条线是这张表里最实用的一条">3.2 「流动」这条线，是这张表里最实用的一条</a>
+    <a class="lvl3" href="#33-资产负债率一个必须拆开看的比例">3.3 资产负债率：一个必须拆开看的比例</a>
+    <a class="lvl3" href="#34-三张表是怎么接在一起的">3.4 三张表是怎么接在一起的</a>
+    <a class="lvl3" href="#35-回到-day-4市净率pb到底在算什么">3.5 回到 Day 4：市净率（P/B）到底在算什么</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1资产总额大说明这家公司实力强">误解 1：「资产总额大，说明这家公司实力强」</a>
+    <a class="lvl3" href="#误解-2负债率高说明这家公司风险大">误解 2：「负债率高，说明这家公司风险大」</a>
+    <a class="lvl3" href="#误解-3净资产就是公司账上的现金">误解 3：「净资产就是公司账上的现金」</a>
+    <a class="lvl3" href="#误解-4资产负债率低就说明财务安全">误解 4：「资产负债率低，就说明财务安全」</a>
+    <a class="lvl3" href="#误解-5资产负债表是过去时反映的是历史">误解 5：「资产负债表是过去时，反映的是历史」</a>
+    <a class="lvl3" href="#误解-6市净率低于-1说明公司家底厚">误解 6：「市净率低于 1，说明公司家底厚」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-8资产负债表这家公司家底几何">Day 8：资产负债表：这家公司家底几何</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 资产负债表是一张「某一天的家底快照」—— 资产（你有的）减掉负债（你欠的），剩下的是净资产（真正属于股东的那一份）。它回答「此刻这家公司的家底几何」，不回答「这门生意赚不赚钱」，后者是利润表（Day 7）的活。</strong> <strong>2. 资产不等于好资产 —— 一堆卖不掉、变不了现、或者干脆不产生一分现金的资产，只会让这家公司更穷；「家底厚」和「赚钱能力强」根本是两件事。</strong> <strong>3. 「资产多」和「好公司」之间隔着三道坎：资产能不能变现、负债要不要马上还、这些家底是经营挣来的还是借来的 —— 而资产负债率低本身，也不等于安全。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-7">本课依赖的前课（Day 7）</h3>
+<p>上一课我们拆了利润表 —— 那是一张「一段时间的流水单」。<strong>今天这张表，正好是它的另一半：</strong>不是一段时间发生了什么，而是「站在今天这一刻，你手里到底有什么、欠着什么」。</p>
+<table><thead><tr><th>前课的词</th><th>它在这里怎么被用上</th></tr></thead><tbody><tr><td><strong>净利润（Day 7）</strong></td><td><strong>赚到的钱会留在公司里 →变成股东权益的一部分</strong></td></tr><tr><td><strong>折旧与摊销（Day 7）</strong></td><td><strong>利润表每年扣掉的那笔「装修费」，在资产负债表上变成逐年变小的固定资产</strong></td></tr><tr><td><strong>减值（Day 7）</strong></td><td><strong>账面上的资产值多少，和它现在真能卖多少钱，是两件事</strong></td></tr><tr><td><strong>权责发生制（Day 7）</strong></td><td><strong>卖出去了但钱没到账，这笔「别人欠你的」会出现在资产里，不在现金里</strong></td></tr></tbody></table>
+<p><strong>一句话交代这一课的位置：</strong> <strong>Day 7 讲「这门生意每年能赚多少」，</strong> 而 Day 8 讲「赚来的钱到底留在了什么地方、是以什么形态留在那里的」。</p>
+<p><strong> 顺便把上一课结尾留的那个悬念解开 ——   一家餐馆账面上有 10 套房、年年亏损；另一家什么都没有，每年实实在在赚 50 万现金。</strong> <strong> 今天你会看到，</strong> 答案不在「谁的资产多」，<strong> 而在于：</strong> 那些资产能不能变成钱、<strong>会不会一直抽你的血。</strong></p>
+<h3 id="类比-1搬家清点-资产负债表是一张今天你家有什么的清单">类比 1：搬家清点 —— 资产负债表是一张「今天你家有什么」的清单</h3>
+<p>假设你今天搬家，要列一张清单交给房东。<strong>你会写两栏：</strong></p>
+<p>第一栏「我的东西」：冰箱一台、洗衣机两台、书桌一张、存款 8 万块； 第二栏「我欠的」：花呗 3000、信用卡 5000、跟朋友借的 2000。</p>
+<p><strong> 「我的东西」减掉「我欠的」，剩下才是「我真正有」的那部分。</strong></p>
+<p><strong> 这就是资产负债表。</strong> 它记的是某一天某个时刻的状态 ——<strong>像搬家那天的照片，而不是搬家这一路的录像。</strong></p>
+<p><strong> 所以第一件事你要分清：</strong> <strong> 利润表是「录像」——</strong>记录一段时间里发生的进出。 <strong> 资产负债表是「照片」——</strong>记录一个时点上家底的样子。</p>
+<p><strong> 而利润表和资产负债表之间的接缝，就是「利润」。</strong>这一段时间赚到的钱，<strong> 如果没分掉、没花掉，</strong> 就变成了照片上多出来的一堆东西。</p>
+<h3 id="类比-2花呗和信用卡-负债就是你欠别人的账">类比 2：花呗和信用卡 —— 负债就是「你欠别人的账」</h3>
+<p>上面那张清单里，「花呗 3000、信用卡 5000」就是负债。<strong>一句话定义：</strong></p>
+<p><strong> 负债 = 你已经拿走了、但将来要还回去的东西。</strong></p>
+<p><strong> 注意「将来要还」这四个字里的两个要点：</strong> <strong> 第一：</strong>它不是「你欠得多不多」的问题，<strong> 而是「你有没有已经欠下了、以后一定要付出去的钱」。</strong> <strong> 第二：</strong> 欠别人的钱，本身不是坏事 ——<strong>你用信用卡买了台电脑，</strong> 你手里多了一台电脑（资产），<strong> 账单上多了一笔欠款（负债），</strong> 净资产没变。</p>
+<p><strong> 所以「负债高」这四个字， 单独看几乎没有意义。</strong> <strong> 真正要问的是三件事：</strong> <strong> ① 这些欠款是</strong>什么时候<strong>要还的？</strong>（马上要还 vs 十年后还，<strong>完全不是一回事）</strong> <strong> ② 这些欠款是</strong>干什么用的<strong>？</strong>（欠供应商货款 vs 借银行钱炒房，<strong>完全不是一回事）</strong> <strong> ③ 这些欠款要付的</strong>利息<strong>贵不贵？</strong>（年息 3% vs 年息 15%，完全不是一回事）</p>
+<h3 id="类比-3二手手机-资产有账面价和能卖的钱两回事">类比 3：二手手机 —— 资产有「账面价」和「能卖的钱」两回事</h3>
+<p>你的「资产」清单上写着一台手机，记账的时候按当初买的 8000 块记。<strong>但你现在想把它换成现金，</strong> 只能卖 1500。</p>
+<p><strong> 差额 6500 块去哪了？</strong> 会计上叫「减值」，<strong> 账面上这个资产其实只值 1500。</strong></p>
+<p><strong> 这就是「资产」这个词最容易被忽略的一层：</strong> <strong> 「你有的东西」不等于「值钱的」，</strong> 更不等于「能换成钱的东西」。</p>
+<p><strong> 而且这还不是最糟的。</strong> <strong> 那台手机，就算你想卖，</strong> 也得挂到二手平台上等买家来上门 ——<strong>等一天算一天。</strong></p>
+<p><strong> 所以每家公司都有两个问题要问：</strong> <strong> ① 我这些东西，</strong>能按账上的价格卖掉吗？ <strong> ② 如果我要用钱，</strong>我得等多久才能换成钱？</p>
+<p><strong> 这两个问题直接决定了后文的「流动」和「非流动」之分。</strong></p>
+<h3 id="类比-4自住房-vs-出租房-同样是资产一个不产一分钱">类比 4：自住房 vs 出租房 —— 同样是资产，一个不产一分钱</h3>
+<p><strong> 回到那个让你困惑的对照：  一家餐馆账面上有 10 套房，另一家什么都没有。</strong> <strong> 先问一句：那 10 套房，是自己住着，还是租出去收租金？</strong></p>
+<p><strong> 如果是租出去：</strong> 每年收 200 万租金，<strong> 这套房就在「养活」这家餐馆。</strong> <strong> 如果是自住：</strong> 每年零现金流入，<strong> 而且还要交物业费、维修费、保险费。</strong> <strong> 后者对这家餐馆来说，</strong> <strong>严格讲是一个</strong><strong>负担</strong>，不是资产 —— 它每年从餐馆的口袋里往外拿钱。</p>
+<p><strong>   这就是本课最核心的那道坎：</strong> <strong>一个「资产」能产生现金，才叫资产；</strong> 只占着账面价值、<strong> 每年还要花钱维护的，</strong> 在经营意义上是负债。</p>
+<p><strong> 所以「这家公司资产总额 500 亿」这句话，</strong> 本身几乎不含任何判断。 <strong> 你至少得接着问：</strong> 这些资产， 每年能给我变出多少现金？</p>
+<h3 id="类比-5球星的合同-球队欠球员的钱也是负债">类比 5：球星的合同 —— 球队欠球员的钱，也是负债</h3>
+<p>假设一支足球队，花 8000 万签下一个中场，合同 4 年，年薪 2000 万。<strong>这时候在这支球队的账上：</strong></p>
+<p><strong> 那个球员，是资产（</strong>他身上带着球技和号召力，<strong> 你要是转手卖掉，</strong> 能换回钱） <strong> 而剩下 3 年的薪资承诺，是负债（</strong> 钱还没付，但只要你还想让这支队正常运转， 这笔钱迟早要出）</p>
+<p><strong> 于是这里冒出一个反直觉的结论：</strong> <strong>「负债」和「负担」不是一回事。</strong> <strong> 球队欠球星的这份钱，</strong> 换来的是一个能踢球的资产；<strong> 而如果球队欠的是银行 8000 万，</strong> 换来的只是一堆用钱买的楼。</p>
+<p><strong> 会计上给负债分了两种：</strong> <strong><strong>经营性负债</strong></strong> ——<strong>欠供应商的货款、欠客户的预收款、应付员工的钱。</strong> 这类钱，<strong> 通常伴随着一批货或一批服务在手，</strong> 而且往往不收利息。 <strong><strong>有息负债</strong></strong> ——<strong>欠银行的借款、发行的债券。</strong> 这类钱，<strong> 借的时候就要付利息，</strong> 到期要还本。</p>
+<p><strong> 而真正让人睡不着的，是有息负债 ——</strong>尤其是短期的有息负债。</p>
+<h3 id="类比-6拼单群里已付款但还没发货-钱在谁手里差得很远">类比 6：拼单群里已付款但还没发货 —— 钱在谁手里，差得很远</h3>
+<p>你在群里拼了个冰箱，付了 3000 块，商家说三天后发货。<strong>这 3000 块现在在哪？</strong></p>
+<p><strong> 它不在你的抽屉里，也不在你的银行卡里。</strong> 它在商家的账上。</p>
+<p><strong> 而商家欠你一台冰箱这件事，</strong> 在你的账上叫「应收款」——<strong>一笔别人欠你的钱。</strong></p>
+<p><strong> 于是你手上那张「家底清单」，</strong>就长这样：</p>
+<p>冰箱一台（还没到手）<strong>= 资产</strong> 现金 0（钱已经出去了）<strong>= 资产是 0</strong> 商家欠你一台冰箱<strong>= 资产</strong></p>
+<p><strong> 你发现没有：</strong> <strong> 你明明花了 3000 块， 资产却要等收货那天才「出现」；</strong> <strong> 在这中间那三天，</strong> 你拥有的是一台<strong><strong>还不存在的冰箱</strong></strong>。</p>
+<p><strong> 这就是为什么「资产」这个数字， 必须配合另一个数字一起看：</strong> <strong>手上有多少现金</strong>，<strong> 和</strong><strong>别人欠你多少</strong><strong>，</strong> 是完全不同的两件事。 <strong> 一家公司账上「资产 100 亿」，</strong> 到底是抽屉里有 100 亿现金，<strong> 还是别人欠它 100 亿 ——</strong> 这是天壤之别。</p>
+<h3 id="类比-7奶茶店三个合伙人-净资产是我自己的那一份">类比 7：奶茶店三个合伙人 —— 净资产是「我自己的那一份」</h3>
+<p>回到 Day 7 那家奶茶店。<strong>假设三个合伙人各出 100 万，</strong> 一起把这个店开起来。</p>
+<p><strong> 店里现在有：</strong> 设备 60 万、库存 20 万、存款 120 万、<strong> 还欠着房东 20 万。</strong> <strong> 总共 200 万的「东西」，</strong> 减掉 20 万欠账，<strong> 剩下 180 万是三个人一起的。</strong> <strong> 每人 60 万 —— 这 180 万，就是</strong><strong>净资产</strong><strong>（也叫股东权益）。</strong></p>
+<p><strong>注意「股东权益」这个名字里的重点：</strong> <strong> 它是</strong>剩下<strong>的部分，</strong> 不是某一类具体的资产。 <strong> 它是「所有东西减掉所有欠账」之后的残值，</strong> 是三个人的所有权凭证。</p>
+<p><strong> 而这里有一个特别容易搞混的地方，必须点破：</strong> <strong>净资产 180 万，</strong> 不等于抽屉里有 180 万现金。 <strong> 那 180 万里，</strong> 有 60 万是设备、20 万是库存，<strong> 真正的现金只有 120 万。</strong></p>
+<p><strong>所以：</strong> 资产 ≠ 现金 ≠ 净资产，<strong> 这是三个不同的数，</strong> 很多人第一次看财报就卡在这里。</p>
+<p><strong> 而对上市公司来说， 还有一层：</strong> <strong> 上面这个例子算的是「整家店」的账。</strong> 而你买的股票，<strong> 只代表你拥有这家公司的一小块。</strong> <strong> 你买的是这家公司的</strong>股权<strong>，</strong> 所以股东权益里属于全体股东的那部分， 摊到每一股上，才是每股净资产。</p>
+<h3 id="类比-8抵押买房-家底和欠款可以一起被放大">类比 8：抵押买房 —— 家底和欠款，可以一起被放大</h3>
+<p>假设一套房值 500 万。<strong>你只付了 150 万首付，其余 350 万从银行借。</strong></p>
+<p><strong> 此刻你的账是这样：</strong> <strong> 房子（资产）500 万</strong> <strong> 房贷（负债）350 万</strong> <strong> 你的净资产（＝你真正拥有的那部分房子）150 万</strong></p>
+<p><strong>这就是杠杆的形状：</strong> <strong> 你用 150 万，控制了 500 万的东西。</strong> 房子涨 20%，<strong> 你的净资产涨了 66%；</strong> 房子跌 20%，<strong> 你的净资产没了 66%，</strong> 还欠着银行 350 万。</p>
+<p><strong> 于是「资产多」这件事就有了第二层含义：</strong> <strong> 一个公司资产 500 亿，可能是它实实在在挣出来的； 也可能只是它借了 400 亿买来的。</strong> <strong> 而第二种情况下，</strong> 资产总额越大的公司，<strong> 一旦经营出问题，</strong> 反噬得越狠。</p>
+<h3 id="收一下今天这一节">收一下今天这一节</h3>
+<p><strong> 八个类比，其实都在回答同一个问题的不同侧面：</strong> <strong> 「资产多」为什么不能直接推出「好」？</strong></p>
+<p><strong> 第一层（类比 1、7）：  资产负债表是某个时点的残值清单， 不是一段时间的成绩单。</strong> <strong> 第二层（类比 3、4、6）：  资产要分</strong>能不能变现<strong>、</strong>变多少<strong>、</strong>会不会抽血<strong>。</strong> <strong> 第三层（类比 2、5、8）：  负债要分</strong>什么时候还<strong>、</strong>干什么用<strong>、</strong>贵不贵。</p>
+<p><strong> 而这一课真正的落点，其实只有一句：</strong> <strong>资产负债表不告诉你「这家公司好不好」，</strong> 它只告诉你「这家公司的家底长什么样」。 <strong> 好不好，</strong> 得靠你把利润表（Day 7）、现金流（Day 9）<strong> 一起摆上来才判断得了。</strong></p>
+<h3 id="走一遍把机制装进一张具体的表">走一遍：把机制装进一张具体的表</h3>
+<p>现在把前面所有机制，装进一张具体的资产负债表看一遍。<strong>下面所有数字都是假设的，  只用来看结构，不代表任何真实公司。</strong></p>
+<p>假设有一家做「工业设备租赁」的公司（假设）。<strong>今年和去年各有一张资产负债表：</strong></p>
+<table><thead><tr><th>项目</th><th>去年</th><th>今年</th><th>说明</th></tr></thead><tbody><tr><td><strong>货币资金</strong></td><td><strong>3000 万</strong></td><td><strong>1800 万</strong></td><td><strong>类比 6：钱停在客户那里， 自己账上的现金反而少了</strong></td></tr><tr><td><strong>应收账款</strong></td><td>800 万</td><td><strong>3200 万</strong></td><td>类比 6：设备卖出去了，钱还没到账</td></tr><tr><td><strong>存货</strong></td><td>1200 万</td><td>900 万</td><td><strong>类比 3：二手市场折价，卖不掉的设备不值账面价</strong></td></tr><tr><td><strong>固定资产（设备）</strong></td><td>6000 万</td><td><strong>15000 万</strong></td><td>类比 8：今年借 7500 万买了 4 倍的设备</td></tr><tr><td><strong>无形资产</strong></td><td>500 万</td><td>500 万</td><td><strong>类比 3： 这一项最难变现</strong></td></tr><tr><td><strong>资产合计</strong></td><td><strong>11500 万</strong></td><td><strong>21400 万</strong></td><td><strong>看起来涨了 86%</strong></td></tr><tr><td>短期借款</td><td>1000 万</td><td><strong>2500 万</strong></td><td><strong>类比 5： 有息、短期</strong></td></tr><tr><td>应付账款（欠供应商）</td><td>1500 万</td><td>1800 万</td><td><strong>类比 5： 经营性负债，不付利息</strong></td></tr><tr><td>长期借款</td><td>2000 万</td><td><strong>8000 万</strong></td><td><strong>类比 8： 借来的钱买设备</strong></td></tr><tr><td><strong>负债合计</strong></td><td><strong>4500 万</strong></td><td><strong>12300 万</strong></td><td><strong>资产负债率 39% → 57%</strong></td></tr><tr><td><strong>股东权益（净资产）</strong></td><td><strong>7000 万</strong></td><td><strong>9100 万</strong></td><td><strong>类比 7： 三家合伙人的那份</strong></td></tr></tbody></table>
+<p><strong> 现在做本课的核心动作：</strong>把这个 21400 万拆开。</p>
+<p><strong> ① 资产多了 9900 万，其中 7500 万是</strong><strong>借来的</strong><strong>。</strong> <strong> 真正靠自己挣和存下来的，只有 2400 万。</strong></p>
+<p><strong> ② 更要紧的是现金：</strong>账上的钱从 3000 万变成 1800 万， 少了 1200 万。</p>
+<p><strong> ③ 应收账款从 800 万涨到 3200 万，</strong> 变成了原来的 4 倍。 <strong> 也就是说，</strong> 今年「卖出去」的设备有相当一部分还没收钱。 <strong> 而这些设备是</strong><strong>专用设备</strong><strong> —— 类比 3 的那台二手手机：</strong> <strong> 一旦客户不付款、或者这批型号滞销，</strong> 这 3200 万能收回多少，是要打问号的。</p>
+<p><strong>所以这张表真正在说什么，</strong> <strong> 是：「这家公司的家底，</strong> 这一年膨胀了 86%，<strong> <strong>膨胀的方式主要是</strong></strong>借钱买设备<strong> ——</strong> 而与此同时，<strong> 自己的现金在减少、</strong> 别人欠它的钱在暴涨。」</p>
+<p><strong>而这个「现金在减少」尤其刺眼：</strong> <strong> 股东权益从 7000 万涨到 9100 万，</strong> 说明这一年它是赚钱的（利润进了权益）。 <strong> 可是账面上一分钱没多，反而少了 1200 万。</strong></p>
+<p><strong>赚到的钱，去哪了？</strong> <strong> 这就是下一课要处理的问题 ——</strong>利润和现金为什么会打架。</p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-10-个词">必须记住的 10 个词</h3>
+<p><strong> 下面每个词，都用一句大白话定义，  再补一句类比回扣 ——   顺序就是资产负债表从上往下的顺序。</strong></p>
+<p><strong>① 资产（Assets）</strong></p>
+<p>一句话：<strong>公司现在拥有、并且能带来经济利益的东西 —— 现金、设备、库存、别人欠它的钱。</strong> 类比回扣：<strong>你家清单上的「我的东西」那一栏</strong> ——   但要注意，<strong>二手手机那个教训在这儿生效：拥有的东西不一定值钱。</strong></p>
+<p><strong>② 负债（Liabilities）</strong></p>
+<p>一句话：<strong>公司欠别人、将来一定要付出去的东西 —— 欠供应商的钱、欠银行的钱、欠员工的工资。</strong> 类比回扣：<strong>花呗 3000、信用卡 5000</strong> ——<strong>它不是「欠得多」的问题，</strong> 而是「有没有一笔将来一定要付的钱」的问题。</p>
+<p><strong>③ 股东权益 / 净资产（Shareholders&#x27; Equity / Net Assets）</strong></p>
+<p>一句话：<strong>所有资产减掉所有负债之后，剩下的、真正属于股东的那一部分。</strong> 类比回扣：<strong>三个合伙人各出 100 万，减去欠房东的 20 万，剩 180 万，每人 60 万</strong> ——<strong>注意它是一个残值，不是一类具体的资产。</strong></p>
+<p><strong>④ 流动资产（Current Assets）</strong></p>
+<p>一句话：<strong>一年内能变成现金、或者本来就能当钱用的资产：现金、应收账款、库存。</strong> 类比回扣：<strong>拼单那个还没到的冰箱</strong> ——<strong>它算资产，</strong> 但只有「一年之内能变成钱」才算流动。</p>
+<p><strong>⑤ 应收账款（Accounts Receivable）</strong></p>
+<p>一句话：<strong>货已经卖出去了、但钱还没收到的部分 —— 账上写着有，钱却不在你手里。</strong> 类比回扣：<strong>商家欠你一台冰箱</strong> ——<strong>这是全表最容易「看着漂亮、其实变不出来」的一项。</strong></p>
+<p><strong>⑥ 存货（Inventory）</strong></p>
+<p>一句话：<strong>已经买进来、但还没卖掉的货品和原材料。</strong> 类比回扣：<strong>菜市场压着的鱼、仓库里的旧款手机</strong> ——<strong>它既在变钱，又在贬值，</strong> 这两件事同时发生。</p>
+<p><strong>⑦ 固定资产（Property, Plant &amp; Equipment）</strong></p>
+<p>一句话：<strong>用了好几年、不会轻易卖掉的长期东西：厂房、机器、车辆。</strong> 类比回扣：<strong>球队签下的那个中场</strong> ——<strong>它值钱，但处置时要找对买家，</strong> 而且每年会变旧（Day 7 说的折旧）。</p>
+<p><strong>⑧ 会计恒等式（Accounting Equation）</strong></p>
+<p>一句话：<strong>资产 = 负债 + 股东权益 —— 这条等式永远成立，是编出来给你当锚的。</strong> 类比回扣：<strong>东西 = 借来的 + 自己的</strong> ——<strong>你的冰箱是花呗买的、是信用卡买的、还是自己攒钱买的，</strong> 账都得记平。</p>
+<p><strong>⑨ 有息负债 vs 经营性负债（Interest-bearing vs Operating Liabilities）</strong></p>
+<p>一句话：<strong>借银行的钱要付利息、到期还本；有息负债就是这种。欠供应商货款、收客户预付款是经营性负债，通常不付利息。</strong> 类比回扣：<strong>球队欠球星的合同 vs 欠银行的贷款</strong> ——<strong>前者换来一个球员，</strong> 后者只换来一堆楼。</p>
+<p><strong>⑩ 账面价值 vs 清算价值（Book Value vs Liquidation Value）</strong></p>
+<p>一句话：<strong>账面价值是账上写的数；清算价值是把这堆东西全卖掉、付清所有欠账后，真能拿回来的钱。</strong> 类比回扣：<strong>那台二手手机</strong> ——<strong>记账 8000，能卖 1500。</strong></p>
+<h3 id="把这-10-个词连起来就是资产负债表的骨架">把这 10 个词连起来，就是资产负债表的骨架</h3>
+<pre><code>资产：会给你带来好处的东西
+├─ 流动资产（一年内能变成钱）
+│    货币资金 / 应收账款 / 存货
+└─ 非流动资产（短期内变不了现）
+        固定资产 / 无形资产 / 长期投资
+─────────────────────────────
+负债：将来一定要付出去的东西
+├─ 流动负债（一年内要还）
+│    短期借款 / 应付账款 / 应付职工薪酬
+└─ 非流动负债（暂时不用还）
+        长期借款 / 应付债券
+─────────────────────────────
+资产 － 负债 ＝ 股东权益（净资产）</code></pre>
+<p><strong> 这张表可以拆成两半看：</strong>上半是「有什么」，<strong> 下半是「欠什么」，</strong>最底下那行是「剩下的那个是你的」。</p>
+<p><strong> 而上下两半之间， 最该记住的一句是：</strong> <strong>资产不是「值的」，是「有用的」；</strong> 负债不是「欠的」，是「要还的」。 <strong> 判断一家公司的家底， 要把这四个字拆开看。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节不教新的日常概念，只做三件事：<strong>① 把会计恒等式为什么永远成立讲清；  ② 把「流动 / 非流动」这条分界线的作用讲透；  ③ 回到 Day 4 的市净率，看它到底在算什么。</strong></p>
+<h3 id="31-会计恒等式为什么这条等式永远不会错">3.1 会计恒等式：为什么这条等式永远不会错</h3>
+<p><strong> 「资产 = 负债 + 股东权益」，</strong> 这不是一家公司的结论，<strong> 是定义。</strong> <strong> 公司每做一笔任何事，</strong> 左边和右边总是同步变动，<strong> 而且变动量相等。</strong></p>
+<p><strong> 看三个例子就明白了：</strong></p>
+<table><thead><tr><th>公司做了一件事</th><th>资产怎么变</th><th>负债怎么变</th><th>权益怎么变</th></tr></thead><tbody><tr><td><strong>用 100 万现金买了 100 万设备</strong></td><td><strong>现金 －100 万、设备 ＋100 万， 不变</strong></td><td>不变</td><td>不变</td></tr><tr><td><strong>向银行借 100 万现金</strong></td><td>＋100 万</td><td>＋100 万</td><td>不变</td></tr><tr><td><strong>卖货赚了 100 万（钱到账）</strong></td><td>＋100 万</td><td>不变</td><td><strong>＋100 万</strong></td></tr></tbody></table>
+<p><strong> 所以这张表永远不会「不平衡」。</strong> <strong> 真正的问题从来不是「它平不平」，</strong> <strong>而是「</strong><strong>右边这个数，是怎么来的</strong>」。</p>
+<p><strong> 这也解释了上一课那个动作：</strong> 净利润是权益增长最主要的来源。 <strong> 权益 ＝ 期初权益 ＋ 本期净利润 － 分红 － 回购 ＋ 股东增资。</strong></p>
+<p><strong>所以「公司净资产增长」这件事，本身也可能是假的：</strong> <strong> 股东往里投了 10 亿，</strong> 净资产当然涨 ——<strong><strong>但那是</strong></strong>外面的人塞进来的<strong>，</strong> 不是公司赚的。</p>
+<h3 id="32-流动这条线是这张表里最实用的一条">3.2 「流动」这条线，是这张表里最实用的一条</h3>
+<p><strong> 把资产分成「流动 / 非流动」，把负债也分成「流动 / 非流动」，</strong>目的是回答一个问题：</p>
+<p>「短期里，我手里的东西够不够还我欠的东西？」</p>
+<p><strong> 这就是</strong><strong>流动性</strong><strong>。</strong> 衡量它的两个最常见指标，其实就是两个很朴素的算术：</p>
+<p><strong><strong>流动比率 ＝ 流动资产 ÷ 流动负债</strong></strong> <strong> 回到那张假设表：流动资产 ＝ 现金 1800 ＋ 应收 3200 ＋ 存货 900 ＝</strong><strong>5900 万</strong><strong>；</strong> <strong> 流动负债 ＝ 短期借款 2500 ＋ 应付账款 1800 ＝</strong><strong>4300 万</strong><strong>。</strong> <strong> 流动比率 ＝ 5900 ÷ 4300 ≈</strong><strong>1.37</strong><strong>。</strong></p>
+<p><strong><strong>速动比率 ＝（流动资产 － 存货）÷ 流动负债</strong></strong> <strong> 速动比率 ＝（5900 － 900）÷ 4300 ≈</strong><strong>1.16</strong><strong>。</strong></p>
+<p><strong> 看这两个数干什么？</strong> <strong> 看「</strong><strong>手上能马上变成钱的东西</strong><strong>，</strong> <strong>够不够覆盖「</strong><strong>马上要还的东西</strong>」。 <strong> 如果速动比率只有 0.8 ——</strong>意思是： 一年内要还的债，比不用卖存货就能拿到手的钱还多。</p>
+<p><strong> 而这直接决定了一件事：</strong>这家公司的「便宜」，你可能等不到它兑现。 <strong> 账面净资产再厚，</strong> 如果短期债务压顶、家底全是厂房和滞销设备，<strong> 那你「拥有」的那些东西，</strong> 是拿不出来的。</p>
+<h3 id="33-资产负债率一个必须拆开看的比例">3.3 资产负债率：一个必须拆开看的比例</h3>
+<p><strong> 资产负债率 ＝ 负债 ÷ 资产。 还是那张假设表：</strong> <strong> 去年 4500 ÷ 11500 ＝</strong>39%<strong>；</strong> 今年 12300 ÷ 21400 ＝<strong><strong>57%</strong></strong>。</p>
+<p><strong> 为什么这个比例不能单独看？</strong></p>
+<p><strong> ①</strong><strong>分母可能虚。</strong> <strong> 如果那 15000 万的固定资产是按高价买进来的、</strong> 又正好遇上一手行情，<strong> 二手价只剩一半 ——</strong>那分母随时会缩水，<strong> 负债率会自己跳上去。</strong></p>
+<p><strong> ②</strong><strong>负债里混着两种完全不同的东西。</strong> <strong> 1800 万应付账款是经营性负债，</strong> 不付利息、还了还会再来；<strong> 10500 万银行借款是有息负债，</strong> 利息照付、到期要还。 <strong> 把它们加在一起算一个比例，</strong> 会把「正常的经营节奏」和「真实的财务压力」搅成一锅粥。</p>
+<p><strong> ③</strong>真正的危险是「短债 + 高息」，不是「负债率高」。 <strong> 欠 100 亿、期限 20 年、年息 3%，</strong> 和欠 20 亿、3 个月到期、年息 12%，<strong> 这是两个完全不同的问题。</strong></p>
+<p><strong> 所以看负债的正确顺序是：</strong> <strong> 先拆类型（经营性 / 有息），</strong> 再拆期限（短期 / 长期），<strong> 最后才看总额。</strong></p>
+<h3 id="34-三张表是怎么接在一起的">3.4 三张表是怎么接在一起的</h3>
+<p><strong> Day 7 讲利润表，Day 9 讲现金流量表。</strong> 这一节把三张表的位置摆好：</p>
+<table><thead><tr><th>表</th><th>它回答的问题</th><th>时间形态</th></tr></thead><tbody><tr><td><strong>利润表</strong></td><td>这段时间赚没赚、赚多少</td><td><strong>一段时间的录像</strong></td></tr><tr><td><strong>资产负债表</strong></td><td>站在这一天，家底几何</td><td><strong>某一时点的照片</strong></td></tr><tr><td><strong>现金流量表</strong></td><td><strong>这些钱真的动过没有</strong></td><td><strong>一段时间的录像（但只拍现金）</strong></td></tr></tbody></table>
+<p><strong>三张表接在一起是这样一条链：</strong> <strong> 利润表上的净利 →</strong>进入资产负债表，变成权益的一部分（除非分了红） <strong> 资产负债表上的现金变化 →</strong>就是现金流量表里「现金净增加额」</p>
+<p><strong>而利润和现金会打架的地方，</strong> 就是链条断掉的地方： <strong> 净利 ＋100 万，但现金 －120 万 ——</strong>说明这 100 万在途中的某处，<strong> 或者被收回了变成应收账款，</strong> 或者被拿去还债了。</p>
+<p><strong> 看到这里你应该能感觉到：</strong> <strong>Day 8 其实是</strong><strong>整座桥的中间那座桥</strong>。 <strong> 上一课讲利润怎么算出来，</strong> 这一课讲赚到的钱变成了什么， 下一课讲钱到底有没有真的动。</p>
+<h3 id="35-回到-day-4市净率pb到底在算什么">3.5 回到 Day 4：市净率（P/B）到底在算什么</h3>
+<p><strong> Day 4 提过 P/B。</strong> 现在你能把它拆开了：</p>
+<p><strong><strong>P/B ＝ 市值 ÷ 净资产</strong></strong> <strong> 翻译成大白话：</strong> 你为公司每 1 元的「账面家底」，<strong> 付了多少钱。</strong></p>
+<p><strong> 而「账面家底」这三个字， 正是本课要拆的地方。</strong> <strong> 净资产 ＝ 资产 － 负债，</strong> 而资产里的无形资产、应收账款、专用设备，<strong> <strong>全都</strong></strong>按公司自己的记账口径记的。</p>
+<p><strong> 所以 P/B 低， 至少可能是三种完全不同的原因：</strong> <strong> ①</strong>真的便宜<strong> ——</strong>资产实实在在，而且能兑现。 <strong> ②</strong><strong>资产不值这个账面价</strong><strong> ——</strong>一堆应收和商誉，<strong> 兑现不了。</strong> <strong> ③</strong><strong>市场不认这门生意</strong><strong> ——</strong>资产都在，<strong> 但赚不到钱（Day 7 的净利），</strong> 家底就会慢慢缩水。</p>
+<p><strong>所以 P/B 不能单独用。</strong> <strong> 判断「家底值不值这个价」，</strong> 至少要加两个东西： <strong><strong>资产能不能变现</strong></strong>（类比 3、4、6）<strong> +</strong>这些资产每年能不能产生回报<strong>（类比 4）。</strong> <strong> 这也正是「资产多不等于好」这个结论，</strong> 在估值语言里的正式版本。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p><strong> 下面 6 条，每一条都要说清「为什么错」和「下次该怎么想」。</strong></p>
+<table><thead><tr><th>误解</th><th>它错在哪</th><th>它会让人做出什么</th></tr></thead><tbody><tr><td><strong>「资产总额大，说明这家公司实力强」</strong></td><td>资产可能卖不掉、可能不产现金、 甚至是借债买来的</td><td>把「规模大」当成「能力强」</td></tr><tr><td><strong>「负债率高，说明这家公司风险大」</strong></td><td>经营性负债和有息负债、短债和长债， 性质完全不同</td><td>把正常的经营节奏当成财务危机</td></tr><tr><td><strong>「净资产就是公司账上的现金」</strong></td><td>净资产是残值， 里面可能大半是设备和应收款</td><td>把「纸面家底」当成「能花的钱」</td></tr><tr><td><strong>「资产负债率低，就说明财务安全」</strong></td><td>分母（资产）本身可能虚高， 且「安全」要看期限结构</td><td>拿着一张被低估或高估的表做结论</td></tr><tr><td><strong>「资产负债表是过去时，反映的是历史」</strong></td><td>它包含对未来的估计：减值测试、折旧年限、坏账计提</td><td>把「当下的判断」误当成「过去的记录」</td></tr><tr><td><strong>「市净率低于 1，说明公司家底厚」</strong></td><td>账面家底可能根本兑现不了， 而且赚不到钱会持续缩水</td><td>把一个会计口径当成了安全垫</td></tr></tbody></table>
+<h3 id="误解-1资产总额大说明这家公司实力强">误解 1：「资产总额大，说明这家公司实力强」</h3>
+<p><strong>为什么错：「资产」是一个筐，里面装的东西完全不是一回事。</strong></p>
+<p><strong> 回到那张假设表：</strong> 资产 21400 万，<strong> 涨了 86%。</strong> <strong> 但拆开看：</strong> <strong> ① 现金 1800 万（而且</strong><strong>比去年少了</strong><strong>）</strong>； <strong> ② 应收 3200 万（</strong>别人欠的<strong>）</strong>； <strong> ③ 存货 900 万（</strong><strong>在贬值</strong><strong>）</strong>； <strong> ④ 固定资产 15000 万（借 7500 万买的专用设备</strong>）。</p>
+<p><strong> 四项里，</strong>真正「放着就能变成钱」的，<strong>只有 1800 万。</strong></p>
+<p><strong> 所以正确的说法是两句一起说：</strong> <strong> 「这家公司资产多」——</strong> 是事实； <strong> 「这家公司家底好」——</strong> 是另一个问题， 得先问资产能不能变现。</p>
+<p><strong> 顺带说一句：  大的公司常常资产也大，</strong> 但这大概率是因为它规模大、流水大、账上摆的东西多。 <strong> 规模大本身不是能力。</strong> 它只说明「这家公司的盘子大」。</p>
+<h3 id="误解-2负债率高说明这家公司风险大">误解 2：「负债率高，说明这家公司风险大」</h3>
+<p><strong>为什么错：把所有负债混成一类，是这张表最常见的误读。</strong></p>
+<p><strong> 回到那张表：</strong> 负债 12300 万里，<strong> 应付账款 1800 万（欠供应商）、  短期借款 2500 万 + 长期借款 8000 万（欠银行）。</strong></p>
+<p><strong> 这两类东西的性质完全相反：</strong> <strong> 欠供应商货款：</strong> 不付利息、<strong> 不还也不会立刻死、</strong> 继续进货它还会更多。 <strong> 欠银行的钱：</strong> 利息照付、<strong> 到期不还会违约、</strong> 违约会引发连锁反应。</p>
+<p><strong> 而且更关键的是</strong><strong>期限</strong><strong>：</strong> <strong> 同样 1 亿，</strong> 明天到期和十年后到期，<strong> 是两个完全不同的问题。</strong> <strong> 真正压垮公司的，通常不是「负债总额大」，</strong> <strong>而是「</strong><strong>短债</strong> +<strong>高息</strong>」这个组合。</p>
+<p><strong> 所以下次听到「这家公司负债率 70%」，</strong> 你的第一个追问应该是： <strong> 「这 70% 里，</strong> 有多少是有息的、 有多少是马上要还的？」</p>
+<h3 id="误解-3净资产就是公司账上的现金">误解 3：「净资产就是公司账上的现金」</h3>
+<p><strong>为什么错：净资产是减法的结果，</strong> 不是某一个科目。</p>
+<p><strong> 回到奶茶店那个例子：</strong> <strong> 净资产 180 万，其中现金只有 120 万，</strong> 剩下 60 万是设备、20 万是库存。</p>
+<p><strong>更要命的是那 20 万库存 —— 它在资产里，</strong> 但它变不成现金，<strong> 还天天在贬值。</strong> <strong> 所以「这家公司净资产 100 亿，其中 90 亿是应收账款和存货」—— 你手里真正能调动的钱，可能只有 10 亿。</strong></p>
+<p><strong> 一个特别值得记住的场景：</strong> <strong> 一家公司账上「净资产 100 亿」，</strong> 听起来很安全；<strong> 但如果其中 95 亿是别人欠的货款，</strong> 而那些客户账期是 90 天，<strong> 那它现在的现金，可能连一个月的工资都紧张。</strong></p>
+<p><strong> 所以正确问法是：</strong> 「它的净资产里，<strong>有多少是现金，多少是能快速变钱的东西？」</strong></p>
+<h3 id="误解-4资产负债率低就说明财务安全">误解 4：「资产负债率低，就说明财务安全」</h3>
+<p><strong>为什么错：这个比例的</strong><strong>分母</strong><strong>也可能是假的。</strong></p>
+<p><strong> 假设一家公司，</strong> 三年前花 50 亿买了个「协同效应」写进资产，<strong> 两年过去，</strong> 这门生意没跑出来，<strong> 那 50 亿现在只值 5 亿。</strong></p>
+<p><strong> 这时候它的账面：</strong> <strong> 资产从 60 亿变成 15 亿， 负债 12 亿没变，</strong> <strong> 资产负债率从 20% 变成</strong>80%<strong> ——</strong> 而这家公司<strong><strong>经营一丁点都没变</strong></strong>。</p>
+<p><strong>所以「资产负债率低」这句话，</strong> 至少依赖两个前提： <strong> ① 资产是按公允价值记的，</strong> 不是按公司自己的乐观口径记的； <strong> ② 短期债务不多。</strong></p>
+<p><strong> 而这两条，</strong> 都不是从这一行数字里能看出来的。</p>
+<h3 id="误解-5资产负债表是过去时反映的是历史">误解 5：「资产负债表是过去时，反映的是历史」</h3>
+<p><strong>为什么错：这张表里每一个数，</strong>都掺了公司对未来的判断。</p>
+<p><strong> 举三个例子：</strong> <strong> ①</strong><strong>折旧年限</strong><strong> ——</strong>「这台设备用 10 年」还是「用 20 年」，<strong> 直接决定每年摊多少、</strong> 资产账面值剩多少。 <strong> ②</strong>坏账计提比例<strong> ——</strong>那 3200 万应收款，<strong> 会计上要按预计收不回来的比例，</strong> 先计提一部分。 <strong> ③</strong><strong>存货跌价准备</strong><strong> ——</strong>那 900 万设备，<strong> 今天能卖多少，</strong> 是个判断。</p>
+<p><strong>所以：</strong> <strong> 资产负债表既是「今天的照片」，</strong> 也是「公司对未来看法」的存档。 你看到的资产值多少，一部分取决于公司对未来有多乐观。</p>
+<p><strong> 这条在 Day 11（财务造假长什么样）里会变成一把专门的刀：</strong> <strong> 因为「对未来乐观」，在规则允许的范围内，</strong>是可以通过会计选择实现的。</p>
+<h3 id="误解-6市净率低于-1说明公司家底厚">误解 6：「市净率低于 1，说明公司家底厚」</h3>
+<p><strong>为什么错：P/B 的分母是</strong><strong>账面家底</strong><strong>，</strong> 而账面家底和真能兑现的家底，<strong> 差着一层。</strong></p>
+<p><strong> 回到 3.5 节那三个原因：</strong> <strong> ① 真便宜；</strong> ② 资产兑现不了； <strong> ③ 资产赚不到钱，会持续缩水（类比 4 的自住房：</strong> 每年还要掏物业费）。</p>
+<p><strong> 而且还有第四个原因，最容易被忽略：</strong> <strong> ④</strong><strong>钱生钱的效率不一样。</strong> <strong> 一家公司有 100 亿净资产，</strong> 一年只能挣 1 亿；<strong> 另一家有 20 亿净资产，</strong> 一年挣 5 亿。 <strong> 后者净资产少，</strong> 但它「家底生钱」的能力强得多。</p>
+<p><strong>这就把 Day 7 和 Day 8 缝在一起了：</strong> <strong> 净资产讲「</strong>家底<strong>」，</strong> 净利润讲「<strong><strong>家底生钱的速度</strong></strong>」。 <strong>只看家底，会漏掉「家底会不会缩水」；</strong> 只看利润，会漏掉「利润有没有变成能用的钱」。 <strong> 而把两者放一起的那个工具，</strong> 要等 Day 9 和 Day 10。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 资产负债表是一张「某一天的家底快照」—— 它告诉你这家公司手里有什么、欠着什么，</strong> <strong> 但它不告诉你这家公司好不好：   资产要能变现才叫资产，</strong> 负债要拆开类型和期限才看得清，<strong> 而「家底多」和「家底生钱快」是两件完全独立的事。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>资产负债表是什么</strong>  → 某个时点的「家底照片」：资产 － 负债 ＝ 净资产</li>
+<li><strong>它和利润表有什么区别</strong>  → 一个是录像（一段时间），一个是照片（一个时点）</li>
+<li><strong>资产和负债分别指什么</strong>  → 资产是「我有的、能带来好处的」，负债是「将来一定要付出去的」</li>
+<li><strong>净资产为什么不是现金</strong>  → 它是减法残值，里面可能大半是设备和别人欠的钱</li>
+<li><strong>为什么「资产多」不等于「好」</strong>  → 资产可能卖不掉、不产现金、或者干脆是借债买的</li>
+<li><strong>流动和非流动的分界为什么重要</strong>  → 它回答「短期内的钱够不够还短期的债」</li>
+<li><strong>为什么负债率不能单独看</strong>  → 要拆经营性/有息、短期/长期，分母还可能虚</li>
+<li><strong>固定资产和无形资产的差别</strong>  → 一个是能用的长期家当，一个是「能不能兑现最悬」的一项</li>
+<li><strong>会计恒等式为什么永远成立</strong>  → 每笔业务都左右同步变动，平衡是定义不是业绩</li>
+<li><strong>P/B 到底在算什么、为什么会骗人</strong>  → 它比的是市值和账面家底，而账面家底可能是虚的</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 会计恒等式 ② 净资产 ③ 流动资产 ④ 有息负债 ⑤ 账面价值与清算价值</strong></p>
+<p><strong> 其中最值钱的是第 5 个：</strong> <strong> 「账面价值 vs 清算价值」——    它一个词组就解释了：</strong>为什么二手手机值 1500 而不是 8000、<strong>为什么自住房是负担、</strong>以及为什么 P/B 低不等于安全。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<p>不看正文，<strong>试着回答这四个问题。</strong>答得出来，说明这一课真的进去了。</p>
+<table><thead><tr><th>#</th><th>问题</th><th>答不出来就回看</th></tr></thead><tbody><tr><td>1</td><td><strong>一家公司净资产 100 亿，其中 95 亿是应收账款，这意味着什么？</strong></td><td>误解 3</td></tr><tr><td>2</td><td><strong>「资产 500 亿」这句话，为什么几乎不含任何判断？</strong></td><td>类比 3、4</td></tr><tr><td>3</td><td><strong>负债率高一定危险吗？至少要拆开哪两刀？</strong></td><td>误解 2</td></tr><tr><td>4</td><td><strong>这家公司今年赚了钱、权益增加了，现金却变少了 —— 这说明什么？</strong></td><td>第 1 节末尾</td></tr></tbody></table>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong> Phase 2 第三课： 现金流量表 —— 钱真的进账了吗。</strong></p>
+<p>上一课我们停在那个刺眼的地方：<strong>股东权益从 7000 万涨到 9100 万，</strong> 说明这家公司赚了钱；<strong> 而账面上的现金反而少了 1200 万。</strong></p>
+<p><strong> 钱去哪了？</strong></p>
+<p><strong> Day 9 我们会打开第三张表：</strong>经营现金流（做买卖真赚进来的）、<strong>投资现金流（买卖设备厂房收付的）、</strong>筹资现金流（借钱还钱、股东进出的）。</p>
+<p><strong> 预告一个当场就能试的思维实验：</strong> <strong> 一家公司账上写着「今年净利润 1000 万」，</strong>也写着「净利润全部结转，现金一分没动」。 <strong> 是它赚了 1000 万然后全花在自己身上了？</strong> <strong> 还是它收了 1000 万货款、转头又赊出 1000 万给客户 ——</strong> 一分钱都没真到手？</p>
+<p><strong>下一课要处理的，就是利润和现金为什么会打架 ——</strong>以及为什么有些「利润很好」的公司，<strong> 现金流表上一片狼藉。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-08-balance-sheet.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

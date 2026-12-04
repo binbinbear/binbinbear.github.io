@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 09：现金流量表：钱真的进账了吗</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 09：现金流量表：钱真的进账了吗</h1>
+  <span class="meta">Day 9 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-9现金流量表钱真的进账了吗">Day 9：现金流量表：钱真的进账了吗</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-8">本课依赖的前课（Day 8）</a>
+    <a class="lvl3" href="#类比-1菜市场卖鱼-利润是算出来的现金是数出来的">类比 1：菜市场卖鱼 —— 利润是算出来的，现金是数出来的</a>
+    <a class="lvl3" href="#类比-2餐馆开张第一天-三大类现金流的分法">类比 2：餐馆开张第一天 —— 三大类现金流的分法</a>
+    <a class="lvl3" href="#类比-3装修门面-投资现金流是大额的集中的">类比 3：装修门面 —— 投资现金流是大额的、集中的</a>
+    <a class="lvl3" href="#类比-4找银行借钱-筹资现金流是外面给的钱">类比 4：找银行借钱 —— 筹资现金流是「外面给的钱」</a>
+    <a class="lvl3" href="#类比-5健身房年卡-反方向的那一仗">类比 5：健身房年卡 —— 反方向的那一仗</a>
+    <a class="lvl3" href="#类比-6预付货款-先掏钱货还没来">类比 6：预付货款 —— 先掏钱，货还没来</a>
+    <a class="lvl3" href="#类比-7卖掉旧冰箱-投资流入可以和亏损同时发生">类比 7：卖掉旧冰箱 —— 投资流入可以和「亏损」同时发生</a>
+    <a class="lvl3" href="#类比-8抽屉里的账-这张表最后要对得上">类比 8：抽屉里的账 —— 这张表最后要对得上</a>
+    <a class="lvl3" href="#走一遍把机制装进一张具体的表">走一遍：把机制装进一张具体的表</a>
+    <a class="lvl3" href="#走一遍反过来现金漂亮利润难看">走一遍（反过来）：现金漂亮，利润难看</a>
+    <a class="lvl3" href="#收一下这一节">收一下这一节</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-10-个词">必须记住的 10 个词</a>
+    <a class="lvl3" href="#把这-10-个词连起来就是现金流量表的骨架">把这 10 个词连起来，就是现金流量表的骨架</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-三类现金流分的不是金额是和谁有关">3.1 三类现金流：分的不是金额，是「和谁有关」</a>
+    <a class="lvl3" href="#32-净利润-经营现金流那座桥">3.2 净利润 → 经营现金流：那座桥</a>
+    <a class="lvl3" href="#33-现金流量表的两种写法直接法与间接法">3.3 现金流量表的两种写法：直接法与间接法</a>
+    <a class="lvl3" href="#34-自由现金流比利润更接近能分走的钱">3.4 自由现金流：比利润更接近「能分走的钱」</a>
+    <a class="lvl3" href="#35-勾稽关系这张表是三张表的枢纽">3.5 勾稽关系：这张表是三张表的枢纽</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1净利润高说明这家公司赚钱">误解 1：「净利润高，说明这家公司赚钱」</a>
+    <a class="lvl3" href="#误解-2现金净增加额是正的财务就健康">误解 2：「现金净增加额是正的，财务就健康」</a>
+    <a class="lvl3" href="#误解-3经营现金流低说明这家公司不会经营">误解 3：「经营现金流低，说明这家公司不会经营」</a>
+    <a class="lvl3" href="#误解-4投资现金流是负的说明乱花钱">误解 4：「投资现金流是负的，说明乱花钱」</a>
+    <a class="lvl3" href="#误解-5现金流表比利润表真实不会造假">误解 5：「现金流表比利润表真实，不会造假」</a>
+    <a class="lvl3" href="#误解-6自由现金流高说明赚的是真金白银">误解 6：「自由现金流高，说明赚的是真金白银」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-9现金流量表钱真的进账了吗">Day 9：现金流量表：钱真的进账了吗</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 利润表说的是「这门生意声称赚了多少」，现金流量表说的是「钱真的进账了没有」—— 一家公司完全可以账面赚钱、家里却没现金。</strong> <strong>2. 现金流分三股：经营（做买卖赚的）、投资（买设备卖资产的）、筹资（借钱还钱的）。只有经营那一股是公司自己长出来的，另两股都是借来的或换来的。</strong> <strong>3. 净利润和经营现金流长期对着干，就是危险信号 —— 赚的钱变成了别人欠你的（应收）、压着的库存、花掉的投资，而不是你抽屉里的钱。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-8">本课依赖的前课（Day 8）</h3>
+<p>上一课我们拆了资产负债表 —— 那是「某一天的家底快照」。  今天要补上第三块拼图：<strong>钱到底动没动过。</strong></p>
+<table><thead><tr><th>前课的词</th><th>它在这里怎么被用上</th></tr></thead><tbody><tr><td><strong>货币资金（Day 8）</strong></td><td><strong>现金流量表最后算出来的「期末现金余额」，必须等于它</strong></td></tr><tr><td><strong>应收账款（Day 8）</strong></td><td><strong>卖出去了但没收的钱，直接从经营现金流里扣掉</strong></td></tr><tr><td><strong>存货（Day 8）</strong></td><td><strong>卖掉存货收到的钱算经营，买存货花的钱也只算经营</strong></td></tr><tr><td><strong>固定资产（Day 8）</strong></td><td><strong>买设备的钱算投资活动；折旧只是账上的成本，不花现金</strong></td></tr><tr><td><strong>股东权益（Day 8）</strong></td><td><strong>净利润进了权益，但没进你的现金</strong></td></tr></tbody></table>
+<p><strong> 一句话交代这一课的位置：</strong> <strong> Day 7 讲「声称赚了多少」，Day 8 讲「家底长什么样」，</strong> 今天讲「钱到底动没动」。</p>
+<p><strong> 顺便把上一课结尾留的悬念解开 ——   股东权益从 7000 万涨到 9100 万，说明这一年赚了 2100 万；</strong> <strong> 可账面上的现金从 3000 万变成 1800 万，  少了 1200 万。</strong> <strong> 钱去哪了？</strong> 今天这张表就是答案。</p>
+<h3 id="类比-1菜市场卖鱼-利润是算出来的现金是数出来的">类比 1：菜市场卖鱼 —— 利润是算出来的，现金是数出来的</h3>
+<p>假设你在菜市场租了个摊位卖鱼。<strong>这个月你卖出去 8000 块的鱼，其中 5000 是赊的 —— 顾客说「下周三给你」，你记在了本子上。</strong> <strong>而进货成本 5000，全是现付的 —— 菜市场不赊账。</strong></p>
+<p><strong>账面（利润表）是这样算的：</strong> 卖鱼收入 8000 － 进货成本 5000 ＝ 净利润 3000。</p>
+<p><strong>抽屉（现金）是这样变的：</strong> 收到现金 3000 － 付出进货现金 5000 ＝ 经营现金流<strong>－2000</strong>。</p>
+<p><strong> 同一件事，账上写着「赚 3000」，抽屉里反而少了 2000。</strong> <strong> 那 5000 的赊账去哪了？</strong> 它是一张欠条，不是钱。</p>
+<p><strong> 所以本课的第一句话，其实是：</strong>利润是算出来的，现金是数出来的， 这两个数天然会对不上。</p>
+<h3 id="类比-2餐馆开张第一天-三大类现金流的分法">类比 2：餐馆开张第一天 —— 三大类现金流的分法</h3>
+<p>假设你开一家小餐馆，第一天很忙。</p>
+<p><strong>做买卖（经营）： 买菜、付厨工工资、收客人的饭钱。</strong> <strong>置办家当（投资）： 烤箱 1.2 万、冰箱 8000、装修门面 8 万。</strong> <strong>跟外面拿钱（筹资）： 跟合伙人凑 20 万、向银行借 10 万。</strong> <strong>往外还钱（筹资）： 每天付利息、月底还本金。</strong></p>
+<p><strong> 于是同一天流过你这家店的现金，可以分成完全不同的三种：</strong> <strong> ① 经营 —— 和「做买卖」直接有关的钱</strong>；<strong> ② 投资 —— 和「置办家当」直接有关的钱</strong>；<strong> ③ 筹资 —— 和「跟外面拿钱、往外还钱」直接有关的钱。</strong></p>
+<p><strong> 而这三条线的分界线，不是金额大小，而是「这笔钱花在什么事情上」。</strong> <strong> 买 1 万的菜是经营，买 1 万的烤箱是投资 —— 数目一样，性质完全不同。</strong></p>
+<h3 id="类比-3装修门面-投资现金流是大额的集中的">类比 3：装修门面 —— 投资现金流是大额的、集中的</h3>
+<p>装修花了 20 万，一次付清，<strong>但这间店你要用 4 年。</strong></p>
+<p><strong> 现金流量表上：</strong>今年投资活动现金流出 20 万<strong>；</strong> <strong> 利润表上：</strong>今年成本只有 5 万<strong>（20 ÷ 4）。</strong></p>
+<p><strong> 所以「投资现金流是负的」这句话本身，什么都不能说明。</strong> <strong> 可能是你正在扩产、也可能你把钱全砸进一堆没用的东西 —— 现金表只告诉你钱去哪了，不告诉你花得值不值。</strong></p>
+<h3 id="类比-4找银行借钱-筹资现金流是外面给的钱">类比 4：找银行借钱 —— 筹资现金流是「外面给的钱」</h3>
+<p>你向银行借 10 万，抽屉 +10 万（筹资流入）；下个月还本金 1 万、付利息 200 块（筹资流出）。</p>
+<p><strong> 关键在于：</strong>这 10 万不是你的生意赚来的， 它是你从外面拿来的，而且将来要还。</p>
+<p><strong> 所以「现金净增加额是正的」这句话，</strong>必须再追问一句：这是经营挣的，还是借来的？</p>
+<h3 id="类比-5健身房年卡-反方向的那一仗">类比 5：健身房年卡 —— 反方向的那一仗</h3>
+<p>健身房卖年卡 1.2 万，一次收全。<strong>那天你抽屉里多了 1.2 万现金。</strong></p>
+<p><strong> 但这 1.2 万不是利润 —— 你收了钱，就得给人提供 12 个月的健身服务。</strong> <strong> 所以账上要分 12 个月确认收入， 而现金第一天就全到了。</strong></p>
+<p><strong> 于是这次是反过来的：</strong>现金比利润多了一大截。 <strong> 类比 1 那种「利润虚高」，和类比 5 这种「现金虚高」，</strong> 是同一场架的两边。</p>
+<h3 id="类比-6预付货款-先掏钱货还没来">类比 6：预付货款 —— 先掏钱，货还没来</h3>
+<p>你是餐馆，<strong>今年预付给供应商 100 万货款，</strong> 但羊肉下个月才到。</p>
+<p><strong> 现金表上：</strong>今年经营现金流出多了 100 万<strong>；</strong> <strong> 利润表上：</strong>这 100 万现在还只是「存货」，没变成成本。</p>
+<p><strong> 三笔合起来看，你就抓住了利润和现金打架的三个方向：</strong> <strong> ① 卖出去没收钱（类比 1，  利润 &gt; 现金 ）</strong>；<strong> ② 收了钱没交货（类比 5，  现金 &gt; 利润 ）</strong>；<strong> ③ 付了钱没收到货（类比 6，  现金 &lt; 利润 ）。</strong></p>
+<h3 id="类比-7卖掉旧冰箱-投资流入可以和亏损同时发生">类比 7：卖掉旧冰箱 —— 投资流入可以和「亏损」同时发生</h3>
+<p>你的旧冰箱账上值 5000，<strong> 当二手货卖了 3000。</strong></p>
+<p><strong> 现金表上：</strong>投资活动现金流入 3000<strong>；</strong> <strong> 利润表上：</strong>还确认了一笔 2000 的资产处置损失。</p>
+<p><strong> 一边是「亏了 2000」，一边是「抽屉里多了 3000」。</strong> <strong> 所以看到「投资现金流为正」，</strong>也别急着高兴 —— 先问：它是靠什么进的账？</p>
+<h3 id="类比-8抽屉里的账-这张表最后要对得上">类比 8：抽屉里的账 —— 这张表最后要对得上</h3>
+<p>把抽屉里的现金想成一本流水账：</p>
+<p><strong>期初抽屉里的钱</strong> ＋ 经营流进流出的净额 ＋ 投资流进流出的净额 ＋ 筹资流进流出的净额 ＝<strong>期末抽屉里的钱</strong></p>
+<p><strong> 而「期末抽屉里的钱」，</strong>必须等于资产负债表上「货币资金」那一栏。</p>
+<p><strong> 这就是三张表的接缝：</strong> <strong> 现金流量表最后一行， 会被资产负债表最后一栏接住。</strong> <strong> 所以现金流表是三张表里最容易被交叉验证的那张 —— 你拿另外两张表一比，</strong> 对不上就说明有问题。</p>
+<h3 id="走一遍把机制装进一张具体的表">走一遍：把机制装进一张具体的表</h3>
+<p>现在把前面所有机制，装进 Day 8 那家「工业设备租赁」公司（假设）看一遍。<strong>下面所有数字都是假设的，  只用来看结构，不代表任何真实公司。</strong></p>
+<p><strong> Day 8 那张表上有两个刺眼的地方：</strong>权益从 7000 万涨到 9100 万（说明赚了 2100 万），而现金从 3000 万变成 1800 万（少了 1200 万）。</p>
+<table><thead><tr><th>现金流量表（假设，间接法）</th><th>去年</th><th>今年</th><th>说明</th></tr></thead><tbody><tr><td>净利润</td><td>1000</td><td>2100</td><td>利润表（Day 7）的结果</td></tr><tr><td>＋ 折旧与摊销</td><td>400</td><td>900</td><td>类比 3：账上的成本，没花现金</td></tr><tr><td>－ 应收账款增加</td><td>(600)</td><td>(2400)</td><td>类比 1：卖出去没收钱</td></tr><tr><td>＋ 存货减少</td><td>100</td><td>300</td><td>卖掉旧库存收回的钱</td></tr><tr><td>＋ 应付账款增加</td><td>100</td><td>300</td><td>类比 6：拿货先不付钱</td></tr><tr><td><strong>经营活动现金流净额</strong></td><td><strong>1000</strong></td><td><strong>1200</strong></td><td><strong>公司自己挣回来的</strong></td></tr><tr><td>购建固定资产</td><td>(2000)</td><td>(9900)</td><td>类比 3：买设备</td></tr><tr><td>处置固定资产收回现金</td><td>0</td><td>0</td><td>类比 7</td></tr><tr><td><strong>投资活动现金流净额</strong></td><td><strong>(2000)</strong></td><td><strong>(9900)</strong></td><td><strong>投出去的钱</strong></td></tr><tr><td>取得借款收到现金</td><td>3200</td><td>8000</td><td>类比 4</td></tr><tr><td>偿还债务支付现金</td><td>(400)</td><td>(500)</td><td>类比 4</td></tr><tr><td><strong>筹资活动现金流净额</strong></td><td><strong>2800</strong></td><td><strong>7500</strong></td><td><strong>外面借来的</strong></td></tr><tr><td><strong>现金及现金等价物净增加额</strong></td><td><strong>1800</strong></td><td><strong>(1200)</strong></td><td><strong>对上资产负债表了</strong></td></tr><tr><td>期初现金余额</td><td>1200</td><td>3000</td><td></td></tr><tr><td><strong>期末现金余额</strong></td><td><strong>3000</strong></td><td><strong>1800</strong></td><td><strong>＝资产负债表的货币资金</strong></td></tr></tbody></table>
+<p><strong> 假设今年不分红、不回购、不增发，</strong> 所以权益增加的 2100 就等于净利润 2100 ——   这也和 Day 8 那张表完全吻合。</p>
+<p><strong> 三个数摆在一起，整件事就清楚了：</strong> <strong> 净利润 2100（比去年翻倍），</strong>但经营现金流只有 1200（比去年 1000 只多两成）。</p>
+<p><strong> 钱去哪了？</strong> <strong> ① 9900 万买设备（投资）—— 明年才有产出，现金今年就出去了。</strong> <strong> ② 2400 万的应收（比去年多）—— 卖出去的设备有相当一部分还没收到钱。</strong> <strong> ③ 剩下的窟窿靠借款补：今年净借 7500 万，比去年多 4700 万。</strong></p>
+<p><strong> 所以这家公司的今年，用两句话就能讲完：</strong> <strong>利润表说：「我今年赚了 2100，翻了一倍。」</strong> <strong>现金流量表说：「我今年收到 1200，买设备花了 9900，不够，又借了 7500。」</strong></p>
+<p><strong> 这两句话，</strong> 都没有说谎。</p>
+<p><strong> 而真正该问的，是第三句：</strong>这些借来的钱，明年的经营现金流够不够还？</p>
+<h3 id="走一遍反过来现金漂亮利润难看">走一遍（反过来）：现金漂亮，利润难看</h3>
+<p>上一段是「利润好看、现金难看」。<strong> 现在把镜子翻过来 ——</strong>同一套机制，也能造出「现金好看、利润难看」的公司。</p>
+<p>假设一家做会员制健身房的连锁（假设）。<strong>今年卖出 4000 张年卡，每张 3000 块，</strong>现金 1200 万一次全收。</p>
+<p><strong> 但这 1200 万买的是「12 个月的服务」，</strong> 按 Day 7 讲过的权责发生制，<strong> 今年只能确认 1/12，也就是 100 万收入。</strong></p>
+<p><strong> 而这 12 个月的服务是要真花钱的：</strong>教练、房租、器材，一年现金支出 800 万。</p>
+<p><strong> 于是这一年，两个数彻底反着来：</strong> <strong> 利润表：收入 100 万，</strong>成本 800 万，<strong>净利润 －700 万（亏）。</strong> <strong> 现金流量表：收到现金 1200 万，</strong>付出现金 800 万，<strong>经营现金流 ＋400 万。</strong></p>
+<p><strong> 净利润 －700 万，经营现金流 ＋400 万。</strong> <strong> 这在会计上完全正常 —— 现金流表记的是「钱动了没有」，</strong> 而这一年钱动得比想象中好。</p>
+<p><strong> 这时候有人会说：</strong>「看吧，现金流好的公司就是好公司。」</p>
+<p><strong> 而你要接着问的是：</strong>这 400 万里，有多少是「这 12 个月里挣的」，有多少是「客户提前把明年的钱付了」？</p>
+<p><strong> 答案在资产负债表上：</strong> <strong> 那 1200 万现金里，已经确认成收入的只有 100 万，</strong>剩下 1100 万挂在负债里，叫「预收账款」（会计上叫<strong><strong>合同负债</strong></strong>）。 <strong> 换句话说：</strong>那是<strong>欠客户的服务</strong>，不是赚到的钱。</p>
+<p><strong>  所以两个方向都要防：</strong> <strong> ① 利润好看、现金难看 —— 要查那笔钱停在谁手里（应收、存货）。</strong> <strong> ② 现金好看、利润难看 —— 要查那笔钱是不是客户提前付的（合同负债）。</strong></p>
+<p><strong> 而第二种特别有欺骗性：</strong>它会让「经营现金流」这个数本身都很好看，<strong>而真正的问题，要等到「服务要交付、钱要花出去」的那一年才暴露出来。</strong></p>
+<h3 id="收一下这一节">收一下这一节</h3>
+<p><strong> 八个类比，其实都在回答同一个问题的不同侧面：</strong> <strong> 「利润和现金为什么会对不上」？</strong></p>
+<p><strong> 第一层（类比 1、5、6）：</strong>差在「钱和东西哪边先到」—— 赊、预收、预付，三个方向。 <strong> 第二层（类比 2、3、4、7）：</strong>现金流要分三类，且每类的含义完全不同。 <strong> 第三层（类比 8）：</strong>不管怎么分，最后必须和资产负债表对得上。</p>
+<p><strong>而这一课真正的落点，其实只有一句：</strong> <strong>现金流量表不告诉你「这家公司赚不赚钱」，</strong> 它只告诉你「这家公司收钱和付钱的动作，是什么形状」。 <strong>而它的用法，永远是成对出现的：</strong> 「净利润和经营现金流差多少」＋「经营现金流里，有多少是欠着别人或预收的」。</p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-10-个词">必须记住的 10 个词</h3>
+<p><strong> 下面每个词，都用一句大白话定义，  再补一句类比回扣。</strong></p>
+<p><strong>① 经营活动现金流净额（Operating Cash Flow, OCF）</strong></p>
+<p>一句话：<strong>公司做买卖本身真正收进来、付出去的钱净额 —— 不含买设备，也不含借钱还钱。</strong> 类比回扣：<strong>餐馆买菜、付工资、收饭钱</strong> ——<strong>这是唯一一股「自己长出来」的钱。</strong></p>
+<p><strong>② 投资活动现金流净额（Investing Cash Flow）</strong></p>
+<p>一句话：<strong>公司买设备、买厂房、卖旧设备、对外投资这些「置办家当」的钱净额。</strong> 类比回扣：<strong>装修门面 20 万、烤箱 1.2 万</strong> ——<strong>往外掏钱为负，卖旧货收钱为正。</strong></p>
+<p><strong>③ 筹资活动现金流净额（Financing Cash Flow）</strong></p>
+<p>一句话：<strong>公司跟外面拿钱（借债、增发）和往外还钱（还本金、付利息、分红）的钱净额。</strong> 类比回扣：<strong>向银行借 10 万、月底还 1 万本金</strong> ——<strong>它决定的是「家底厚不厚」，不是「生意好不好」。</strong></p>
+<p><strong>④ 现金及现金等价物净增加额</strong></p>
+<p>一句话：<strong>三类现金流加起来，这一年抽屉里的钱净多了多少（或少了多少）。</strong> 类比回扣：<strong>去年 +1800 万、今年 －1200 万</strong> ——<strong>这个数必须等于资产负债表上货币资金的变动，一分不差。</strong></p>
+<p><strong>⑤ 收付实现制（Cash Basis）</strong></p>
+<p>一句话：<strong>钱收到、付出去了，才算收入和成本；到账时间就是记账时间。</strong> 类比回扣：<strong>菜市场那 5000 块赊账</strong> ——<strong>没到手，就不是你的现金。</strong></p>
+<p><strong>⑥ 间接法与直接法（现金流量表的两种编制方法）</strong></p>
+<p>一句话：<strong>间接法从利润表的净利润出发，一项一项调整成经营现金流（现金表的「由利润到现金的那座桥」）；直接法则从头到尾只列实收实付的现金。</strong> 类比回扣：<strong>净利润 2100 → 加折旧 900 → 减应收 2400 → 加存货 300 → 加应付 300 → 1200</strong> ——<strong>今天那张表就是这么列的。</strong></p>
+<p><strong>⑦ 资本性支出（CapEx）</strong></p>
+<p>一句话：<strong>买进能长期用的资产（设备、厂房、土地）花掉的钱，通常是投资活动里最大的一笔。</strong> 类比回扣：<strong>买设备 9900 万</strong> ——<strong>这笔钱今年全出去了，产出要好几年后才来。</strong></p>
+<p><strong>⑧ 自由现金流（Free Cash Flow, FCF）</strong></p>
+<p>一句话：<strong>经营现金流减去维持和扩张要花的资本开支 —— 理论上真正能拿去还给股东、或者存在银行里的钱。</strong> 类比回扣：<strong>经营 1200 － 买设备 9900 ＝ －8700 万</strong> ——<strong>这个公司今年自由现金流是负的，因为它在拼命铺摊子。</strong></p>
+<p><strong>⑨ 经营现金流 / 净利润（现金含量比）</strong></p>
+<p>一句话：<strong>经营现金流是净利润的几倍 —— 这个比值长期接近或大于 1，说明赚的钱基本都收到了。</strong> 类比回扣：<strong>今年 1200 ÷ 2100 ≈ 0.57</strong> ——<strong>低于 1，而且差得不少。</strong></p>
+<p><strong>⑩ 折旧与摊销在现金流量表里的作用</strong></p>
+<p>一句话：<strong>它是利润表上的一笔成本，但不是现金流出 —— 所以在现金流表里要把它加回去。</strong> 类比回扣：<strong>装修 20 万按 4 年摊，每年成本 5 万，今年并没有掏出 5 万现金</strong> ——<strong>但在现金流表里，这 20 万现金是实实在在付出去的。</strong></p>
+<h3 id="把这-10-个词连起来就是现金流量表的骨架">把这 10 个词连起来，就是现金流量表的骨架</h3>
+<pre><code>经营：做买卖赚的        ← 唯一自己长出来的一股
+投资：置办家当的        ← 往外掏，或卖旧的换回
+筹资：跟外面借还的      ← 借进来是流入，还出去是流出
+────────────────────────────────────
+三项相加 = 现金净增加额
+       ＋ 期初现金 = 期末现金（＝资产负债表货币资金）</code></pre>
+<p><strong> 这张表可以拆成两半看：</strong> 上半是「钱从哪儿来、到哪儿去」，<strong> 下半是「加完还剩多少」。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节不教新的日常概念，只做四件事：<strong>① 把三类现金流的划分逻辑讲死；  ② 把「净利润 → 经营现金」那座桥讲透；  ③ 讲清直接法和间接法这两种写法；</strong>④ 讲清自由现金流，以及它和利润的区别。</p>
+<h3 id="31-三类现金流分的不是金额是和谁有关">3.1 三类现金流：分的不是金额，是「和谁有关」</h3>
+<p><strong> 这套分类的严格依据只有一条：</strong>这笔现金流入流出，和公司的「日常经营」有没有关系。</p>
+<table><thead><tr><th>活动类型</th><th>它包含什么</th><th>它在告诉你什么</th></tr></thead><tbody><tr><td><strong>经营活动</strong></td><td>买货、付工资、卖货收钱、付税费</td><td><strong>这门生意本身， 能不能自己养活自己</strong></td></tr><tr><td><strong>投资活动</strong></td><td>买设备、买厂房、卖旧设备、对外投资</td><td><strong>钱被投到了未来， 还是在被变卖</strong></td></tr><tr><td><strong>筹资活动</strong></td><td>借款、还本、付息、增发、分红</td><td><strong>家底是变厚了， 还是靠外面撑着的</strong></td></tr></tbody></table>
+<p><strong>这三个「告诉我什么」，</strong>是这一节唯一要背下来的东西。</p>
+<p><strong> 为什么非要分开？</strong>因为合在一起的那个数（现金净增加额）有个致命毛病： <strong> 它可以是正的，但那个正数可能完全来自借钱。</strong>不分类，你永远不知道「钱多了」是挣的还是借的。</p>
+<h3 id="32-净利润-经营现金流那座桥">3.2 净利润 → 经营现金流：那座桥</h3>
+<p><strong> 利润表和现金流量表之间，</strong>隔着一座桥。桥上有四块最常见的砖。</p>
+<table><thead><tr><th>桥上的砖</th><th>对经营现金流的影响</th><th>来自 Day 8 的哪一栏</th></tr></thead><tbody><tr><td><strong>折旧与摊销</strong></td><td>＋（它不是现金支出）</td><td>固定资产、无形资产</td></tr><tr><td><strong>应收账款增加</strong></td><td>－（卖了没收）</td><td>应收账款</td></tr><tr><td><strong>存货减少</strong></td><td>＋（旧库存换成了现金）</td><td>存货</td></tr><tr><td><strong>应付账款增加</strong></td><td>＋（拿货先不付钱）</td><td>应付账款</td></tr></tbody></table>
+<p><strong> 走一遍那张表：</strong> <strong> 净利润 2100 ＋ 折旧摊销 900 － 应收账款增加 2400 ＋ 存货减少 300 ＋ 应付账款增加 300 ＝</strong><strong>经营现金流 1200</strong><strong>。</strong></p>
+<p><strong>所以「利润和现金打架」，</strong>从来不是玄学，它就是这四块砖在挪位置。</p>
+<p><strong> 而这四块砖有一个共同点：</strong> <strong> 它们全都是资产负债表上的科目。</strong>这就是为什么三张表是连在一起的 —— 现金流的每一块砖，都从资产负债表上搬过来一块。</p>
+<h3 id="33-现金流量表的两种写法直接法与间接法">3.3 现金流量表的两种写法：直接法与间接法</h3>
+<p><strong> 前面那张表，是用「间接法」列的。</strong> <strong> 但现金流量表其实有两种写法，</strong>而且它们算出来的数是同一个 —— 区别只是从哪里开始。</p>
+<table><thead><tr><th>写法</th><th>它从哪儿开始</th><th>长什么样</th><th>好处</th></tr></thead><tbody><tr><td><strong>间接法</strong></td><td><strong>从净利润出发</strong></td><td><strong>净利润 2100 ＋ 折旧 900 － 应收 2400 ……＝ 经营现金流 1200</strong></td><td><strong>能看清「利润和现金差在哪」</strong></td></tr><tr><td><strong>直接法</strong></td><td><strong>从真金白银出发</strong></td><td><strong>卖货收回现金 ＋X、付货款 －Y、付工资 －Z＝ 经营现金流 1200</strong></td><td><strong>能看清「钱实际从哪个口袋进、哪个口袋出」</strong></td></tr></tbody></table>
+<p><strong> 打个比方：</strong>间接法像「从体重变化倒推这周吃了什么」，<strong>直接法像「直接翻账本看每顿吃了什么」。</strong>两种都能算出同一个体重变化。</p>
+<p><strong> 而读者该看哪一种？</strong>两种都要会 —— 因为它们互相能验证。 <strong> 你在直接法里看到「销售商品收到的现金」这一行，</strong>就能直接算出收现比（收了多少现金 ÷ 记了多少收入）。 <strong> 这个比值长期接近 1，说明公司卖出去的东西，</strong>钱基本都收到了。</p>
+<h3 id="34-自由现金流比利润更接近能分走的钱">3.4 自由现金流：比利润更接近「能分走的钱」</h3>
+<p>自由现金流 ＝ 经营现金流 － 资本性支出。</p>
+<p><strong> 为什么要减掉资本开支？</strong>因为经营现金流里，有一部分钱是「必须投回去才能维持生意」的。</p>
+<p><strong> 回到那张表：经营 1200 － 买设备 9900 ＝</strong>－8700 万<strong>。</strong> <strong> 这个负数不是「公司烂掉了」，</strong> 而是「它今年拿钱的速度，跟不上它铺摊子的速度」。</p>
+<p><strong>为什么说自由现金流比净利润更接近真相？</strong> <strong> 因为净利润是「账上认为你赚到的」， 而自由现金流是「扣掉维持生意必须花的钱之后、真的能拿出来的」。</strong></p>
+<p><strong> 而这正好接上了 Day 4 和 Day 5：</strong>市盈率（P/E）的分母是净利润，<strong>净利润里有一次性项目、</strong>有会计口径的选择。 <strong> 换成「市值 ÷ 自由现金流」，</strong>分母就是更难做手脚的数。</p>
+<p><strong> 不过也有个坑要提一句：</strong> <strong> 一家还在高速扩张的公司，自由现金流通常是负的 ——</strong>这不是缺陷，这是扩张的代价。 <strong> 所以这个数不能单独看，</strong>要配着「它在投什么、多久回本」一起看。</p>
+<h3 id="35-勾稽关系这张表是三张表的枢纽">3.5 勾稽关系：这张表是三张表的枢纽</h3>
+<p><strong> 三个必须对得上的等式：</strong></p>
+<p><strong> ①</strong><strong>经营 + 投资 + 筹资 = 现金净增加额</strong> <strong> ②</strong><strong>期初现金 + 现金净增加额 = 期末现金</strong> <strong> ③</strong><strong>期末现金 = 资产负债表的货币资金</strong></p>
+<p><strong>还有一条跨表的：</strong> <strong> ④净利润（利润表）＝ 股东权益的增加（资产负债表），前提是这一年没有分红、回购、增发</strong></p>
+<p><strong> 这四条等式，</strong>是财报「交叉验证」的底层逻辑。 <strong> 你拿三张表互相对一遍，</strong>如果对不上 —— 那不是你算错了，就是公司（或审计）在某处动了手脚。</p>
+<p><strong> 而这套「三张表连起来看」的方法，</strong>正好是下一课的主题。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p><strong> 下面 6 条，每一条都要说清「为什么错」和「下次该怎么想」。</strong></p>
+<table><thead><tr><th>误解</th><th>它错在哪</th><th>它会让人做出什么</th></tr></thead><tbody><tr><td><strong>「净利润高，说明这家公司赚钱」</strong></td><td>利润可以是赊出来的、一次性卖出来的、 或者只是会计口径选得好</td><td>把「账上好看」当成「真的收到钱」</td></tr><tr><td><strong>「现金净增加额是正的，财务就健康」</strong></td><td><strong>那个正数可能整笔都来自借款， 而借的钱是有期限的</strong></td><td>把「借来的钱」当成「挣来的钱」</td></tr><tr><td><strong>「经营现金流低，说明这家公司不会经营」</strong></td><td><strong>扩张期的公司经营现金流天然是负的， 不扩张反而正</strong></td><td>把「在铺摊子」当成「不赚钱」</td></tr><tr><td><strong>「投资现金流是负的，说明乱花钱」</strong></td><td><strong>可能是集中扩产， 也可能是把钱砸进了没用的东西</strong></td><td>把「两种完全不同的花钱方式」当成同一种</td></tr><tr><td><strong>「现金流表比利润表真实，不会造假」</strong></td><td><strong>付款可以往后拖、应收可以提前收， 现金流同样能被做漂亮</strong></td><td>以为看现金就安全了</td></tr><tr><td><strong>「自由现金流高，说明赚的是真金白银」</strong></td><td><strong>可能是压供应商货款压出来的， 也可能靠卖资产</strong></td><td>把一次性的一次钱当成常态能力</td></tr></tbody></table>
+<h3 id="误解-1净利润高说明这家公司赚钱">误解 1：「净利润高，说明这家公司赚钱」</h3>
+<p><strong>为什么错：净利润是一个「结论」，不是「收据」。</strong></p>
+<p><strong> 回到类比 1：账上写着赚 3000，抽屉里少了 2000。</strong> 那 3000 里，<strong> 有 5000 块对应的货款压根没到手。</strong></p>
+<p><strong> 利润高有三种完全不同的成因，</strong>得分开看： <strong> ① 主业真赚 —— 卖出去的钱也收到了，  经营现金流和净利润一起涨。</strong> <strong> ② 赚在账上 —— 卖出去没收，  利润先来、现金后到，  或者干脆不来。</strong> <strong> ③ 赚在一次性项目上 —— Day 7 讲过的卖楼、加盟费，  现金进来了，但明年没有。</strong></p>
+<p><strong> 正确的问法：</strong> 「它的经营现金流，跟净利润差多少？<strong> 这个差是长期如此，还是今年特别？</strong></p>
+<h3 id="误解-2现金净增加额是正的财务就健康">误解 2：「现金净增加额是正的，财务就健康」</h3>
+<p><strong>为什么错：这个数把「挣的」和「借的」混在了一起。</strong></p>
+<p><strong> 回到那张表：今年现金净减少 1200 万，是负的；</strong> 假如经营现金流再高一点，比如 3000 万，<strong> 那现金净增加额就会变成正的 600 万。</strong> <strong> 可是这 600 万里，</strong>有 7500 万是借进来的，只是今年还掉了 5000 万本金、付了利息。</p>
+<p><strong>所以正确的问法是：</strong> <strong> 「这 600 万里，</strong>经营挣的有多少，借来的有多少？」</p>
+<p><strong> 而且借来的钱有期限。</strong>到期要还，还不上会出事 —— 这就是为什么筹资活动必须单独看。</p>
+<h3 id="误解-3经营现金流低说明这家公司不会经营">误解 3：「经营现金流低，说明这家公司不会经营」</h3>
+<p><strong>为什么错：有一个阶段，经营现金流为负是扩张的正常状态。</strong></p>
+<p><strong> 想象一家连锁咖啡店：</strong> 每开一家新店先花 100 万装修，<strong> 而一家店的回收期是两年。</strong> <strong> 在扩张期，</strong>现金持续流出、经营现金流持续为负。</p>
+<p><strong>  但请注意区分两种「低」：</strong> <strong> ① 扩张期的低 —— 经营现金流为负，但毛利、门店数、单店回收期都在改善</strong>；<strong> ② 生病的低 —— 经营现金流为负，毛利在跌、老店也在亏。</strong></p>
+<p><strong> 这两种要分清，靠的是回到 Day 7 和 Day 8 那些数：</strong>收入结构、毛利率、应收和存货的变化。</p>
+<h3 id="误解-4投资现金流是负的说明乱花钱">误解 4：「投资现金流是负的，说明乱花钱」</h3>
+<p><strong>为什么错：这个数告诉你「钱投到哪儿了」，不告诉你「花得值不值」。</strong></p>
+<p><strong> 同样是投资净流出 1 亿：</strong> <strong> 一家买了一条新产线，</strong>明年产能翻倍、毛利从 20% 提到 35%； <strong> 另一家把钱投进一个从没听说过的行业，</strong>三年后停业清算。</p>
+<p><strong> 现金表在这两件事面前是</strong><strong>完全一样</strong><strong>的 ——</strong>都只是「投资净流出 1 亿」。</p>
+<p><strong> 所以这个数的用法是：</strong>配合 Day 11 要讲的那些红旗一起看，<strong>单看它，你只能知道「钱出去了」。</strong></p>
+<h3 id="误解-5现金流表比利润表真实不会造假">误解 5：「现金流表比利润表真实，不会造假」</h3>
+<p><strong>为什么错：现金流记录的是「动作」，而动作是可以被安排的。</strong></p>
+<p><strong> 三种很朴素的手法：</strong> <strong> ① 把付款往后拖 —— 跟供应商商量晚 60 天付款，  经营现金流出就凭空多出一截。</strong> <strong> ② 把收款往前挪 —— 年底突击催收，  现金流表会好看很多。</strong> <strong> ③ 把应收卖掉 —— 把「别人欠的钱」打包转让给金融机构，  应收立刻变成现金。</strong></p>
+<p><strong> 而第三种在会计上有专门的名字：</strong>保理。 <strong> 它不是骗局，</strong>但它把「还没收到的钱」提前变成了「收到的钱」，<strong>所以你看现金流的时候，得同时看一眼应收账款是升了还是降了。</strong></p>
+<p><strong> 记住这条：</strong>现金流表不是「真的钱」，它同样是一份被写出来的报告。</p>
+<h3 id="误解-6自由现金流高说明赚的是真金白银">误解 6：「自由现金流高，说明赚的是真金白银」</h3>
+<p><strong>为什么错：自由现金流也可能是「挤」出来的。</strong></p>
+<p><strong> 经营现金流 1 亿，看着很好。</strong> 但如果这一年它把供应商的账期从 60 天压到 30 天，<strong> 那多出来的现金是从供应商手里拿的，</strong> <strong> 供应商大概率会要求涨价，或者减少赊账给你。</strong>所以这笔现金是一次性的。</p>
+<p><strong> 同样，</strong>如果自由现金流是靠卖设备卖楼换来的，那它消耗的是未来产能 —— 卖一次就没了。</p>
+<p><strong> 正确的问法：</strong> 「这个自由现金流，是卖出商品赚来的，还是压缩别人的钱、变卖自己的家当换来的？</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 现金流量表是「钱的动作片」—— 它不告诉你这门生意好不好，</strong> <strong> 它只告诉你三件事：   做买卖收回多少（经营）、   置办家当花掉多少（投资）、   跟外面借还多少（筹资）。</strong> <strong> 而其中最该盯的，是「经营」那一栏 ——    它比净利润诚实，因为净利润可以赊，现金不能。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>12 件事</strong>：</p>
+<ol>
+<li><strong>现金流量表是干什么的</strong>  → 记录现金真正进出的动作，利润表只是「声称赚的」</li>
+<li><strong>它和利润表最大的区别</strong>  → 一个按权责发生制记，一个按收付实现制记</li>
+<li><strong>三大类现金流分别是</strong>  → 经营（做买卖）、投资（置办家当）、筹资（借还钱）</li>
+<li><strong>为什么必须分三类</strong>  → 因为合在一起的「现金净增加额」分不清挣的还是借的</li>
+<li><strong>经营现金流为什么最该看</strong>  → 它是唯一不靠外部输血的一股</li>
+<li><strong>净利润和经营现金流为什么会打架</strong>  → 赊销、预收、预付、折旧摊销这四块砖在挪位置</li>
+<li><strong>净利润 2100、经营现金流 1200，说明什么</strong>  → 赚的钱有一部分停在别人手里（应收）</li>
+<li><strong>反过来「利润难看、现金好看」又说明什么</strong>  → 钱是客户预付的，欠着一份服务没交付</li>
+<li><strong>投资现金流为负一定是坏事吗</strong>  → 不一定，得看投的是什么、回报期多长</li>
+<li><strong>自由现金流是什么</strong>  → 经营现金流减去资本开支，才是自己能拿走的钱</li>
+<li><strong>直接法和间接法的区别</strong>  → 一个从净利润调出来，一个直接列实收实付，算的是同一个数</li>
+<li><strong>三张表怎么交叉验证</strong>  → 期末现金必须等于资产负债表货币资金，对不上就有问题</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 经营活动现金流 ② 收付实现制 ③ 资本性支出 ④ 自由现金流 ⑤ 勾稽关系</strong></p>
+<p><strong> 其中最值钱的是第 2 个：</strong> <strong> 「收付实现制」——    它一个词就解释了：</strong>为什么账上赚 3000 抽屉少了 2000、<strong>为什么卖设备赚 3000 还能被记成亏 2000、</strong>以及为什么「净利润」和「钱」在会计里从来不是一回事。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<p>不看正文，<strong>试着回答这四个问题。</strong>答得出来，说明这一课真的进去了。</p>
+<table><thead><tr><th>#</th><th>问题</th><th>答不出来就回看</th></tr></thead><tbody><tr><td>1</td><td><strong>净利润 2100 万，经营现金流 1200 万，这 900 万的缺口，至少能说出一个原因吗？</strong></td><td>类比 1、6</td></tr><tr><td>2</td><td><strong>一家公司今年现金多了 5 亿，怎么判断这是好事还是坏事？</strong></td><td>误解 2</td></tr><tr><td>3</td><td><strong>投资现金流是负的，就说明这家公司乱花钱吗？为什么？</strong></td><td>类比 3、误解 4</td></tr><tr><td>4</td><td><strong>现金流量表的最后一行，和资产负债表上哪一栏必须相等？</strong></td><td>类比 8</td></tr></tbody></table>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong> Phase 2 第四课： 三张表连起来看 —— 一个完整的故事。</strong></p>
+<p>上一课我们把一家公司的现金拆成了三股，<strong> 也把「利润 2100、现金 1200」这个缺口摊开了。</strong> <strong> 但它们还是分开看的。</strong></p>
+<p><strong> 下一课（Day 10），我们把它们拼成一条完整的因果链 —— 三张表互相验证一家公司有没有在骗自己。</strong></p>
+<p><strong> 先给你一个可以当场试的思维实验：</strong> <strong> 一家做电商的公司，</strong>收入年年涨 30%、净利润年年涨，<strong>但货币资金一年比一年少。</strong> <strong> 请你用今天学的三股现金流去想：</strong> <strong>它省下来的现金，</strong>去哪了？</p>
+<p><strong>而更狠的问题是：</strong> <strong>如果它借新债的速度，</strong>追不上它铺摊子的速度 ——<strong>三年后会是什么样子？</strong> <strong>以及：</strong> <strong>一家公司到底在什么时刻，</strong>从「高速成长」跨到「入不敷出」？</p>
+<p><strong>下一课要处理的，就是这个转折点长什么样 ——</strong>三张表如何互相验证一家公司有没有在骗自己。</p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-09-cashflow-statement.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

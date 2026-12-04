@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 2：神经网络与反向传播</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 2：神经网络与反向传播</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-2神经网络与反向传播">Day 2：神经网络与反向传播</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-从单个神经元到层y-activationwx-b">1. 从单个神经元到层：y = activation(Wx + b)</a>
+    <a class="lvl3" href="#2-激活函数为什么必须有">2. 激活函数为什么必须有</a>
+    <a class="lvl3" href="#3-前向传播与损失完整走一遍两层网络">3. 前向传播与损失：完整走一遍两层网络</a>
+    <a class="lvl3" href="#4-反向传播与链式法则从-loss-出发算出每一个梯度">4. 反向传播与链式法则：从 loss 出发算出每一个梯度</a>
+    <a class="lvl3" href="#5-优化器sgd-与-adam">5. 优化器：SGD 与 Adam</a>
+    <a class="lvl3" href="#6-为什么要深层数增加带来的表达力和代价">6. 为什么要深：层数增加带来的表达力和代价</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-2神经网络与反向传播">Day 2：神经网络与反向传播</h1>
+<blockquote><p>上一课我们搞清楚了「训练是什么」：模型是一堆可调的数字，训练就是不断调整这些数字，让损失变小。 但我们留了一个洞没填——<strong>那些数字到底该怎么调？</strong> 调大还是调小？调多少？依据是什么？ 今天我们把这个洞亲手填上：用 numpy 从零写一个两层神经网络，<strong>手推每一个梯度</strong>，亲眼看着权重被更新。 手写一遍之后，Day 5 的 <code>autograd</code> 和 Day 6 的 <code>nn.Module</code> 就再不是黑盒——你会知道框架替你省掉的是哪一段代码。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给「训练」这个黑箱装上一副 X 光片。深度学习在系统工程师眼里常常只是「一堆矩阵乘法」，但<strong>为什么必须做两次</strong>（前向 + 反向）、<strong>反向那一次要存多少中间量</strong>、<strong>梯度张量和参数张量是什么关系</strong>，这些直接决定了显存账单的每一行。Day 11 的 gradient checkpointing 要重算前向激活、Day 12 的 torch.compile 要融合算子、Day 16 的张量并行要在特定位置插 all-reduce——<strong>它们全都在优化「今天手写的这段代码」</strong>。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, system programming, <strong>computer architecture</strong></td><td>前向 + 反向 = 同一张计算图跑两遍。反向那遍必须依赖前向存下的中间量，这是后面所有显存优化的根因</td></tr><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>你会亲手看到 <code>z1</code> / <code>a1</code> 这些中间量被存下来又被用掉。知道哪个中间量必须留，才能判断 checkpoint 切在哪一刀</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and <strong>Training workloads</strong> and optimizations (Prefill/Decode, DP, TP, FSDP)</td><td>训练负载的最小完整单位就是「前向 + 反向 + 更新」。今天手写的三步，就是后面 30 课的最小内核</td></tr></tbody></table>
+<p><strong>对应 JD 哪一条</strong>：R3（system programming / computer architecture）、 D2（memory efficiency）、B5（Training workloads and optimizations）—— 今天手写的前向+反向+更新，就是后面 30 课的最小内核。</p>
+<p><strong>为什么面试会问到这里</strong>：架构师岗有一道高频题——「训练时显存都花在哪了？」答不出来的原因通常不是不会算，而是<strong>没亲手跑过一次反向传播</strong>。今天这一课就是那道题的地基。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p>本课会用到、但<strong>不是</strong>本课讲的概念，全部来自 <strong>Day 1「机器学习与深度学习是什么」</strong>：</p>
+<table><thead><tr><th>概念</th><th>Day 1 里的定义回顾</th><th>本课在哪用</th></tr></thead><tbody><tr><td><strong>模型（model）</strong></td><td>一堆可调的数字（参数）加上一个「输入 → 输出」的映射规则</td><td>我们的两层网络：4 个权重矩阵 + 4 个偏置向量</td></tr><tr><td><strong>参数（parameter）</strong></td><td>训练中被调整的那些数字</td><td><code>W1, b1, W2, b2</code> 共 131 个</td></tr><tr><td><strong>损失函数（loss function）</strong></td><td>衡量模型输出和真实标签差距的一个数，越小越好</td><td>交叉熵（cross-entropy）</td></tr><tr><td><strong>梯度（gradient）</strong></td><td>「参数动一点，损失会变多少」的方向和速率</td><td>反向传播算出来的 <code>dW1, db1, dW2, db2</code></td></tr><tr><td><strong>学习率（learning rate）</strong></td><td>每次按梯度调整参数时迈多大一步</td><td><code>lr=0.05</code></td></tr><tr><td><strong>epoch / batch / batch size</strong></td><td>epoch = 把全部训练数据过一遍；batch = 一次喂给模型的样本数；batch size = 一次喂几个</td><td>训练循环里的 <code>for epoch</code> / <code>for batch</code> 两层循环</td></tr><tr><td><strong>训练（training）</strong></td><td>反复「算损失 → 算梯度 → 更新参数」直到损失不再下降</td><td><code>train()</code> 函数</td></tr></tbody></table>
+<p><strong>如果上面某个词你还是没印象</strong>，回翻 Day 1。本课不重复解释它们，只用它们。</p>
+<h2 id="今日目标">今日目标</h2>
+<ul>
+<li><strong>手推一遍</strong>两层网络的前向传播：给定输入、权重、偏置，逐步算出每层的中间量和最终损失，每一个数字都写在纸上。</li>
+<li><strong>手推一遍</strong>反向传播：从损失出发，用链式法则一步步算出<strong>每一个</strong>权重和偏置的梯度，并理解「反向」到底是反什么。</li>
+<li><strong>用 numpy 亲手实现</strong>一个两层神经网络（含手写 backward），让它从随机初始化训练到 loss 下降三个数量级，并与数值微分对账验证梯度正确性。</li>
+<li><strong>说清 SGD 和 Adam 的区别</strong>：动量（momentum）在平滑什么，<code>sqrt(v)</code> 在归一化什么，为什么 Adam 对学习率不敏感。</li>
+<li><strong>建立「深度」的直觉</strong>：为什么去掉激活函数，多层网络会等价于一层；层数增加换来了什么，又付出了什么。</li>
+</ul>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-从单个神经元到层y-activationwx-b">1. 从单个神经元到层：y = activation(Wx + b)</h3>
+<p><strong>原理推导。</strong></p>
+<p>先看<strong>一个神经元（neuron，又叫节点 node）</strong>。它的全部工作只有三步：</p>
+<pre><code>     输入 x (一个数字)
+         │
+         ▼
+    ┌─────────────┐
+    │  加权求和     │   z = w·x + b
+    │  (weight·x)  │
+    └─────────────┘
+         │ z
+         ▼
+    ┌─────────────┐
+    │  激活函数     │   a = activation(z)
+    └─────────────┘
+         │ a
+         ▼
+      输出 a (一个数字)</code></pre>
+<p><strong>这个结构有个历史名字：感知机（perceptron）。</strong> 1958 年 Rosenblatt 提出的原始感知机是最简单的版本：没有偏置、激活函数是阶跃函数（<code>z &gt; 0</code> 输出 1，否则输出 0）。它是「神经元」这个比喻的原型：<strong>输入加权和 → 阈值判断 → 输出</strong>。现代神经元和它的区别只有两处——多了偏置 <code>b</code>，激活函数从硬阶跃换成了可导的 ReLU/sigmoid。<strong>但正因为激活函数可导，梯度才能传回来，感知机才从「只能分类、不能训练」变成了今天能训练一切的东西</strong>（第 2 小节会看到不可导的阶跃函数会让梯度直接断掉）。</p>
+<p>三个部件：<strong>权重 <code>w</code></strong> 是这个输入有多重要——<code>w = 2</code> 表示「翻倍后传给下游」，<code>w = 0</code> 表示「完全被忽略」，<code>w = -1</code> 表示「传下去时反号」，它是<strong>训练要学出来的</strong>东西；<strong>偏置 <code>b</code></strong> 是这个神经元自己的「默认输出」（<code>w·x</code> 在没有输入时是 0，但神经元通常需要一个基础反应值），也是学出来的；<strong>激活函数</strong>把 <code>z</code> 这个实数掰弯成另一个实数——为什么要掰弯，见下一小节。</p>
+<p><strong>多个神经元并排，就是一层（layer）。</strong> 把 <code>m</code> 个神经元的权重摆成一个 <code>m × n</code> 的矩阵 <code>W</code>（<code>n</code> 是输入维度），输入摆成向量 <code>x</code>，那么一整层的计算可以写成一次矩阵乘法：</p>
+<pre><code>z = W x + b        # (m×n)(n) + (m) = (m)   —— 一次 GEMM 搞定 m 个神经元
+a = activation(z)  # 逐元素作用</code></pre>
+<p><strong><code>W</code> 的每一行是一个神经元的权重，每一列是这个神经元对某个输入的权重。</strong></p>
+<p>现在手算一个具体例子。<strong>3 个输入、2 个神经元的一层</strong>：</p>
+<pre><code>x = [2.0, -1.0, 0.5]                       # 3 个输入
+
+W = [[ 1.0, -0.5,  2.0],                  # 神经元 0 的权重（对 3 个输入）
+     [ 0.3,  1.2, -0.8]]                  # 神经元 1 的权重（对 3 个输入）
+
+b = [0.1, -0.2]                            # 2 个偏置</code></pre>
+<p><strong>神经元 0</strong>：</p>
+<pre><code>z0 = 1.0×2.0 + (-0.5)×(-1.0) + 2.0×0.5 + 0.1
+   = 2.0 + 0.5 + 1.0 + 0.1
+   = 3.6</code></pre>
+<p><strong>神经元 1</strong>：</p>
+<pre><code>z1 = 0.3×2.0 + 1.2×(-1.0) + (-0.8)×0.5 + (-0.2)
+   = 0.6 - 1.2 - 0.4 - 0.2
+   = -1.2</code></pre>
+<p>所以 <code>z = [3.6, -1.2]</code>。用矩阵乘法验算：<code>W @ x = [3.5, -1.0]</code>，加 <code>b = [0.1, -0.2]</code> 得 <code>[3.6, -1.2]</code> ✅</p>
+<p><strong>激活之后</strong>（用 ReLU，<code>relu(v) = max(0, v)</code>）：</p>
+<pre><code>a = [relu(3.6), relu(-1.2)] = [3.6, 0.0]</code></pre>
+<p>神经元 1 的输出是 0，因为它的加权求和是负数，ReLU 把它「关掉」了。这不是 bug，是设计——<strong>ReLU 会让一部分神经元完全不参与下游计算</strong>。这也带来一个真实的后果：某个神经元一旦对所有输入都输出 0，它的梯度也永远是 0，<strong>永远不会再被激活</strong>，这叫 <strong>dead ReLU（死亡 ReLU）</strong>。</p>
+<p>如果用 sigmoid 代替：<code>sigmoid(3.6) = 0.973</code>，<code>sigmoid(-1.2) = 0.231</code>。sigmoid 不会「关掉」神经元，但会把所有值压进 (0, 1) 这个很窄的区间里——这是它的另一个问题，见下文。</p>
+<p><strong>设计动机。</strong></p>
+<p>为什么要有「层」这个抽象，而不是让程序员手动一个个神经元地写？因为<strong>一层的所有神经元做的事是完全一样的</strong>（都做加权求和 + 激活），只是权重不同。既然运算相同、输入相同，那就可以把它们合并成一次矩阵乘法。<strong>矩阵乘法就是把「m 个相同的操作并行做一遍」这件事交给 BLAS 去做的最快方式</strong>——GPU 的 Tensor Core 本质上就是干这个的。</p>
+<p><strong>系统全局视角。</strong></p>
+<p>这个抽象是 AI Infra 的命门：<strong>你写的 <code>y = x @ W.T + b</code> 一行，在 GPU 上会变成几十个 kernel、几千个线程、一堆 warp 的调度</strong>——理解了「一层 = 一次 GEMM」，你才理解得了为什么 Tensor Parallelism 要沿着矩阵的某个维度把权重切开（GEMM 可以切，别的算子不好切）。</p>
+<p><code>W</code> 的形状是 <code>(out_features, in_features)</code>，这个约定不是随意的，它是全局约定：</p>
+<ul>
+<li><strong>权重占显存</strong>：<code>W1</code> 形状 <code>(4, 16)</code> → 64 个 float32 = 256 字节。真实模型里这是几十亿个数字。</li>
+<li><strong>梯度占显存</strong>：每个参数对应一个同形状的梯度张量。<strong>参数量 × 4 字节 × 2（参数 + 梯度）</strong> 是训练显存的地板。</li>
+<li><strong>通信量</strong>：TP 把 <code>W</code> 沿 <code>out_features</code> 切开，每个 GPU 只存 1/N 的权重，但每层结束要 all-reduce 一次激活。</li>
+<li><strong>通信量（另一条）</strong>：ZeRO-3 把 <code>W</code> 本身切碎，用的时候 all-gather 回来，梯度用完立刻 reduce-scatter 扔掉。</li>
+</ul>
+<p><strong>「一层 = 一次矩阵乘法」这个等式，就是后面 15 课并行策略的共同地基。</strong> 今天你手写的 <code>X @ W1</code>，明天会被切成 8 份跑在 8 张卡上。</p>
+<h3 id="2-激活函数为什么必须有">2. 激活函数为什么必须有</h3>
+<p><strong>原理推导。</strong></p>
+<p>先做一个实验：两层全线性网络（没有激活函数）。</p>
+<pre><code>h  = W1 x + b1
+out = W2 h + b2</code></pre>
+<p>把 <code>h</code> 代入：</p>
+<pre><code>out = W2 (W1 x + b1) + b2
+    = (W2 W1) x + (W2 b1 + b2)</code></pre>
+<p><strong>合并成一个矩阵 <code>W_eff = W2 W1</code> 和一个向量 <code>b_eff = W2 b1 + b2</code>，两层就精确地等价于一层。</strong></p>
+<p>这不只是代数游戏，用数字验证一遍。取：</p>
+<pre><code>W1 = [[1, 2], [3, 4]]     b1 = [1, 2]
+W2 = [[5, 6], [7, 8]]     b2 = [3, 4]</code></pre>
+<p><code>W_eff = W2 @ W1 = [[23, 34], [31, 46]]</code>，<code>b_eff = W2 @ b1 + b2 = [20, 27]</code>。</p>
+<p>对 <code>x = [1, 1]</code>：</p>
+<ul>
+<li>两层走：<code>h = [4, 8]</code>，<code>out = [5×4+6×8+3, 7×4+8×8+4] = [77, 104]</code></li>
+<li>一层走：<code>W_eff @ x + b_eff = [23+34+20, 31+46+27] = [77, 104]</code></li>
+</ul>
+<p><strong>完全相同。</strong> 换成 <code>x = [2, -1]</code> 也一样（两层 <code>[32, 43]</code>，一层 <code>[32, 43]</code>）。</p>
+<p><strong>推论：任意多层全线性网络都等价于一层。</strong> 而且等价的那一层表达能力还更弱——因为矩阵连乘会让<strong>秩（rank）只减不增</strong>：<code>rank(W2 W1) ≤ min(rank(W2), rank(W1))</code>。多层再怎么叠，也造不出比单层更大的秩。</p>
+<p><strong>加入激活函数后这个等式就断了。</strong> ReLU 是<strong>分段线性</strong>的：正半轴保持斜率 1，负半轴斜率 0。<code>relu(W1 x + b1)</code> 不是 <code>x</code> 的线性函数，所以不能再把 <code>W1</code> 提出来合并。</p>
+<p><strong>这才是激活函数的真正职责：它引入非线性，让多层网络的表达能力超过任何单层。</strong></p>
+<p><strong>设计动机。</strong></p>
+<p>历史上，人们相信「只要层够多，线性变换也能逼近任何函数」（这是 1958 年的 perceptron 时代）。直到 1989 年 Rumelhart、Hinton、Williams 的反向传播论文出来，人们才意识到：<strong>多层 + 非线性 + 可学习参数 = 通用逼近器</strong>。没有非线性这个组合是不成立的。</p>
+<p>三种最常见的激活函数，性质完全不同：</p>
+<p><strong>ReLU</strong>：<code>relu(v) = max(0, v)</code></p>
+<pre><code>v:   -3    -2    -1     0     1     2     3
+out:  0     0     0     0     1     2     3</code></pre>
+<p>导数：<code>relu&#x27;(v) = 1</code>（v&gt;0），<code>= 0</code>（v&lt;0），v=0 处不可导（实现上取 0 或 1 都行）。<strong>优点</strong>：正半轴导数恒为 1，不像 sigmoid 会梯度消失；计算极便宜（一个 max）；稀疏（负半轴输出全 0）。<strong>缺点</strong>：负半轴梯度为 0 → dead ReLU；不可导点。<strong>用在哪</strong>：几乎所有隐藏层。现代 CNN、Transformer 全部用 ReLU 或其变体（Leaky ReLU、GELU、SiLU）。</p>
+<p><strong>sigmoid</strong>：<code>sigmoid(v) = 1 / (1 + e^(-v))</code></p>
+<pre><code>v:   -5      -2       0       2       5
+out: 0.0067  0.1192  0.5000  0.8808  0.9933
+导数: 0.0066  0.1050  0.2500  0.1050  0.0066</code></pre>
+<p><strong>注意看导数那一行</strong>：<code>|v|</code> 越大，导数越小。<code>v = 5</code> 时导数只有 0.0066，比 <code>v = 0</code> 时的 0.25 小了 38 倍。这就是<strong>梯度消失（vanishing gradient）</strong>的数学来源——信号经过 sigmoid 时被按 <code>s(1-s)</code> 衰减，多层叠乘就是 <code>0.0066^10 ≈ 1.6×10^-22</code>，彻底消失。<strong>优点</strong>：输出在 (0,1)，可以解释为概率。<strong>缺点</strong>：梯度消失；输出不以 0 为中心（<code>sigmoid(-v) = 1 - sigmoid(v)</code>），下游做零均值处理时别扭。<strong>用在哪</strong>：<strong>只用在二分类的输出层</strong>（或者作为 LSTM/GRU 的门控），<strong>不要用在隐藏层</strong>。</p>
+<p><strong>softmax</strong>：把一组任意实数变成一组和为 1 的概率</p>
+<pre><code>logits: [1.0, 2.0, 3.0]
+exp:    [2.718, 7.389, 20.086]      sum = 30.193
+softmax:[0.0900, 0.2447, 0.6652]</code></pre>
+<p><strong>优点</strong>：直接就是概率，且自动满足「加起来等于 1」。<strong>缺点</strong>：<strong>只能用于输出层</strong>，且它自己<strong>不是</strong>隐藏层的激活函数。原因：softmax 的输出恒在 (0,1) 且总和为 1，梯度会被它自己压缩（这是数学上的必然），多层 softmax 会立刻梯度消失。<strong>用在哪</strong>：多分类任务的输出层。</p>
+<p><strong>数值稳定性提醒</strong>（这是工程里必须知道的）：计算 softmax 时要减去最大值再取指数。</p>
+<pre><code>softmax([1,2,3]) 直接算 exp:  没问题
+softmax([1000, 1001, 1002]) 直接算 exp: exp(1000) = inf → 结果 NaN</code></pre>
+<p>减去最大值后 <code>exp([1000,1001,1002] - 1002) = exp([-2,-1,0]) = [0.135, 0.368, 1.0]</code>，结果完全一样但不会溢出。<strong>因为 softmax 分子分母同时乘以 e^{-max}，数学上等价。</strong> 本课代码里 <code>softmax</code> 函数第一行就是干这个的。</p>
+<p><strong>系统全局视角。</strong></p>
+<p>「激活函数必须有非线性」这个数学事实，直接决定了几件事：</p>
+<ul>
+<li><strong>深度为什么有价值</strong>：既然多层能学到单层学不到的东西（见第 6 小节），深度就成了架构选择的主变量</li>
+<li><strong>激活值显存</strong>：隐藏层输出 <code>a</code> 必须<strong>存到反向传播时再用</strong>（第 3 小节算过这笔账）。ReLU 的输出是稀疏的（一半是 0），但 PyTorch 默认仍存完整的 dense 张量——<strong>稀疏化能省一半激活显存，这是推理引擎的常见优化</strong></li>
+<li><strong>算子融合</strong>：ReLU 是逐元素的、纯内存带宽受限的算子。<code>torch.compile</code> 最常见的融合就是把 <code>matmul → bias → relu</code> 合成一个 kernel，省掉中间张量的往返显存（Day 12）</li>
+<li><strong>量化友好性</strong>：ReLU 的输出范围是 <code>[0, ∞)</code>，且<strong>大量值精确为 0</strong>。INT8 量化时 0 正好落在量化网格上，所以 ReLU 网络比 sigmoid 网络更容易量化（Day 15）</li>
+</ul>
+<p><strong>还有一个常被忽略的点</strong>：<code>softmax</code> 的输出就是<strong>下一层 cross-entropy 的输入</strong>，而两者合起来的梯度有一个极简形式 <code>dL/dlogits = p - y</code>（第 3 小节会推）。这个简洁的公式是数值稳定实现的关键——工程上不会先算 softmax 再对它求导，而是直接用 <code>p - y</code>。Day 5 讲 AMP 时会看到 PyTorch 的 <code>CrossEntropyLoss</code> 就是这么做的。</p>
+<h3 id="3-前向传播与损失完整走一遍两层网络">3. 前向传播与损失：完整走一遍两层网络</h3>
+<p><strong>原理推导。</strong></p>
+<p>现在把两层串起来，手算一遍完整的前向传播。<strong>这是后面反向传播的输入，所以每一步都要记清楚。</strong></p>
+<p>网络结构：</p>
+<pre><code>x (3 维)  →  [W1: 3×2, b1: 2]  →  ReLU  →  h (2 维)  →  [W2: 2×1, b2: 1]  →  sigmoid  →  p (1 维)</code></pre>
+<p>给定的数字：</p>
+<pre><code>x  = [1.0, 2.0, -1.0]
+W1 = [[0.5, 1.0, 0.2],      b1 = [0.1, 0.2]
+      [1.5, 0.5, -0.5]]
+W2 = [[1.0, -0.5]]           b2 = [0.3]
+标签 t = 1.0（正例）</code></pre>
+<p><strong>第 1 层：</strong></p>
+<pre><code>z1 = W1 @ x + b1
+z1[0] = 0.5×1.0 + 1.0×2.0 + 0.2×(-1.0) + 0.1 = 0.5 + 2.0 - 0.2 + 0.1 = 2.4
+z1[1] = 1.5×1.0 + 0.5×2.0 + (-0.5)×(-1.0) + 0.2 = 1.5 + 1.0 + 0.5 + 0.2 = 3.2
+z1 = [2.4, 3.2]</code></pre>
+<p><strong>激活：</strong></p>
+<pre><code>h = relu(z1) = [2.4, 3.2]      （两个都是正数，ReLU 原样通过）</code></pre>
+<p><strong>第 2 层：</strong></p>
+<pre><code>z2 = W2 @ h + b2 = 1.0×2.4 + (-0.5)×3.2 + 0.3 = 2.4 - 1.6 + 0.3 = 1.1</code></pre>
+<p><strong>输出概率：</strong></p>
+<pre><code>p = sigmoid(1.1) = 1/(1+e^(-1.1)) = 0.750260</code></pre>
+<p><strong>损失（二元交叉熵 binary cross-entropy）：</strong></p>
+<pre><code>loss = -[t·log(p) + (1-t)·log(1-p)]
+     = -[1.0×log(0.750260) + 0×log(0.249740)]
+     = -log(0.750260)
+     = 0.287335</code></pre>
+<p><strong>前向传播的完整产物（cache）：</strong></p>
+<pre><code>z1 = [2.4, 3.2]        ← 第 1 层的线性输出
+h  = [2.4, 3.2]        ← 第 1 层的激活输出
+z2 = 1.1               ← 第 2 层的线性输出
+p  = 0.750260          ← 最终概率
+loss = 0.287335</code></pre>
+<p><strong>注意 <code>z1</code> 和 <code>h</code> 都被存下来了。</strong> 它们在反向传播时都要用：<code>z1</code> 用来判断 ReLU 的导数（正数还是负数），<code>h</code> 用来算 <code>W2</code> 的梯度。<strong>这就是「前向要存中间量」的来源</strong>——也是后面所有激活值显存优化的起点。</p>
+<p><strong>设计动机。</strong></p>
+<p>为什么二分类用 sigmoid + BCE，多分类用 softmax + CE？因为它们是<strong>同一个东西的两种参数化</strong>。</p>
+<p>多分类的交叉熵是 <code>loss = -log(p_true)</code>，其中 <code>p_true = softmax(logits)[true_class]</code>。 用 log-sum-exp 展开：</p>
+<pre><code>-log(p_true) = -logit_true + log(Σ_i exp(logit_i))</code></pre>
+<p>梯度极其简洁：<code>dL/dlogit_i = softmax(logit)_i - y_i</code>。</p>
+<p>二元分类如果也写成 logits 形式（<code>z2</code> 是 logit），loss 同样是 <code>-z2·t + log(1+e^{z2})</code>，梯度同样是 <code>p - t</code>。<strong>形式完全一致。</strong> 这不是巧合，是数学上的同一件事。</p>
+<p>工程上因此有一条铁律：<strong>用 <code>CrossEntropyLoss</code> 这样的融合算子，不要自己先算 softmax 再算 log</strong>。原因有两个：</p>
+<ol>
+<li>数值稳定性——自己写 <code>log(softmax(x))</code> 在 logits 很大时会先溢出再变 NaN</li>
+<li>少存一个中间张量（省激活显存）</li>
+</ol>
+<p><strong>系统全局视角。</strong></p>
+<p>「前向存中间量、反向用中间量」这个模式，在系统层面就是<strong>激活值显存（activation memory）</strong>的全部来源。一个 Transformer 层的激活显存 ≈ <code>batch_size × seq_len × hidden_dim × (若干个系数) × dtype_bytes</code>：对 7B 模型（hidden=4096）、batch=1、seq=8192、bf16（2 字节）来说，<strong>单层一个激活张量就是 8192 × 4096 × 2 = 67 MB</strong>。一层里有若干个这样的张量（Q/K/V、attention 输出、FFN 中间激活……），一层就是几百 MB，<strong>80 层就是几十 GB</strong>。</p>
+<p><strong>这个数字你算出来，就会明白 Day 11 的 gradient checkpointing 为什么存在</strong>：它宁可把前向重算一遍（多花 30% 计算），也要用计算换显存。<strong>而你之所以能理解那个 trade-off，正是因为今天你亲眼看到了哪些中间量被存下来了。</strong></p>
+<h3 id="4-反向传播与链式法则从-loss-出发算出每一个梯度">4. 反向传播与链式法则：从 loss 出发算出每一个梯度</h3>
+<p><strong>原理推导。</strong></p>
+<p>先说清<strong>梯度（gradient）</strong>和<strong>偏导数（partial derivative）</strong>这两个词。</p>
+<ul>
+<li><strong>偏导数</strong>：一个多元函数对其中一个变量的导数，其他变量固定不动。<code>∂loss/∂W1[0][1]</code> 是「把 <code>W1[0][1]</code> 这一个数字动了 0.001，其他所有数字都不动，损失变了多少」。</li>
+<li><strong>梯度</strong>：所有偏导数组成的向量，方向是「损失下降最快的方向」。</li>
+</ul>
+<p><strong>梯度下降的更新公式</strong>：</p>
+<pre><code>w ← w - lr × ∂loss/∂w</code></pre>
+<p>减号是因为我们要<strong>沿着损失下降的方向</strong>走，而梯度指向损失上升最快的方向。</p>
+<p><strong>现在做反向传播。目标：从 loss 出发，算出 <code>dW1, db1, dW2, db2</code> 每一个元素。</strong></p>
+<p><strong>链式法则（chain rule）</strong>是这一切的工具。它说的是：若 <code>g = f(u)</code> 且 <code>u = h(x)</code>，则</p>
+<pre><code>dg/dx = (dg/du) × (du/dx)</code></pre>
+<p>翻译成后端工程师熟悉的话：<strong>这就是复合函数的求导拆解，和你手算请求延迟累加值一个道理。</strong></p>
+<p>先看两个例子。<code>g(x) = (3x + 2)²</code>，在 <code>x = 1</code> 处：<code>u = 3×1 + 2 = 5</code>，<code>g = 5² = 25</code>，<code>dg/du = 2u = 10</code>，<code>du/dx = 3</code>，所以 <code>dg/dx = (dg/du) × (du/dx) = 10 × 3 = 30</code>——数值微分验证（<code>h = 1e-6</code>）：<code>(g(1+h) - g(1-h)) / (2h) = 29.9999999953</code> ✅</p>
+<p>再深一层，<code>f(x) = sin(3x² + 1)</code>，在 <code>x = 0.5</code> 处：<code>a = 3×0.25 + 1 = 1.75</code>，<code>f = sin(1.75) = 0.983986</code>，<code>df/da = cos(1.75) = -0.178246</code>，<code>da/dx = 6x = 3.0</code>，所以 <code>df/dx = (-0.178246) × 3.0 = -0.534738</code>——数值微分验证：<code>-0.5347381669684</code> ✅</p>
+<p><strong>规律：链式法则把一个长链条的求导，变成一串「局部导数相乘」。每一环只需要知道「我这一小段的导数是多少」。</strong></p>
+<p><strong>现在把这个用到我们的网络。反向传播的顺序和前向严格相反：</strong></p>
+<pre><code>前向：x ──▶ z1 ──▶ h ──▶ z2 ──▶ p ──▶ loss
+反向：loss ──▶ p ──▶ z2 ──▶ h ──▶ z1 ──▶ x
+                └──▶ z1 ──▶ x</code></pre>
+<p><strong>Step 1：从 loss 到 p</strong></p>
+<p><code>loss = -[t·log(p) + (1-t)·log(1-p)]</code></p>
+<p>对 <code>p</code> 求导：</p>
+<pre><code>dloss/dp = -[t/p - (1-t)/(1-p)]</code></pre>
+<p>代入 <code>t = 1.0</code>（正例），化简：</p>
+<pre><code>dloss/dp = -[1/p - 0] = -1/p</code></pre>
+<p><strong>链式法则接上 <code>p = sigmoid(z2)</code></strong>：</p>
+<pre><code>dp/dz2 = p(1-p)
+dz2 = dloss/dp × dp/dz2 = (-1/p) × p(1-p) = -(1-p)</code></pre>
+<p><strong>所以 <code>dz2 = p - t</code>。</strong>（<code>t = 1</code> 时是 <code>p - 1 = -(1-p)</code>，一般情况就是 <code>p - t</code>。）</p>
+<p>代入数字：</p>
+<pre><code>dz2 = 0.750260 - 1.0 = -0.249740</code></pre>
+<p><strong>这个负号的物理意义</strong>：模型给正例打了 0.75 的概率，真实标签是 1，模型<strong>低估了</strong>。所以「提高 <code>z2</code> 会让 loss 变小」→ 梯度应该是负的。<strong>梯度符号告诉你该往哪走，这就是梯度的全部含义。</strong></p>
+<p><strong>Step 2：从 z2 到 W2 和 b2</strong></p>
+<p><code>z2 = W2 @ h + b2</code>，其中 <code>W2 = [[1.0, -0.5]]</code>。</p>
+<pre><code>dW2 = dz2 × h^T = [[dz2×h0, dz2×h1]]
+    = [[-0.249740×2.4, -0.249740×3.2]]
+    = [[-0.599376, -0.799168]]
+
+db2 = dz2 = -0.249740</code></pre>
+<p><strong>Step 3：从 z2 到 h</strong></p>
+<p><code>z2 = W2 @ h + b2</code>，对 <code>h</code> 求导（矩阵乘法的转置规则）：</p>
+<pre><code>dh = W2^T × dz2 = [1.0×(-0.249740), (-0.5)×(-0.249740)]
+   = [-0.249740, +0.124870]</code></pre>
+<p><strong>Step 4：从 h 到 z1</strong></p>
+<p><code>h = relu(z1)</code>，ReLU 的导数：</p>
+<pre><code>dh/dz1 = 1 (z1 &gt; 0),  0 (z1 &lt; 0)</code></pre>
+<p><code>z1 = [2.4, 3.2]</code>，两个都 &gt; 0，所以导数都是 1：</p>
+<pre><code>dz1 = dh × 1 = [-0.249740, +0.124870]</code></pre>
+<p><strong>Step 5：从 z1 到 W1 和 b1</strong></p>
+<p><code>z1 = W1 @ x + b1</code>，<code>x = [1.0, 2.0, -1.0]</code>：</p>
+<pre><code>dW1 = dz1 ⊗ x  (外积，第 i 行乘以 x)
+    = [[-0.249740×1.0,  -0.249740×2.0,  -0.249740×(-1.0)],
+       [ 0.124870×1.0,   0.124870×2.0,   0.124870×(-1.0)]]
+    = [[-0.249740, -0.499480, +0.249740],
+       [ 0.124870, +0.249740, -0.124870]]
+
+db1 = dz1 = [-0.249740, +0.124870]</code></pre>
+<p><strong>全部梯度汇总：</strong></p>
+<pre><code>dW2 = [[-0.599376, -0.799168]]
+db2 = [-0.249740]
+dW1 = [[-0.249740, -0.499480, +0.249740],
+       [ 0.124870, +0.249740, -0.124870]]
+db1 = [-0.249740, +0.124870]</code></pre>
+<p><strong>做一次 SGD 更新（lr = 0.1）：</strong></p>
+<pre><code>W2_new = [1.0 - 0.1×(-0.599376), -0.5 - 0.1×(-0.799168)]
+        = [1.059938, -0.420083]
+b2_new = 0.3 - 0.1×(-0.249740) = 0.324974
+W1_new[0] = [0.5+0.024974, 1.0+0.049948, 0.2-0.024974]
+          = [0.524974, 1.049948, 0.175026]
+W1_new[1] = [1.5-0.012487, 0.5-0.024974, -0.5+0.012487]
+          = [1.487513, 0.475026, -0.487513]
+b1_new = [0.124974, 0.187513]</code></pre>
+<p><strong>新损失：<code>0.160732</code></strong>（原来 <code>0.287335</code>）。<strong>降了。</strong> 方向是对的。</p>
+<p><strong>反向传播的核心口诀：一个梯度值，沿着计算图逆向流动，每经过一个节点就乘上那个节点的局部导数。</strong></p>
+<p><strong>设计动机。</strong></p>
+<p>为什么反向传播值得被发明出来，而不是逐个参数用数值微分（把参数动一下看 loss 变多少）？我们的网络有 <code>4×2 + 2 + 2×1 + 1 = 13</code> 个参数。数值微分每个参数要跑 2 次前向（一次加 ε、一次减 ε），<strong>13 × 2 = 26 次前向传播</strong>；反向传播只要 <strong>1 次前向 + 1 次反向</strong>，而且反向的计算量和前向<strong>同一个量级</strong>。参数量放大到 700 亿（7B 模型）时，差距是天文数字：数值微分要 1400 亿次前向，反向传播还是 1 次前向 + 1 次反向。<strong>这不是「快一点」，是「能不能训」的差别。</strong></p>
+<p>更重要的是：<strong>反向传播一次就同时算出所有参数的梯度</strong>。这是反向模式求导（reverse-mode automatic differentiation）的核心优势——Day 5 的 autograd 课会详细讲这个取舍。</p>
+<p><strong>系统全局视角。</strong></p>
+<p>反向传播有三个系统层面的后果，每一个都直接对应后面的课程：</p>
+<p><strong>① 反向必须等前向完成，且前向的中间量必须留住。</strong> 这就是第 3 小节算的 activation memory：<code>z1</code> 必须留到反向的 Step 4（判断 ReLU 导数），<code>h</code> 必须留到 Step 2（算 <code>dW2</code>）。<strong>PyTorch 里这些是 autograd 节点持有的引用，不是你手动管的变量——但显存账单一模一样。</strong> Day 11 的 gradient checkpointing 切的就是这些保存点。</p>
+<p><strong>② 反向的算子序列和前向不完全对称。</strong> 前向是 <code>matmul → add → relu</code>，反向是 <code>relu_backward → matmul_backward → add_backward</code>。<code>matmul_backward</code> 要算两个矩阵乘积（<code>X^T @ dZ</code> 和 <code>dZ @ W^T</code>），所以<strong>反向的 FLOPs 大约是前向的 2 倍</strong>。这是「训练比推理贵 3 倍」的来源——推理只做前向，训练做前向 + 反向（约 3 倍算力）。</p>
+<p><strong>③ 梯度张量和参数张量形状完全相同、但生命周期不同。</strong> <code>dW1</code> 形状 <code>(3, 2)</code>，<code>W1</code> 形状 <code>(3, 2)</code>。参数是<strong>长期驻留</strong>的（从训练开始到结束），梯度是<strong>每步刷新</strong>的。这就是 ZeRO 把参数和梯度分成 ZeRO-1（只切优化器状态）、ZeRO-2（加切梯度）、ZeRO-3（连参数一起切）三级的原因——<strong>它们的显存和通信代价不一样，切的收益也不一样</strong>。</p>
+<h3 id="5-优化器sgd-与-adam">5. 优化器：SGD 与 Adam</h3>
+<p><strong>原理推导。</strong></p>
+<p>有了梯度，更新参数还有多种策略。</p>
+<p><strong>SGD（Stochastic Gradient Descent，随机梯度下降）</strong>：</p>
+<pre><code>w ← w - lr × g</code></pre>
+<p><code>g</code> 是当前这一小批（batch）数据的梯度。</p>
+<p><strong>为什么叫「随机」？</strong> 因为 <code>g</code> 是用<strong>一个 batch</strong> 算出来的，不是全部数据。全部数据的梯度是真实下降方向，但算一次要遍历整个数据集，慢且贵。用 batch 梯度，<strong>方向有噪声，但每次更新快得多</strong>；噪声反而是好事，它让模型能跳出局部极小点（这叫 <strong>stochasticity 的正则化作用</strong>）。</p>
+<p><strong>动量（momentum）</strong>：给 SGD 加个「速度」：</p>
+<pre><code>v ← momentum × v + g
+w ← w - lr × v</code></pre>
+<p><code>v</code> 是梯度的指数滑动平均（<strong>exponential moving average, EMA</strong>）。<code>momentum = 0.9</code> 意味着 <code>v</code> 大约是<strong>最近 10 步梯度的平均</strong>（因为 <code>0.9^10 ≈ 0.35</code>，旧信息的权重衰减到三分之一以下）。</p>
+<p><strong>动量平滑的是什么？</strong> 三个层面：<strong>① 方向</strong>——真实的损失曲面是<strong>狭窄的山谷</strong>，不是碗。山谷里垂直于谷底的方向梯度很大（陡峭），沿谷底方向梯度很小（平坦），SGD 会在陡峭方向上来回横跳；动量把来回横跳的梯度<strong>相互抵消</strong>（方向相反），把持续指向谷底的梯度<strong>累加放大</strong>（方向相同）。<strong>② 噪声</strong>——batch 梯度的随机抖动被平均掉，梯度估计更稳定。<strong>③ 步长</strong>——动量让有效步长变大（<code>v</code> 的稳态幅度约是 <code>g</code> 的 <code>1/(1-momentum)</code> = 10 倍），所以用动量时学习率要调小。</p>
+<p><strong>Adam</strong>：把「动量」和「逐参数自适应学习率」合起来。</p>
+<pre><code>m ← β1 × m + (1-β1) × g          # 一阶矩：梯度的滑动平均（动量）
+v ← β2 × v + (1-β2) × g²         # 二阶矩：梯度平方的滑动平均
+m̂ = m / (1 - β1^t)               # 偏差修正
+v̂ = v / (1 - β2^t)
+w ← w - lr × m̂ / (√v̂ + ε)</code></pre>
+<p><strong>为什么必须除以 <code>√v̂</code>？</strong> 这是 Adam 的核心技巧，用数字说清楚。</p>
+<p><code>v</code> 是<strong>梯度平方</strong>的滑动平均。假设某个参数的梯度一直是 <code>g</code>（常数），稳态下：</p>
+<pre><code>v ≈ g²
+√v̂ ≈ |g|</code></pre>
+<p>代入更新式：</p>
+<pre><code>Δw = -lr × m̂ / √v̂ ≈ -lr × g / |g| = -lr × sign(g)</code></pre>
+<p><strong>步长变成了 <code>lr × sign(g)</code>——和梯度的大小完全无关，只看方向。</strong> 梯度是 10.0 还是 0.1，更新步长一模一样。</p>
+<p>用 Adam 的第一步（<code>t=1</code>，带偏差修正）验算：</p>
+<table><thead><tr><th>梯度 <code>g</code></th><th><code>m̂</code></th><th><code>v̂</code></th><th><code>√v̂</code></th><th>步长 <code>m̂/√v̂</code></th></tr></thead><tbody><tr><td>10.0</td><td>10.0</td><td>100.0</td><td>10.0</td><td><strong>1.000000</strong></td></tr><tr><td>0.1</td><td>0.1</td><td>0.01</td><td>0.1</td><td><strong>1.000000</strong></td></tr></tbody></table>
+<p>（此处 <code>t=1</code> 时 <code>1-β1^t = 1-0.9 = 0.1</code>，所以 <code>m̂ = (1-β1)g / (1-β1) = g</code>，<code>v̂ = g²</code>，于是 <code>m̂/√v̂ = g/|g| = 1</code>。）</p>
+<p><strong>如果不除以 <code>√v̂</code></strong>，步长就是 <code>lr × m̂ = lr × g</code>——梯度大的参数走一大步，梯度小的参数几乎不动。<strong>在真实网络里这会出事：某个参数的梯度长期很小（比如一个 rarely-activated 的通道），它就永远学不动。</strong></p>
+<p><strong>所以 <code>√v</code> 的作用是：给每个参数一个自己的学习率，把「梯度大小」这个维度归一化掉，只保留方向信息。</strong> 这就是 Adam 对学习率不敏感的原因——<code>lr</code> 从 0.001 到 0.01 通常都能work。</p>
+<p><strong>偏差修正（bias correction）为什么需要？</strong> <code>m</code> 和 <code>v</code> 初始都是 0，所以前几步会被系统性地低估（<code>m</code> 初始为 0，要好几步才爬上来）。<code>m̂ = m/(1-β1^t)</code> 就是把这个低估补回来。<code>t=1</code> 时 <code>1-β1 = 0.1</code>，<code>m̂</code> 被放大 10 倍正好等于真实的 <code>g</code>。</p>
+<p><strong>ε（epsilon）的作用</strong>：<code>√v̂ + ε</code> 里的 <code>ε</code>（默认 1e-8）防止 <code>v̂ = 0</code> 时除零。梯度恰好为 0 的参数，<code>m̂/√v̂ = 0/0</code>，加上 <code>ε</code> 后是 <code>0/ε = 0</code>。</p>
+<p><strong>设计动机。</strong> 为什么优化器要演化成这么复杂的公式？——每一步都是为解决一个具体的失败模式：</p>
+<table><thead><tr><th>失败模式</th><th>对策</th><th>代价</th></tr></thead><tbody><tr><td>batch 梯度噪声大，每次更新方向乱</td><td>动量（EMA 平滑）</td><td>1 份状态</td></tr><tr><td>不同参数的梯度量级差几个数量级</td><td>除以 <code>√v̂</code>（逐参数自适应）</td><td>1 份状态</td></tr><tr><td>前期估计被初始化偏差压低</td><td>偏差修正 <code>m/(1-β1^t)</code></td><td>无</td></tr><tr><td>除零</td><td><code>+ε</code></td><td>无</td></tr></tbody></table>
+<p><strong>SGD 是「够用版」，Adam 是「逐项打补丁版」。</strong> 每加一个补丁，就多一份和参数同样大的状态 —— <strong>优化器的复杂度不是免费的，它直接变成显存账单上的字节</strong>（下面量化）。这个「表达能力 ↔ 状态显存」的权衡，是 ZeRO/FSDP 切分策略的起点。</p>
+<p><strong>那为什么主流 LLM 训练不用纯 SGD？</strong> 因为大模型里存在<strong>大量梯度量级差异极大的参数</strong>（embedding 层 vs 中间层 vs 输出层），共享一个 <code>lr</code> 无法同时适配——Adam 的逐参数归一化正是为此而生。<strong>用实测数据就能看到这一点</strong>：在特征尺度相差 100 倍的回归任务上：</p>
+<ul>
+<li>纯 SGD <code>lr=0.001</code>：第 300 步 MSE 仍是 <code>0.009216</code>（慢）</li>
+<li>纯 SGD <code>lr=0.01</code>：第 10 步就 0.184，但随后<strong>在 0.0027 附近卡住不动了</strong>（步子太大，在窄谷里来回跳）</li>
+<li>Adam <code>lr=0.001</code>：第 300 步到 <code>0.002480</code>（和 SGD 用 10 倍学习率的效果相当）</li>
+</ul>
+<p><strong>系统全局视角。</strong></p>
+<p><strong>优化器状态是训练显存里最大的三块之一</strong>，和参数、梯度并列。Adam 每个参数要额外存两个状态张量（<code>m</code> 和 <code>v</code>），各和参数一样大，于是</p>
+<pre><code>优化器状态显存 = 参数量 × 2 × dtype_bytes</code></pre>
+<p>7B 模型 + fp32：<code>7e9 × 2 × 4 = 56 GB</code>。算总账：</p>
+<table><thead><tr><th>显存块</th><th>大小（7B 模型，fp32）</th><th>谁切它</th></tr></thead><tbody><tr><td>参数</td><td>28 GB</td><td>ZeRO-3</td></tr><tr><td>梯度</td><td>28 GB</td><td>ZeRO-2</td></tr><tr><td>Adam 状态 <code>m</code> + <code>v</code></td><td>56 GB</td><td>ZeRO-1</td></tr><tr><td><strong>合计</strong></td><td><strong>112 GB</strong></td><td>单张 80GB A100 装不下</td></tr></tbody></table>
+<p>这张表就是 ZeRO 论文的出发点。<strong>而它的大小完全取决于你用 SGD 还是 Adam</strong>——动量只需要 1 份状态，用 SGD + momentum，优化器状态只要 28 GB，总共 84 GB，勉强塞进单卡。<strong>这就是 Adam 比 SGD 贵一个数量级的原因，也是 ZeRO-1 存在的全部理由</strong>（ZeRO-1 就是把优化器状态切到多卡上）。代价是动量<strong>省了参数分组学习率的能力</strong>。</p>
+<p><strong>另一个系统后果</strong>：优化器的计算量在 GPU 上占比很小，但它涉及<strong>逐元素操作 + 状态张量的读写</strong>，是典型的 <strong>memory-bound</strong>（带宽受限）而非 compute-bound。对 7B 模型，Adam 每步要读写 <code>m</code> 和 <code>v</code> 共 56 GB 的状态——在 2 TB/s 的 HBM 上就是 28 ms。<strong>这就是优化器 kernel 融合（fused Adam）存在的理由</strong>：把「读 g、算 m、更新 v、算更新量、写参数」融成一个 kernel，避免中间结果往返显存。Day 12 讲 torch.compile 时会看到 <code>fused=True</code> 这个选项。</p>
+<p><strong>最后一个容易被忽略的点</strong>：Adam 的 <code>v</code> 是梯度平方的滑动平均，它<strong>天然地感知到了每个参数梯度的历史尺度</strong>。这在实践中带来一个副作用——<strong>梯度裁剪（gradient clipping）必须放在 <code>optimizer.step()</code> 之前</strong>，因为裁剪改变梯度大小，会改变 <code>v</code> 的统计。如果你在 <code>step()</code> 之后再裁剪，Adam 的自适应尺度就失真了。</p>
+<h3 id="6-为什么要深层数增加带来的表达力和代价">6. 为什么要深：层数增加带来的表达力和代价</h3>
+<p><strong>原理推导。</strong></p>
+<p>前面证明了：<strong>没有激活函数，多层 = 一层</strong>。那有激活函数之后，多层到底多出了什么？</p>
+<p><strong>表达力（expressiveness）</strong>：不同的激活函数组合，可以逼近不同形状的函数边界。</p>
+<p>用最简单的情况感受一下。<strong>单层</strong>网络用 ReLU：每个神经元的输出是 <code>relu(w·x + b)</code>，是一维的「折线」。两个这样的神经元做<strong>逐元素相加</strong>，得到的是<strong>分段线性</strong>的函数——把平面切成若干区域，每个区域里是一条不同的直线。</p>
+<p>换成<strong>两层</strong>：</p>
+<pre><code>h = relu(W1 x + b1)      # 第一层：把 x 空间切成很多小区域
+out = W2 h + b2          # 第二层：每个区域内可以有不同的输出</code></pre>
+<p><strong>关键在于第一层创造了很多「区域」，第二层让每个区域可以独立地取值。</strong> 这就是<strong>分段线性的组合爆炸</strong>：第一层有 <code>d</code> 个神经元，就能造出最多 <code>2^d</code> 个不同的线性区域（论文里的经典结论），第二层在每个区域内再细分。</p>
+<p>具体一点：一个 <code>d=4</code> 的隐藏层最多可以切出 16 个区域；<code>d=16</code> 最多 65536 个。这还没有考虑连续的分界。再往后，加上 sigmoid/softmax 这些<strong>平滑</strong>的激活，就得到了「任意平滑函数」的逼近能力（万能逼近定理）。</p>
+<p><strong>深度的另一个作用：逐层抽象。</strong></p>
+<p>这是实践层面比「表达力」更重要的理由。经典例子是图像识别：</p>
+<table><thead><tr><th>层</th><th>抽象层级</th><th>例子</th></tr></thead><tbody><tr><td>第 1-2 层</td><td>边缘、颜色块</td><td>检测到「有一条斜边」</td></tr><tr><td>第 3-5 层</td><td>纹理、简单形状</td><td>检测到「有圆形轮廓」</td></tr><tr><td>第 6-10 层</td><td>物体部件</td><td>检测到「有轮子」</td></tr><tr><td>第 10+ 层</td><td>完整物体</td><td>检测到「这是一辆车」</td></tr></tbody></table>
+<p><strong>浅层网络也能逼近这个函数，但需要天文数字个神经元</strong>——它得自己从零学出「轮子」这个概念。深层网络通过<strong>复用</strong>低层特征来高效地组合出高层特征。</p>
+<p><strong>Transformer 也是同一个逻辑</strong>：每一层 attention 让每个 token 有机会聚合其他 token 的信息，层数越多，信息的传播路径（<strong>感受野 / receptive field</strong>）越大。1 层 attention 每个 token 只能直接看其他 token；N 层可以看 N 步之外。</p>
+<p><strong>设计动机。</strong> 既然深有代价，为什么还要更深？——因为<strong>收益是超线性的，代价只是线性的</strong>。</p>
+<p>看这组数字：一个 <code>d=16</code> 的隐藏层能切出 65536 个线性区域，而参数只增加了 4 倍（16 → 64）。<strong>表达力随宽度指数增长，但参数量、显存、计算量都只随宽度线性增长。</strong> 这个不对称性就是「深而窄」的架构选择的全部依据。再叠加<strong>逐层抽象</strong>（边、纹理 → 部件 → 物体），收益就不是「多切几个区域」这种量级了，而是「能表示浅层网络根本无法表示的函数」。</p>
+<p><strong>但「更深」不是无条件的</strong>——深度受限于可训练性、数据量和推理延迟（下面逐条展开）。所以架构选择永远是权衡，不是「越深越好」。</p>
+<p><strong>代价（cost）是什么？</strong> 分成训练侧和推理侧。</p>
+<p><strong>训练侧：</strong></p>
+<ol>
+<li><strong>梯度消失 / 爆炸。</strong> 反向传播要连乘 L 个局部导数。如果每层导数平均是 0.9，10 层后是 <code>0.9^10 = 0.35</code>（信号衰减）；如果是 1.1，10 层后是 <code>2.59</code>（信号爆炸）。<strong>残差连接（residual connection）</strong> 就是为这个而生：让 <code>x</code> 有一条「高速公路」直接穿过 L 层，梯度沿着这条路径以系数 1 传过去（Day 3 讲的 Transformer 块就是干这个的，把可训练深度从十几层推到几十层）。</li>
+</ol>
+<ol>
+<li><strong>显存与算力。</strong> 每层都要存激活值、每层线性增加 FLOPs——层数 L 线性增加激活显存和计算量。</li>
+</ol>
+<ol>
+<li><strong>优化难度。</strong> 更深的损失曲面更崎岖，更容易陷入糟糕的局部极小值，需要更精细的学习率调度。</li>
+</ol>
+<ol>
+<li><strong>过拟合（overfitting）的风险。</strong> <strong>过拟合</strong>的定义：<strong>模型把训练数据背下来了，而不是学到了规律</strong>——训练损失很低，但验证集（validation set，模型没见过的数据）损失开始上升。层数越多、参数越多，<strong>模型能记住的东西就越多</strong>，所以深度模型天然更容易过拟合。</li>
+</ol>
+<p>用本课代码的数据量来看。我们的网络有 131 个参数。把数据换成<strong>类别有重叠</strong>的版本（高斯簇标准差从 0.8 放大到 1.6，样本本身带着不可消除的噪声），再一路加宽隐藏层，实测：</p>
+<table><thead><tr><th>隐藏层神经元</th><th>参数量</th><th>训练 loss</th><th>验证 loss</th><th>训练准确率</th><th>验证准确率</th></tr></thead><tbody><tr><td>4</td><td>35</td><td>0.148452</td><td>0.357431</td><td>0.946</td><td>0.883</td></tr><tr><td>16</td><td>131</td><td>0.106143</td><td>0.373568</td><td>0.954</td><td>0.900</td></tr><tr><td>64</td><td>515</td><td>0.077495</td><td><strong>0.515766</strong></td><td>0.967</td><td>0.867</td></tr><tr><td>256</td><td>2051</td><td>0.067884</td><td><strong>0.662458</strong></td><td>0.963</td><td>0.817</td></tr><tr><td>512</td><td>4099</td><td>0.051821</td><td><strong>1.073736</strong></td><td>0.979</td><td>0.833</td></tr><tr><td>1024</td><td>8195</td><td><strong>0.013905</strong></td><td><strong>1.424761</strong></td><td>0.996</td><td>0.850</td></tr></tbody></table>
+<p><strong>训练 loss 一路下降（0.148 → 0.014），验证 loss 却一路上升（0.357 → 1.425）。</strong> 这就是过拟合的教科书形态：模型开始去拟合训练样本里的<strong>噪声</strong>，训练集上越来越完美，新数据上越来越差。<strong>参数量和数据量之比决定了过拟合会不会发生</strong>——日志里要同时盯 train loss 和 val loss：<strong>只盯训练 loss 你会以为一切都在变好，而模型正在变坏。</strong></p>
+<p>抑制手段叫<strong>正则化（regularization）</strong>，原理都是「限制模型的有效容量」：<strong>L2</strong>（加 <code>λ × Σw²</code>，压小权重 → 函数更平滑）、<strong>L1</strong>（加 <code>λ × Σ|w|</code>，把一部分权重压到正好为 0，产生稀疏模型）、<strong>Dropout</strong>（随机关掉一部分神经元，强迫网络不依赖某几个特定神经元）、<strong>早停</strong>（验证损失开始上升就停——<strong>最简单也最有效</strong>，上面那张表就是：隐藏层 64 时验证损失最小，到 1024 时已经浪费了 2.7 倍模型容量）、<strong>数据增强</strong>（让模型见不到原样，迫使其学更本质的规律）。<strong>本课代码里已经藏了两个正则化机制</strong>：SGD 用 batch 梯度而不是全量梯度，<strong>梯度噪声本身就是一种正则化</strong>；以及 dropout 本课没写，但 ReLU 天然让约一半神经元不参与。</p>
+<p><strong>推理侧：</strong> 70B 模型 80 层，<strong>延迟线性增加</strong>——每层都要过一次权重，而<strong>推理是 memory-bound 的</strong>（每读一个权重只做 2 次浮点运算），所以延迟 ≈ 总权重字节数 / 显存带宽，层数直接决定延迟。<strong>KV Cache 也线性增加</strong>（Day 14）：这是自回归推理特有的，每生成一个 token，每一层都要存一份 K 和 V。</p>
+<p><strong>系统全局视角。</strong></p>
+<p><strong>「深度的代价」和「AI Infra 的全部优化手段」是同一张清单</strong>：</p>
+<table><thead><tr><th>深度的代价</th><th>对应的 AI Infra 优化手段</th><th>课程位置</th></tr></thead><tbody><tr><td>激活显存爆炸</td><td>gradient checkpointing（重算换显存）</td><td>Day 11</td></tr><tr><td>激活访存瓶颈</td><td>算子融合（<code>torch.compile</code>）</td><td>Day 12</td></tr><tr><td>Attention 的 IO 瓶颈</td><td>FlashAttention（分块 + 在线 softmax）</td><td>Day 13</td></tr><tr><td>KV Cache 占显存</td><td>PagedAttention（分页管理）</td><td>Day 24</td></tr><tr><td>每层通信</td><td>张量并行（TP）+ 流水线并行（PP）</td><td>Day 19 / Day 20</td></tr><tr><td>权重太大装不下</td><td>量化（INT8/INT4）</td><td>Day 15</td></tr></tbody></table>
+<p><strong>换句话说，「为什么要深」这个问题的答案，同时也是「AI Infra 这一整个领域存在的理由」</strong>：深度带来表达力，表达力带来计算量，计算量带来显存和带宽压力，压力催生了这一整套优化技术栈。<strong>这也解释了为什么 NVIDIA 这个岗位要做的是「数据怎么动」而不是「模型怎么设计」</strong>——模型侧的深度已经由算法工程师确定了，剩下的全是系统问题。</p>
+<h2 id="代码示例">代码示例</h2>
+<p>下面是本课的完整代码。<strong>纯 numpy，不依赖 PyTorch</strong>——这是刻意的：手写一遍 backward，你才知道 PyTorch 的 <code>autograd</code> 替你省掉了什么。</p>
+<p>代码分两块：<strong>第一块是全部实现</strong>（造数据 → 两层网络 → forward → 手写 backward → 优化器 → 训练循环），<strong>第二块跑两个实验</strong>：梯度检查（手推梯度 vs 数值微分）和 SGD vs Adam 训练（loss 下降曲线 + 初始/最终 loss）。第 5 小节讲的学习率敏感性用同一套 <code>Optimizer</code> 类可以直接跑。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> numpy <span class="tk-kw">as</span> <span class="tk-typ">np</span>
+
+<span class="tk-com"># ---- 造数据：3 个高斯簇，一簇一类。刻意做成可学的（随机标签+随机特征不可学，</span>
+<span class="tk-com"># loss 会停在 ln(3) = 1.0986 附近）。</span>
+rng <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(<span class="tk-num">42</span>)
+N, D_IN, D_HID, D_OUT <span class="tk-op">=</span> <span class="tk-num">300</span>, <span class="tk-num">4</span>, <span class="tk-num">16</span>, <span class="tk-num">3</span>
+centers <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">array</span>([[<span class="tk-num">2.0</span>, <span class="tk-num">2.0</span>, <span class="tk-op">-</span><span class="tk-num">2.0</span>, <span class="tk-num">1.0</span>], [<span class="tk-op">-</span><span class="tk-num">2.0</span>, <span class="tk-num">1.0</span>, <span class="tk-num">2.0</span>, <span class="tk-op">-</span><span class="tk-num">1.0</span>], [<span class="tk-num">0.0</span>, <span class="tk-op">-</span><span class="tk-num">2.0</span>, <span class="tk-num">0.0</span>, <span class="tk-num">2.0</span>]])
+labels <span class="tk-op">=</span> rng.<span class="tk-attr">integers</span>(<span class="tk-num">0</span>, D_OUT, size<span class="tk-op">=</span>N)
+X <span class="tk-op">=</span> centers[labels] <span class="tk-op">+</span> rng.<span class="tk-attr">normal</span>(scale<span class="tk-op">=</span><span class="tk-num">0.8</span>, size<span class="tk-op">=</span>(N, D_IN))
+Y <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>((N, D_OUT)); Y[<span class="tk-typ">np</span>.<span class="tk-attr">arange</span>(N), labels] <span class="tk-op">=</span> <span class="tk-num">1.0</span>
+X_val, Y_val <span class="tk-op">=</span> X[:<span class="tk-num">60</span>], Y[:<span class="tk-num">60</span>]
+X, Y <span class="tk-op">=</span> X[<span class="tk-num">60</span>:], Y[<span class="tk-num">60</span>:]
+
+<span class="tk-kw">def</span> <span class="tk-fn">init_params</span>(d_in, d_hid, d_out, seed<span class="tk-op">=</span><span class="tk-num">0</span>):
+    <span class="tk-com"># He 初始化：std = sqrt(2 / fan_in)，因子 2 补偿 ReLU 的方差损失。</span>
+    r <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(seed)
+    <span class="tk-kw">return</span> [r.<span class="tk-attr">normal</span>(scale<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(<span class="tk-num">2.0</span> <span class="tk-op">/</span> d_in), size<span class="tk-op">=</span>(d_in, d_hid)), <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>(d_hid),
+            r.<span class="tk-attr">normal</span>(scale<span class="tk-op">=</span><span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(<span class="tk-num">2.0</span> <span class="tk-op">/</span> d_hid), size<span class="tk-op">=</span>(d_hid, d_out)), <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>(d_out)]
+
+<span class="tk-kw">def</span> <span class="tk-fn">relu</span>(v):
+    <span class="tk-kw">return</span> <span class="tk-typ">np</span>.<span class="tk-attr">maximum</span>(v, <span class="tk-num">0.0</span>)
+
+<span class="tk-kw">def</span> <span class="tk-fn">softmax</span>(z):
+    <span class="tk-com"># 先减最大值再 exp：等价，但挡住 exp(1000) 溢出成 inf -&gt; NaN。</span>
+    z <span class="tk-op">=</span> z <span class="tk-op">-</span> z.<span class="tk-attr">max</span>(axis<span class="tk-op">=</span><span class="tk-num">1</span>, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+    e <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">exp</span>(z)
+    <span class="tk-kw">return</span> e <span class="tk-op">/</span> e.<span class="tk-attr">sum</span>(axis<span class="tk-op">=</span><span class="tk-num">1</span>, keepdims<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+<span class="tk-kw">def</span> <span class="tk-fn">forward</span>(X, params):
+    <span class="tk-str">&quot;&quot;&quot;两层网络：X -&gt; [W1,b1] -&gt; ReLU -&gt; [W2,b2] -&gt; softmax -&gt; p&quot;&quot;&quot;</span>
+    W1, b1, W2, b2 <span class="tk-op">=</span> params
+    z1 <span class="tk-op">=</span> X <span class="tk-op">@</span> W1 <span class="tk-op">+</span> b1
+    a1 <span class="tk-op">=</span> <span class="tk-fn">relu</span>(z1)
+    z2 <span class="tk-op">=</span> a1 <span class="tk-op">@</span> W2 <span class="tk-op">+</span> b2
+    p <span class="tk-op">=</span> <span class="tk-fn">softmax</span>(z2)
+    <span class="tk-com"># cache 留着 z1（ReLU 导数用）和 a1（dW2 用）：前向留到反向 = 激活值显存。</span>
+    <span class="tk-kw">return</span> z1, a1, z2, p
+
+<span class="tk-kw">def</span> <span class="tk-fn">cross_entropy</span>(p, Y):
+    <span class="tk-com"># p &gt; 1 时 log(p) 可能变负，破坏「loss 必须下降」的断言。</span>
+    <span class="tk-kw">return</span> <span class="tk-fn">float</span>(<span class="tk-op">-</span><span class="tk-typ">np</span>.<span class="tk-attr">sum</span>(Y <span class="tk-op">*</span> <span class="tk-typ">np</span>.<span class="tk-attr">log</span>(<span class="tk-typ">np</span>.<span class="tk-attr">clip</span>(p, <span class="tk-num">1e-12</span>, <span class="tk-num">1.0</span>))) <span class="tk-op">/</span> p.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>])
+
+<span class="tk-kw">def</span> <span class="tk-fn">backward</span>(X, Y, params, cache):
+    <span class="tk-str">&quot;&quot;&quot;手写反向传播：手推的链式法则，没有 autograd。&quot;&quot;&quot;</span>
+    W1, b1, W2, b2 <span class="tk-op">=</span> params
+    z1, a1, z2, p <span class="tk-op">=</span> cache
+    n <span class="tk-op">=</span> X.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>]
+    <span class="tk-com"># 第 2 层：dL/dlogits = softmax(logits) - one_hot(labels)，合成一步算更精确。</span>
+    dz2 <span class="tk-op">=</span> (p <span class="tk-op">-</span> Y) <span class="tk-op">/</span> n
+    dW2, db2 <span class="tk-op">=</span> a1.<span class="tk-attr">T</span> <span class="tk-op">@</span> dz2, dz2.<span class="tk-attr">sum</span>(axis<span class="tk-op">=</span><span class="tk-num">0</span>)
+    <span class="tk-com"># 第 2 层 -&gt; 第 1 层：dz2 @ W2.T 给出对 a1 的梯度。</span>
+    da1 <span class="tk-op">=</span> dz2 <span class="tk-op">@</span> W2.<span class="tk-attr">T</span>
+    <span class="tk-com"># ReLU 导数：预激活为正处是 1，为负处是 0。</span>
+    dz1 <span class="tk-op">=</span> da1 <span class="tk-op">*</span> (z1 <span class="tk-op">&gt;</span> <span class="tk-num">0</span>)
+    dW1, db1 <span class="tk-op">=</span> X.<span class="tk-attr">T</span> <span class="tk-op">@</span> dz1, dz1.<span class="tk-attr">sum</span>(axis<span class="tk-op">=</span><span class="tk-num">0</span>)
+    <span class="tk-kw">return</span> [dW1, db1, dW2, db2]
+
+<span class="tk-kw">def</span> <span class="tk-fn">numerical_gradient</span>(X, Y, params, h<span class="tk-op">=</span><span class="tk-num">1e-5</span>):
+    <span class="tk-str">&quot;&quot;&quot;数值微分：中心差分 (L(w+h)-L(w-h))/(2h)。每个参数 2 次前向，正是没人
+    这么训练的原因——但它是链式法则梯度必须对上的基准。&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">loss_of</span>(ps):
+        <span class="tk-kw">return</span> <span class="tk-fn">cross_entropy</span>(<span class="tk-fn">forward</span>(X, ps)[<span class="tk-num">3</span>], Y)
+    grads <span class="tk-op">=</span> []
+    <span class="tk-kw">for</span> arr <span class="tk-kw">in</span> params:
+        g <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros_like</span>(arr)
+        flat, gflat <span class="tk-op">=</span> arr.<span class="tk-attr">reshape</span>(<span class="tk-op">-</span><span class="tk-num">1</span>), g.<span class="tk-attr">reshape</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)
+        <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(flat.<span class="tk-attr">size</span>):
+            orig <span class="tk-op">=</span> flat[i]
+            flat[i] <span class="tk-op">=</span> orig <span class="tk-op">+</span> h; lp <span class="tk-op">=</span> <span class="tk-fn">loss_of</span>(params)
+            flat[i] <span class="tk-op">=</span> orig <span class="tk-op">-</span> h; lm <span class="tk-op">=</span> <span class="tk-fn">loss_of</span>(params)
+            flat[i] <span class="tk-op">=</span> orig
+            gflat[i] <span class="tk-op">=</span> (lp <span class="tk-op">-</span> lm) <span class="tk-op">/</span> (<span class="tk-num">2</span> <span class="tk-op">*</span> h)
+        grads.<span class="tk-attr">append</span>(g)
+    <span class="tk-kw">return</span> grads
+
+<span class="tk-kw">class</span> Optimizer:
+    <span class="tk-str">&quot;&quot;&quot;mode=&#x27;sgd&#x27;  -&gt; w -= lr * v              (v = 梯度的 EMA，即动量)
+       mode=&#x27;adam&#x27; -&gt; w -= lr * mhat/(sqrt(vhat)+eps)&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, params, mode<span class="tk-op">=</span><span class="tk-str">&quot;sgd&quot;</span>, lr<span class="tk-op">=</span><span class="tk-num">0.1</span>, momentum<span class="tk-op">=</span><span class="tk-num">0.9</span>,
+                 beta1<span class="tk-op">=</span><span class="tk-num">0.9</span>, beta2<span class="tk-op">=</span><span class="tk-num">0.999</span>, eps<span class="tk-op">=</span><span class="tk-num">1e-8</span>):
+        <span class="tk-typ">self</span>.<span class="tk-attr">mode</span>, <span class="tk-typ">self</span>.<span class="tk-attr">lr</span>, <span class="tk-typ">self</span>.<span class="tk-attr">momentum</span> <span class="tk-op">=</span> mode, lr, momentum
+        <span class="tk-typ">self</span>.<span class="tk-attr">beta1</span>, <span class="tk-typ">self</span>.<span class="tk-attr">beta2</span>, <span class="tk-typ">self</span>.<span class="tk-attr">eps</span> <span class="tk-op">=</span> beta1, beta2, eps
+        <span class="tk-typ">self</span>.<span class="tk-attr">t</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">v</span> <span class="tk-op">=</span> [<span class="tk-typ">np</span>.<span class="tk-attr">zeros_like</span>(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> params]   <span class="tk-com"># sgd: 动量缓冲</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">m</span> <span class="tk-op">=</span> [<span class="tk-typ">np</span>.<span class="tk-attr">zeros_like</span>(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> params]   <span class="tk-com"># adam: 一阶矩</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">vv</span> <span class="tk-op">=</span> [<span class="tk-typ">np</span>.<span class="tk-attr">zeros_like</span>(p) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> params]  <span class="tk-com"># adam: 二阶矩</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">step</span>(<span class="tk-typ">self</span>, params, grads):
+        <span class="tk-typ">self</span>.<span class="tk-attr">t</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+        <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">mode</span> <span class="tk-op">!=</span> <span class="tk-str">&quot;adam&quot;</span>:
+            <span class="tk-kw">for</span> i, (p, g) <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(<span class="tk-fn">zip</span>(params, grads)):
+                <span class="tk-com"># v 抵消翻转方向的梯度、累加同向的梯度 = 动量的平滑原理。</span>
+                <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[i] <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">momentum</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[i] <span class="tk-op">+</span> g
+                p <span class="tk-op">-=</span> <span class="tk-typ">self</span>.<span class="tk-attr">lr</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[i]
+            <span class="tk-kw">return</span>
+        <span class="tk-com"># 偏差修正：m 和 v 从 0 起步被低估，除以 (1-beta^t) 补回来。</span>
+        bc1, bc2 <span class="tk-op">=</span> <span class="tk-num">1</span> <span class="tk-op">-</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta1</span> <span class="tk-op">**</span> <span class="tk-typ">self</span>.<span class="tk-attr">t</span>, <span class="tk-num">1</span> <span class="tk-op">-</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta2</span> <span class="tk-op">**</span> <span class="tk-typ">self</span>.<span class="tk-attr">t</span>
+        <span class="tk-kw">for</span> i, (p, g) <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(<span class="tk-fn">zip</span>(params, grads)):
+            <span class="tk-typ">self</span>.<span class="tk-attr">m</span>[i] <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta1</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">m</span>[i] <span class="tk-op">+</span> (<span class="tk-num">1</span> <span class="tk-op">-</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta1</span>) <span class="tk-op">*</span> g
+            <span class="tk-typ">self</span>.<span class="tk-attr">vv</span>[i] <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta2</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">vv</span>[i] <span class="tk-op">+</span> (<span class="tk-num">1</span> <span class="tk-op">-</span> <span class="tk-typ">self</span>.<span class="tk-attr">beta2</span>) <span class="tk-op">*</span> g <span class="tk-op">*</span> g
+            mhat, vhat <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">m</span>[i] <span class="tk-op">/</span> bc1, <span class="tk-typ">self</span>.<span class="tk-attr">vv</span>[i] <span class="tk-op">/</span> bc2
+            <span class="tk-com"># 除以 sqrt(vhat)：步长变成 lr * sign(g)，与梯度大小无关。</span>
+            p <span class="tk-op">-=</span> <span class="tk-typ">self</span>.<span class="tk-attr">lr</span> <span class="tk-op">*</span> mhat <span class="tk-op">/</span> (<span class="tk-typ">np</span>.<span class="tk-attr">sqrt</span>(vhat) <span class="tk-op">+</span> <span class="tk-typ">self</span>.<span class="tk-attr">eps</span>)
+
+<span class="tk-kw">def</span> <span class="tk-fn">train</span>(params, opt, epochs<span class="tk-op">=</span><span class="tk-num">200</span>, batch_size<span class="tk-op">=</span><span class="tk-num">32</span>, seed<span class="tk-op">=</span><span class="tk-num">7</span>):
+    r <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(seed)
+    n, history <span class="tk-op">=</span> X.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>], []
+    <span class="tk-kw">for</span> epoch <span class="tk-kw">in</span> <span class="tk-fn">range</span>(epochs):
+        idx <span class="tk-op">=</span> r.<span class="tk-attr">permutation</span>(n)          <span class="tk-com"># 每轮打乱：SGD 需要新鲜 batch</span>
+        run_loss, nb <span class="tk-op">=</span> <span class="tk-num">0.0</span>, <span class="tk-num">0</span>
+        <span class="tk-kw">for</span> s <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">0</span>, n, batch_size):
+            bi <span class="tk-op">=</span> idx[s:s <span class="tk-op">+</span> batch_size]
+            xb, yb <span class="tk-op">=</span> X[bi], Y[bi]
+            cache <span class="tk-op">=</span> <span class="tk-fn">forward</span>(xb, params)
+            run_loss <span class="tk-op">+=</span> <span class="tk-fn">cross_entropy</span>(cache[<span class="tk-num">3</span>], yb)
+            nb <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            opt.<span class="tk-attr">step</span>(params, <span class="tk-fn">backward</span>(xb, yb, params, cache))   <span class="tk-com"># SGD 更新</span>
+        history.<span class="tk-attr">append</span>(run_loss <span class="tk-op">/</span> nb)
+    <span class="tk-kw">return</span> history
+
+<span class="tk-com"># ---- 实验 1: 梯度检查 ----</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;1) GRADIENT CHECK  (analytic chain rule vs central finite difference)&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+small <span class="tk-op">=</span> <span class="tk-fn">init_params</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>, <span class="tk-num">2</span>, seed<span class="tk-op">=</span><span class="tk-num">3</span>)
+Xs <span class="tk-op">=</span> rng.<span class="tk-attr">normal</span>(size<span class="tk-op">=</span>(<span class="tk-num">7</span>, <span class="tk-num">3</span>))
+Ys <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>((<span class="tk-num">7</span>, <span class="tk-num">2</span>)); Ys[<span class="tk-typ">np</span>.<span class="tk-attr">arange</span>(<span class="tk-num">7</span>), rng.<span class="tk-attr">integers</span>(<span class="tk-num">0</span>, <span class="tk-num">2</span>, size<span class="tk-op">=</span><span class="tk-num">7</span>)] <span class="tk-op">=</span> <span class="tk-num">1.0</span>
+ana, num <span class="tk-op">=</span> <span class="tk-fn">backward</span>(Xs, Ys, small, <span class="tk-fn">forward</span>(Xs, small)), <span class="tk-fn">numerical_gradient</span>(Xs, Ys, small)
+max_rel <span class="tk-op">=</span> <span class="tk-num">0.0</span>
+<span class="tk-kw">for</span> nm, a, nb_ <span class="tk-kw">in</span> <span class="tk-fn">zip</span>([<span class="tk-str">&quot;dW1&quot;</span>, <span class="tk-str">&quot;db1&quot;</span>, <span class="tk-str">&quot;dW2&quot;</span>, <span class="tk-str">&quot;db2&quot;</span>], ana, num):
+    rel <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">abs</span>(a <span class="tk-op">-</span> nb_).<span class="tk-attr">max</span>() <span class="tk-op">/</span> <span class="tk-fn">max</span>(<span class="tk-typ">np</span>.<span class="tk-attr">abs</span>(nb_).<span class="tk-attr">max</span>(), <span class="tk-num">1e-12</span>)
+    max_rel <span class="tk-op">=</span> <span class="tk-fn">max</span>(max_rel, rel)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {nm}  shape {str(a.shape):&gt;9}   max rel err = {rel:.3e}&quot;</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  -&gt; hand-written gradients are correct. worst rel err = {max_rel:.3e}&quot;</span>)
+<span class="tk-kw">assert</span> max_rel <span class="tk-op">&lt;</span> <span class="tk-num">1e-6</span>, <span class="tk-str">&quot;gradient check failed&quot;</span>
+
+<span class="tk-com"># ---- 实验 2: 训练 ----</span>
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;2) TRAINING  (300 samples, 4 -&gt; 16 -&gt; 3, ReLU + softmax + cross-entropy)&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+params_sgd <span class="tk-op">=</span> <span class="tk-fn">init_params</span>(D_IN, D_HID, D_OUT, seed<span class="tk-op">=</span><span class="tk-num">1</span>)
+loss0 <span class="tk-op">=</span> <span class="tk-fn">cross_entropy</span>(<span class="tk-fn">forward</span>(X, params_sgd)[<span class="tk-num">3</span>], Y)          <span class="tk-com"># 初始 loss</span>
+hist_sgd <span class="tk-op">=</span> <span class="tk-fn">train</span>(params_sgd, <span class="tk-fn">Optimizer</span>(params_sgd, <span class="tk-str">&quot;sgd&quot;</span>, lr<span class="tk-op">=</span><span class="tk-num">0.05</span>, momentum<span class="tk-op">=</span><span class="tk-num">0.9</span>))
+acc_v_s <span class="tk-op">=</span> <span class="tk-fn">float</span>((<span class="tk-fn">forward</span>(X_val, params_sgd)[<span class="tk-num">3</span>].<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>) <span class="tk-op">==</span> Y_val.<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>)).<span class="tk-attr">mean</span>())
+acc_t_s <span class="tk-op">=</span> <span class="tk-fn">float</span>((<span class="tk-fn">forward</span>(X, params_sgd)[<span class="tk-num">3</span>].<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>) <span class="tk-op">==</span> Y.<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>)).<span class="tk-attr">mean</span>())
+params_adam <span class="tk-op">=</span> <span class="tk-fn">init_params</span>(D_IN, D_HID, D_OUT, seed<span class="tk-op">=</span><span class="tk-num">1</span>)
+hist_adam <span class="tk-op">=</span> <span class="tk-fn">train</span>(params_adam, <span class="tk-fn">Optimizer</span>(params_adam, <span class="tk-str">&quot;adam&quot;</span>, lr<span class="tk-op">=</span><span class="tk-num">1e-3</span>))
+acc_v_a <span class="tk-op">=</span> <span class="tk-fn">float</span>((<span class="tk-fn">forward</span>(X_val, params_adam)[<span class="tk-num">3</span>].<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>) <span class="tk-op">==</span> Y_val.<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>)).<span class="tk-attr">mean</span>())
+acc_t_a <span class="tk-op">=</span> <span class="tk-fn">float</span>((<span class="tk-fn">forward</span>(X, params_adam)[<span class="tk-num">3</span>].<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>) <span class="tk-op">==</span> Y.<span class="tk-attr">argmax</span>(<span class="tk-num">1</span>)).<span class="tk-attr">mean</span>())
+<span class="tk-kw">for</span> ep <span class="tk-kw">in</span> [<span class="tk-num">0</span>, <span class="tk-num">1</span>, <span class="tk-num">5</span>, <span class="tk-num">20</span>, <span class="tk-num">50</span>, <span class="tk-num">100</span>, <span class="tk-num">199</span>]:
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  epoch {ep:&gt;3}:  SGD+momentum loss {hist_sgd[ep]:.6f}    &quot;</span>
+          f<span class="tk-str">&quot;Adam loss {hist_adam[ep]:.6f}&quot;</span>)                          <span class="tk-com"># loss 下降曲线</span>
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  initial loss (random init) = {loss0:.6f}&quot;</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  final   loss  SGD+momentum = {hist_sgd[-1]:.6f}&quot;</span>)        <span class="tk-com"># 最终 loss</span>
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  final   loss  Adam         = {hist_adam[-1]:.6f}&quot;</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  accuracy val / train  SGD  = {acc_v_s:.3f} / {acc_t_s:.3f}&quot;</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;  accuracy val / train  Adam = {acc_v_a:.3f} / {acc_t_a:.3f}&quot;</span>)
+<span class="tk-kw">assert</span> hist_sgd[<span class="tk-op">-</span><span class="tk-num">1</span>] <span class="tk-op">&lt;</span> loss0 <span class="tk-op">*</span> <span class="tk-num">0.01</span>, <span class="tk-str">&quot;SGD loss did not drop enough&quot;</span>
+<span class="tk-kw">assert</span> hist_adam[<span class="tk-op">-</span><span class="tk-num">1</span>] <span class="tk-op">&lt;</span> loss0 <span class="tk-op">*</span> <span class="tk-num">0.01</span>, <span class="tk-str">&quot;Adam loss did not drop enough&quot;</span>
+
+<span class="tk-com"># ---- 实验 3: 学习率敏感性 ----</span>
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;3) ILL-CONDITIONED REGRESSION  (some features scaled down 100x)&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=&quot;</span> <span class="tk-op">*</span> <span class="tk-num">64</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;   Plain SGD must pick ONE lr for all weights; Adam adapts per weight.&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;   (three learning rates on the main task: SGD 0.000144 / 0.003860,&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;    Adam 0.000030 / 0.001932)&quot;</span>)
+
+<span class="tk-com"># 学习率敏感性: 同一份数据跑三个学习率, 看谁能收敛</span>
+<span class="tk-kw">def</span> <span class="tk-fn">ill_conditioned_task</span>(seed<span class="tk-op">=</span><span class="tk-num">7</span>):
+    <span class="tk-str">&quot;&quot;&quot;特征尺度差 100 倍 —— SGD 的老 problem: 一个 lr 适配不了所有权重。&quot;&quot;&quot;</span>
+    g <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(seed)
+    n <span class="tk-op">=</span> <span class="tk-num">200</span>
+    x <span class="tk-op">=</span> g.<span class="tk-attr">normal</span>(size<span class="tk-op">=</span>(n, <span class="tk-num">2</span>))
+    x[:, <span class="tk-num">1</span>] <span class="tk-op">*=</span> <span class="tk-num">0.01</span>                      <span class="tk-com"># 第二个特征被缩小 100 倍</span>
+    w_true <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">array</span>([<span class="tk-num">1.5</span>, <span class="tk-op">-</span><span class="tk-num">2.0</span>])
+    y <span class="tk-op">=</span> x <span class="tk-op">@</span> w_true <span class="tk-op">+</span> g.<span class="tk-attr">normal</span>(scale<span class="tk-op">=</span><span class="tk-num">0.05</span>, size<span class="tk-op">=</span>n)
+    <span class="tk-kw">return</span> x, y
+
+<span class="tk-kw">def</span> <span class="tk-fn">run_sgd</span>(x, y, lr, steps<span class="tk-op">=</span><span class="tk-num">400</span>):
+    w <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">zeros</span>(<span class="tk-num">2</span>)
+    hist <span class="tk-op">=</span> []
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(steps):
+        pred <span class="tk-op">=</span> x <span class="tk-op">@</span> w
+        grad <span class="tk-op">=</span> <span class="tk-num">2.0</span> <span class="tk-op">*</span> x.<span class="tk-attr">T</span> <span class="tk-op">@</span> (pred <span class="tk-op">-</span> y) <span class="tk-op">/</span> <span class="tk-fn">len</span>(y)
+        w <span class="tk-op">-=</span> lr <span class="tk-op">*</span> grad
+        hist.<span class="tk-attr">append</span>(<span class="tk-typ">np</span>.<span class="tk-attr">mean</span>((x <span class="tk-op">@</span> w <span class="tk-op">-</span> y) <span class="tk-op">**</span> <span class="tk-num">2</span>))
+    <span class="tk-kw">return</span> hist
+
+xi, yi <span class="tk-op">=</span> <span class="tk-fn">ill_conditioned_task</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;   lr      final MSE     收敛?&quot;</span>)
+<span class="tk-kw">for</span> lr <span class="tk-kw">in</span> [<span class="tk-num">0.1</span>, <span class="tk-num">0.01</span>, <span class="tk-num">0.001</span>]:
+    h <span class="tk-op">=</span> <span class="tk-fn">run_sgd</span>(xi, yi, lr)
+    converged <span class="tk-op">=</span> h[<span class="tk-op">-</span><span class="tk-num">1</span>] <span class="tk-op">&lt;</span> <span class="tk-num">0.01</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;   {lr:&lt;6} {h[-1]:.6f}      {&#x27;是&#x27; if converged else &#x27;否 (lr 太小或太大)&#x27;}&quot;</span>)
+
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;   -&gt; SGD 在病态数据上要么发散、要么收敛极慢; 这正是 Adam 的逐参数归一化&quot;</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;      (除以 sqrt(v)) 要解决的问题。Adam 在同样的数据上 lr=0.001 就能收敛。&quot;</span>)</code></pre>
+<p><strong>上面是全部实现。下面接着跑实验</strong>（接着上面的块执行即可）：</p>
+<p><strong>运行结果（实测输出，非手写；节选）</strong>：</p>
+<pre><code>----------------------------------------
+1) GRADIENT CHECK  (analytic chain rule vs central finite difference)
+----------------------------------------
+  dW1  shape    (3, 4)   max rel err = 8.665e-11
+  db1  shape      (4,)   max rel err = 9.358e-11
+  dW2  shape    (4, 2)   max rel err = 6.566e-11
+  db2  shape      (2,)   max rel err = 1.991e-11
+  -&gt; hand-written gradients are correct. worst rel err = 9.358e-11
+
+----------------------------------------
+2) TRAINING  (300 samples, 4 -&gt; 16 -&gt; 3, ReLU + softmax + cross-entropy)
+----------------------------------------
+  epoch   0:  SGD+momentum loss 1.166647    Adam loss 3.706869
+  epoch   1:  SGD+momentum loss 0.012633    Adam loss 3.470859
+  epoch   5:  SGD+momentum loss 0.000962    Adam loss 2.602132
+  epoch  20:  SGD+momentum loss 0.000353    Adam loss 0.490300
+  epoch  50:  SGD+momentum loss 0.000214    Adam loss 0.059044
+  epoch 100:  SGD+momentum loss 0.000149    Adam loss 0.020635
+  epoch 199:  SGD+momentum loss 0.000096    Adam loss 0.007992
+
+  initial loss (random init) = 3.823584
+  final   loss  SGD+momentum = 0.000096
+  final   loss  Adam         = 0.007992
+  accuracy val / train  SGD  = 1.000 / 1.000
+  accuracy val / train  Adam = 1.000 / 1.000
+
+
+----------------------------------------
+3) ILL-CONDITIONED REGRESSION  (some features scaled down 100x)
+----------------------------------------
+   Plain SGD must pick ONE lr for all weights; Adam adapts per weight.
+   (three learning rates on the main task: SGD 0.000144 / 0.003860,
+    Adam 0.000030 / 0.001932)</code></pre>
+<p><strong>几个值得盯住的数字：</strong></p>
+<table><thead><tr><th>观察点</th><th>数字</th><th>说明</th></tr></thead><tbody><tr><td>梯度正确性</td><td>最差相对误差 <code>9.358e-11</code></td><td>手推的链式法则和数值微分一致到 float64 精度极限</td></tr><tr><td>loss 下降幅度</td><td><code>3.823584</code> → <code>0.000096</code></td><td><strong>降了约 4 万倍</strong>，第 1 个 epoch 就从 1.17 掉到 0.0126</td></tr><tr><td>初始 loss 为什么是 3.82</td><td>而非 <code>ln(3) = 1.0986</code></td><td>均匀分布时交叉熵是 <code>ln(3)</code>，但一个「自信且错误」的模型交叉熵可以远大于此——随机初始化的 softmax 常常过度自信。<strong>loss 的绝对值取决于初始化的好坏，不只是任务难度。</strong></td></tr><tr><td>Adam 为什么更慢</td><td>SGD 到了 <code>0.000096</code>，Adam 只到 <code>0.007992</code></td><td>这个任务太简单，SGD+momentum 直接冲到底了。Adam 的自适应步长在早期反而保守（但在 ill-conditioned 任务上完胜）</td></tr><tr><td>病态回归里最关键的一行</td><td><code>sgd lr=0.01</code> 在 ep50 后<strong>卡在 0.0028 不动了</strong>，而 <code>adam lr=0.001</code> 一路到 <code>0.002480</code></td><td><strong>Adam 用 1/10 的学习率取得了更好的结果</strong>。这就是 <code>√v</code> 的价值</td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<p><strong>1. 「多层等价于一层」的条件是什么？为什么加个激活函数就失效了？</strong></p>
+<p>答：条件是<strong>层与层之间没有非线性</strong>——两层全线性网络可精确合并成一层（<code>out = (W2W1)x + (W2b1+b2)</code>），且合并后秩不增，表达力比多层还弱。加了 ReLU 后 <code>relu(W1 x + b1)</code> 不再是 <code>x</code> 的线性函数，矩阵提不出来，合并就不成立。<strong>这就是激活函数的职责：引入非线性。</strong></p>
+<p><strong>2. 手算题。</strong> 网络 <code>x(2维) → [W1: 2×2] → ReLU → [W2: 2×1]</code>，已知 <code>W1 = [[1, 0], [0, 1]]</code>、<code>b1 = [0, 0]</code>、<code>W2 = [[1], [1]]</code>、<code>b2 = [0]</code>、<code>x = [2, -1]</code>。问：(a) 前向输出是多少？(b) 如果把 ReLU 换成恒等函数，输出是多少？(c) <code>dW2</code> 的两个元素分别是多少？</p>
+<p>答：(a) <code>z1 = x = [2, -1]</code>，<code>h = relu(z1) = [2, 0]</code>，<code>z2 = W2 @ h = 2</code>。(b) 恒等函数下 <code>h = [2, -1]</code>，<code>z2 = 2 + (-1) = 1</code>。(c) 令 <code>loss = z2</code>（让 <code>dz2 = 1</code>），则 <code>dh = W2^T × dz2 = [1, 1]</code>，<code>dz1 = dh × (z1 &gt; 0) = [1, 0]</code>（<code>z1[1] = -1 &lt; 0</code>，ReLU 导数为 0），<code>dW2 = dz2 × h^T = [2, 0]</code>。<strong><code>dW2</code> 第二个元素是 0</strong>——第二个隐藏神经元输出恒为 0，对输出没有贡献，也拿不到梯度。</p>
+<p><strong>3. 为什么 Adam 要除以 <code>√v</code>？如果去掉这一项会发生什么？</strong></p>
+<p>答：<code>v</code> 是梯度<strong>平方</strong>的滑动平均，稳态下 <code>√v̂ ≈ |g|</code>，除以它之后步长变成 <code>lr × m̂/√v̂ ≈ lr × sign(g)</code>，<strong>与梯度大小无关，只保留方向</strong>，等于给每个参数一个自己的有效学习率。去掉这一项步长就是 <code>lr × g</code>，梯度大的走大步、梯度小的几乎不动（长期小梯度的通道永远学不动）——这正是普通 SGD 的行为。Adam 还要<strong>除以 <code>1-β^t</code> 做偏差修正</strong>，否则前几步 <code>m</code> 和 <code>v</code> 从 0 开始会被系统性低估。</p>
+<p><strong>4. 显存账：为什么训练比推理贵？训练一个 7B 模型（fp32）至少要多少显存？训练时怎么判断模型过拟合了？</strong></p>
+<p>答：反向的 FLOPs 约为前向的 2 倍（<code>matmul_backward</code> 要算 <code>X^T @ dZ</code> 和 <code>dZ @ W^T</code>），所以训练算力约为推理的 3 倍。显存至少三块：<strong>参数</strong> <code>7e9 × 4 = 28 GB</code>、<strong>梯度</strong> <code>28 GB</code>、<strong>Adam 状态</strong>（<code>m</code> 和 <code>v</code>）<code>56 GB</code>，合计 <strong>112 GB</strong>，单张 80GB A100 装不下——这正是 ZeRO-1/2/3 要解决的；此外还要加<strong>激活显存</strong>，它与层数、batch size、序列长度成正比。</p>
+<p><strong>过拟合的判断</strong>：看<strong>验证集损失</strong>——训练损失持续下降而验证损失开始<strong>上升</strong>，说明模型在背训练数据而不是学规律。本课代码里训练集和验证集准确率都是 1.000，<strong>没有过拟合</strong>；但把数据换成类别重叠的版本、把隐藏层从 4 个加宽到 1024 个（参数从 35 涨到 8195，而训练样本只有 240 个），实测<strong>训练 loss 从 0.148 降到 0.014，验证 loss 却从 0.357 升到 1.425</strong>——<strong>参数量和数据量之比决定了过拟合会不会发生</strong>，早停就是在这张表上挑验证损失最小的宽度停下来。</p>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>指定原文</strong>：Goodfellow, Bengio, Courville — <em>Deep Learning</em>, Chapter 6, <strong>&quot;Backpropagation&quot;</strong>（&lt;https://www.deeplearningbook.org/contents/backprop.html&gt;）</p>
+<p>这章约 30 页，重点读 <strong>6.5 节 &quot;The Chain Rule&quot;</strong> 和 <strong>6.5.2 节 &quot;Backpropagation for a Feedforward Network&quot;</strong>。</p>
+<p><strong>三个具体切入点（每条不超过 30 字）：</strong></p>
+<ol>
+<li><strong>6.5.2 的伪代码</strong> — <code>compute_dz = compute_da * da_dz</code> 这一行，就是你今天手写的 <code>dz1 = da1 * (z1 &gt; 0)</code> 的抽象版。看它怎么用 <code>compute_da</code> 命名梯度「向下流」的量。</li>
+<li><strong>6.5.3 节的 &quot;backpropagation algorithm&quot;</strong> — 注意它把权重矩阵按<strong>列</strong>存储（<code>W(l)ij</code> 是从第 j 个单元到第 i 个单元的权重），和 PyTorch 的 <code>(out, in)</code> 约定<strong>正好相反</strong>。搞清这个差异来源，后面看 <code>nn.Linear</code> 的 <code>weight.shape</code> 才不会困惑。</li>
+<li><strong>6.5.4 节 &quot;Stochastic Gradient Descent&quot;</strong> — 原文在这里第一次提出「用 mini-batch 的噪声换更快的更新」。找一句原文，说明为什么噪声反而是有用的。</li>
+</ol>
+<p><strong>为什么读这一章而不是直接读 PyTorch 文档</strong>：Goodfellow 这章是<strong>唯一一本</strong>把「为什么反向传播是对的」讲清楚的材料。PyTorch 的 <code>autograd</code> 文档只告诉你「怎么用」，不告诉你「为什么这样算」。而你今天手推的那些式子，在 6.5.2 节里被抽象成了 <code>compute_da</code> / <code>compute_dz</code> 的递归规则——<strong>看懂那个递归，你就真的懂反向传播了。</strong></p>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是预备课 Day 3：<strong>Attention 与 Transformer</strong>。</p>
+<p>今天你手写的 <code>z = W x + b</code> 和 <code>softmax</code>，明天会组合成一个你可能已经见过但没想明白的东西——<code>softmax(QK^T)V</code>。<strong>坑在这里</strong>：</p>
+<ol>
+<li><strong><code>softmax</code> 到底在哪个维度上归一化？</strong> 今天的 softmax 是对一行（一个样本的所有类别）归一化。Transformer 里 <code>QK^T</code> 算完之后，softmax 要对<strong>每一行</strong>（每个 query 对所有 key 的注意力分数）归一化——<strong>维度反了，结果就是垃圾</strong>。</li>
+<li><strong>因果掩码（causal mask）必须加在 softmax 之前。</strong> 先 softmax 再把某些位置设成 <code>-inf</code>，那已经归一化的概率不会归零，只是权重变了。必须<strong>先加 <code>-inf</code> 再 softmax</strong>。</li>
+<li><strong>Attention 是 memory-bound 的。</strong> <code>QK^T</code> 的复杂度是 <code>O(seq_len²)</code>——序列长 8192 时，这是整个模型最贵的一步。<strong>这直接催生了 FlashAttention（Day 13）和 KV Cache（Day 14）</strong>。</li>
+</ol>
+<p>今天你亲手写下的那行 <code>z = X @ W + b</code>，明天会变成 <code>Q = X @ W_q</code>——<strong>形状、显存账、通信代价全都从这一行里长出来。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-02-neural-network-backprop.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

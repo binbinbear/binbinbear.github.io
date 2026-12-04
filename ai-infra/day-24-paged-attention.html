@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 24: KV Cache 管理与显存复用（PagedAttention）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 24: KV Cache 管理与显存复用（PagedAttention）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-24-kv-cache-管理与显存复用pagedattention">Day 24: KV Cache 管理与显存复用（PagedAttention）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-问题的形状为什么连续分配在-kv-cache-上必然崩">1. 问题的形状：为什么&quot;连续分配&quot;在 KV cache 上必然崩</a>
+    <a class="lvl3" href="#2-pagedattention三件套以及为什么-kernel-必须重写">2. PagedAttention：三件套，以及为什么 kernel 必须重写</a>
+    <a class="lvl3" href="#3-三个旋钮block-sizecopy-on-writeswap">3. 三个旋钮：block size、copy-on-write、swap</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-24-kv-cache-管理与显存复用pagedattention">Day 24: KV Cache 管理与显存复用（PagedAttention）</h1>
+<blockquote><p>一条 500 token 的请求，凭什么要占 16 GiB 显存？</p>
+<p>因为此前的推理系统按 <code>max_seq_len</code> 预分配一整段连续显存——你不知道这条请求会生成多长，就只能按最坏情况占住。A100-80G 上跑 Llama-3.1-8B，权重 16 GB，剩下 64 GB 全给 KV cache；每个 token 每条序列要 <strong>128 KiB</strong> 的 KV（<code>2 × 32 层 × 8 head × 128 dim × 2 bytes</code>），理论上能塞 <strong>500+ 条</strong> 8K 序列。</p>
+<p>但论文实测：当时的推理系统（FasterTransformer、Orca）真正用来装 token 的 KV 显存只有 <strong>20.4% ~ 38.2%</strong>。剩下的六到八成，全是<strong>碎片和预留浪费</strong>——不是&quot;装不下&quot;，是&quot;装的东西散在各处，中间的空隙谁也用不上&quot;。</p>
+<p>今天的核心矛盾一句话：<strong>KV cache 的长度事前不可知，却是每个请求都要独占的一段连续显存</strong>。解法不是&quot;少存点&quot;，而是<strong>换一种内存管理方式</strong>——把操作系统虚拟内存的那套分页搬进 GPU。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一把<strong>量碎片率的尺子</strong>，和一套<strong>换页系统的思考框架</strong>。读完你会拿到三样东西：① 拿到一条负载能算出&quot;连续分配浪费了多少、分页能省几倍&quot;；② 能解释 block size 为什么是 16（不是越大越好、不是越小越好）；③ 能判断一个跨节点推理方案里，KV cache 到底该放在哪张卡上、要不要搬、搬的粒度多大。这套&quot;逻辑块→物理块&quot;的抽象，正是 NIXL / UCX 这类数据搬运库要暴露的核心语义。</p>
+<p><strong>对应 JD 哪一条</strong>：主要命中 <strong>D2</strong> 的 memory efficiency 与 D4 / D5 的 runtime systems。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>...accelerate data movement — focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>分页的收益是<strong>把有效显存利用率从 20% 拉到接近 100%</strong>，等价于吞吐翻几倍。这个收益不需要改模型、不需要买卡</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong> ... AI-specific technologies</td><td>&quot;逻辑块→物理块→block table&quot;是一套<strong>运行时内存抽象</strong>，和 OS 的虚拟内存同构。推理引擎（NIXL / Dynamo）要支持 KV 跨节点放置，必须先有这套语义</td></tr><tr><td><strong>D5</strong></td><td>...enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>换出（swap）和换入是<strong>跨设备数据搬运</strong>——粒度是 block、语义是&quot;这批 KV 从 HBM 搬到 DRAM&quot;。这正是 NIXL 要暴露的传输原语</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 D2 那句 &quot;memory efficiency&quot; 在推理场景下的具体含义，就是这一课。面试官问「你怎么优化推理服务的显存」，差的回答是「上 fp8 量化」（那是压缩 payload），好的回答是「先量碎片率——如果连续分配的有效利用率只有 20%，那量化省下的 50% 根本不是主要矛盾；换成分页管理，直接省 4 倍以上，而且不损失精度」。<strong>前者优化的是数据量，后者优化的是地址空间。</strong>这是两种不同层级的工程判断。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>KV cache 占多少显存、为什么是瓶颈</li>
+<li>attention 要读 K/V</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>拿到一条请求长度分布，能算出<strong>连续分配的有效显存利用率</strong>，并判断碎片是内部碎片（预留了没用满的槽位）还是外部碎片（不同请求的预留块大小不一、无法拼接）。</li>
+<li>说清 <strong>PagedAttention 的三件套</strong>：KV block（固定 16 token）、block table（逻辑块→物理块）、PagedAttention kernel（按块读 KV、边读边算），以及<strong>为什么 kernel 必须重写</strong>——连续内存假设一旦破掉，现成 attention kernel 全部失效。</li>
+<li>解释 <strong>block size = 16 这个数字的两难</strong>：太小则 GPU 并行度不足、swap 传输碎片化；太大则内部碎片上升、共享概率下降。</li>
+<li>用<strong>算术强度</strong>判断 PagedAttention kernel 的代价：分页带来 <strong>20~26% 的 attention kernel 延迟</strong>（论文实测），为什么这笔交易仍然划算——因为它换来的是 batch size 翻几倍。</li>
+<li>识别 <strong>copy-on-write 的引用计数语义</strong>：什么时候共享是安全的、什么时候必须复制，以及&quot;共享前缀&quot;和&quot;并行采样&quot;两种场景的共享边界为什么不同。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-问题的形状为什么连续分配在-kv-cache-上必然崩">1. 问题的形状：为什么&quot;连续分配&quot;在 KV cache 上必然崩</h3>
+<p><strong>原理推导。</strong> Day 14 算过单条序列的 KV 账单，这里要加的维度是<strong>多条序列并存</strong>。绝大多数推理系统（FasterTransformer、Orca）采用的做法是：</p>
+<pre><code>收到请求 → 按 max_seq_len 预分配一段连续显存 → 生成时往里写 → 请求结束整段释放</code></pre>
+<p>问题出在&quot;<strong>按 max_seq_len 预分配</strong>&quot;这一步。三种浪费必须分清楚，它们的<strong>成因和回收时机完全不同</strong>：</p>
+<table><thead><tr><th>浪费类型</th><th>成因</th><th>何时回收</th></tr></thead><tbody><tr><td><strong>预留槽位</strong></td><td>按 max_len 预留，实际只生成 50 token</td><td>请求结束才回收</td></tr><tr><td><strong>内部碎片</strong></td><td>预分配 2048，实际 1500，尾部 548 个槽位空着</td><td>请求结束才回收</td></tr><tr><td><strong>外部碎片</strong></td><td>每请求预留大小不同，buddy allocator 无法拼接</td><td><strong>几乎永不回收</strong></td></tr></tbody></table>
+<p>第三种最致命：它不是&quot;暂时用不着&quot;，而是&quot;永远拼不起来&quot;。论文原话：<em>&quot;The external fragmentation will never be used for generated tokens, which is known before serving a request.&quot;</em>（arXiv:2309.06180 §3.1）</p>
+<p><strong>设计动机。</strong> 为什么不能&quot;生成几个 token 就分配几个 token&quot;（动态增长）？因为<strong>张量必须连续存储</strong>——这是所有主流框架的前提（PyTorch 张量是 <code>base_ptr + offset</code> 的一段连续地址空间）。KV cache 每生成一个 token 就要 <code>cat</code> 一次，代价是 O(T²) 的拷贝，且每次 <code>cat</code> 产生一个新的大 buffer，旧 buffer 变垃圾。<strong>动态增长 + 连续存储 = 拷贝放大 + 碎片。</strong></p>
+<p>论文实测的最终数字：<strong>连续分配下只有 20.4%~38.2% 的 KV 显存真正存着 token</strong>。反过来说，同样一份物理显存，分页后能装 <strong>2.6 ~ 4.9 倍</strong>的请求。</p>
+<p><strong>系统全局视角。</strong> 这里要建立的判断是：<strong>碎片率是&quot;地址空间管理问题&quot;，不是&quot;数据压缩问题&quot;。</strong>所以它和量化是<strong>正交</strong>的——fp8 KV 砍的是每个 token 的字节数（payload），分页砍的是&quot;多少 payload 被浪费在空隙里&quot;。两个旋钮可以叠加，也必须分开算。这也是为什么 Dynamo 这类推理运行时把 KV 管理当成<strong>一等公民</strong>：显存效率直接换算成单请求成本。</p>
+<h3 id="2-pagedattention三件套以及为什么-kernel-必须重写">2. PagedAttention：三件套，以及为什么 kernel 必须重写</h3>
+<p><strong>原理推导。</strong> PagedAttention 直接照搬操作系统的虚拟内存，对应关系是现成的：</p>
+<table><thead><tr><th>操作系统</th><th>vLLM</th><th>含义</th></tr></thead><tbody><tr><td>虚拟页（page）</td><td><strong>KV block</strong></td><td>固定大小，存 16 个 token 的 K 和 V</td></tr><tr><td>物理页框（frame）</td><td><strong>physical KV block</strong></td><td>GPU 上预分配的一格格 2 MiB 显存</td></tr><tr><td>页表（page table）</td><td><strong>block table</strong></td><td>逻辑块 → 物理块 的映射，每请求一张</td></tr><tr><td>字节（byte）</td><td>token</td><td>分页的最小搬运单位</td></tr><tr><td>写时复制（COW）</td><td><strong>copy-on-write</strong></td><td>多序列共享同一物理块，写之前先复制</td></tr></tbody></table>
+<p>机制本身很朴素。论文 §4.3 的例子：prompt 有 7 个 token，vLLM 只分配 2 个逻辑块（block 0、block 1），分别映射到物理块 7 和 1。prefill 把前 4 个 token 的 KV 写进逻辑块 0，后 3 个写进逻辑块 1，<strong>剩下的槽位留给后续生成</strong>。第一次解码时逻辑块 1 还有空位，直接写进去；第二次解码时块 1 满了，才<strong>新分配</strong>一个物理块。</p>
+<pre><code>时间 0 (prefill, 7 token):
+  逻辑块:  [ 0 ][ 1 ]          ← 只分配了 2 个块
+  物理块:  [7][1]   其余空闲
+  物理块1: [E F G _]           ← 第 4 槽位留空，给生成
+
+时间 1 (decode 第 8 个 token):
+  逻辑块:  [ 0 ][ 1 ]          ← 填进空位，不新分配
+  物理块:  [7][1]
+  物理块1: [E F G H]
+
+时间 2 (decode 第 9 个 token):
+  逻辑块:  [ 0 ][ 1 ][ 2 ]     ← 块1满了，新分配逻辑块2
+  物理块:  [7][1][3]           ← 物理块3 是新拿的</code></pre>
+<p><strong>关键性质：每个请求的浪费被限制在&quot;最后一个块&quot;之内。</strong> 论文原文：<em>&quot;vLLM limits all the memory wastes for a request within one block&quot;</em>。所以内部碎片的上界是 <code>block_size - 1</code> 个 token，外部碎片是 <strong>0</strong>（所有物理块大小相同，可任意拼装）。</p>
+<p><strong>设计动机。</strong> 第二件套是 <strong>PagedAttention kernel</strong>——整个方案里最贵、也最容易被低估的部分。问题的本质：<strong>现成的 attention kernel 全部假设 KV 是连续的。</strong> vLLM 的 kernel 签名变成这样：</p>
+<blockquote><p><code>const scalar_t* __restrict__ k_cache,   // [num_blocks, num_kv_heads, head_size/x, block_size, x]</code></p></blockquote>
+<p>注意这个 layout：<strong><code>block_size</code> 维度被塞进了 <code>head_size</code> 里面</strong>（<code>head_size/x, block_size, x</code>）。这不是随便排的——它让<strong>同一 block 内、同一 head 内的 16 个 token 数据在物理内存里连续</strong>，一个 warp 读一个 block 时能做<strong>合并访存（coalesced access）</strong>。论文 §5.1 原文：<em>&quot;To ensure coalesced memory access, we assign a GPU warp to read each block.&quot;</em></p>
+<p>于是 kernel 的执行方式变成：<strong>逐 block 地把 K/V 从 global memory 搬到 shared memory，边搬边算分块 attention</strong>——本质上就是 FlashAttention 的分块思路套在了分页存储上。</p>
+<p>代价也是实测的：<strong>PagedAttention 的 attention kernel 比高度优化的 FasterTransformer 版本慢 20~26%</strong>（论文 §7.1），原因是&quot;extra overheads of accessing the block table, executing extra branches, and handling variable sequence lengths&quot;。</p>
+<p><strong>系统全局视角。</strong> 这 20~26% 的 kernel 代价，换来的是<strong>有效显存利用率从 20% 提到接近 100%</strong>，也就是<strong>batch size 翻 2.6~4.9 倍</strong>。因为 decode 是带宽瓶颈，batch 越大，权重搬运被摊薄得越好，AI 越高。<strong>用 26% 的单 kernel 延迟换 3 倍的 batch size，这笔账在 decode 阶段是压倒性划算的。</strong></p>
+<p>但必须讲清边界——论文 §8 明确说了这个方案<strong>不适用于训练</strong>：<em>&quot;In DNN training, the tensor shapes are typically static, and thus memory allocation can be optimized ahead of time.&quot;</em> 训练场景形状静态，分页的&quot;内存间接&quot;纯粹是负担。<strong>这是分页方案的适用边界</strong>，也是面试里值得主动说出来的点。</p>
+<h3 id="3-三个旋钮block-sizecopy-on-writeswap">3. 三个旋钮：block size、copy-on-write、swap</h3>
+<p><strong>原理推导（block size）。</strong> block size 是分页系统里<strong>唯一一个需要调的参数</strong>，两边都是硬约束。论文 §7.2 的权衡：</p>
+<blockquote><p>&quot;If the block size is too small, vLLM may not fully utilize the GPU&#x27;s parallelism for reading and processing KV cache. If the block size is too large, internal fragmentation increases and the probability of sharing decreases.&quot;</p></blockquote>
+<p>实测：ShareGPT 负载（长序列）上 <strong>16~128 都不错</strong>；Alpaca 负载（短序列）上 <strong>16 和 32 好用，更大明显劣化</strong>，因为&quot;the sequences become shorter than the block sizes&quot;。所以 vLLM 默认值是 16。原因可以量化（Llama-3.1-8B，128 KiB/token）：</p>
+<table><thead><tr><th>block size</th><th>短请求（20 token）浪费</th><th>物理块大小</th><th>swap 一块的 PCIe 时间</th></tr></thead><tbody><tr><td>1</td><td>0%</td><td>128 KiB</td><td>5.2 μs（传输效率极低）</td></tr><tr><td>4</td><td>0%</td><td>512 KiB</td><td>20 μs</td></tr><tr><td><strong>16（默认）</strong></td><td><strong>37.5%</strong>（20→32 槽位）</td><td><strong>2.0 MiB</strong></td><td><strong>84 μs</strong></td></tr><tr><td>32</td><td>37.5%</td><td>4.0 MiB</td><td>168 μs</td></tr><tr><td>128</td><td>84.4%</td><td>16.0 MiB</td><td>671 μs</td></tr></tbody></table>
+<p><strong>注意&quot;短请求 37.5% 浪费&quot;这个数</strong>看起来吓人，但要看它的<strong>上界</strong>：<code>block_size - 1</code> 个 token。请求越长，相对浪费越小。真实负载是长尾分布，<strong>平均浪费在 1~2% 量级</strong>。</p>
+<p><strong>设计动机（copy-on-write）。</strong> 光有分页还不够——<strong>多个序列可以共享同一段 KV</strong>：并行采样（一个 prompt 采 n 个候选）和 beam search（多个 beam 共享前缀）。机制是<strong>引用计数 + 写时复制</strong>。论文 §4.4 的描述：采样 A1 和 A2 共享物理块 1（引用计数 2），当 A1 要往逻辑块 1 写入时，vLLM 发现引用计数 &gt; 1，于是<strong>新分配物理块 3、复制物理块 1 的内容</strong>，引用计数减到 1；A2 再写时引用计数已是 1，直接原地写。</p>
+<p><strong>共享边界很关键</strong>：<em>&quot;vLLM enables the sharing of most of the space used to store the prompts&#x27; KV cache across multiple output samples, <strong>with the exception of the final logical block</strong>, which is managed by a copy-on-write mechanism.&quot;</em> <strong>只有最后一个逻辑块不能共享</strong>（因为它要被写）。而 prompt 通常有几十到几百个 token，即好几个块——所以省下的是绝大部分。论文实测节省：并行采样 6.1%~9.8%（Alpaca）/ 16.2%~30.5%（ShareGPT）；beam search 高达 37.6%~55.2%（Alpaca）/ 44.3%~66.3%（ShareGPT）。</p>
+<p><strong>设计动机（swap vs recompute）。</strong> 显存不够时两条路：把 KV 换到 CPU 内存（swap），或<strong>丢掉 KV、之后重新算出来</strong>（recompute）。论文 §7.3 的结论很干净：swap 在小 block 下是大量小传输、吃不满 PCIe 带宽；recompute 的开销<strong>与 block size 无关</strong>（它不用搬运），且<strong>开销从不超过 swap 延迟的 20%</strong>。所以<strong>recompute 几乎总是更划算</strong>——前提是生成的 token 能拼回 prompt 重跑一遍 prefill（H100 满算力下 8K prefill 只要 124 ms）。</p>
+<p>但这个结论有个前提：<strong>交换必须整条序列换入换出</strong>。论文 §4.5 明确用的是 <strong>all-or-nothing 策略</strong>：<em>&quot;either evict all or none of the blocks of a sequence.&quot;</em> 原因是处理一个请求需要它<strong>所有</strong> token 的 KV 都在 GPU 上。<strong>这一条直接决定了 swap 的粒度是&quot;整条序列&quot;而非&quot;单个块&quot;</strong>——和 OS 的页级换出完全不同，是 LLM 场景特有的语义。</p>
+<p><strong>系统全局视角。</strong> 三个旋钮串起来就是一张完整的推理侧显存决策表：</p>
+<pre><code>要装更多请求?
+  ├─ payload 太大？      → 量化 KV（fp8，砍 bytes）
+  ├─ 地址空间在浪费？    → 分页管理（今天）
+  ├─ 要共享前缀？        → copy-on-write + block hash
+  └─ 显存真的不够了？    → swap 到 CPU / recompute</code></pre>
+<p><strong>注意顺序</strong>：分页排在量化前面，因为<strong>分页的收益（2.6~4.9×）远大于量化的收益（2×）</strong>，而且分页不损失精度。这是&quot;先治本、再治病&quot;的顺序判断。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「分页只是个工程技巧，不算算法创新」</td><td>它<strong>改变了 attention kernel 的内存访问模式</strong>，还要为此重写 kernel</td><td>连续内存假设破了，现成 kernel 全部失效</td></tr><tr><td>「block 越大越好，块大搬运效率高」</td><td>太大则<strong>内部碎片上升、共享概率下降</strong>；短序列负载上 &gt;32 明显劣化</td><td>浪费上界是 <code>block_size-1</code> 个 token，共享只在整块时成立</td></tr><tr><td>「PagedAttention 让 attention 更快」</td><td>attention kernel <strong>慢 20~26%</strong>（实测），它换的是<strong>有效显存利用率</strong></td><td>2.6~4.9× 的 batch size 换 26% 的单 kernel 延迟，decode 阶段压倒性划算</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一段综合代码：① 算连续分配 vs 分页的<strong>有效利用率</strong>；② 实现极简 <strong>block table + 分页 KV 存储</strong>，验证分页读出的 K/V 与连续存储<strong>逐位一致</strong>——这是理解 PagedAttention 唯一可靠的办法；③ 演示 <strong>copy-on-write 的引用计数语义</strong>。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 24: PagedAttention —— 碎片率账单 + 分页 KV + copy-on-write。
+运行: env -u PYTHONPATH python day-21-paged-attention.py
+&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+L, H_KV, D_HEAD <span class="tk-op">=</span> <span class="tk-num">32</span>, <span class="tk-num">8</span>, <span class="tk-num">128</span>          <span class="tk-com"># Llama-3.1-8B</span>
+BYTES, BLOCK <span class="tk-op">=</span> <span class="tk-num">2</span>, <span class="tk-num">16</span>                  <span class="tk-com"># bf16; vLLM 默认 block size (token)</span>
+PER_TOKEN <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> L <span class="tk-op">*</span> H_KV <span class="tk-op">*</span> D_HEAD <span class="tk-op">*</span> BYTES
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">fragmentation</span>(seq_lens, max_len<span class="tk-op">=</span><span class="tk-num">2048</span>, block_size<span class="tk-op">=</span>BLOCK):
+    <span class="tk-str">&quot;&quot;&quot;连续预分配 vs 分页的有效利用率。&quot;&quot;&quot;</span>
+    cont <span class="tk-op">=</span> <span class="tk-fn">len</span>(seq_lens) <span class="tk-op">*</span> max_len
+    paged <span class="tk-op">=</span> <span class="tk-fn">sum</span>((n <span class="tk-op">+</span> block_size <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">//</span> block_size <span class="tk-op">*</span> block_size <span class="tk-kw">for</span> n <span class="tk-kw">in</span> seq_lens)
+    <span class="tk-kw">return</span> <span class="tk-fn">sum</span>(seq_lens) <span class="tk-op">/</span> cont, <span class="tk-fn">sum</span>(seq_lens) <span class="tk-op">/</span> paged
+
+
+<span class="tk-kw">class</span> PagedKVCache:
+    <span class="tk-str">&quot;&quot;&quot;极简分页 KV：物理块平铺，block_table 做逻辑→物理映射。&quot;&quot;&quot;</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, n_blocks):
+        <span class="tk-com"># 物理块布局 [n_blocks, L, h_kv, block_size, d_head]</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">k</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros</span>(n_blocks, L, H_KV, BLOCK, D_HEAD, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">v</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros_like</span>(<span class="tk-typ">self</span>.<span class="tk-attr">k</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">free</span>, <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span> <span class="tk-op">=</span> <span class="tk-fn">list</span>(<span class="tk-fn">range</span>(n_blocks)), [<span class="tk-num">0</span>] <span class="tk-op">*</span> n_blocks
+        <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span> <span class="tk-op">=</span> {}
+
+    <span class="tk-kw">def</span> <span class="tk-fn">alloc</span>(<span class="tk-typ">self</span>, req_id, n_tokens):
+        <span class="tk-str">&quot;&quot;&quot;按需分配；绝不按 max_len 预分配 —— 这一行就是分页的全部收益来源。&quot;&quot;&quot;</span>
+        table <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>.<span class="tk-attr">setdefault</span>(req_id, [])
+        <span class="tk-kw">while</span> <span class="tk-fn">len</span>(table) <span class="tk-op">&lt;</span> (n_tokens <span class="tk-op">+</span> BLOCK <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">//</span> BLOCK:
+            phys <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">free</span>.<span class="tk-attr">pop</span>()
+            <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span>[phys] <span class="tk-op">=</span> <span class="tk-num">1</span>          <span class="tk-com"># 分配给一个序列 → 引用计数为 1</span>
+            table.<span class="tk-attr">append</span>(phys)
+        <span class="tk-kw">return</span> table
+
+    <span class="tk-kw">def</span> <span class="tk-fn">write</span>(<span class="tk-typ">self</span>, req_id, layer, head, pos, k_vec, v_vec):
+        phys <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>[req_id][pos <span class="tk-op">//</span> BLOCK]   <span class="tk-com"># 逻辑块号 = pos // BLOCK</span>
+        off <span class="tk-op">=</span> pos <span class="tk-op">%</span> BLOCK                               <span class="tk-com"># 块内偏移 = pos % BLOCK</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">k</span>[phys, layer, head, off] <span class="tk-op">=</span> k_vec
+        <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[phys, layer, head, off] <span class="tk-op">=</span> v_vec
+
+    <span class="tk-kw">def</span> <span class="tk-fn">read</span>(<span class="tk-typ">self</span>, req_id, layer, head, n_tokens):
+        <span class="tk-str">&quot;&quot;&quot;按 block_table 把散落的物理块拼回连续序列（kernel 里的 block read）。&quot;&quot;&quot;</span>
+        table <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>[req_id]
+        idx <span class="tk-op">=</span> [(table[p <span class="tk-op">//</span> BLOCK], p <span class="tk-op">%</span> BLOCK) <span class="tk-kw">for</span> p <span class="tk-kw">in</span> <span class="tk-fn">range</span>(n_tokens)]
+        ks <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">stack</span>([<span class="tk-typ">self</span>.<span class="tk-attr">k</span>[phys, layer, head, off] <span class="tk-kw">for</span> phys, off <span class="tk-kw">in</span> idx])
+        vs <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">stack</span>([<span class="tk-typ">self</span>.<span class="tk-attr">v</span>[phys, layer, head, off] <span class="tk-kw">for</span> phys, off <span class="tk-kw">in</span> idx])
+        <span class="tk-kw">return</span> ks, vs
+
+    <span class="tk-kw">def</span> <span class="tk-fn">fork</span>(<span class="tk-typ">self</span>, src_id, dst_id):
+        <span class="tk-str">&quot;&quot;&quot;COW: 共享物理块，引用计数 +1；写入时才复制。共享是 O(1) 的。&quot;&quot;&quot;</span>
+        table <span class="tk-op">=</span> <span class="tk-fn">list</span>(<span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>[src_id])
+        <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>[dst_id] <span class="tk-op">=</span> table
+        <span class="tk-kw">for</span> phys <span class="tk-kw">in</span> table:
+            <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span>[phys] <span class="tk-op">+=</span> <span class="tk-num">1</span>
+        <span class="tk-kw">return</span> table
+
+    <span class="tk-kw">def</span> <span class="tk-fn">cow_write</span>(<span class="tk-typ">self</span>, req_id, block_idx):
+        <span class="tk-str">&quot;&quot;&quot;要写被共享的块 → 先复制再写（refcnt &gt; 1 时）。&quot;&quot;&quot;</span>
+        table <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">block_table</span>[req_id]
+        phys <span class="tk-op">=</span> table[block_idx]
+        <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span>[phys] <span class="tk-op">&gt;</span> <span class="tk-num">1</span>:
+            new <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">free</span>.<span class="tk-attr">pop</span>()
+            <span class="tk-typ">self</span>.<span class="tk-attr">k</span>[new], <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[new] <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">k</span>[phys], <span class="tk-typ">self</span>.<span class="tk-attr">v</span>[phys]   <span class="tk-com"># 复制内容</span>
+            <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span>[phys] <span class="tk-op">-=</span> <span class="tk-num">1</span>        <span class="tk-com"># 原块少一个引用</span>
+            <span class="tk-typ">self</span>.<span class="tk-attr">refcnt</span>[new] <span class="tk-op">=</span> <span class="tk-num">1</span>          <span class="tk-com"># 新块只属于这个序列</span>
+            table[block_idx] <span class="tk-op">=</span> new        <span class="tk-com"># 改写映射</span>
+        <span class="tk-kw">return</span> table[block_idx]
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">main</span>():
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;=== KV 账单 (Llama-3.1-8B, bf16) ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  每 token 每序列: {PER_TOKEN} B = {PER_TOKEN/1024:.1f} KiB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  单个物理块 (BLOCK={BLOCK}): {PER_TOKEN*BLOCK/1024/1024:.1f} MiB&quot;</span>)
+
+    lens <span class="tk-op">=</span> [<span class="tk-num">37</span>, <span class="tk-num">120</span>, <span class="tk-num">900</span>, <span class="tk-num">2500</span>, <span class="tk-num">180</span>]
+    cont, paged <span class="tk-op">=</span> <span class="tk-fn">fragmentation</span>(lens)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== 1) 有效显存利用率 (请求长度 {lens}) ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  连续预分配(max_len=2048): {cont*100:.1f}%   ← 论文实测区间 20.4%~38.2%&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  分页 (BLOCK={BLOCK}):            {paged*100:.1f}%&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  → 同样一份物理显存，能装 {paged/cont:.1f}x 的请求&quot;</span>)
+
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    T <span class="tk-op">=</span> <span class="tk-num">40</span>
+    k_cont <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(T, H_KV, D_HEAD, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+    v_cont <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(T, H_KV, D_HEAD, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+    cache <span class="tk-op">=</span> <span class="tk-fn">PagedKVCache</span>(n_blocks<span class="tk-op">=</span><span class="tk-num">8</span>)
+    cache.<span class="tk-attr">alloc</span>(<span class="tk-str">&quot;r0&quot;</span>, T)
+    <span class="tk-kw">for</span> pos <span class="tk-kw">in</span> <span class="tk-fn">range</span>(T):
+        <span class="tk-kw">for</span> h <span class="tk-kw">in</span> <span class="tk-fn">range</span>(H_KV):
+            cache.<span class="tk-attr">write</span>(<span class="tk-str">&quot;r0&quot;</span>, <span class="tk-num">0</span>, h, pos, k_cont[pos, h], v_cont[pos, h])
+    k_p, v_p <span class="tk-op">=</span> cache.<span class="tk-attr">read</span>(<span class="tk-str">&quot;r0&quot;</span>, <span class="tk-num">0</span>, <span class="tk-num">0</span>, T)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== 2) 分页 vs 连续：逐位一致性 ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  max|K diff| = {(k_p - k_cont[:, 0]).abs().max().item():.3e}  → 应当 = 0&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  max|V diff| = {(v_p - v_cont[:, 0]).abs().max().item():.3e}  → 应当 = 0&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  block_table(r0) = {cache.block_table[&#x27;r0&#x27;]}  → 物理块不连续，逻辑序列连续&quot;</span>)
+
+    cache.<span class="tk-attr">fork</span>(<span class="tk-str">&quot;r0&quot;</span>, <span class="tk-str">&quot;r1&quot;</span>)
+    phys <span class="tk-op">=</span> cache.<span class="tk-attr">block_table</span>[<span class="tk-str">&quot;r1&quot;</span>][<span class="tk-num">0</span>]
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== 3) copy-on-write ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  fork 后 r1 block_table = {cache.block_table[&#x27;r1&#x27;]}  (与 r0 共享)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  物理块 {phys} 的 refcnt = {cache.refcnt[phys]}&quot;</span>)
+    new <span class="tk-op">=</span> cache.<span class="tk-attr">cow_write</span>(<span class="tk-str">&quot;r1&quot;</span>, <span class="tk-num">0</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  r1 写块0 → 触发 COW，新物理块 {new}，原块 refcnt = {cache.refcnt[phys]}&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  r0 映射未变: {cache.block_table[&#x27;r0&#x27;][:3]}...  (r0 不受影响)&quot;</span>)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">main</span>()</code></pre>
+<p><strong>设计注释（为什么这么写）：</strong></p>
+<ul>
+<li><strong>块 2 的验证点是 <code>max|diff| = 0</code>，不是&quot;跑通&quot;</strong>。分页的正确性判据是<strong>逐位一致</strong>：分页只换存储地址，逻辑序列内容必须一模一样。<strong>如果这里不为 0，说明 block table 索引算错了</strong>——<code>pos // BLOCK</code> 和 <code>pos % BLOCK</code> 搞反是最常见的错误。</li>
+<li><strong><code>alloc()</code> 只分配 <code>ceil(n_tokens/BLOCK)</code> 个块，绝不按 max_len 预分配</strong>——这一行代码就是分页相对连续分配的<strong>全部收益来源</strong>。改成 <code>max_len</code> 就退化成了被 PagedAttention 批评的那套方案。</li>
+<li><strong>物理块布局写成 <code>[n_blocks, L, h_kv, block_size, d_head]</code></strong>，对应官方文档的 <code>[num_blocks, num_kv_heads, head_size/x, block_size, x]</code>（去掉了 <code>x</code> 的向量化切分）。<strong><code>block_size</code> 挨着 <code>d_head</code> 是刻意的</strong>——同一 block 内 16 个 token 数据连续，一个 warp 读一个 block 时能做合并访存。</li>
+</ul>
+<blockquote><p><strong>踩坑提示</strong>：真实 vLLM 里 block table 存在 GPU 上（<code>vllm/v1/worker/block_table.py</code> 的 <code>commit_block_table</code> 负责 <code>copy_to_gpu</code>），<strong>每个解码步都要把 block table 广播给所有 worker</strong>。这本身是小消息，但它的<strong>延迟在关键路径上</strong>——分页把&quot;内存管理&quot;变成了&quot;每步都要传一次控制消息&quot;，这是那 20~26% 开销的一部分来源。</p></blockquote>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>一个推理服务跑 Llama-3.1-8B 在 A100-80G 上，<code>gpu_memory_utilization=0.92</code>。权重 16 GB，算出 KV 显存预算。然后分别估算：全部连续预分配 <code>max_len=2048</code> 时能装多少条请求？换成 PagedAttention（block_size=16）、实际请求平均长度 2000 时能装多少条？差距来自哪几部分？</li>
+<li>有人说「PagedAttention 让 attention kernel 慢了 20~26%，所以它是负优化」。请用算术强度框架反驳：decode 阶段的 batch size 变化对 AI 和吞吐意味着什么？为什么这笔交易划算？</li>
+<li>论文说 vLLM 的 swap 用 <strong>all-or-nothing</strong> 策略（整条序列换出换入），而操作系统是<strong>页级</strong>换出。为什么 LLM 场景不能照抄 OS 的页级换出？recompute 和 swap 哪个更划算，取决于什么？</li>
+<li>copy-on-write 里，共享边界是&quot;除最后一个逻辑块外的所有块都能共享&quot;。为什么最后一个块必须特殊处理？如果 block_size 从 16 改成 128，这个边界会怎么影响共享收益？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>KV 预算</strong> = <code>80 GiB × 0.92 - 16 GB(权重) - 激活/CUDA graph(约 3 GiB)</code> ≈ <strong>55.7 GiB</strong>。<strong>连续预分配</strong>：每条 <code>2048 × 128 KiB</code> = 256 MiB → 约 <strong>223 条</strong>（但若实际只生成 200 token，<strong>真正装 token 的只有 ~2%</strong>）。<strong>分页</strong>：平均 2000 token → <code>ceil(2000/16) = 125</code> 块 × 2 MiB = <strong>250 MiB/条</strong> → 约 <strong>228 条</strong>，<strong>有效利用率 ~99%</strong>。<strong>差距来源</strong>：① 连续分配按 max_len 预留 vs 分页按实际长度分配（主项）；② 外部碎片（预留大小不一，无法拼接）；③ 分页自身的最后一个块内部碎片（≤15 token，可忽略）。</li>
+<li><strong>decode 是 memory-bound</strong>（AI ≈ batch size，远低于 H100 的 ridge point 295）。真正该比的是&quot;<strong>有效并发</strong>&quot;：连续分配下有效利用率只有 20%，意味着占了 223 条的显存却只服务了 ~45 条真请求。分页让<strong>真实并发数</strong>翻 2.6~4.9 倍。<strong>每条请求的权重搬运被更多 token 摊薄 → AI 上升 → Tensor Core 利用率上升 → 吞吐上升。</strong></li>
+<li><strong>不能照抄页级换出</strong>，因为<strong>处理一个请求需要它所有 token 的 KV 都在 GPU 上</strong>，缺一部分就无法继续 attention。<strong>recompute 更划算的前提</strong>：它的开销与 block size <strong>无关</strong>（不用搬运），而 swap 在小 block 下是大量小传输、吃不满 PCIe 带宽——论文实测 recompute 开销<strong>不超过 swap 延迟的 20%</strong>。但前提是生成的 token 能拼回 prompt 重跑 prefill；且若已生成大量 token，重算代价随序列长度线性增长。</li>
+<li><strong>最后一个块必须特殊处理</strong>，因为它是<strong>唯一会被写入的块</strong>——前面的块在 prefill 之后就只读了。<strong>block_size 从 16 改成 128</strong>：共享边界变成&quot;除最后 128 个 token 外都能共享&quot;。对<strong>长 prompt</strong> 影响不大；对<strong>短 prompt</strong> 影响显著——prompt 只有 50 token 时整个 prompt 都在最后一个块里，<strong>一点都共享不了</strong>，COW 收益归零。这就是论文实测里 block size 变大后 &quot;the probability of sharing decreases&quot; 的机制。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>主题 A（推荐，最贴今天的核心）：vLLM 论文 <em>Efficient Memory Management for Large Language Model Serving with PagedAttention</strong></em>（<code>https://arxiv.org/abs/2309.06180</code>）。读 <strong>§3.1（Memory Management in Existing Systems）、§4.1（PagedAttention）、§4.2（KV Cache Manager）、§7.2（Impact of Block Size）、§8（Discussion）</strong>。记 3 条：</p>
+<ol>
+<li><strong>§3.1</strong> 三种浪费（reserved slots / internal fragmentation / external fragmentation）各自的<strong>回收时机</strong>分别是什么？为什么论文说 external fragmentation 是 &quot;<strong>never</strong> be used&quot;？</li>
+<li><strong>§4.3</strong> 的三步例子：prefill 后逻辑块 1 为什么留一个空位？什么时刻才分配第三个逻辑块？这个&quot;最后一个块留空位&quot;的设计省掉了什么？</li>
+<li><strong>§8（Discussion）</strong>：论文说这套技术<strong>不适用于 DNN training</strong>，理由是 &quot;tensor shapes are typically static&quot;。请用今天学的分页逻辑说清楚<strong>训练场景下分页的额外开销具体是什么</strong>（提示：想想&quot;内存间接&quot;在形状静态时意味着什么）。</li>
+</ol>
+<p><strong>主题 B：vLLM 官方 PagedAttention kernel 设计文档</strong> —— 读 <code>https://docs.vllm.ai/en/stable/design/paged_attention/</code>。记 3 条：① 为什么 K 的 layout 是 <code>[num_blocks, num_kv_heads, head_size/x, block_size, x]</code> 而不是更&quot;自然&quot;的 <code>[num_blocks, num_kv_heads, block_size, head_size]</code>（提示：找 &quot;memory coalescing&quot; 那句）；② 文档开头那个 Warning 说了什么——它意味着你读到的设计和<strong>今天的 vLLM 代码</strong>已经有差距了？③ 为什么 <code>k_vecs</code> 放 register memory 而 <code>q_vecs</code> 放 shared memory？</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天做的是&quot;<strong>KV cache 存在哪、怎么切、怎么共享</strong>&quot;。但有一个前提我们一直没碰：<strong>谁来决定每一轮放哪些请求进 batch</strong>。</p>
+<p>分页解决的是&quot;内存装得下&quot;，<strong>Continuous Batching 解决的是&quot;别让 GPU 空转&quot;</strong>——今天这 200 多条并发里，如果其中 200 条已经生成完还在等剩下几条，GPU 剩下的时间就在空转。</p>
+<p>明天讲 vLLM 的迭代级调度：请求完成的瞬间被踢出 batch、新请求立刻补位。这里会结算上一课埋的账——<strong>调度器的显存计算从&quot;给每条请求预留一整块&quot;变成&quot;按实际用掉的 block 数计费&quot;</strong>，于是&quot;最大并发请求数&quot;这个数字的算法被彻底改写：不再是&quot;显存 ÷ (max_len × 每 token 字节)&quot;，而是&quot;显存 ÷ (各请求当前实际占用的 block 数之和)&quot;。<strong>而&quot;按实际占用计费&quot;这件事，没有 block table 是做不出来的</strong>——它必须能 O(1) 回答&quot;这条请求现在占了几个块&quot;。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-24-paged-attention.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

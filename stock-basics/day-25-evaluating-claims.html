@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 25：怎么判断一个说法可不可信</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 25：怎么判断一个说法可不可信</h1>
+  <span class="meta">Day 25 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-25怎么判断一个说法可不可信">Day 25：怎么判断一个说法可不可信</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-24">本课依赖的前课（Day 24）</a>
+    <a class="lvl3" href="#类比-1菜市场买鱼-先称重再听介绍">类比 1：菜市场买鱼 —— 先称重，再听介绍</a>
+    <a class="lvl3" href="#类比-2餐馆点菜-招牌推荐不是原始出处">类比 2：餐馆点菜 —— 招牌推荐不是原始出处</a>
+    <a class="lvl3" href="#类比-3房东和租客-谁在收钱决定他会说什么">类比 3：房东和租客 —— 谁在收钱决定他会说什么</a>
+    <a class="lvl3" href="#类比-4两个独立证人-大家都这么说可能只有一个源头">类比 4：两个独立证人 —— 「大家都这么说」可能只有一个源头</a>
+    <a class="lvl3" href="#类比-5演唱会主办方-谁是原始出处">类比 5：演唱会主办方 —— 谁是原始出处</a>
+    <a class="lvl3" href="#类比-6拼单群里的已下单-转述会一点点变形">类比 6：拼单群里的「已下单」—— 转述会一点点变形</a>
+    <a class="lvl3" href="#股评黑话听起来专业实际上无法被检验">股评黑话：听起来专业，实际上无法被检验</a>
+    <a class="lvl3" href="#查证路径一条固定顺序五步走">查证路径：一条固定顺序，五步走</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-一个说法的五个零件">3.1 一个说法的五个零件</a>
+    <a class="lvl3" href="#32-来源分级的四条线">3.2 来源分级的四条线</a>
+    <a class="lvl3" href="#33-为什么独立比多重要">3.3 为什么「独立」比「多」重要</a>
+    <a class="lvl3" href="#34-三种看起来有依据其实没有">3.4 三种「看起来有依据，其实没有」</a>
+    <a class="lvl3" href="#35-一个最小可用的检查表">3.5 一个最小可用的检查表</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1听不懂的话说明水平高说明这个说法很专业">误解 1：「听不懂的话说明水平高，说明这个说法很专业」</a>
+    <a class="lvl3" href="#误解-2我认识这个人很久了他说的话不用查">误解 2：「我认识这个人很久了，他说的话不用查」</a>
+    <a class="lvl3" href="#误解-3多个来源都这么说所以是真的">误解 3：「多个来源都这么说，所以是真的」</a>
+    <a class="lvl3" href="#误解-4数字很精确所以这个说法很可靠">误解 4：「数字很精确，所以这个说法很可靠」</a>
+    <a class="lvl3" href="#误解-5官方公告说的肯定不会有水分">误解 5：「官方公告说的，肯定不会有水分」</a>
+    <a class="lvl3" href="#误解-6别人推荐给我的说法我不用负责">误解 6：「别人推荐给我的说法，我不用负责」</a>
+    <a class="lvl3" href="#类比-7二手手机转卖-转述会把不确定性洗掉">类比 7：二手手机转卖 —— 转述会把不确定性洗掉</a>
+    <a class="lvl3" href="#类比-8球队选外援-名气不是能力同乡不是独立">类比 8：球队选外援 —— 名气不是能力，同乡不是独立</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-25怎么判断一个说法可不可信">Day 25：怎么判断一个说法可不可信</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 判断一个说法能不能信，先看它给没给「可检验的条件」：具体说了什么、什么情况算错、什么时候能验证。三样答不上来的说法，不管多专业，都不能当结论用。</strong> <strong>2. 在听内容之前先看人：这个说话的人靠什么吃饭、他有没有动机让你这么理解。来源分级是第一道筛子，比内容本身更早决定可信度。</strong> <strong>3. 查证有固定顺序：先回到原始出处，再找一个互相独立的第二来源，最后才看解读。先看解读，你会被别人的结论牵着走。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-24">本课依赖的前课（Day 24）</h3>
+<p>昨天是 Phase 4 的阶段小结。你手里现在有两样东西。</p>
+<p>第一样是<strong>参与者地图</strong>：市场里的玩家按「能看到什么、被什么考核、是不是必须动手」分成几类。第二样是<strong>固定的追问顺序</strong>：听到任何一个说法，先定位它属于哪一类玩家，再问它缺了哪个前提。</p>
+<p>昨天留了个悬念：一个人把机制讲得完全正确、逻辑也无懈可击，但结论依然可能是错的。答案是会的，而且错的地方通常在<strong>账本层</strong>，也就是企业实际赚了多少那一层。今天这课，就是把那个悬念变成一套能上手的动作。</p>
+<p>顺手回指三个更早的点：Day 11 讲过<strong>会计红旗</strong>，也就是哪些数字长得可疑；Day 17 讲过<strong>陷阱的燃料往往是难堪和难认</strong>，所以人天然倾向于相信那些让自己显得聪明的说法；Day 3 讲过<strong>价格交易的是预期而不是事实</strong>，所以共识层的说法最难被证伪。今天这三条都会用上。</p>
+<h3 id="类比-1菜市场买鱼-先称重再听介绍">类比 1：菜市场买鱼 —— 先称重，再听介绍</h3>
+<p>你在菜市场买鱼。摊主跟你说的可能是：「这鱼是今早的，野生，海钓上来的，特别新鲜。」</p>
+<p>这句话你没法直接反驳，但你<strong>可以换一个动作</strong>：把鱼放上秤。</p>
+<p>秤一上，是几斤就是几斤。<strong>这就是可检验性</strong>——一个说法如果落不到某个你亲手能做的动作上，它就还是介绍，不是事实。</p>
+<p>反过来，如果摊主说的是「这条鱼有鱼魂，吃了能养生」，你没法称、没法称重、没法拿任何标准去对照。这不是他不诚恳，是这个说法<strong>本身没有出口</strong>。你拿它没办法，不是你笨，是它没给你任何能判输赢的把手。</p>
+<p>Day 24 那个悬念在这里落地：<strong>机制讲得对、推理严密，但结论错</strong>，错的多半就在「你没法验证的那一层」。真正能称重的那一层，也就是实际卖了多少、实际赚了多少，才是最后裁判。</p>
+<h3 id="类比-2餐馆点菜-招牌推荐不是原始出处">类比 2：餐馆点菜 —— 招牌推荐不是原始出处</h3>
+<p>你在餐馆点菜，服务员热情推荐：「这道菜是我们招牌，师傅特别推荐。」</p>
+<p>你完全可以不听这句推荐，直接看菜单、看价格、看隔壁桌点什么，甚至要求看一眼后厨的备料台。</p>
+<p><strong>服务员的推荐是「解读」，菜单和厨房是「原始出处」。</strong> 而你真正要判断的是「这个菜好不好吃」，裁判是<strong>你吃下去的那一口</strong>，不是服务员的措辞。措辞可以很好，菜可以很差；反过来一道没人推荐的普通菜也可以很好吃。</p>
+<p>所以查证的第一条路径是：<strong>把「谁在评价」换成「被评价的东西本身」。</strong> 别人怎么评价是二手信息，被评价的那件事本身才是一手信息。</p>
+<p>这在股票世界里有个精确的对应物。一篇研报、一段视频、群里转发的一段话，都是服务员那句「特别推荐」；而公司自己公布的定期报告、交易所的公告，是菜单和备料台。</p>
+<h3 id="类比-3房东和租客-谁在收钱决定他会说什么">类比 3：房东和租客 —— 谁在收钱决定他会说什么</h3>
+<p>同一个小区、同一个楼盘，有人说「这房子有前景」，有人说「这房子接盘要小心」。你听了谁的，不只取决于他说得多有道理，还取决于他<strong>靠什么吃饭</strong>。</p>
+<p>房东关心的是租金能不能续、房子能不能涨价；租客关心的是月租贵不贵；中介关心的是成交速度，因为成交了他才有佣金；卖房的人关心的是下个月能不能脱手。</p>
+<p><strong>利益不会自动让人说谎，但利益会决定他先看哪一面、略过哪一面。</strong> 这不是道德判断，是结构判断——他每天盯着的东西不一样，他注意到的信息自然不一样。</p>
+<p>所以「先看人」不是先看名气大小，是先问三句：<strong>他靠什么收费？他从哪个方向看这件事？他有没有动机让我站在他希望的位置上？</strong> 这三句就是来源分级。</p>
+<h3 id="类比-4两个独立证人-大家都这么说可能只有一个源头">类比 4：两个独立证人 —— 「大家都这么说」可能只有一个源头</h3>
+<p>小区里三家早餐店都说「这附近在规划地铁」。你心里会踏实不少。但如果这三家店的老板都是听同一个房产中介说的呢？</p>
+<p><strong>三句话不等于三个来源。</strong> 真正的独立，是「各自去看，各自看到」；假独立是「一个人说完，其他人转述」。</p>
+<p>回到股票世界：财经媒体转述某券商观点、群里人转述某大 V、公众号转述某外媒——这可能只是一句话被复制了三遍，你却以为拿到了三份印证。<strong>判断独立性的标准很简单：它们的上游是不是同一个？</strong> 上游同一个，就只算一个来源。</p>
+<h3 id="类比-5演唱会主办方-谁是原始出处">类比 5：演唱会主办方 —— 谁是原始出处</h3>
+<p>你在朋友圈看到有人说明天某演唱会的票还有余位。这个说法要查，原始出处只有一个：<strong>主办方或官方票务平台的公告</strong>。</p>
+<p>演出公司的销售说「票快没了」，可能是真的（真的快卖完了），也可能是话术（好卖不动就制造紧迫感）。两种情况下他说的话<strong>字面完全一样</strong>，但你只有回到票务页面看余票数字，才能知道是哪种。</p>
+<p>所以查证有一条硬规则：<strong>先去找那个东西的「发行方」，别先去找「谈论它的人」。</strong> 发行方可能是上市公司自己、监管机构、交易所、合同对手方。在股票里对应的原始出处有四类：公司公告与定期报告、交易所的公开信息、监管机构的公告、合同或招股书里写明的条款。</p>
+<h3 id="类比-6拼单群里的已下单-转述会一点点变形">类比 6：拼单群里的「已下单」—— 转述会一点点变形</h3>
+<p>一个拼单群里有人说「我已经下单了三份」，你没看见他下单，但你信了。</p>
+<p>如果他后来又说「其实我改成两份了」，你会觉得是他改主意了。但如果他第一次说的就是「大家都下单了所以我也就下单了」，而他看到的「大家」其实是一个人转述的另一个人——<strong>信息在传递中变形了，而你拿到的已经是变形的最后一版。</strong></p>
+<p>转述变形有固定的几个方向：数字变大（因为要吸引人）、不确定性被抹掉（把「可能」变成「一定」）、立场被强化（因为转述者想说服你）。所以<strong>「我看到有人说」这句话本身，需要问一句「他看到的是谁说的」。</strong></p>
+<h3 id="股评黑话听起来专业实际上无法被检验">股评黑话：听起来专业，实际上无法被检验</h3>
+<p>所谓黑话，不一定是骂人的话，而是<strong>听上去有信息、实际上不给你任何能判输赢的把手</strong>的表达。常见的有这么几类，你只要认识它们，就能当场识破。</p>
+<p><strong>第一类：没有条件的时间承诺。</strong> 典型句式是「长期一定会回归」「调整之后一定有机会」「这个位置已经跌无可跌」。错在哪：它没有说明「多久算长期」「回归到什么水平」「什么条件下这句话算错」。<strong>任何结果都能被它解释的说法，等于不能被任何结果否证的说法。</strong></p>
+<p><strong>第二类：没有主语的好消息。</strong> 「有资金关注」「有想象空间」「政策面友好」。错在哪：有资金关注可能是一笔几百万的短线交易，也可能是几千万的配置；政策面友好可能指一份征求意见稿，也可能指正式落地。<strong>主语和量级缺失，句子就永远无法被检验。</strong></p>
+<p><strong>第三类：换算过的好消息。</strong> 「营收翻番」听起来很猛，但你不知道基数是 300 万还是 3 亿；「利润创历史新高」听起来很棒，但可能上一年的利润是零。<strong>凡是比率和排名，都要立刻追问分母是什么、跟谁比。</strong></p>
+<p><strong>第四类：把感受说成结论。</strong> 「走出来有赚钱效应」「这个板块是有预期的」。错在哪：感受是真实的，但感受不是结论。<strong>「有赚钱效应」必须落到「多少只涨、涨多少、持续几天」才能被检验。</strong></p>
+<p><strong>第五类：偷换主语。</strong> 「这家公司被低估」和「这个价格不贵」是完全不同的两句话——前者要跟同行的盈利和资产比，后者只是「比昨天便宜」。<strong>任何一句听起来像结论的话，先把它还原成「谁的什么，跟谁比」。</strong></p>
+<h3 id="查证路径一条固定顺序五步走">查证路径：一条固定顺序，五步走</h3>
+<p>把上面这些拼起来，就得到一条可以照着走的路径。顺序很重要，因为<strong>顺序反了，你会替对方做完他没做完的活</strong>。</p>
+<p><strong>第一步，定位原始出处。</strong> 这句话最早是谁说的？原始的东西在哪？如果答案只能指向某个人的嘴、某个群的聊天记录，那说明你手上的是解读，不是原始出处。</p>
+<p><strong>第二步，找独立第二来源。</strong> 找一个<strong>上游不同</strong>的来源印证。判据是：它的上游和第一个来源的上游是不是同一个？如果是，那你只是多了一份转述。</p>
+<p><strong>第三步，拆出它依赖的前提。</strong> 把这句话变成「如果 A 那么 B」的形式，找出 A。A 没说，就是这句话悬空的地方。<strong>很多争论其实是一方在谈 B，另一方在反驳 A，而双方从没谈过 A。</strong></p>
+<p><strong>第四步，找到能被验证的那一层。</strong> 用 Day 24 的三层结构来分：账本层（企业实际赚了多少）、共识层（市场对未来盈利的预期）、筹码层（谁在买谁在卖）。<strong>能被验证的是账本层</strong>，所以要把说法落到账本层上问一句：这个数字在公开文件里对不对得上？</p>
+<p><strong>第五步，找它的失效条件。</strong> 什么情况出现了，这句话就不成立了？如果找不到失效条件，它就不是判断，是信仰。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 8 个词，是这一课结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 可证伪性</strong></p>
+<p>一句话：<strong>一个说法有没有可能因为某些事实出现而变成假的。</strong> 能被证伪的说法才可能被打脸，不能被证伪的说法永远不会错，但也永远不会给你信息。</p>
+<p>类比回扣：菜市场那条鱼。<strong>「这条鱼是今早的」可以被证伪</strong>（摊主说进货单上没有这个批次）；<strong>「这条鱼有鱼魂」不能被证伪</strong>。</p>
+<p><strong>② 原始出处</strong></p>
+<p>一句话：<strong>这个说法最早出现的地方、并且是对这件事负有披露义务的那一方</strong>，比如公司公告、交易所信息、监管文件。原始出处是「原始的部分」，别人对它的转述是「解读」。</p>
+<p>类比回扣：演唱会主办方的票务页面。<strong>服务员那句「特别推荐」是解读，票务页上的余票数字是原始出处。</strong></p>
+<p><strong>③ 独立第二来源</strong></p>
+<p>一句话：<strong>一个能印证第一个来源、但上游完全不同的人或机构拿出的信息</strong>；它的价值不在数量，而在于「上游是不是同一个」。</p>
+<p>类比回扣：早餐店那三家。<strong>三家都说「在规划地铁」，如果都是听同一家中介说的，那只是同一个声音被复制了三次。</strong></p>
+<p><strong>④ 来源分级</strong></p>
+<p>一句话：<strong>按「离原始事实有多近」和「有没有动机让你这么理解」，给信息提供者排一个可信顺序。</strong> 最上面是自己去看原始文件的人，最下面是靠转述吃饭的人。</p>
+<p>类比回扣：房东和租客。<strong>分级看的不是名气，是位置和利益方向。</strong></p>
+<p><strong>⑤ 转述链条</strong></p>
+<p>一句话：<strong>一个原始信息被一个人传给另一个人、再传给第三个人的过程。</strong> 链条越长，信息越容易变形，独立性越差。</p>
+<p>类比回扣：拼单群的「已下单」。<strong>链路上最容易变形的是数字和确定性——「可能」会变成「一定」，小数字会变大。</strong></p>
+<p><strong>⑥ 口径</strong></p>
+<p>一句话：<strong>同一个数字在不同算法、不同范围、不同会计处理下会得到不同结果，所以任何比率、排名、「增长多少」都必须先问清是怎么算出来的。</strong></p>
+<p>类比回扣：那条「营收翻番」。<strong>分母是 300 万还是 3 亿，翻番的意义完全不同；比率脱离了口径就没有意义。</strong></p>
+<p><strong>⑦ 前提</strong></p>
+<p>一句话：<strong>一个结论必须先成立、否则结论就不成立的那些条件。</strong> 一句可信的话，摆在桌上的应该是「如果 A，那么 B」里的那个 A。</p>
+<p>类比回扣：餐馆点菜。<strong>「这道菜好吃」隐含的前提是你能吃辣，而服务员没说。</strong></p>
+<p><strong>⑧ 失效条件</strong></p>
+<p>一句话：<strong>一句话在什么情况下就不再成立。</strong> 找不到失效条件的说法，不叫判断，叫信仰。</p>
+<p>类比回扣：还是那个鱼摊。<strong>「今天这批鱼新鲜」的失效条件是「放到明天」，而「这条鱼是今早的」的失效条件是「查进货单」。</strong></p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是大白话。这一节补三块骨架，只讲一遍，不展开。</p>
+<h3 id="31-一个说法的五个零件">3.1 一个说法的五个零件</h3>
+<p>任何一个关于股票的说法，拆开看都只有五个零件，缺哪个它就站不住。</p>
+<p><strong>第一个是主张</strong>：他到底断言了什么。<strong>第二个是前提</strong>：这个断言在什么条件下成立。<strong>第三个是依据</strong>：他凭什么这么说。<strong>第四是口径</strong>：数字是怎么算的。<strong>第五是失效条件</strong>：什么情况下这句话就不算了。</p>
+<p>一个说值的可信度，取决于这五件里它答对了几个。<strong>这五件里，「主张」几乎总是有的，「前提」和「失效条件」几乎总是没有的</strong>——而恰恰是这两件决定了它能不能被检验。黑话的本质，就是只提供主张和依据，把前提和失效条件藏起来。</p>
+<h3 id="32-来源分级的四条线">3.2 来源分级的四条线</h3>
+<p>不是排一张死名单，而是四条线，越靠前越可信。</p>
+<p><strong>第一，看离原始出处有多近。</strong> 自己翻原始文件 &gt; 专业人士转述 &gt; 朋友转述 &gt; 陌生人转述。越靠近原始出处，越少加工。</p>
+<p><strong>第二，看利益方向。</strong> 他靠这个收费吗？他的盈亏和你的判断一致吗？<strong>利益不会自动制造谎言，但它会制造「只看有利那一面」的习惯。</strong></p>
+<p><strong>第三，看他有没有承担后果。</strong> 一个靠你的钱吃饭的人，说话的成本很低；一个把真话写在自己名下、署名并愿意被追责的人，说话的成本高很多。<strong>署名不是形式，它是成本。</strong></p>
+<p><strong>第四，看他的记录。</strong> 不是看他说过什么好话，是看他过去那些<strong>可以验证</strong>的判断，后来对不对，以及<strong>错的时候他认不认</strong>。只看你说对过几次是没用的，因为那里面混着运气。</p>
+<h3 id="33-为什么独立比多重要">3.3 为什么「独立」比「多」重要</h3>
+<p>三份证词如果互不相干，胜算是三次；如果是同一份东西抄了三遍，胜算还是一次。数学上很简单，但生活里最容易骗人。</p>
+<p>所以查证的判据不是「我找到了几个说法一致的页面」，而是<strong>「这些东西的上游是不是同一个」</strong>。往上追一层，追到追不动为止——通常追到两三层就露馅了。</p>
+<h3 id="34-三种看起来有依据其实没有">3.4 三种「看起来有依据，其实没有」</h3>
+<p><strong>伪精确</strong>：给出小数点后两位的数字，却不说数字从哪来。<strong>精度是伪装成事实的置信度。</strong></p>
+<p><strong>伪独立</strong>：多个来源，实为一个来源的复制品。</p>
+<p><strong>伪因果</strong>：把同时发生说成互相导致。「某公司发布财报后股价上涨」不等于「财报导致股价上涨」——中间可能还有完全无关的同期事件。<strong>时间上的先后，只是因果的必要条件，不是充分条件。</strong></p>
+<h3 id="35-一个最小可用的检查表">3.5 一个最小可用的检查表</h3>
+<p>拿到任何一句股市说法，用这张表过一遍，一分钟就能知道该不该信：</p>
+<table><thead><tr><th>检查项</th><th>具体要问的问题</th><th>不合格的样子</th></tr></thead><tbody><tr><td>主张</td><td>他到底断言了什么？</td><td>只有情绪，没有断言</td></tr><tr><td>前提</td><td>在什么条件下成立？他说了吗？</td><td>「长期一定」「迟早会」</td></tr><tr><td>依据</td><td>原始出处是什么？</td><td>只有转述，没有出处</td></tr><tr><td>口径</td><td>数字怎么算的？跟谁比？</td><td>「翻番」「创新高」</td></tr><tr><td>失效</td><td>什么情况出现就不算了？</td><td>找不到失效条件</td></tr><tr><td>来源</td><td>谁说的？他靠什么吃饭？</td><td>「群里说」「听说」</td></tr><tr><td>独立</td><td>有没有上游不同的第二来源？</td><td>多个页面，一个源头</td></tr></tbody></table>
+<p><strong>七项里只要有一项答不上来，这条说法就不能当结论用</strong>——不是不信，是它目前没有资格被当成结论。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1听不懂的话说明水平高说明这个说法很专业">误解 1：「听不懂的话说明水平高，说明这个说法很专业」</h3>
+<p><strong>为什么错</strong>：专业和听不懂是两件事。有些话听不懂，是因为它<strong>没有信息</strong>——里面没有可以被检验的成分，任何结果都解释得通，所以听的人也无法判断它是深还是空。</p>
+<p>判断方法很简单：<strong>把这句话翻译成一个「如果 A，那么 B」的结构，把 A 和 B 都填上具体内容。如果填不上，那它不是深，是空。</strong> 真正的专业内容经得起这个翻译：「这家公司的毛利率连续三年下降，因为它的低价产品线占比在上升」——你能填出 A 和 B，也能立刻去找数据核对。</p>
+<h3 id="误解-2我认识这个人很久了他说的话不用查">误解 2：「我认识这个人很久了，他说的话不用查」</h3>
+<p><strong>为什么错</strong>：熟人关系能保证的是<strong>动机上更少骗你</strong>，不能保证<strong>事实上更准</strong>。你们关系好，意味着他不会故意坑你；但他依然可能看漏、算错、或者基于一个你没听过的前提。</p>
+<p>信任一个人和信任他这句话，是两件事。<strong>前者是人际关系，后者是事实判断。</strong> 一个可靠的人也会讲错话，尤其在他不熟悉的领域——这就是为什么他自己也会先查一遍。</p>
+<h3 id="误解-3多个来源都这么说所以是真的">误解 3：「多个来源都这么说，所以是真的」</h3>
+<p><strong>为什么错</strong>：因为要区分「多个来源」和「多个独立来源」。转述链条上的三句话，看着是三份印证，其实是一份。这是最常见的一种自我欺骗，因为<strong>页面越多，感觉越踏实</strong>，而踏实感会让人停止追问上游。</p>
+<p>而且即使真的是三个独立来源，三个来源可以来自同一种思路、同一批数据、同一场舆论环境——<strong>「大家都在看同一份报表」也是伪独立。</strong></p>
+<h3 id="误解-4数字很精确所以这个说法很可靠">误解 4：「数字很精确，所以这个说法很可靠」</h3>
+<p><strong>为什么错</strong>：精度不等于准确。<strong>伪精确</strong>是最容易骗过人的一种形式：它给你小数点后两位，却不说数字从哪来、口径是什么、样本多大。</p>
+<p>一个精确但无来源的数字，比一个粗糙但能追溯来源的数字更危险，因为它<strong>看起来像是被验证过的</strong>。类比：体检报告单上「某指标 0.03」，如果不说这个指标在什么参考区间、这个数怎么测的，你没法判断它是异常还是正常。<strong>没有参考区间的精确数字，等于没有意义。</strong></p>
+<h3 id="误解-5官方公告说的肯定不会有水分">误解 5：「官方公告说的，肯定不会有水分」</h3>
+<p><strong>为什么错</strong>：<strong>披露是强制的，但披露不等于全面，也不等于中立。</strong> 一份公告必须披露的东西是有限的——规则要求什么它就写什么，没要求的部分可以一个字不提。而有意省略的部分，往往正好是让人误判的那部分。</p>
+<p>所以原始出处的地位是「<strong>它至少是被约束过的</strong>」，不是「<strong>它说的是全部事实</strong>」。原始出处是你的起点，不是终点。真正的核对还是得回到账本层：你算出来的和它披露的，对不对得上。</p>
+<h3 id="误解-6别人推荐给我的说法我不用负责">误解 6：「别人推荐给我的说法，我不用负责」</h3>
+<p><strong>为什么错</strong>：因为<strong>说出那句「我信了」的人是你</strong>。转述的人可能只是顺口一提，但你在心里把它变成了自己的判断，接下来会按它做决定——那一刻它就已经是你的了。</p>
+<p>而且顺着转述链条往后数，还有一个隐蔽的效应：<strong>每经过一个人，信息的确定性会上升，来源的确定性会下降。</strong> 一句「听说有资金在布局」，经过三次转述到你这里，往往变成了「有大资金在建仓」。<strong>你接收到的确定性，不是对方给你的，是链路自己长出来的。</strong></p>
+<h3 id="类比-7二手手机转卖-转述会把不确定性洗掉">类比 7：二手手机转卖 —— 转述会把不确定性洗掉</h3>
+<p>你在平台上看一台二手手机，卖家写「九成新，电池健康度优秀，配件齐全，无拆无修」。这句话里每一项都是可以被验的：成色能看、电池报告能查、维修记录能查配件能试。<strong>一个诚实的二手描述，本身就是一份可检验清单。</strong></p>
+<p>而那种「这机子我朋友在用，他说是原封的，肯定没问题」，就是典型的转述版本——<strong>「肯定」这两个字不在原话里，是在传的过程中长出来的。</strong> 二手交易的经验是：<strong>只按能验的项目交易，不按对方保证的语气交易。</strong> 语气越肯定，越要去看能验的那一项。</p>
+<h3 id="类比-8球队选外援-名气不是能力同乡不是独立">类比 8：球队选外援 —— 名气不是能力，同乡不是独立</h3>
+<p>一支球队请外援，最容易犯的错是看名气：谁进球多、谁拿过奖。但真正决定合不合适的是<strong>这套体系用不适用得上他</strong>。</p>
+<p>同样地，「大 V」「首席分析师」「知名机构」这些标签都是<strong>用历史成绩做的简化概括</strong>，而不是<strong>当前这个说法的准确度</strong>。你可以把它当作「先看一眼」的启发式，但不能当成证据本身。</p>
+<p>另一层是「同乡不算独立」：一支球队的两个球员如果来自同一个青训营、踢同一种风格，那他们的判断高度相关，<strong>不能当成两次独立的印证</strong>。用两个高度相关的人做交叉验证，等于只问了一次。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>判断一个说法可不可信，靠的不是记忆力也不是经验，是一套固定的顺序：先看它能不能被检验，再看谁在说、他的钱从哪来，然后回到原始出处找一个独立第二来源，最后落到账本层去核对。</strong> <strong>你不需要变成专家，你只需要在听到一句漂亮话的时候，多问一句「这句话怎么才能算错」。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：可证伪性、原始出处、独立第二来源、口径、失效条件。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（注意，这些是<strong>拆解说法的方法</strong>，不是给建议）：</p>
+<p><strong>第一，你能当场识破一句黑话。</strong> 听到「长期一定会回归」「有想象空间」「这家公司被低估」，你能立刻指出它缺了什么：没有时间、没有主语、没有量级、没有口径。<strong>并且你能说出为什么这算缺陷——任何结果都能被它解释，所以它没法被任何结果否证。</strong></p>
+<p><strong>第二，你能说出一个说法的五个零件缺了几个。</strong> 主张、前提、依据、口径、失效条件。<strong>这个动作比「我觉得这不可信」有力量得多</strong>：前者是别人可以反驳你的具体判断，后者只是感觉。</p>
+<p><strong>第三，你能判断两个来源是不是真的互相独立。</strong> 判据是上游是不是同一个。<strong>你能识破「多个来源其实是同一句话被复制了三次」，也能识破「多个来源其实都在看同一份报表」这两种伪独立。</strong></p>
+<p><strong>第四，你能说出「谁在说」为什么比「说了什么」更早被问。</strong> 因为利益方向决定一个人先看哪一面、略过哪一面。<strong>注意这不是道德判断，是结构判断</strong>——他每天盯着的东西不一样，他注意到的东西自然不一样。</p>
+<p><strong>第五，你能解释「官方公告」为什么既是最重要的起点、又不是终点。</strong> 披露是被强制的，但披露不等于全面。<strong>原始出处保证的是「这部分被约束过」，不是「全部事实都在这里」。</strong></p>
+<p><strong>第六，你能把一条查证路径讲给别人听。</strong> 定位原始出处 → 找独立第二来源 → 拆出前提 → 落到能被验证的那一层 → 找失效条件。<strong>五步的顺序不能换</strong>，因为第一步就去看解读，你会替对方把功课做完了。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>有人说「这家公司未来三年有翻倍空间」。这句话的五个零件分别是什么？你最先要查什么？</li>
+<li>三个人都跟你说同一个消息，都说得有细节。你怎么知道这是不是伪独立？</li>
+<li>一个研报说某行业「景气度上行」。这句话没说清什么？</li>
+<li>一个人在直播间说得斩钉截铁，你该先看他说的内容，还是先看他靠什么赚钱？</li>
+<li>一个说法你查了原始出处，数字全对。这是不是就说明结论也对？为什么？</li>
+</ol>
+<p><strong>第 1 题</strong>：主张是「三年翻倍」；前提是「某种增长率能持续三年」；依据没给；口径要问跟什么基数比；失效条件没给。<strong>最先要查的是「翻倍」的分母和依据</strong>——因为这句话连一个可检验的数字都没有。<strong>第 2 题</strong>：看三人的上游是不是同一个人或同一条信息链。<strong>如果都是听同一个人说的，那就是一个人被复制了三遍。</strong> 第 3 题<strong>：没说清「上行」指的是价格、销量、利润率还是订单，</strong>也没说时间范围和衡量口径<strong>——景气度至少要给一个能跟踪的指标。第 4 题：</strong>先看他靠什么赚钱。<strong> 内容可以用一分钟看完，但利益方向决定了他会一直强调什么、略过什么，这决定了你听进去的部分会不会变形。第 5 题</strong>：不一定。<strong>数字对只证明账本层没问题，但账本层只是三层里的一层</strong>——共识层（市场已经预期了多少）和筹码层（谁在买谁在卖）仍然可能让结论站不住。<strong>这正是 Day 24 留的那个悬念的答案。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Day 26：<strong>看财报和公告的工具</strong>。</p>
+<p>今天你学会了怎么判断一个说法可不可信，但有个很现实的问题挡在前面——<strong>你知道该去找原始出处了，可原始出处到底在哪儿？</strong> 公告发在哪、怎么搜、哪个网站是官方、哪些数据源免费。这一课听起来像工具介绍，其实是今天那套流程的<strong>落地环节</strong>：查证路径的第一步是「定位原始出处」，而你得先知道原始出处在哪。</p>
+<p>先给你一个悬念问题，它比「有哪些网站」重要得多：</p>
+<blockquote><p><strong>假设你已经把一份原始公告读完了，数字都看懂了，也确认了口径没问题。</strong> <strong>你凭什么判断这份公告里写的那些话，哪些是必须核对的、哪些只是例行公事？</strong></p></blockquote>
+<p>提示：回到今天那张七项检查表。<strong>公告本身也有主张、前提和失效条件</strong>——「本次交易有利于公司主营业务发展」这句话，主张是什么？前提是什么？什么情况下它就不成立了？以及最重要的一句：<strong>一份公告是谁写的？它为什么必须写？</strong></p>
+<p>明天就讲：<strong>怎么在最短时间里，从一份又长又官方的文件里，捞出真正需要你核对的那几行。</strong></p>
+<p><strong>再往后预告两课</strong>：Day 27 讲<strong>风险与仓位</strong>，也就是那句「不必在恐慌里做决定」怎么被翻译成具体做法；Day 28 讲<strong>费用与摩擦</strong>，那些看起来不起眼、但长期看会吃掉你相当一部分收益的成本。</p>
+<p><strong>回头看这 25 天你会发现一条主线</strong>：Day 17 讲陷阱，Day 19 到 Day 24 讲的是市场里的人和机制，Day 25 讲怎么给这些说法称重。<strong>它们做的是同一件事——让你在听到一个结论时，能多问一句「这个结论的前提是什么」。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。本课数字均为教学假设，不是真实数据。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-25-evaluating-claims.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

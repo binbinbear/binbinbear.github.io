@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 25: Continuous Batching（连续批处理）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 25: Continuous Batching（连续批处理）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-25-continuous-batching连续批处理">Day 25: Continuous Batching（连续批处理）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-木桶效应静态批次到底浪费了多少">1. 木桶效应：静态批次到底浪费了多少</a>
+    <a class="lvl3" href="#2-iteration-level-scheduling为什么必须在-step-边界换人">2. iteration-level scheduling：为什么必须在 step 边界换人</a>
+    <a class="lvl3" href="#3-chunked-prefill把-stall-切成碎片">3. chunked prefill：把 stall 切成碎片</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-25-continuous-batching连续批处理">Day 25: Continuous Batching（连续批处理）</h1>
+<blockquote><p>先看一个数。一张 H100 跑 Llama-3.1-8B，bf16 权重 16 GB，剩 60 GB 给 KV cache。KV 每 token 约 128 KiB，所以显存能塞下 <strong>约 480 个并发请求</strong>。</p>
+<p>现在来算另一笔账。这 480 条请求的生成长度差异是数量级的——有的 10 个 token，有的 2000 个。如果按静态批次处理，一批 64 条里只要有一条要生成 2000 token，<strong>其余 63 条就陪着空转 2000 步</strong>。batch 的有效利用率可能只有 30%，而显存明明够塞 480 条。</p>
+<p>问题的本质：<strong>GPU 每一步的执行时间是固定的（batch × 单 token 成本），但静态批次里有的请求已经干完了，还在占着位置</strong>。今天这课要解决的，就是「<strong>让已经干完的请求立刻把位置让给还在排队的</strong>」——以及它的代价。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO。</p>
+<p><strong>这一课是做什么的</strong>：给你一把<strong>量调度效率的尺子</strong>。Day 23 讲了推理引擎的进程拓扑，Day 24 讲了 KV cache 怎么分。今天补上中间的第三块：<strong>谁决定每一轮跑哪些请求</strong>。学完你会拿到三样东西——(1) 能算出静态批次的木桶效应损失多少；(2) 知道 chunked prefill 为什么是 stall-free 的关键，以及它的代价；(3) 一个判据：<strong>什么时候吞吐、TTFT、TPOT 三者只能保两个</strong>。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中职责第 2 条和第 4 条。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate data movement - focusing on <strong>throughput</strong>, latency, and memory efficiency</td><td>连续批处理是<strong>吞吐</strong>这条轴上的核心手段：把「显存装得下但 GPU 用不满」变成「GPU 一直满载」。NVIDIA 推理栈（NIXL/Dynamo）要跨引擎搬 KV，前提就是单引擎的调度已经榨干了</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong>, communication libraries, AI-specific technologies</td><td>调度器本身就是 runtime system。它决定每步的 batch 成员，而 batch 成员决定 NCCL 集合通信的规模与形态——<strong>调度和通信是一对</strong></td></tr><tr><td><strong>D1</strong></td><td>Enhance ... GPU Networking offerings ... for inference and model serving</td><td>PD 分离（Day 26）要靠这里的调度知识才讲得通：prefill 和 decode 分池，前提是<strong>你能分别度量它们的资源画像</strong></td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里 &quot;throughput, latency&quot; 并列出现，意味着<strong>面试官想看你能不能说清两者的冲突</strong>。差的回答是「上 continuous batching，吞吐更高了」。好的回答是：<strong>「continuous batching 换来了吞吐，但 TTFT 的 P99 会变差——因为新请求要排队等一个 iteration 边界。这是用延迟换吞吐，不是免费优化。」</strong> 能主动说出代价，才说明你懂调度而不只是会用。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>batch size / 迭代</li>
+<li>推理的批处理</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能<strong>算出</strong>静态批次的木桶效应损失：给定一组请求长度和 batch 大小，算出「有效利用率」和「如果用 continuous batching 能提升多少」。</li>
+<li>说清 <strong>iteration-level scheduling</strong> 和静态 batching 的机制差异：为什么必须在<strong>每个 decode step 之后</strong>换人，而不是在 forward 中途换人。</li>
+<li>解释 <strong>generation stall</strong> 这个概念：为什么一个长 prefill 会让<strong>所有正在 decode 的请求</strong>同时卡住几百毫秒。</li>
+<li>说清 <strong>chunked prefill</strong> 为什么能解这个问题，以及它引入的新代价（prefill 的总时长变长、chunk 之间的调度开销）。</li>
+<li>建立<strong>调度旋钮的取舍直觉</strong>：<code>max_num_batched_tokens</code> 调大调小分别牺牲什么；能说清「吞吐、TTFT、TPOT 三者只能保两个」的原因。</li>
+<li>理解<strong>为什么 continuous batching 必须有 block table</strong>（Day 24）——「按实际占用计费」的前提是能 O(1) 回答「这条请求现在占了几个块」。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-木桶效应静态批次到底浪费了多少">1. 木桶效应：静态批次到底浪费了多少</h3>
+<p><strong>原理推导。</strong> 先把账算清楚。假设一个 batch 有 <code>B</code> 条请求，生成长度分别是 <code>L₁, L₂, ..., L_B</code>。静态批次的总步数是 <code>max(Lᵢ)</code>——<strong>所有请求都跑这么多步</strong>。而每一步实际在解码的请求数是 <code>count(Lᵢ ≥ step)</code>。</p>
+<p>于是定义<strong>批次效率</strong>：</p>
+<pre><code>效率 = Σᵢ Lᵢ / (B × max(Lᵢ))</code></pre>
+<p>分子是「有效解码 token 总数」，分母是「GPU 实际跑的 step 数 × batch 宽度」。这个比值就是<strong>你浪费掉的算力比例</strong>。</p>
+<p>举个具体例子。<code>B = 64</code>，长度分布是「60 条各 10 token，4 条各 2000 token」：</p>
+<table><thead><tr><th></th><th>静态批次</th><th>continuous batching</th></tr></thead><tbody><tr><td>总步数</td><td>2000</td><td>约 2000（长的还在跑）</td></tr><tr><td>有效解码 token</td><td>60×10 + 4×2000 = 8600</td><td>8600</td></tr><tr><td>理论最少步数</td><td>2000</td><td>2000（受最长请求限制）</td></tr><tr><td><strong>平均每步在解码的请求数</strong></td><td>8600/2000 = <strong>4.3</strong></td><td>接近 <strong>48</strong></td></tr><tr><td><strong>GPU 算力利用率</strong></td><td><strong>6.7%</strong></td><td><strong>~75%</strong></td></tr></tbody></table>
+<p>这个数字很吓人：<strong>batch 宽度是 64，但平均每步只有 4.3 条请求在真正解码</strong>。剩下的算力全在等——GPU 的 SM 有 75% 的时间空转，而显存里还塞着 400 多条排队的请求。</p>
+<p><strong>设计动机。</strong> 为什么不用「把长的单独一批、短的单独一批」这种静态方案？因为<strong>请求是流式到达的</strong>——你不知道未来 5 分钟会有什么样的长度分布。静态分桶需要预知长度分布，而迭代级调度不需要任何先验知识：<strong>每一步都根据当前实际状态重新决策</strong>。</p>
+<p><strong>系统全局视角。</strong> 这就是 vLLM 相对传统推理框架的核心差异。HF <code>generate()</code> 是静态批处理（一个 batch 跑到底），vLLM 的 <code>LLMEngine.step()</code> 每步重新调 <code>schedule()</code>。而 NVIDIA Dynamo 把这个能力<strong>跨引擎</strong>扩展——多个引擎实例之间也做连续调度，靠 NIXL 把请求和 KV 在实例间迁移。<strong>「连续」这个概念，从单个 GPU 扩展到整个集群</strong>。</p>
+<blockquote><p><strong>陷阱</strong>：有人以为 continuous batching 是「动态调整 batch size」。不是。batch size 一直是被 <code>max_num_batched_tokens</code> 限死的；变的是<strong>谁在 batch 里</strong>，以及 batch 里有多少条<strong>正在 decode</strong>（其余是 prefill）。</p></blockquote>
+<blockquote><p><strong>关于上面那个 6.7% 的性质</strong>：这是<strong>算术推导</strong>，不是实测。它假设「batch 宽度固定为 64，每步的 GPU 时间正比于 batch 宽度」——这个模型在真实系统里不精确（GPU 有 kernel launch 开销、显存带宽不是线性扩展）。真实提升依赖<strong>请求长度分布和到达速率</strong>。下面代码演示的是<strong>机制</strong>（短请求提前退出、长请求继续跑），提升幅度要靠压测。<strong>把推导当实测是推理服务里最常见的自欺。</strong></p></blockquote>
+<h3 id="2-iteration-level-scheduling为什么必须在-step-边界换人">2. iteration-level scheduling：为什么必须在 step 边界换人</h3>
+<p><strong>原理推导。</strong> 关键约束：<strong>GPU 的 forward 是一批 tensor 一起算的，中途不能换人</strong>。你不能在算第 500 个 token 的时候把一条请求踢出去——那批的 shape 已经定了。</p>
+<p>所以换人只能发生在 <strong>step 边界</strong>：</p>
+<pre><code>每个 step：
+  1. 调度器决定本步跑哪些请求、哪些 token
+  2. Worker 执行一次 forward
+  3. 采样出 token，更新状态
+  4. 完成的请求移出（finished），新的请求补位  ← 换人在这里
+  5. 回到 1</code></pre>
+<p>这个「每步一次决策」的粒度，就是 vLLM 文档里说的 <strong>iteration-level scheduling</strong>。它和静态批次的差别不在「batch 变不变」，而在<strong>「批次成员的身份每步都在变」</strong>。</p>
+<p><strong>设计动机。</strong> 为什么粒度不能再细（token 级）？因为每步一次 forward 的<strong>启动开销</strong>是固定的（kernel launch、Python 调度、跨进程 ZMQ 通信）。在 decode 阶段，每步只处理 <code>B</code> 个 token（每请求 1 个），如果每 token 都换一次成员，开销会吃掉全部收益。<strong>iteration 是「换人不亏」的最小粒度</strong>——这个取舍是所有推理引擎的共同选择。</p>
+<p><strong>系统全局视角。</strong> 放到 NVIDIA 的语境里：<strong>调度器决定每步的 batch，batch 决定每步的 NCCL 集合通信规模</strong>。TP=8 时每步要做 8 卡的 all-reduce，batch 大小直接改变这个通信的「消息大小 vs 延迟」权衡。<strong>调度策略和通信拓扑是耦合的</strong>——这是「runtime systems」这条 JD 要求背后的真实含义。</p>
+<h3 id="3-chunked-prefill把-stall-切成碎片">3. chunked prefill：把 stall 切成碎片</h3>
+<p><strong>原理推导。</strong> 先说清楚问题。prefill 是 <strong>compute-bound</strong> 的：处理 8000 个 prompt token 要几百毫秒的满负荷计算。而 decode 是 <strong>memory-bound</strong> 的：每步只算 1 个 token，但要读整个模型权重。</p>
+<p>两者混在一批里，<strong>prefill 会把同批所有 decode 请求一起拖住</strong>。Sarathi-Serve 论文（OSDI&#x27;24）把这叫 <strong>generation stall</strong>：</p>
+<blockquote><p>在两个 decode step 之间插入一个完整 prefill，那个 decode 请求就要等整个 prefill 算完。</p></blockquote>
+<p>具体数字：一个 8K token 的 prompt，prefill 大约 <strong>300-500 ms</strong>。如果这 500 ms 里同批有 32 条请求在 decode，<strong>这 32 条的 TPOT 全部恶化 500 ms</strong> —— P99 直接爆掉。</p>
+<p>chunked prefill 的解法很直接：<strong>把长 prefill 切成 chunk，每步只塞一个</strong>。</p>
+<pre><code>原来:  [prefill 8000 tok ──────────── 500ms][decode][decode]...
+        ↑ 这 500ms 里所有 decode 都卡着
+
+chunked: [pf 512][decode][pf 512][decode][pf 512][decode]...
+         ↑ 每步只 stall 一个 chunk 的时间 (约 32ms)</code></pre>
+<p><strong>设计动机。</strong> 为什么不能干脆<strong>把 prefill 和 decode 分开跑</strong>？因为那样 prefill 阶段 GPU 的 memory bandwidth 是闲着的（compute-bound 用不满带宽），decode 阶段算力闲着（memory-bound 用不满算力）。<strong>分池（PD 分离）确实能同时榨干两边</strong>——但要跨节点搬 KV，代价极高（Day 26 展开）。chunked prefill 是<strong>单机内的折中</strong>：牺牲一点算力效率，换来不用跨节点搬 KV。</p>
+<p>chunked prefill 的代价也要算清楚：</p>
+<ul>
+<li><strong>prefill 总时长变长</strong>：chunk 之间要重新调度，且每个 chunk 的 GEMM 形状变小，GPU 利用率下降</li>
+<li><strong>每个 chunk 都要等 decode 做完</strong>：chunk 大小和 decode 步数要配平</li>
+</ul>
+<p><strong>系统全局视角。</strong> Sarathi 论文的实测结论值得引用：</p>
+<blockquote><p>&quot;When used with pipeline parallelism on Falcon-180B, Sarathi-Serve provides up to <strong>5.6× gain in the end-to-end serving capacity</strong>.&quot; (OSDI&#x27;24)</p></blockquote>
+<p>注意措辞是 <strong>serving capacity（服务容量）</strong>，不是 latency。<strong>这是用延迟换吞吐的典型例子</strong>——和第 1 节那个「静态批次的木桶效应」是同一个硬币的两面。</p>
+<blockquote><p><strong>陷阱</strong>：chunked prefill 不是「让 prefill 更快」，是「让 prefill <strong>不打断别人</strong>」。总 prefill 算量一点没少。指望它降低 TTFT 是搞错了方向。</p></blockquote>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一个<strong>迷你调度器</strong>，展示 iteration-level scheduling 如何消除静态批次的木桶效应。 纯 CPU 可跑，不需要 GPU。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 25: 迷你推理引擎调度器 —— iteration-level scheduling。
+
+运行: env -u PYTHONPATH python3 day-22-continuous-batching.py
+&quot;&quot;&quot;</span>
+<span class="tk-kw">from</span> dataclasses <span class="tk-kw">import</span> dataclass
+
+
+<span class="tk-op">@</span>dataclass
+<span class="tk-kw">class</span> Request:
+    rid: <span class="tk-typ">int</span>
+    prompt_len: <span class="tk-typ">int</span>
+    target_out: <span class="tk-typ">int</span>
+    generated: <span class="tk-typ">int</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+    prefill_left: <span class="tk-typ">int</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__post_init__</span>(<span class="tk-typ">self</span>):
+        <span class="tk-typ">self</span>.<span class="tk-attr">prefill_left</span> <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">prompt_len</span>
+
+
+<span class="tk-op">@</span>dataclass
+<span class="tk-kw">class</span> StepStat:
+    <span class="tk-str">&quot;&quot;&quot;一步调度的统计 —— 真实引擎的日志里也是这些量。&quot;&quot;&quot;</span>
+    seqs: <span class="tk-typ">int</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+    decode_tokens: <span class="tk-typ">int</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+    prefill_tokens: <span class="tk-typ">int</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+
+
+<span class="tk-kw">class</span> MiniScheduler:
+    <span class="tk-str">&quot;&quot;&quot;只保留真实引擎里最核心的一件事: 每步重新决定批次成员。
+
+    1) iteration-level scheduling: 完成的请求立刻退出, 新请求补位
+    2) chunked prefill: 长 prefill 切成 chunk, 不独占整步去 stall decode
+    &quot;&quot;&quot;</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, max_num_batched_tokens<span class="tk-op">=</span><span class="tk-num">2048</span>, chunk_size<span class="tk-op">=</span><span class="tk-num">512</span>):
+        <span class="tk-typ">self</span>.<span class="tk-attr">max_num_batched_tokens</span> <span class="tk-op">=</span> max_num_batched_tokens
+        <span class="tk-typ">self</span>.<span class="tk-attr">chunk_size</span> <span class="tk-op">=</span> chunk_size
+        <span class="tk-typ">self</span>.<span class="tk-attr">waiting</span>: <span class="tk-typ">list</span> <span class="tk-op">=</span> []
+        <span class="tk-typ">self</span>.<span class="tk-attr">running</span>: <span class="tk-typ">list</span> <span class="tk-op">=</span> []
+        <span class="tk-typ">self</span>.<span class="tk-attr">finished</span>: <span class="tk-typ">list</span> <span class="tk-op">=</span> []
+        <span class="tk-typ">self</span>.<span class="tk-attr">stats</span>: <span class="tk-typ">list</span> <span class="tk-op">=</span> []
+        <span class="tk-typ">self</span>.<span class="tk-attr">finished_at</span>: <span class="tk-typ">dict</span> <span class="tk-op">=</span> {}   <span class="tk-com"># 请求 -&gt; 第几步完成</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">add</span>(<span class="tk-typ">self</span>, req: Request):
+        <span class="tk-typ">self</span>.<span class="tk-attr">waiting</span>.<span class="tk-attr">append</span>(req)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">_schedule_one_step</span>(<span class="tk-typ">self</span>) <span class="tk-op">-&gt;</span> StepStat:
+        <span class="tk-str">&quot;&quot;&quot;选这一步要算什么 —— 这是调度器的全部决策。&quot;&quot;&quot;</span>
+        st <span class="tk-op">=</span> <span class="tk-fn">StepStat</span>()
+        budget <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">max_num_batched_tokens</span>
+
+        <span class="tk-com"># 规则 1: 先喂 decode (在飞请求优先, 保住 TPOT 不恶化)</span>
+        <span class="tk-kw">for</span> req <span class="tk-kw">in</span> <span class="tk-fn">list</span>(<span class="tk-typ">self</span>.<span class="tk-attr">running</span>):
+            <span class="tk-kw">if</span> budget <span class="tk-op">&lt;=</span> <span class="tk-num">0</span>:
+                <span class="tk-kw">break</span>
+            st.<span class="tk-attr">seqs</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            st.<span class="tk-attr">decode_tokens</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            budget <span class="tk-op">-=</span> <span class="tk-num">1</span>
+            req.<span class="tk-attr">generated</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+
+        <span class="tk-com"># 规则 2: 剩下的预算给 prefill (chunked: 单步最多 chunk_size)</span>
+        <span class="tk-kw">while</span> budget <span class="tk-op">&gt;</span> <span class="tk-num">0</span> <span class="tk-kw">and</span> <span class="tk-typ">self</span>.<span class="tk-attr">waiting</span>:
+            req <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">waiting</span>[<span class="tk-num">0</span>]
+            take <span class="tk-op">=</span> <span class="tk-fn">min</span>(req.<span class="tk-attr">prefill_left</span>, budget, <span class="tk-typ">self</span>.<span class="tk-attr">chunk_size</span>)
+            req.<span class="tk-attr">prefill_left</span> <span class="tk-op">-=</span> take
+            st.<span class="tk-attr">seqs</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            st.<span class="tk-attr">prefill_tokens</span> <span class="tk-op">+=</span> take
+            budget <span class="tk-op">-=</span> take
+            <span class="tk-kw">if</span> req.<span class="tk-attr">prefill_left</span> <span class="tk-op">==</span> <span class="tk-num">0</span>:
+                <span class="tk-typ">self</span>.<span class="tk-attr">waiting</span>.<span class="tk-attr">pop</span>(<span class="tk-num">0</span>)
+                <span class="tk-typ">self</span>.<span class="tk-attr">running</span>.<span class="tk-attr">append</span>(req)
+        <span class="tk-kw">return</span> st
+
+    <span class="tk-kw">def</span> <span class="tk-fn">run</span>(<span class="tk-typ">self</span>, max_steps<span class="tk-op">=</span><span class="tk-num">100000</span>):
+        step_i <span class="tk-op">=</span> <span class="tk-num">0</span>
+        <span class="tk-fn">while</span> (<span class="tk-typ">self</span>.<span class="tk-attr">waiting</span> <span class="tk-kw">or</span> <span class="tk-typ">self</span>.<span class="tk-attr">running</span>) <span class="tk-kw">and</span> <span class="tk-fn">len</span>(<span class="tk-typ">self</span>.<span class="tk-attr">stats</span>) <span class="tk-op">&lt;</span> max_steps:
+            st <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">_schedule_one_step</span>()
+            <span class="tk-kw">if</span> st.<span class="tk-attr">decode_tokens</span> <span class="tk-op">==</span> <span class="tk-num">0</span> <span class="tk-kw">and</span> st.<span class="tk-attr">prefill_tokens</span> <span class="tk-op">==</span> <span class="tk-num">0</span>:
+                <span class="tk-kw">break</span>
+            step_i <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            <span class="tk-typ">self</span>.<span class="tk-attr">stats</span>.<span class="tk-attr">append</span>(st)
+
+            <span class="tk-com"># 换人就在这一步: 完成的退出, 下一步就能把位置让给新请求</span>
+            still <span class="tk-op">=</span> []
+            <span class="tk-kw">for</span> req <span class="tk-kw">in</span> <span class="tk-typ">self</span>.<span class="tk-attr">running</span>:
+                <span class="tk-kw">if</span> req.<span class="tk-attr">generated</span> <span class="tk-op">&gt;=</span> req.<span class="tk-attr">target_out</span>:
+                    <span class="tk-typ">self</span>.<span class="tk-attr">finished</span>.<span class="tk-attr">append</span>(req)
+                    <span class="tk-typ">self</span>.<span class="tk-attr">finished_at</span>[req.<span class="tk-attr">rid</span>] <span class="tk-op">=</span> step_i
+                <span class="tk-kw">else</span>:
+                    still.<span class="tk-attr">append</span>(req)
+            <span class="tk-typ">self</span>.<span class="tk-attr">running</span> <span class="tk-op">=</span> still
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">stats</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">batch_efficiency</span>(lengths):
+    <span class="tk-str">&quot;&quot;&quot;静态批次的效率 = 有效解码 token / (batch 宽度 × 总步数)。&quot;&quot;&quot;</span>
+    total_steps <span class="tk-op">=</span> <span class="tk-fn">max</span>(lengths)
+    useful <span class="tk-op">=</span> <span class="tk-fn">sum</span>(lengths)
+    <span class="tk-kw">return</span> useful <span class="tk-op">/</span> (<span class="tk-fn">len</span>(lengths) <span class="tk-op">*</span> total_steps)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">main</span>():
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 1. 静态批次的木桶效应 (算术推导, 非实测) ===&quot;</span>)
+    lengths <span class="tk-op">=</span> [<span class="tk-num">10</span>] <span class="tk-op">*</span> <span class="tk-num">60</span> <span class="tk-op">+</span> [<span class="tk-num">2000</span>] <span class="tk-op">*</span> <span class="tk-num">4</span>
+    eff <span class="tk-op">=</span> <span class="tk-fn">batch_efficiency</span>(lengths)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  64 条请求: 60 条生成 10 token, 4 条生成 2000 token&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  静态批次效率 = %.1f%%  (平均每步只有 %.1f 条在解码, batch 宽度是 64)&quot;</span>
+          <span class="tk-op">%</span> (eff <span class="tk-op">*</span> <span class="tk-num">100</span>, <span class="tk-fn">sum</span>(lengths) <span class="tk-op">/</span> <span class="tk-fn">max</span>(lengths)))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  注: 这是按&#x27;每步 GPU 时间正比于 batch 宽度&#x27;的模型算的, 真实提升看压测&quot;</span>)
+
+    <span class="tk-fn">print</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 2. iteration-level scheduling: 新请求持续到达时的补位 ===&quot;</span>)
+    <span class="tk-com"># 场景: 4 条长请求(2000 tok) 常驻, 不断有短请求(10 tok) 涌入</span>
+    sch <span class="tk-op">=</span> <span class="tk-fn">MiniScheduler</span>(max_num_batched_tokens<span class="tk-op">=</span><span class="tk-num">2048</span>, chunk_size<span class="tk-op">=</span><span class="tk-num">512</span>)
+    long_reqs <span class="tk-op">=</span> [<span class="tk-fn">Request</span>(rid<span class="tk-op">=</span><span class="tk-num">100</span> <span class="tk-op">+</span> i, prompt_len<span class="tk-op">=</span><span class="tk-num">10</span>, target_out<span class="tk-op">=</span><span class="tk-num">2000</span>) <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">4</span>)]
+    <span class="tk-kw">for</span> r <span class="tk-kw">in</span> long_reqs:
+        sch.<span class="tk-attr">add</span>(r)
+
+    <span class="tk-com"># 静态批次: 第一批装满 64 条 (60 短 + 4 长), 短请求陪跑到 2000 步</span>
+    static_steps <span class="tk-op">=</span> <span class="tk-num">2000</span>
+    static_useful <span class="tk-op">=</span> <span class="tk-num">60</span> <span class="tk-op">*</span> <span class="tk-num">10</span> <span class="tk-op">+</span> <span class="tk-num">4</span> <span class="tk-op">*</span> <span class="tk-num">2000</span>
+    static_avg_active <span class="tk-op">=</span> static_useful <span class="tk-op">/</span> static_steps
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  静态批次  : 一批 64 条 (60 短 + 4 长), 短请求陪跑 %d 步&quot;</span> <span class="tk-op">%</span> static_steps)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;               平均每步在解码: %.1f 条 / batch 宽度 64 -&gt; 浪费 %.0f%% 的算力&quot;</span>
+          <span class="tk-op">%</span> (static_avg_active, (<span class="tk-num">1</span> <span class="tk-op">-</span> static_avg_active <span class="tk-op">/</span> <span class="tk-num">64</span>) <span class="tk-op">*</span> <span class="tk-num">100</span>))
+
+    <span class="tk-com"># 迭代级调度: 短请求随到随做, 做完立刻腾位给下一个</span>
+    next_rid <span class="tk-op">=</span> <span class="tk-num">0</span>
+    total_short <span class="tk-op">=</span> <span class="tk-num">60</span>
+    <span class="tk-kw">while</span> sch.<span class="tk-attr">finished_at</span>.<span class="tk-attr">get</span>(next_rid <span class="tk-op">-</span> <span class="tk-num">1</span>, <span class="tk-op">-</span><span class="tk-num">1</span>) <span class="tk-kw">is</span> <span class="tk-kw">None</span> <span class="tk-kw">or</span> <span class="tk-fn">len</span>([k <span class="tk-kw">for</span> k <span class="tk-kw">in</span> sch.<span class="tk-attr">finished_at</span> <span class="tk-kw">if</span> k <span class="tk-op">&lt;</span> <span class="tk-num">100</span>]) <span class="tk-op">&lt;</span> total_short:
+        <span class="tk-kw">if</span> <span class="tk-fn">len</span>(sch.<span class="tk-attr">waiting</span>) <span class="tk-op">&lt;</span> <span class="tk-num">64</span> <span class="tk-kw">and</span> <span class="tk-fn">sum</span>(<span class="tk-num">1</span> <span class="tk-kw">for</span> k <span class="tk-kw">in</span> sch.<span class="tk-attr">finished_at</span> <span class="tk-kw">if</span> k <span class="tk-op">&lt;</span> <span class="tk-num">100</span>) <span class="tk-op">&lt;</span> total_short:
+            sch.<span class="tk-attr">add</span>(<span class="tk-fn">Request</span>(rid<span class="tk-op">=</span>next_rid, prompt_len<span class="tk-op">=</span><span class="tk-num">10</span>, target_out<span class="tk-op">=</span><span class="tk-num">10</span>))
+            next_rid <span class="tk-op">+=</span> <span class="tk-num">1</span>
+        before <span class="tk-op">=</span> <span class="tk-fn">len</span>(sch.<span class="tk-attr">stats</span>)
+        sch.<span class="tk-attr">run</span>(max_steps<span class="tk-op">=</span><span class="tk-num">1</span>)   <span class="tk-com"># 只跑一步, 模拟&quot;新请求随时到达&quot;</span>
+        <span class="tk-kw">if</span> <span class="tk-fn">len</span>(sch.<span class="tk-attr">stats</span>) <span class="tk-op">==</span> before:
+            <span class="tk-kw">break</span>
+    sch.<span class="tk-attr">run</span>()   <span class="tk-com"># 收尾, 让 4 条长请求跑完</span>
+
+    short_done <span class="tk-op">=</span> <span class="tk-fn">sorted</span>(k <span class="tk-kw">for</span> k <span class="tk-kw">in</span> sch.<span class="tk-attr">finished_at</span> <span class="tk-kw">if</span> k <span class="tk-op">&lt;</span> <span class="tk-num">100</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  迭代级调度: 60 条短请求陆续完成, 最后一条在第 %d 步 (长请求仍在跑)&quot;</span>
+          <span class="tk-op">%</span> sch.<span class="tk-attr">finished_at</span>[short_done[<span class="tk-op">-</span><span class="tk-num">1</span>]])
+    <span class="tk-com"># 迭代级调度下, 短请求做完就腾位, 每步都有真实的解码工作</span>
+    busy <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-num">1</span> <span class="tk-kw">for</span> st <span class="tk-kw">in</span> sch.<span class="tk-attr">stats</span> <span class="tk-kw">if</span> st.<span class="tk-attr">decode_tokens</span> <span class="tk-op">&gt;</span> <span class="tk-num">0</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;               %d/%d 步里有 decode 工作 (静态批次里短请求完成后那 1990 步全在空转)&quot;</span>
+          <span class="tk-op">%</span> (busy, <span class="tk-fn">len</span>(sch.<span class="tk-attr">stats</span>)))
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  =&gt; 短请求不必陪跑 2000 步, GPU 每步都有真实的解码工作可做&quot;</span>)
+
+    <span class="tk-fn">print</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 3. 长 prompt 的 prefill 会 stall 掉所有 decode ===&quot;</span>)
+    s2 <span class="tk-op">=</span> <span class="tk-fn">MiniScheduler</span>(max_num_batched_tokens<span class="tk-op">=</span><span class="tk-num">512</span>, chunk_size<span class="tk-op">=</span><span class="tk-num">512</span>)
+    s2.<span class="tk-attr">add</span>(<span class="tk-fn">Request</span>(rid<span class="tk-op">=</span><span class="tk-num">1</span>, prompt_len<span class="tk-op">=</span><span class="tk-num">4000</span>, target_out<span class="tk-op">=</span><span class="tk-num">50</span>))   <span class="tk-com"># 长 prompt</span>
+    s2.<span class="tk-attr">add</span>(<span class="tk-fn">Request</span>(rid<span class="tk-op">=</span><span class="tk-num">2</span>, prompt_len<span class="tk-op">=</span><span class="tk-num">10</span>, target_out<span class="tk-op">=</span><span class="tk-num">50</span>))     <span class="tk-com"># 同时在 decode 的短请求</span>
+    s2.<span class="tk-attr">run</span>()
+    pf_steps <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-num">1</span> <span class="tk-kw">for</span> st <span class="tk-kw">in</span> s2.<span class="tk-attr">stats</span> <span class="tk-kw">if</span> st.<span class="tk-attr">prefill_tokens</span> <span class="tk-op">&gt;</span> <span class="tk-num">0</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  长 prompt prefill 占满 %d 步 (每步一个 chunk), 期间短请求无法进入 decode&quot;</span> <span class="tk-op">%</span> pf_steps)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  短请求完成于第 %d 步&quot;</span> <span class="tk-op">%</span> s2.<span class="tk-attr">finished_at</span>.<span class="tk-attr">get</span>(<span class="tk-num">2</span>, <span class="tk-op">-</span><span class="tk-num">1</span>))
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">main</span>()</code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 batch 里 100 条请求，90 条生成 20 token、10 条生成 1000 token。用第 1 节的公式算出静态批次效率；改成 continuous batching 后，平均每步在解码的请求数变成多少？</li>
+</ol>
+<ol>
+<li>为什么 continuous batching 只能在 <strong>iteration 边界</strong>换人，不能在一次 forward 中途换？这和「每步的启动开销」有什么关系？把 batch 宽度从 8 降到 2 会出现什么反直觉现象？</li>
+</ol>
+<ol>
+<li>有人把 <code>max_num_batched_tokens</code> 从 2048 调到 8192，理由是「prefill 就不会被 chunk 了，延迟更好」。这句话错在哪？在「长 prompt + 多个短请求混批」和「只有长 prompt 无 decode」两种负载下，分别会怎样？</li>
+</ol>
+<ol>
+<li>chunked prefill 让 8K prompt 的 prefill 从独占 500 ms 变成 8 个 32 ms 的 chunk。为什么这反而可能让<strong>总 prefill 时间</strong>变长？在「prefill 是唯一负载」的集群上，这个代价意味着什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>效率 = (90×20 + 10×1000) / (100 × 1000) = 11800/100000 = <strong>11.8%</strong>。连续批处理下，平均每步在解码的请求数 ≈ 11800/1000 = <strong>11.8 条</strong>（总步数仍由最长的 1000 决定），相对静态批次的 11.8 条/步…注意静态批次每步也是这些数字——<strong>关键区别在于静态批次里 batch 宽度固定是 100，而有效只有 11.8</strong>；连续批处理下 GPU 每步的 batch 宽度被压到实际需要的量，算力利用率从 11.8% 提到接近 100%。</li>
+</ol>
+<ol>
+<li>forward 是一次性提交的一批 tensor，shape 在提交时就定了，中途无法换人。而且换人本身有成本：<strong>每步都要重新调度 + 跨进程传 batch</strong>。batch 宽度降到 2 时，每步的启动开销（kernel launch + ZMQ）摊到 2 个 token 上，<strong>GPU 利用率反而下降</strong>——这就是「batch 越小越好」的反例。</li>
+</ol>
+<ol>
+<li>「不会被 chunk」错在：<code>max_num_batched_tokens</code> <strong>就是</strong> chunk 的上限，调大等于加大单步预算，而 chunked prefill 保护的是「每步时长有上界」，不是「prefill 不被切」。「延迟更好」也错：长 prompt + 多 decode 混批时，8192 的 budget 让 8K prompt <strong>独占一步</strong>，所有 decode stall 一整个长步，TPOT 的 P99 会爆；2048 时分 4 步，stall 压到 1/4。只有「prefill 独占、无 decode 混批」或「只关心 TTFT 完全不管 TPOT」时调大才划算。</li>
+</ol>
+<ol>
+<li>因为每个 chunk 是一次独立的小 GEMM，<strong>形状变小导致 GPU 利用率下降</strong>，加上 chunk 之间要重新调度。对「prefill 是唯一负载」的集群，这意味着<strong>集群的有效 prefill 吞吐下降</strong>——chunked prefill 是为了 decode 的 TPOT 付的税，prefill 独占时是纯亏。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>Sarathi-Serve（OSDI&#x27;24）</strong>，重点读两处：</p>
+<ol>
+<li><strong>§4 &quot;Generation Stall&quot;</strong> —— 它怎么定义 stall、怎么量化它对 TPOT 的影响。问自己：<strong>为什么这个定义和 Day 23 的「每步时长上界」是同一件事的两种说法</strong>。</li>
+<li><strong>§5 &quot;Chunked Prefill&quot;</strong> —— chunk 大小怎么选、它和 <code>max_num_batched_tokens</code> 的关系、以及论文里那张「stall-free batching」的效果图。记 3 点：</li>
+<ul>
+<ul>
+<li>为什么 chunked prefill 在 PP 场景下收益更大（5.6× 那个数字的机制）</li>
+<li>论文承认的代价是什么</li>
+</ul>
+</ul>
+</ol>
+<p>补充：vLLM 官方文档的 <strong>Engine Architecture → Scheduling</strong> 一节，看它怎么定义 <code>max_num_batched_tokens</code>、<code>max_num_seqs</code> 和 scheduler 的输出结构。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把「谁在 batch 里」讲清楚了，但<strong>prefill 和 decode 是两种完全不同的负载</strong>：prefill 吃算力（compute-bound），decode 吃带宽（memory-bound）。把它们混在同一张卡上，等于让 GPU 一半时间在算、一半时间在搬数据——<strong>两边都只用上一半资源</strong>。</p>
+<p>明天讲这个矛盾本身：两阶段的算术强度差多少、TTFT 和 TPOT 为什么经常反向变动、以及 2026 年推理架构的主流方向 <strong>PD 分离（Prefill-Decode Disaggregation）</strong>——它正是 NVIDIA Dynamo 的核心思路，也埋着「跨节点搬 KV」这个大坑。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-25-continuous-batching.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

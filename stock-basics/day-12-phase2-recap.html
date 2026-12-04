@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 12：阶段小结：  看财报的 5 个动作</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 12：阶段小结：  看财报的 5 个动作</h1>
+  <span class="meta">Day 12 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-12阶段小结看财报的-5-个动作">Day 12：阶段小结：看财报的 5 个动作</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-7-11">本课依赖的前课（Day 7-11）</a>
+    <a class="lvl3" href="#类比-1医院的分诊台">类比 1：医院的分诊台</a>
+    <a class="lvl3" href="#类比-2两个同学的成绩单">类比 2：两个同学的成绩单</a>
+    <a class="lvl3" href="#类比-3装修公司的进度款">类比 3：装修公司的「进度款」</a>
+    <a class="lvl3" href="#类比-4家具仓库里的样品">类比 4：家具仓库里的样品</a>
+    <a class="lvl3" href="#类比-5验房师的报告">类比 5：验房师的报告</a>
+    <a class="lvl3" href="#类比-6体检记录要看去年和今年">类比 6：体检记录要看去年和今年</a>
+    <a class="lvl3" href="#类比-7火灾警报器">类比 7：火灾警报器</a>
+    <a class="lvl3" href="#类比-8连锁咖啡的加盟和直营">类比 8：连锁咖啡的「加盟」和「直营」</a>
+    <a class="lvl3" href="#一句话把-5-个动作串起来">一句话把 5 个动作串起来</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-5-步速读法的完整清单">3.1 5 步速读法的完整清单</a>
+    <a class="lvl3" href="#32-为什么顺序不能换">3.2 为什么顺序不能换</a>
+    <a class="lvl3" href="#33-单年数字为什么容易骗人三类假象">3.3 单年数字为什么容易骗人：三类假象</a>
+    <a class="lvl3" href="#34-三个红旗和它们各自的良性解释">3.4 三个红旗，和它们各自的「良性解释」</a>
+    <a class="lvl3" href="#35-phase-2-六课到底交付了什么">3.5 Phase 2 六课到底交付了什么</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1速读就是快速翻一遍">误解 1：「速读就是快速翻一遍」</a>
+    <a class="lvl3" href="#误解-2利润表最重要先把它看懂就行">误解 2：「利润表最重要，先把它看懂就行」</a>
+    <a class="lvl3" href="#误解-3审计给了无保留意见财报就没问题">误解 3：「审计给了无保留意见，财报就没问题」</a>
+    <a class="lvl3" href="#误解-4增长快就是好公司">误解 4：「增长快就是好公司」</a>
+    <a class="lvl3" href="#误解-5毛利率高说明这家公司赚钱能力强">误解 5：「毛利率高，说明这家公司赚钱能力强」</a>
+    <a class="lvl3" href="#误解-6我把市盈率算一下是不是就能判断贵不贵">误解 6：「我把市盈率算一下，是不是就能判断贵不贵」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡5-个动作-3-个红旗">一张口袋卡：5 个动作 + 3 个红旗</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-12阶段小结看财报的-5-个动作">Day 12：阶段小结：看财报的 5 个动作</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 看财报有固定顺序，而且顺序不能换：先看利润表（这门生意赚不赚钱）→ 现金流量表（赚的钱有没有到手）→ 资产负债表（家底和窟窿）→ 审计报告和附注（别人怎么说）。顺序一换，结论就可能是反的。</strong> <strong>2. 速读不看绝对数字，只看三组比值：毛利率（跟同行比的水位）、利润的现金含量、应收和存货的周转天数。单年的数字几乎不带信息，变化方向才带信息。</strong> <strong>3. 红旗是提问，不是判决：收入涨而现金不涨、应收和存货同时膨胀、审计意见不是无保留 —— 这三样亮了，说明你该去查三处，而不是已经得出结论。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-7-11">本课依赖的前课（Day 7-11）</h3>
+<p>这一课不教新报表，只教<strong>一套顺序</strong>。它把 Day 7-11 的内容压成一张可以贴在墙上的流程图。</p>
+<table><thead><tr><th>Day</th><th>那一课解决什么</th><th>它留下的工具</th></tr></thead><tbody><tr><td>7</td><td>利润表：这家店赚没赚钱</td><td>收入、毛利率、净利率、非经常性损益、权责发生制</td></tr><tr><td>8</td><td>资产负债表：家底几何</td><td>资产 / 负债 / 净资产、应收、存货、有息负债、账面价值与清算价值</td></tr><tr><td>9</td><td>现金流量表：钱真进账了吗</td><td>经营 / 投资 / 筹资三类现金流、自由现金流</td></tr><tr><td>10</td><td>三张表连起来看</td><td>勾稽关系、利润的现金含量、营运资本占用、净债务</td></tr><tr><td>11</td><td>财务造假长什么样</td><td>收入确认、关联交易、资产减值、审计意见、红旗清单</td></tr></tbody></table>
+<p>Phase 2 这六课的顺序不是随便排的：<strong>Day 7-9 是三张表各自怎么读，Day 10 是三张表之间怎么连，Day 11 是这三张表被动手脚时会长什么样，Day 12 是把它们串成一个动作序列。</strong></p>
+<p>你现在缺的不是知识，是<strong>顺序</strong>。知识已经在那儿了。</p>
+<h3 id="类比-1医院的分诊台">类比 1：医院的分诊台</h3>
+<p>你去急诊，不是自己先去做 CT 再去抽血，而是先过<strong>分诊台</strong>：护士看完症状，判断你该去内科、外科还是骨科。</p>
+<p>分诊的价值不在于&quot;分诊台的人比你会看病&quot;，而在于<strong>顺序</strong>。 分错顺序，你会花两小时做完一堆不该做的检查，还漏掉真正要看的那个。</p>
+<p><strong>看财报就是分诊：   每一步只看该看的那几行，看完决定「要不要往下查」。</strong></p>
+<p><strong>而顺序是单向的： 先看利润表，再看现金流量表，再看资产负债表，最后看审计报告和附注。</strong>为什么不能换，第 3 节会讲；但你可以先记住一条经验： 报表之间的勾稽关系是有方向的， 顺着一个方向看，你才会得到互相印证的回答； 逆着看，你会先拿到一个漂亮的数字，然后花很长时间去解释它为什么不成立。</p>
+<h3 id="类比-2两个同学的成绩单">类比 2：两个同学的成绩单</h3>
+<p>你问两个同学考了多少分。一个 92 分，一个 71 分。你能直接说&quot;第一个更强&quot;吗？</p>
+<p>如果 92 分那人是全年级的第一，71 分那人是全年级的最后 —— 你不但能说，还知道差距有多大。<strong>如果两人分别是理科班第一、文科班第一，这俩分数就没什么可比性。</strong></p>
+<p><strong>这就是财报速读的核心直觉： 「这个数是多是少」几乎没有信息量，</strong>「这个数跟谁比、比出来是高是低」才有。</p>
+<p><strong> 所以速读要抓的从来不是「营收 20 亿」这种绝对数，</strong>而是三类可以横向比的比值： <strong> ① 毛利率 —— 这门生意的水位，跟同行比；</strong> ② 利润的现金含量 —— 账上的钱有多少到手了；<strong> ③ 应收和存货的周转天数 —— 钱和货压了多久。</strong></p>
+<h3 id="类比-3装修公司的进度款">类比 3：装修公司的「进度款」</h3>
+<p>你找装修公司装房子，合同写明：开工付 30%，中期付 30%，竣工验收后付 40%。</p>
+<p>装修公司在 8 月把厨房装完了，8 月的账上就记了&quot;收入 8 万&quot;。<strong>但你 9 月才付第二笔款。</strong> <strong> 也就是说：8 月的利润表上是赚钱的，</strong>8 月的银行账户里可能一分钱都没多。</p>
+<p><strong> 这就是「权责发生制」在日常生活里的样子：   收入按&quot;活干完了&quot;记，</strong>钱按&quot;实际到手&quot;记，<strong>两者差的那一段，就是应收账款。</strong></p>
+<p><strong> 而这里藏着一个关键机制：</strong>应收本身不是坏事。 <strong> 生意在扩张、给新客户更长的账期，</strong>应收涨是正常的；<strong>反过来，一家公司收入不涨甚至下滑，</strong>应收却涨得更快 ——    那就不是&quot;账期宽&quot;，而是&quot;货发出去了钱收不回来&quot;。</p>
+<p><strong> 所以速读的时候，   你要问的不是&quot;应收多不多&quot;，</strong>而是&quot;应收涨得比收入快不快&quot;。</p>
+<h3 id="类比-4家具仓库里的样品">类比 4：家具仓库里的样品</h3>
+<p>家具厂仓库里摆着一批展厅样品，标签上写着&quot;样品，不卖&quot;。</p>
+<p>有一天你去看仓库，发现样品区面积翻了一倍。<strong>你不会说&quot;这厂生意真好，库存翻倍了&quot;，</strong>你会问：&quot;这些样品卖得掉吗？还是没人要的货堆在这儿？&quot;</p>
+<p><strong>存货周转天数干的就是这件事： 进来的货平均要放多少天才能变成收入。</strong></p>
+<p><strong>而它有两种完全不同的成因， 光看速度看不出来， 必须配上别的信号：</strong> <strong>① 良性：进多了货，因为卖得快了（周转天数稳定甚至缩短）； ② 恶性：进多了货，因为卖不动了（周转天数拉长）， 而毛利率同时在掉、跌价准备却没动。</strong></p>
+<p><strong> 所以&quot;存货涨了&quot;不是结论，</strong>&quot;存货周转天数拉长 + 毛利率下滑&quot;才是。</p>
+<h3 id="类比-5验房师的报告">类比 5：验房师的报告</h3>
+<p>买房时你可以自己看，也可以花钱请个验房师。<strong>验房师不会说&quot;这房子没问题&quot;，</strong>他说的是&quot;这面墙有裂缝、这根水管有渗漏、其他部位未见明显异常&quot;。</p>
+<p><strong> 审计师干的正是这件事。</strong> <strong> 他不是来证明报表每个数字都对，</strong>他是来挑出&quot;我没法确认的地方&quot;的。</p>
+<p><strong> 所以审计意见要读四档，而且顺序是从轻到重：</strong></p>
+<table><thead><tr><th>档</th><th>大白话</th></tr></thead><tbody><tr><td>无保留</td><td>没发现明显问题</td></tr><tr><td>保留</td><td>有一项或几项我没法确认</td></tr><tr><td>无法表示</td><td>影响的范围太大，我什么都不敢说</td></tr><tr><td>否定</td><td>我确认这张账没公允反映</td></tr></tbody></table>
+<p><strong> 而最要紧的一句是：</strong>审计给的是「合理保证」，不是「绝对保证」。 <strong> 翻译成人话：</strong>&quot;我按该做的程序做了检查，没有发现让我必须改意见的地方&quot;，<strong>而不是&quot;我确认这张表一个数字都没错&quot;。</strong></p>
+<h3 id="类比-6体检记录要看去年和今年">类比 6：体检记录要看去年和今年</h3>
+<p>你今天称了一下体重，58 公斤。<strong>这个数字告诉你什么？  告诉你你今天 58 公斤。</strong></p>
+<p><strong>如果你知道去年是 55 公斤，那这 58 公斤才开始有内容。</strong></p>
+<p><strong> 同理，</strong>财报里几乎每一个单年数字都接近&quot;没有信息&quot;。 <strong> 毛利率 26%，是高是低？</strong>你得知道同行是多少、这家公司去年是多少。 <strong> 应收 1.1 亿，是多还是少？</strong>你得知道它去年多少、收入涨了多少。</p>
+<p><strong> 所以速读的第 5 步（也是很多人跳过的一步）不是&quot;看更多&quot;，</strong>而是&quot;把数字按年份排成一行&quot;。</p>
+<h3 id="类比-7火灾警报器">类比 7：火灾警报器</h3>
+<p>楼里的消防警报器响了。</p>
+<p><strong> 警报器响 ≠ 楼着火了。</strong> <strong> 正确的反应是：</strong>去看一眼是不是真着、或者有人在煎东西。 <strong> 错误的反应是：</strong>在楼道里大喊&quot;着火了&quot;，把整栋楼的人全喊下楼，却没查是不是厨房的油锅。</p>
+<p><strong> 财报红旗就是警报器。</strong> <strong> 红旗亮起来的时候，你手上并没有结论，</strong>你只有一个&quot;该去看哪里的方向&quot;。</p>
+<p><strong>所以这一课的收尾必须说清楚一句： 红旗不是判决，你也不会因为看了这一课就掌握&quot;识别造假&quot;这项本事。</strong>你真正拿到的是： 当别人跟你说&quot;这家公司我看过了没问题&quot;、或者&quot;这家公司财报有猫腻&quot;时， 你知道该问哪三个问题。</p>
+<h3 id="类比-8连锁咖啡的加盟和直营">类比 8：连锁咖啡的「加盟」和「直营」</h3>
+<p>一家咖啡品牌，门店一部分是自己开的（直营），一部分是别人加盟的。</p>
+<p>直营店卖 30 块一杯的咖啡，30 块全算这家公司的收入。<strong>加盟店卖 30 块一杯，</strong>公司可能只收到 5 块加盟分成，剩下的 25 块归加盟商。</p>
+<p><strong> 同样是&quot;卖咖啡&quot;，</strong>报表上的收入规模可以差 6 倍。</p>
+<p><strong> 这不是造假，</strong>这是「口径」不同。<strong> 所以速读的时候有一个动作永远不能省：</strong>看附注里&quot;收入是怎么记的&quot;—— 是总额还是净额？</p>
+<p><strong> 而这已经接上了 Day 11 的那根线：</strong>收入确认是整张利润表上最容易被拧的一个旋钮，<strong>而旋钮的位置在附注里。</strong></p>
+<h3 id="一句话把-5-个动作串起来">一句话把 5 个动作串起来</h3>
+<p>假设你面前有一家公司的年报，两个小时读不完，但十分钟够。</p>
+<p>你要做的是：<strong>先用利润表判断这门生意好不好 → 用现金流量表判断赚的钱有没有到手 → 用资产负债表找钱和货卡在哪 → 用审计报告和附注听别人怎么说 → 最后把数字按年份排开，跟同行比。</strong></p>
+<p><strong> 五步下来，</strong>你不会得到&quot;买还是不买&quot;，<strong> 但你会得到一句能说出口的话：</strong>&quot;这家公司赚的是纸面钱&quot;、或者&quot;这家公司在拿增长换现金流&quot;、或者&quot;这家的货压在仓库里&quot;。</p>
+<p><strong> 而这句话，</strong>已经足够让你听懂身边人在说什么了。</p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<p>下面 8 个词是速读时<strong>真正会出现在你手上</strong>的。 每个词给一句大白话定义，再回扣到上面的类比。</p>
+<p><strong>① 毛利率（Gross Margin）</strong></p>
+<p>一句话：<strong>卖一百块货，扣掉直接成本后剩下多少，是这门生意的&quot;水位&quot;。</strong> 类比回扣：<strong>两碗面成本差两块、售价差二十块 —— 毛利率高低首先反映行当，其次才反映经营。</strong></p>
+<p><strong>② 利润的现金含量（经营现金流 ÷ 净利润）</strong></p>
+<p>一句话：<strong>账上赚到的每 100 块里，有多少块真的进了银行账户。</strong> 类比回扣：<strong>装修进度款 —— 8 月记了 8 万收入，9 月才收到钱。</strong></p>
+<p><strong>③ 应收账款周转天数（DSO）</strong></p>
+<p>一句话：<strong>卖出东西之后，平均要多少天才能把钱收回来。</strong> 类比回扣：<strong>给客户 60 天账期，就是 60 天。</strong></p>
+<p><strong>④ 存货周转天数（DIO）</strong></p>
+<p>一句话：<strong>进货之后，平均要放多少天才能卖掉。</strong> 类比回扣：<strong>仓库里的样品区 —— 放得越久，越可能卖不掉。</strong></p>
+<p><strong>⑤ 净债务（有息负债 − 货币资金）</strong></p>
+<p>一句话：<strong>欠银行和债券的钱，减去手里还剩的现金，是这家公司真正的净欠款。</strong> 类比回扣：<strong> 手里有一万现金、同时欠着两万借款， 净债务是一万，不是零。</strong></p>
+<p><strong>⑥ 自由现金流（经营现金流 − 资本性支出）</strong></p>
+<p>一句话：<strong>做生意挣来的、扣掉必须花的钱之后，真正能拿去干别的（还债、分红、再开一家）的钱。</strong> 类比回扣：<strong>面馆一天流水扣掉明天的菜钱和房租，才是你能拿走的。</strong></p>
+<p><strong>⑦ 审计意见</strong></p>
+<p>一句话：<strong>会计师事务所对这份报表给出的、承担责任的正式说法，分四档。</strong> 类比回扣：<strong>验房师的报告 —— 他报告的是&quot;我没能确认的地方&quot;。</strong></p>
+<p><strong>⑧ 关联交易</strong></p>
+<p>一句话：<strong>同一个控制人下的两家公司之间做的买卖 —— 从外面看是生意，从内部看可能只是左手倒右手。</strong> 类比回扣：<strong>自己店给自己开的发票。</strong></p>
+<p><strong> 这 8 个词，在速读时是这样分工的：</strong> <strong>① ② ④ ⑥ ⑧ 属于&quot;这门生意本身好不好&quot;；</strong> <strong>③ ④ ⑤ 属于&quot;这家公司有没有把风险藏起来&quot;；</strong> <strong>⑦ 属于&quot;第三方查完之后怎么说&quot;。</strong> <strong> 而真正要在半小时里做完的，是把 ① ③ ④ ⑦ 四个数字摆到同一张纸上对比。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节把 5 步速读法写成可执行的清单，并解释两件事：为什么顺序不能换，以及单年数字为什么容易骗人。</p>
+<h3 id="31-5-步速读法的完整清单">3.1 5 步速读法的完整清单</h3>
+<table><thead><tr><th>步骤</th><th>翻哪里</th><th>只看这几个数</th><th>问自己一句话</th><th>用时</th></tr></thead><tbody><tr><td><strong>1 · 生意</strong></td><td>利润表</td><td>收入、毛利率、净利率、扣非净利</td><td>这门生意的水位是高还是低？</td><td>6 分</td></tr><tr><td><strong>2 · 现金</strong></td><td>现金流量表</td><td>经营现金流净额、它和净利润的比</td><td>赚的钱到手了吗？</td><td>4 分</td></tr><tr><td><strong>3 · 家底</strong></td><td>资产负债表</td><td>应收、存货、货币资金、有息负债</td><td>钱和货卡在哪？</td><td>5 分</td></tr><tr><td><strong>4 · 别人说</strong></td><td>审计报告 + 附注</td><td>意见类型、收入确认口径、关联交易</td><td>第三方查完怎么说？</td><td>8 分</td></tr><tr><td><strong>5 · 时间</strong></td><td>上面四张表的 3-5 年</td><td>同一行排成一列</td><td>是变好还是变坏？</td><td>7 分</td></tr></tbody></table>
+<p><strong> 注意第 5 步不在&quot;翻更多报表&quot;，</strong>而在于&quot;把已经翻过的四张表，按年份排开&quot;。</p>
+<h3 id="32-为什么顺序不能换">3.2 为什么顺序不能换</h3>
+<p><strong> 因为三张表之间有勾稽关系（Day 10），</strong>而勾稽是有方向的。</p>
+<p><strong> 从利润表出发，你会得到&quot;这家公司在赚多少&quot;；</strong> <strong> 从现金流量表出发，你会得到&quot;钱进来多少&quot;；</strong> <strong> 从资产负债表出发，你会得到&quot;家底和欠款&quot;。</strong></p>
+<p><strong> 这三个数字各自都成立，但它们回答的是三个不同的问题。</strong> <strong> 而速读要的不是三个答案，</strong>是一个能自洽的故事。</p>
+<p><strong> 顺序的作用，是让你在看到后面之前，   已经有一个可以被打脸的预期。</strong> <strong> 顺序错了会出什么事？</strong>举个具体的：</p>
+<p>假设你跳过第 1 步，直接看第 2 步的现金流量表。<strong>经营现金流 5 亿，净利润 1.2 亿 —— 现金含量 4.2 倍，非常漂亮。</strong></p>
+<p>你正准备往下走，这时候你要是<strong>没做第 1 步</strong>，你不会知道利润表上净利率只有 6%，也不会知道这 5 亿现金流是不是&quot;缩表缩出来的&quot;（把该付的货款拖到账上，把该投的设备不买了）。</p>
+<p><strong> 而你要是先做了第 1 步，</strong>你看到净利率 6%、再看三年趋势，<strong>你会去查&quot;这家公司是不是在压缩投入&quot;。</strong></p>
+<p><strong> 一句话：</strong>每一步都是给下一步设的&quot;陷阱检查器&quot;。<strong> 跳过步骤，</strong>你不会得到错误的信息，<strong>你会失去发现错误的抓手。</strong></p>
+<h3 id="33-单年数字为什么容易骗人三类假象">3.3 单年数字为什么容易骗人：三类假象</h3>
+<p><strong> 第一类：季节性。</strong> <strong> 有些生意的收入天然集中在某几个月（冰淇淋、空调、某些工程）。</strong>拿这一季和那一季比，结论会完全反过来。 <strong> 所以同一张表内部比，要用同比（跟去年同期比），</strong>不要用环比。</p>
+<p><strong> 第二类：一次性。</strong> <strong> 卖楼、卖子公司、拿到赔偿金、政府补助 —— 这些都会进利润表，但明年没有。</strong>把今年的一次性收益算进&quot;这门生意一年能赚多少&quot;，估值就错得离谱。 <strong> 所以速读第 1 步要看的不是&quot;净利润&quot;，</strong>而是&quot;扣掉非经常性损益之后的净利润&quot;。 <strong> 你的目标不是算出真实利润，</strong>而是算出&quot;每年都会重复的那部分大概有多少&quot;。</p>
+<p><strong> 第三类：周期位置。</strong> <strong> 卖水泥、卖化肥、航运、油运的，</strong>利润高点和低点之间能差十倍。<strong>你在周期顶点看它，利润漂亮、倍数低；</strong>两年后你再看同一份财报，会以为这家公司垮了。 <strong> 这也是 Day 5 讲过的老问题：</strong>低市盈率在周期股身上常常是最危险的信号。</p>
+<p><strong>三类假象的共同解法只有一个：</strong> <strong>看三年到五年的趋势，而不是看一期的截面。</strong></p>
+<h3 id="34-三个红旗和它们各自的良性解释">3.4 三个红旗，和它们各自的「良性解释」</h3>
+<p><strong> 速读阶段只看三样东西。</strong></p>
+<table><thead><tr><th>红旗</th><th>长什么样</th><th>良性解释（先排除这个）</th></tr></thead><tbody><tr><td><strong>一 · 利润和现金打架</strong></td><td>净利润连年涨，经营现金流连年不涨甚至转负</td><td>扩张期垫资：收入涨得快，营运资本占用大</td></tr><tr><td><strong>二 · 应收和存货同时膨胀</strong></td><td>两个周转天数一起拉长，毛利率同时下滑</td><td>备货旺季：新店开张、季节备货</td></tr><tr><td><strong>三 · 审计意见不是无保留</strong></td><td>出现保留 / 无法表示 / 否定；或意见类型突然变了；或换了审计机构</td><td>换所、审计范围变化、关键人员离职交接</td></tr></tbody></table>
+<p><strong> 你注意到第三列了吗 ——    每个红旗都有一个「良性解释」。</strong> <strong> 这就是为什么红旗不能当结论用：</strong>它只告诉你&quot;这里需要解释&quot;，<strong>而解释可以是正常的，也可以是不正常的。</strong></p>
+<p><strong> 所以速读阶段的正确产出不是&quot;这家公司有问题&quot;，</strong> 而是三个具体的问题： <strong> ① 经营现金流和净利润的差距，最近三年是缩大还是缩小？</strong> <strong> ② 应收账款周转天数和同行比，高多少？这个差距是最近才出现的吗？</strong> <strong> ③ 审计意见的类型去年和今年一样吗？附注里的关联交易占比是升是降？</strong></p>
+<p><strong> 能把这三个问题问出口，</strong>你就已经不是那个&quot;听到财报就点头&quot;的外行了。</p>
+<h3 id="35-phase-2-六课到底交付了什么">3.5 Phase 2 六课到底交付了什么</h3>
+<p><strong> 到这里，Phase 2 可以收口了。</strong>回头看这 6 课，其实只交付了三样东西：</p>
+<p><strong> 第一样：三张表各自的读法。</strong> <strong> 利润表看毛利和扣非，</strong> 资产负债表看应收存货和欠款，<strong> 现金流量表看经营那一股（Day 7-9）。</strong></p>
+<p><strong> 第二样：表与表之间的联系。</strong> <strong> 三张表互相勾稽，</strong>利润和现金的差距来自营运资本占用，<strong>差距的大小就是第 2 步和第 3 步要抓的东西（Day 10）。</strong></p>
+<p><strong> 第三样：找出来问的三个问题。</strong> <strong> 收入怎么记的、交易对手是谁、第三方查完怎么说（Day 11）。</strong></p>
+<p><strong> 而把这三样串起来的那个东西，就是今天这 5 个动作。</strong> <strong> 所以 Day 12 没有新名词，</strong>但它是 Phase 2 唯一一课会让你在听完之后、<strong>改变动作顺序的课。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1速读就是快速翻一遍">误解 1：「速读就是快速翻一遍」</h3>
+<p><strong>为什么错：速读是按顺序抽取信息，不是按速度抽取信息。</strong></p>
+<p><strong> 快速翻一遍的结果是：</strong>你会把注意力花在最显眼的地方 —— 营收、净利润、股价。<strong> 而速读要你刻意</strong>跳过<strong>这些数字，先去看枯燥的周转天数。</strong></p>
+<p><strong> 一句话：</strong>速读拼的是&quot;该看什么&quot;，不是&quot;看多快&quot;。</p>
+<h3 id="误解-2利润表最重要先把它看懂就行">误解 2：「利润表最重要，先把它看懂就行」</h3>
+<p><strong>为什么错：单看利润表，恰好是最容易被骗的一种看法。</strong></p>
+<p><strong>利润表记录的是&quot;按规则应该确认的收入和成本&quot;， 而这套规则里有好几个可以被拧的旋钮：</strong> <strong>① 收入什么时候确认（合同签了货没发，算不算）； ② 这笔收入是总额还是净额（直营还是加盟）； ③ 成本费用怎么摊（折旧年限、研发费用怎么算）； ④ 哪些支出算费用、哪些算资产。</strong></p>
+<p><strong> 而且利润表是&quot;被评价方自己写的&quot; ——    公司写好、盖章、送到你手上。</strong> <strong> 现金流表的数字虽然也出自公司，</strong>但它跟银行流水对得上（银行能函证）；<strong>审计意见是别人写的。</strong> 所以正确的做法是<strong>顺着</strong>这个信任梯度看下去，而不是停在最漂亮的那张表上。</p>
+<h3 id="误解-3审计给了无保留意见财报就没问题">误解 3：「审计给了无保留意见，财报就没问题」</h3>
+<p><strong>为什么错： 前面 Day 11 讲过，今天再说一次，因为速读最容易在这里松劲。</strong></p>
+<p><strong>三条理由：</strong> <strong>① 审计给的是合理保证，不是绝对保证； ② 审计有抽样，看的是&quot;重大&quot;科目，细节和小额错漏可能放过； ③ 最关键 —— 审计报告说的是&quot;过去&quot;，你买的却是&quot;未来&quot;。</strong></p>
+<p><strong> 第 ③ 条值得展开：</strong> 会计师审的是 2025 年的账，<strong>而你付的是 2026 年的价格。</strong>账做得干净，不等于这门生意明年还成立。 <strong> 所以正确的读法是：</strong>&quot;这份过去的账是可信的&quot;，<strong>不是&quot;这家公司没有问题&quot;。</strong></p>
+<h3 id="误解-4增长快就是好公司">误解 4：「增长快就是好公司」</h3>
+<p><strong>为什么错： 增长有三种，性质完全不一样，而财报里&quot;长得一样&quot;。</strong></p>
+<table><thead><tr><th>增长类型</th><th>财报特征</th><th>该问什么</th></tr></thead><tbody><tr><td><strong>真增长</strong></td><td>收入涨，现金流同步涨，毛利率稳</td><td>涨的是主业吗？</td></tr><tr><td><strong>垫资增长</strong></td><td>收入涨，应收和存货涨得更快，现金流没跟上</td><td>什么时候能收回？</td></tr><tr><td><strong>记账增长</strong></td><td>收入涨，毛利率却掉，审计意见变</td><td>收入是怎么记的？</td></tr></tbody></table>
+<p><strong> 这三种在利润表上长得几乎一样 ——    都写着&quot;营收 +30%，净利润 +25%&quot;。</strong> <strong> 区分它们必须去第 2 步（现金流）和第 3 步（应收存货）。</strong>这就是为什么速读不能只读一张表。</p>
+<h3 id="误解-5毛利率高说明这家公司赚钱能力强">误解 5：「毛利率高，说明这家公司赚钱能力强」</h3>
+<p><strong>为什么错： 毛利率高，首先说明的是这门生意的行规好，而不是这家公司特别强。</strong></p>
+<p><strong> 你不能拿一家软件公司的毛利率去跟一家建材公司比，</strong>也不能拿这家公司的今年毛利率去比它去年的 ——    除非那家建材公司也在变。</p>
+<p><strong> 而对同一家公司来说，</strong>毛利率<strong>往下掉</strong>比<strong>高</strong>更有信息量。 <strong> 毛利率下滑有三种可能：</strong> ① 行业在打价格战（大家一起降）；<strong> ② 客户结构变了（大客户占比上升、议价能力变强）；</strong> ③ 成本端出事（原材料涨价、或者成本核算变了）。 <strong> 这三种都要去别的表里找证据 ——    而这就是速读这套流程存在的理由。</strong></p>
+<h3 id="误解-6我把市盈率算一下是不是就能判断贵不贵">误解 6：「我把市盈率算一下，是不是就能判断贵不贵」</h3>
+<p><strong>为什么错： 市盈率的分母（利润）正是财报里最容易被动手脚、也最需要拆开看的那个数。</strong></p>
+<p><strong> 你拿一个&quot;含一次性收益的利润&quot;去除，得到一个偏低的倍数，然后判断&quot;便宜&quot; ——    你算的是一个</strong>没有意义的价格<strong>。</strong></p>
+<p><strong> 所以 Phase 2 和 Phase 1 是</strong>接在一起<strong>的：</strong>Day 4-5 教你怎么用倍数，<strong>Day 7-12 教你怎么检查那个倍数背后的分母可不可信。</strong> <strong> 而这一步，价值不在于让你抓到造假，</strong>在于让你<strong>知道自己在用什么口径算</strong>，<strong>不被人用一个漂亮的分子糊弄过去。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> Phase 2 这六课，最后压成五个动作：   生意、现金、家底、别人说、趋势。</strong> <strong> 而这五个动作真正的价值，   不是让你算出个结论，   是让你在听到任何&quot;这家公司我看过了&quot;的时候，   知道该追问哪三个问题。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完 Phase 2，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>看财报为什么要按顺序</strong>  → 从利润表出发，每一步给下一步设一个&quot;陷阱检查器&quot;</li>
+<li><strong>速读看什么、不看什么</strong>  → 看毛利率、现金含量、周转天数；不看营收绝对数</li>
+<li><strong>为什么单年数字没意义</strong>  → 季节性、一次性、周期位置三类假象</li>
+<li><strong>毛利率该怎么用</strong>  → 只跟同行比、只跟自己的过去比；下滑比高低更有信息</li>
+<li><strong>利润和现金为什么会打架</strong>  → 权责发生制，装修进度款那一段账期差</li>
+<li><strong>应收涨了为什么不一定坏</strong>  → 要看它涨得比收入快不快，比收入快才是信号</li>
+<li><strong>存货周转天数为什么必须配毛利率一起看</strong>  → 一个说压了多久，一个说还能不能赚钱</li>
+<li><strong>审计意见四档怎么读</strong>  → 验房师报告；合理保证不是绝对保证</li>
+<li><strong>红旗亮起来该干什么</strong>  → 不是下结论，是问三个具体问题</li>
+<li><strong>财报可信和公司可信不是一回事</strong>  → 审计审的是过去，你买的是未来</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 利润的现金含量 ② 应收账款周转天数 ③ 存货周转天数 ④ 审计意见 ⑤ 毛利率</strong></p>
+<p><strong> 其中最值钱的是第 1 个：</strong> <strong> 「利润的现金含量」——    它是 Phase 2 唯一一个能把利润表和现金流量表缝在一起的数，   也是你以后听任何人说&quot;这家公司很赚钱&quot;时，   最该在脑子里自动跑一遍的那道算式。</strong></p>
+<h3 id="一张口袋卡5-个动作-3-个红旗">一张口袋卡：5 个动作 + 3 个红旗</h3>
+<p><strong>如果你打算把 Phase 2 带走，这是最省事的版本。</strong></p>
+<table><thead><tr><th>#</th><th>翻哪儿</th><th>只看这几个数</th><th>问自己</th></tr></thead><tbody><tr><td>1</td><td>利润表</td><td>收入、毛利率、净利率、扣非</td><td>水位是高还是低？</td></tr><tr><td>2</td><td>现金流量表</td><td>经营现金流、现金含量</td><td>赚的钱到手了吗？</td></tr><tr><td>3</td><td>资产负债表</td><td>应收、存货、货币资金、有息负债</td><td>钱和货卡在哪？</td></tr><tr><td>4</td><td>审计报告 + 附注</td><td>意见类型、收入口径、关联交易</td><td>第三方怎么说？</td></tr><tr><td>5</td><td>3-5 年</td><td>同一行排成一列</td><td>变好还是变坏？</td></tr></tbody></table>
+<table><thead><tr><th>红旗</th><th>组合条件（ 单看一个不算红旗 ）</th></tr></thead><tbody><tr><td>一</td><td>净利润连年涨 + 经营现金流连年不涨或转负</td></tr><tr><td>二</td><td>应收周转天数拉长 + 存货周转天数拉长 + 毛利率下滑</td></tr><tr><td>三</td><td>意见类型变了 / 出现保留以上 / 突然换审计机构</td></tr></tbody></table>
+<p><strong> 记住这张卡的两条纪律：</strong> 一是<strong>顺序不能跳</strong>；<strong> 二是</strong>红旗只提问，不下结论<strong>。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<p>不看正文，<strong>试着回答这五个问题。</strong>能答出来，说明 Phase 2 真的在你脑子里了。</p>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>为什么速读不看营收的绝对数？</strong></td><td>Day 12</td></tr><tr><td>2</td><td><strong>利润和现金的差距从哪来？为什么不一定坏？</strong></td><td>Day 10</td></tr><tr><td>3</td><td><strong>怎么区分&quot;垫资增长&quot;和&quot;真增长&quot;？</strong></td><td>Day 12</td></tr><tr><td>4</td><td><strong>&quot;无保留意见&quot;到底说了什么、没说什么？</strong></td><td>Day 11</td></tr><tr><td>5</td><td><strong>单年数字有哪三类假象？</strong></td><td>Day 12</td></tr></tbody></table>
+<p><strong> 这五题，   就是你 Phase 2 的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 3 第一课：利率 —— 整个世界的开关。</strong></p>
+<p>前面 12 课一直在讲&quot;<strong>一家公司</strong>&quot;，也一直在讲&quot;<strong>这门生意</strong>&quot;。<strong>但公司的价格不是只由公司定的。</strong></p>
+<p><strong> 有一个数字，它不写在任何一家公司的财报里，</strong>却同时影响所有人的账。</p>
+<p><strong>假设你有 100 万。 选项 A：存银行，一年利息 3 万。 选项 B：买一家能赚 10 万利润的公司，它的&quot;收益率&quot;看起来是 10%。</strong></p>
+<p><strong>现在银行利息从 3% 掉到 0.5%， 会发生什么？</strong> <strong>如果所有存款的回报都变少了， 人们还愿意把钱放进公司里吗？ 公司从&quot;借钱扩张&quot;变成&quot;借钱就是亏&quot;， 那些原来靠杠杆赚钱的生意会怎样？</strong></p>
+<p><strong> 而最反直觉的部分是：</strong>利率变动，<strong>对公司报表上那些数字的影响是</strong>间接的、滞后的<strong> ——    报表记的是已经发生的事，</strong>而利率正在改变的是还没发生的事。</p>
+<p><strong> 这就是 Phase 3 要干的事：</strong>从&quot;公司的账&quot;，走到&quot;钱的价&quot;。 <strong> 下一课，   我们讲清楚这个开关到底怎么转，以及为什么它一转，</strong>连账做得完美的公司也会被重新定价。</p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>顺便说一句： Phase 2 到此为止，你已经能读懂一份财报在说什么了。 但&quot;读得懂&quot;和&quot;判断得准&quot;之间还隔着整整 18 课 —— 而且从明天开始，难度会跳一个台阶： 接下来要讲的不是公司内部，是公司外部那个更大的世界。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-12-phase2-recap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

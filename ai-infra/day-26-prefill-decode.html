@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 26: Prefill / Decode 两阶段</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 26: Prefill / Decode 两阶段</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-26-prefill-decode-两阶段">Day 26: Prefill / Decode 两阶段</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-两阶段的算术强度差mm-与-m1">1. 两阶段的算术强度差：M×M 与 M×1</a>
+    <a class="lvl3" href="#2-prefill-的三个瓶颈以及长-prompt-如何阻塞整个服务">2. Prefill 的三个瓶颈，以及长 prompt 如何阻塞整个服务</a>
+    <a class="lvl3" href="#3-decode-的三个瓶颈以及-pd-分离为什么成为主流">3. Decode 的三个瓶颈，以及 PD 分离为什么成为主流</a>
+    <a class="lvl3" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-26-prefill-decode-两阶段">Day 26: Prefill / Decode 两阶段</h1>
+<blockquote><p>你把 vLLM 部署到 8 张 H100 上，接了两个负载：一个是「贴 50K 字的合同，问一个问题」，一个是「写一篇 3000 字的文章」。两个都慢，但慢得完全不一样——前者用户抱怨&quot;等了 8 秒才出第一个字&quot;，后者抱怨&quot;出来了之后像挤牙膏&quot;。</p>
+<p>同一个模型、同一批卡、同一份权重。差别在于：前者要一次吃掉 50K 个 prompt token（<strong>prefill</strong>），后者要吐 3000 个 token（<strong>decode</strong>）。<strong>这两个阶段打的根本不是同一个资源。</strong></p>
+<p>Day 14 给过结论：&quot;prefill 是算力瓶颈，decode 是带宽瓶颈&quot;。今天要把它<strong>变成可以拿去做架构决策的东西</strong>——为什么长 prompt 会把所有 decode 请求卡死、为什么要 chunked prefill、为什么 2026 年的推理架构正往&quot;prefill 池 / decode 池&quot;分离走，以及<strong>分离之后新冒出来的代价是什么</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给推理系统一个<strong>两阶段资源画像</strong>。今天你要拿到三样东西：① 一套能算出两阶段各自瓶颈的算术强度账（prefill 的 <code>M×M</code> 矩阵乘 vs decode 的 <code>M×1</code> 矩阵-向量乘）；② 一套<strong>调度层</strong>的判断力——知道什么时候 prefill 会 stall 掉 decode，chunked prefill 怎么切；③ 一个<strong>架构级</strong>的判断力——判断一个负载该不该做 PD 分离，并算清楚分离之后 KV cache 跨节点搬运要付多少字节、值不值。这是 JD 加分项里<strong>唯一被原文点名</strong>的那一课。</p>
+<p><strong>对应 JD 哪一条</strong>：</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and Training workloads and optimizations, <strong>like Prefill/Decode</strong>, data parallelism, Tensor parallelism, FDSP</td><td>JD 原文点名的四项里的第一项。<strong>分清两阶段的资源画像，是判断&quot;该优化算力还是带宽&quot;的前提</strong>——不知道 prefill/decode 特性不同，就无法解释为什么一个引擎需要两套调度策略</td></tr><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate data movement — focusing on <strong>throughput, latency, and memory efficiency</strong></td><td>两阶段画像直接映射到三个轴：prefill 优化<strong>吞吐/延迟</strong>，decode 优化<strong>访存效率</strong>。PD 分离则是把这两个轴<strong>物理拆开</strong>分别优化</td></tr><tr><td><strong>D1 / D4</strong></td><td>Enhance ... <strong>Dynamo</strong>, NIXL, UCX / Develop and evaluate innovative features with respect to <strong>runtime systems</strong>, communication libraries</td><td>PD 分离的本质是<strong>跨引擎搬 KV cache</strong>——prefill 节点算完的 KV 要送到 decode 节点继续用。这个&quot;搬&quot;的语义（NIXL）和编排逻辑（Dynamo）正是这个团队的主场</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance <strong>profiling</strong> and optimization techniques</td><td>两阶段画像是<strong>归因工具</strong>：看到 TPOT 飙高要立刻想到&quot;混了 prefill&quot;，而不是去怀疑 kernel</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 B5 把 Prefill/Decode 和 DP/TP/FSDP 并列写在同一句里——面试官会把它当成<strong>基础事实</strong>来考。差的回答是「prefill 处理 prompt，decode 生成 token」；好的回答是：「prefill 是 compute-bound，AI ≈ 序列长度；decode 是 memory-bound，AI ≈ batch size 且受 KV 访存限制。所以同一 batch 里混两个阶段时，decode 的 TPOT 会被 prefill 直接顶掉——这是为什么 vLLM 有 chunked prefill，而更彻底的解法是把两阶段放到不同 GPU 池，代价是 KV cache 要跨节点搬。」<strong>最后那半句——说出 PD 分离的代价——才是分水岭。</strong></p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>自回归解码每步只产出一个 token</li>
+<li>prefill 阶段一次处理整段 prompt</li>
+<li>KV cache</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能用<strong>算术强度</strong>算出两阶段各自的瓶颈，并解释&quot;同样的权重，prefill 的 AI 比 decode 高出两到四个数量级&quot;这个差<strong>从哪来</strong>（答案不是&quot;算得多&quot;，而是&quot;多少 token 共享同一次权重读取&quot;）。</li>
+<li>说清 <strong>prefill 的三个瓶颈</strong>（attention 的 T² 计算、chunked prefill 的调度切片、TTFT 敏感）和 <strong>decode 的三个瓶颈</strong>（权重+KV 的访存字节数、kernel launch 开销、memory-bound），并各配上具体数字。</li>
+<li>算清<strong>长 prompt 阻塞 decode 的具体量级</strong>：一个 32K prompt 的 prefill 要多久、这期间多少 decode 请求的 TPOT 会被顶高多少倍。</li>
+<li>解释 <strong>PD 分离</strong>为什么是 2026 年推理架构的主流方向，算出分离后 KV cache 跨节点搬运的字节数和它相对于 decode 本身开销的<strong>数量级</strong>——并说清这个&quot;数量级&quot;什么时候会翻转。</li>
+<li>识别两个常见误区：<strong>TTFT 和 TPOT 能不能同时优化</strong>，以及<strong>PD 分离不是免费的</strong>。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-两阶段的算术强度差mm-与-m1">1. 两阶段的算术强度差：M×M 与 M×1</h3>
+<p><strong>原理推导。</strong> Day 14 给出过结论，今天要把它推到底。设模型参数量 <code>P</code>（参与 matmul 的部分），权重 bf16 占 <code>W = 2P</code> 字节，GPU 算力 <code>A</code>、带宽 <code>B</code>（H100 SXM: <code>A = 989 TFLOPS</code>, <code>B = 3.35 TB/s</code>），<strong>机器平衡点</strong> <code>ridge = A/B ≈ 295 FLOP/byte</code>。</p>
+<p>关键在于<strong>两个阶段的 GEMM 形状不同</strong>：</p>
+<pre><code>Prefill（batch=1, prompt 长 P_len）：
+   每层矩阵乘：Q(B, T, d) @ W(d, 4d)   ← 形状是 (T × d) @ (d × 4d)，行数 = T
+   FLOPs = 2 × P × T
+   bytes = W  （权重读一次，被 T 个 token 摊薄） + KV 写入
+   AI    = 2·P·T / 2P = T   ← 就是序列长度！
+
+Decode（batch=B_req, 生成 1 token）：
+   每层矩阵乘：Q(B, 1, d) @ W(d, 4d)   ← 形状是 (1 × d) @ (d × 4d)，行数 = 1
+   FLOPs = 2 × P × 1 × B_req
+   bytes = W + B_req × KV_bytes(seq)
+   AI    ≈ B_req（当权重占主导时）</code></pre>
+<p>代入 Llama-3.1-8B（<code>P = 7.5e9</code>, <code>W = 15 GB</code>）：</p>
+<table><thead><tr><th>阶段</th><th>FLOPs</th><th>关键 bytes</th><th>AI (FLOP/byte)</th><th>vs ridge(295)</th><th>判定</th></tr></thead><tbody><tr><td>Prefill T=2048</td><td>3.07e13</td><td>15 GB 权重</td><td><strong>2048</strong></td><td>6.9×</td><td>算力受限（Tensor Core 满载）</td></tr><tr><td>Prefill T=32768</td><td>4.92e14</td><td>15 GB 权重</td><td><strong>32768</strong></td><td>111×</td><td>极度算力受限</td></tr><tr><td>Decode B=1</td><td>1.5e10</td><td>15 GB 权重</td><td><strong>1</strong></td><td>0.3%</td><td>带宽受限（Tensor Core 空转 99.7%）</td></tr><tr><td>Decode B=64</td><td>9.6e11</td><td>15 GB + KV</td><td><strong>~64</strong></td><td>22%</td><td>带宽受限</td></tr></tbody></table>
+<p><strong>&quot;高一个数量级&quot;这个说法要精确化。</strong> 严格讲：<strong>prefill 的 AI = T（几千到几万），decode 的 AI ≈ B（1 到几十），差距是 2~4 个数量级，不是 1 个。</strong> Day 14 那句&quot;一个数量级&quot;是拿 T=2048 对 B=1 说的保守估计。<strong>真正的架构含义是：这两个阶段离各自的天花板都差得很远，但方向完全相反。</strong></p>
+<p><strong>为什么差这么大？</strong> 一句话：<strong>权重那 15 GB 是共享的。</strong> prefill 用 2048 个 token 摊薄它 → 每字节做 2048 次浮点运算；decode 只有 1 个 token 摊薄 → 每字节做 1 次。<strong>决定算术强度的不是&quot;算得多不多&quot;，而是&quot;多少 token 共享同一次权重读取&quot;。</strong></p>
+<p><strong>设计动机。</strong> 这个差值决定了<strong>两阶段的优化手段几乎没有交集</strong>：</p>
+<table><thead><tr><th></th><th>Prefill</th><th>Decode</th></tr></thead><tbody><tr><td>瓶颈</td><td>算力（Tensor Core）</td><td>带宽（HBM/DRAM）</td></tr><tr><td>有效技术</td><td>FlashAttention（减少 IO、方块化 T²）、更好的 GEMM、算子融合、CUDA Graph</td><td>权重量化（fp8/int4）、KV 量化、GQA、<strong>投机解码</strong>、减少 kernel 数、PD 分离</td></tr><tr><td>无效技术</td><td>KV 量化（decode 才是瓶颈）、买更强算力（decode 吃带宽）</td><td>买更强算力（H100 vs A100：算力 ×3.2，带宽只 ×1.64 → decode 只快 1.6×）</td></tr><tr><td>延迟指标</td><td><strong>TTFT</strong></td><td><strong>TPOT / ITL</strong></td></tr><tr><td>GPU 想要的</td><td>占满 Tensor Core</td><td>占满 HBM 带宽通道</td></tr></tbody></table>
+<p><strong>注意 decode 那一列的&quot;无效技术&quot;一行</strong>：H100 换 A100，bf16 算力 ×3.2 但带宽只 ×1.64。<strong>对 decode 阶段来说，&quot;买一张算力更强的卡&quot;只换来 1.6 倍。</strong> 这是整张表最有商业含义的一条。</p>
+<p><strong>系统全局视角。</strong> 还有一个<strong>必须补上的反直觉细节</strong>——decode 的真实瓶颈往往<strong>不是权重，而是 KV cache</strong>。arXiv:2503.08311（<em>Mind the Memory Gap</em>）的结论：</p>
+<blockquote><p>While batching increases the arithmetic intensity of matrix multiplication kernels, the arithmetic intensity of both attention kernels remains nearly constant, leading to DRAM saturation.</p></blockquote>
+<p>也就是说：<strong>GEMM 那部分加 batch 有效（AI 随 B 线性上升），但 attention kernel 的 AI 几乎不随 B 变</strong>——每个请求的 KV cache 都要独立读一遍，访存是无序、跨 head 分散的，<strong>DRAM 在很小的 batch 就已经饱和</strong>。所以上表里 decode 的 AI ≈ B 只对 GEMM 成立；真实情况下 decode 很快就撞到 DRAM 墙，<strong>加 batch 不再提升效率，只是线性增加 KV 显存和首 token 延迟</strong>。</p>
+<h3 id="2-prefill-的三个瓶颈以及长-prompt-如何阻塞整个服务">2. Prefill 的三个瓶颈，以及长 prompt 如何阻塞整个服务</h3>
+<p><strong>原理推导。</strong> prefill 不是&quot;把 prompt 跑一遍&quot;，它有三个独立的瓶颈。</p>
+<p><strong>瓶颈①：attention 的 T² 计算。</strong> prefill 的 attention 是 <code>Q(B,h,T,T) @ V(B,h,T,d)</code>——<strong>形状是 M×M</strong>（对比 decode 的 1×T）。T=32768 时 score 矩阵是 <code>32768×32768</code>，<strong>单头单层就 1.07e9 个元素</strong>，bf16 下 2.1 GB，32 层 × 32 head 直接爆显存。这就是 FlashAttention 存在的原因（Day 13 讲过）：分块 + 在线 softmax，<strong>根本不 materialize 这个 T×T 矩阵</strong>。但注意：<strong>FlashAttention 把 IO 从 O(T²) 降到 O(T)，FLOPs 本身没省</strong>——所以 prefill 的 T² 计算是<strong>算力墙上的硬墙</strong>，只能靠 chunked prefill 切小来降低单次峰值，不能靠优化消掉。</p>
+<p><strong>瓶颈②：chunked prefill 的调度。</strong> 一段长 prompt 的 prefill 是<strong>不可中断的一次 GEMM 序列</strong>。如果调度器把它当成一个原子任务塞进一个 step，这一个 step 就会吃掉几百毫秒到几秒——<strong>期间所有 decode 请求都卡住</strong>。这就是 <strong>generation stall</strong>：Sarathi-Serve（OSDI&#x27;24）的原话——</p>
+<blockquote><p>Orca and several other recent systems like vLLM combine iteration-level batching with <strong>prefill-prioritizing</strong> scheduling wherein they eagerly schedule the prefill phase of one or more requests — 而 Sarathi-Serve 的做法是 <strong>stall-free batching</strong>。</p></blockquote>
+<p><strong>瓶颈③：TTFT 敏感。</strong> 用户对 TTFT 的感知是非线性的：500 ms 无感，2 s 开始烦，8 s 认为是坏了。<strong>prefill 的时长直接就是 TTFT 的下界</strong>，长 prompt 场景里&quot;让 prefill 更快&quot;和&quot;让 TTFT 可控&quot;是同一件事。</p>
+<p><strong>设计动机。</strong> chunked prefill 是对瓶颈②的直接解法：<strong>把长 prompt 切成固定大小的 chunk（如 2048 token / chunk），每个 chunk 作为一个独立的 step 参与调度。</strong> 于是：</p>
+<pre><code>无 chunking：  [prefill 32K token: 2.0 s]  →  [decode][decode][decode]...
+              ↑ 这 2.0 s 内所有 decode 请求的 TPOT 归零（GPU 被 prefill 占满）
+
+有 chunking：  [P:2K][P:2K][P:2K]...[P:2K][D][D][D]...
+              ↑ 每个 prefill chunk 之间，decode 请求能插进来
+              ↑ 代价：TTFT 变长（32K 要 16 个 chunk 才出第一个 token）</code></pre>
+<p><strong>代价必须说清楚</strong>：chunked prefill 是<strong>拿 TTFT 换 TPOT</strong>。chunk 越大 → 越接近&quot;一次 stall&quot;，但 TTFT 越短；chunk 越小 → stall 越碎、TPOT 越平滑，但 TTFT 被拉长（<strong>prefill 总工作量没变，切碎只增加调度开销</strong>）。<strong>真实的两难，不存在免费设置。</strong></p>
+<p><strong>系统全局视角。</strong> 现在算那个必须算的数。<strong>Llama-3.1-8B，H100，32K prompt 的 prefill 要多久？</strong></p>
+<pre><code>FLOPs = 2 × 7.5e9 × 32768 = 4.92e14
+理论下限 (H100 bf16 989 TFLOPS, 假设 50% MFU) = 4.92e14 / (989e12 × 0.5) = 994 ms
+加上 attention 的 T² 项（FlashAttention 不省 FLOPs，只省 IO）→ 实测量级 1~2.5 s</code></pre>
+<p><strong>取 1 秒。</strong> 这 1 秒内，假设有 32 个 decode 请求在跑，它们的 TPOT 从 5 ms 飙到……<strong>取决于调度</strong>：如果调度器在 prefill 期间完全不让 decode 插入（经典 stall），那这 32 个请求的 TPOT 是 <strong>1000 ms 而不是 15 ms —— 67 倍劣化</strong>（下面代码块的实际输出）。<strong>这就是&quot;32K prompt 卡死整个服务&quot;这句话的定量版本。</strong> 用户侧看到的不是&quot;某个请求慢&quot;，而是&quot;<strong>全站所有人都卡了 1 秒</strong>&quot;。</p>
+<p>即使有 chunked prefill：32K prompt 切成 2048/chunk = 16 个 chunk，每个 chunk 约 62 ms。<strong>每个 chunk 边界上，decode 请求要等这 62 ms</strong>——TPOT 从 5 ms 变成 67 ms，<strong>仍是 13 倍劣化</strong>。chunk 切到 512 → 64 个 chunk，每个 16 ms → TPOT 约 21 ms（4 倍）。<strong>代价换来的是 TTFT 不降反升</strong>——本请求的 prompt 必须全部读完才能出第一个 token，chunk 化只能让<strong>其他请求</strong>的 decode 插进来，<strong>不改变本请求的 TTFT</strong>。</p>
+<blockquote><p><strong>反直觉陷阱</strong>：「chunked prefill 缩短了 TTFT。」——<strong>恰恰相反，它拉长了 TTFT。</strong> 它优化的是<strong>别的请求的 TPOT</strong>。判断一个调度器好不好，看的不是&quot;TTFT 好不好&quot;，而是<strong>P99 TTFT 和 P99 TPOT 同时好不好</strong>——这正是今天要埋进&quot;误区&quot;的那一条。</p></blockquote>
+<h3 id="3-decode-的三个瓶颈以及-pd-分离为什么成为主流">3. Decode 的三个瓶颈，以及 PD 分离为什么成为主流</h3>
+<p><strong>原理推导。</strong> decode 每生成一个 token，要做一次完整的前向。它的三个瓶颈：</p>
+<p><strong>瓶颈①：访存字节数。</strong> 每步必须完整读一遍<strong>全部权重</strong>（8B bf16 = 15 GB），外加<strong>所有请求的 KV cache</strong>。物理下限：</p>
+<pre><code>15 GB / 3.35 TB/s = 4.48 ms   ← 单 token 的绝对下限 ≈ 223 tok/s</code></pre>
+<p><strong>加上 KV</strong>：<code>KV_bytes(seq) = 2×32×8×128×T×2 = 131072×T</code> 字节。T=4096 时单请求 KV = 512 MiB。B=64 时全部 KV = 32 GiB → <strong>32 GiB / 3.35 TB/s = 9.6 ms</strong>。<strong>于是 B=64 的 decode step 上限是 4.5（权重）+ 9.6（KV）≈ 14.1 ms</strong>，TPOT ≈ 14 ms → 71 tok/s/请求。（对应下面代码的 <code>decode_ms = 14.7 ms</code>。）</p>
+<p><strong>注意 KV 已经超过了权重。</strong> 这就是&quot;真实瓶颈是 KV 访存&quot;的定量版本：<strong>batch 越大、上下文越长，KV 的访存项越 dominates。</strong></p>
+<p><strong>瓶颈②：kernel launch 开销。</strong> decode 每步要跑完整个模型的所有 kernel。Llama-3.1-8B 有 32 层、每层约 10+ 个 kernel → <strong>一步至少 300+ 次 launch</strong>。每次 CPU 侧开销约 3~8 μs → <strong>300 × 5 μs = 1.5 ms 纯 launch 开销</strong>。当 GPU 工作只有 4.5 ms 时，<strong>launch 占了 25%</strong>；batch 越小（GPU 工作越少），比例越糟。</p>
+<p><strong>瓶颈③：memory-bound 本质。</strong> 上面两条都是它的表现。<strong>decode 要的是&quot;少搬字节&quot;，不是&quot;多算&quot;。</strong></p>
+<p><strong>设计动机。</strong> 现在把三个瓶颈并排看，<strong>PD 分离的逻辑就浮出来了</strong>：</p>
+<pre><code>Prefill 节点：吃算力（Tensor Core 满载），KV 写完就完事
+   ↓ 把 KV 搬过去
+Decode 节点：吃带宽（HBM 通道满载），KV 每步都要读</code></pre>
+<p><strong>为什么要拆？</strong> 因为<strong>混在一张卡上，两种资源不能同时吃满</strong>。prefill 阶段带宽通道闲着（算力受限），decode 阶段 Tensor Core 闲着（带宽受限）。<strong>拆成两个池，各配各的硬件比例</strong>：</p>
+<table><thead><tr><th></th><th>Prefill 池</th><th>Decode 池</th><th>混部</th></tr></thead><tbody><tr><td>瓶颈</td><td>算力</td><td>带宽</td><td>互相踩脚</td></tr><tr><td>优化手段</td><td>FlashAttention、GEMM 调优</td><td>量化、投机解码</td><td>都要，冲突</td></tr><tr><td>卡型倾向</td><td>算力密集（A100 性价比好）</td><td>带宽/显存密集（H100）</td><td>折中，不极致</td></tr><tr><td>调度</td><td>可以吃长 prefill（反正 decode 不在这）</td><td><strong>绝不能混 prefill</strong></td><td>必须 chunked，妥协</td></tr></tbody></table>
+<p><strong>PD 分离是 NVIDIA Dynamo 的核心思路之一</strong>——Dynamo 干的事就是编排多个引擎、让 prefill 在一个引擎上算完、KV 通过 NIXL 送到 decode 引擎继续。</p>
+<p><strong>系统全局视角。</strong> <strong>现在必须算那个&quot;代价&quot;——这是今天最容易被跳过、但面试里最能区分档次的一段。</strong></p>
+<p>分离后 KV 要跨节点搬。字节数：</p>
+<pre><code>KV_bytes(seq, T) = 2 × L × h_kv × d_head × T × 2 bytes = 131072 × T
+T = 4096  → 512 MiB
+T = 32768 → 4 GiB</code></pre>
+<p><strong>搬运耗时</strong>（假设 NVLink/IB 400 Gb/s = 50 GB/s 单向有效）：</p>
+<pre><code>T=4096:  512 MiB / 50 GB/s = 10.0 ms
+T=32768: 4 GiB   / 50 GB/s = 80.0 ms</code></pre>
+<p><strong>对比 decode 本身的开销</strong>：单请求 decode step = 4.5 ms（权重）+ 0.15 ms（T=4096 的单请求 KV）≈ 4.7 ms。<strong>搬一次 KV = 10.0 ms ≈ 两步 decode 的成本。</strong></p>
+<p><strong>这个数字是关键，它决定了一个反直觉的结论</strong>：<strong>如果 KV 只搬一次，而请求要生成 500 个 token，搬运开销占比 = 10.0 / (10.0 + 500×4.7) = 0.4%——完全可以接受</strong>（T=32K 时是 2.7%）。但如果<strong>每生成一个 token 都要搬一次</strong>（比如 KV 放在 CPU 内存、每步都要拉），那就是 <code>10.0 / 4.7 = 213%</code> —— <strong>完全不可接受</strong>。</p>
+<p>所以 PD 分离的正确形态是：</p>
+<pre><code>┌──────────────┐   KV 搬 1 次   ┌──────────────┐
+│ Prefill 引擎  │ ─────────────→ │ Decode 引擎   │
+│ 吃算力        │  512 MiB       │ 吃带宽        │
+└──────────────┘                └──────────────┘
+                                    ↑ KV 常驻本地，每步只读不搬</code></pre>
+<p><strong>代价清单（必须完整说出来）</strong>：</p>
+<ol>
+<li><strong>一次性的 KV 搬运延迟</strong>——它<strong>直接加在 TTFT 上</strong>。T=32K 时 80 ms 的搬运延迟是纯损失（对比：prefill 本身要 1 s，占比不大；<strong>但对短 prompt，搬运延迟可能占 TTFT 的 50%</strong>）。</li>
+<li><strong>KV 显存被复制了两份</strong>——prefill 节点写完的 KV 要等 decode 节点接手才能释放，中途<strong>两份显存同时存在</strong>。64 个请求 × 4 GiB（32K 上下文）= 256 GiB 的额外峰值。</li>
+<li><strong>多一跳的故障域</strong>——prefill 引擎崩了，请求还没开始输出。</li>
+<li><strong>需要一套 KV 传输协议</strong>——这正是 NIXL 的位置：分块、异步、RDMA、和推理引擎的 KV 管理器对接。</li>
+</ol>
+<p><strong>反直觉陷阱</strong>：「PD 分离一定更好。」——<strong>不一定。</strong> 判据是<strong>请求的输出长度</strong>：输出越长，搬运成本被摊得越薄，PD 分离越划算。同样 T=4096，输出 500 token 时搬运只占端到端 <strong>0.4%</strong>，输出 20 token 时占 <strong>9.7%</strong>——<strong>输出短到 20 个 token，搬运延迟就吃掉了两位数的百分比</strong>。<strong>PD 分离适合长输出 + 长 prompt 的负载（RAG、代码补全、agent），不适合短 prompt + 短输出。</strong></p>
+<h3 id="常见误区">常见误区</h3>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「TTFT 和 TPOT 可以同时优化」</td><td>它们由<strong>同一个调度器的一对旋钮</strong>控制，通常<strong>此消彼长</strong>。加大 batch → TPOT 变好、TTFT 变差（排队变长）；chunk 切小 → TPOT 变平滑、TTFT 变长</td><td>队列里是有限的 token 预算。<strong>先问负载要哪个指标</strong>，别声称&quot;我两个都优化了&quot;</td></tr><tr><td>「PD 分离总是赢」</td><td>输在<strong>一次性 KV 搬运延迟</strong>（直接计入 TTFT）+ <strong>KV 显存双份峰值</strong> + <strong>多一跳故障域</strong>。同样 T=4096，输出 500 token 时搬运占 0.4%，输出 20 token 时占 <strong>9.7%</strong></td><td>搬运成本被输出长度摊薄，<strong>输出越长越划算</strong>；且两阶段资源画像相反，本来就该分开</td></tr><tr><td>「decode 慢就换更快的卡」</td><td>H100 vs A100：算力 ×3.2，带宽只 ×1.64 → decode 只快 <strong>1.6×</strong>；且卡多了 KV 显存才是真瓶颈</td><td>decode 是 memory-bound，<strong>买算力不解决带宽</strong>。该买的是显存容量和带宽</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一块代码，把今天的三笔账（两阶段的 AI、长 prompt 的 stall、PD 分离的搬运成本）都变成可执行的算术。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-com"># ---- Llama-3.1-8B, bf16, H100 SXM ----</span>
+P <span class="tk-op">=</span> <span class="tk-num">7.5e9</span>                             <span class="tk-com"># 参与 matmul 的参数量</span>
+W_BYTES <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> P                       <span class="tk-com"># bf16 权重 15 GB</span>
+KV_PER_TOKEN <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> <span class="tk-num">32</span> <span class="tk-op">*</span> <span class="tk-num">8</span> <span class="tk-op">*</span> <span class="tk-num">128</span> <span class="tk-op">*</span> <span class="tk-num">2</span>   <span class="tk-com"># 128 KiB / token / seq</span>
+FLOPS, BW <span class="tk-op">=</span> <span class="tk-num">989e12</span>, <span class="tk-num">3.35e12</span>           <span class="tk-com"># bf16 峰值</span>
+RIDGE <span class="tk-op">=</span> FLOPS <span class="tk-op">/</span> BW                    <span class="tk-com"># 295 FLOP/byte = 机器平衡点</span>
+
+<span class="tk-kw">def</span> <span class="tk-fn">stage_profile</span>(seq_len, batch, mfu<span class="tk-op">=</span><span class="tk-num">0.5</span>):
+    <span class="tk-str">&quot;&quot;&quot;两阶段的算术强度与耗时。判断瓶颈的唯一依据。&quot;&quot;&quot;</span>
+    <span class="tk-com"># prefill: (T x d) @ (d x 4d) —— M x M 矩阵乘</span>
+    p_flops, p_bytes <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> P <span class="tk-op">*</span> seq_len, W_BYTES    <span class="tk-com"># 权重读一次，被 T 个 token 摊薄</span>
+    <span class="tk-com"># decode: (1 x d) @ (d x 4d) —— 矩阵-向量乘</span>
+    d_flops <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> P <span class="tk-op">*</span> batch
+    d_bytes <span class="tk-op">=</span> W_BYTES <span class="tk-op">+</span> batch <span class="tk-op">*</span> KV_PER_TOKEN <span class="tk-op">*</span> seq_len   <span class="tk-com"># ★ 必须计入 KV</span>
+    <span class="tk-kw">return</span> {<span class="tk-str">&quot;prefill_ai&quot;</span>: p_flops <span class="tk-op">/</span> p_bytes,
+            <span class="tk-str">&quot;prefill_ms&quot;</span>: p_flops <span class="tk-op">/</span> (FLOPS <span class="tk-op">*</span> mfu) <span class="tk-op">*</span> <span class="tk-num">1e3</span>,   <span class="tk-com"># 算力受限 → 用算力算</span>
+            <span class="tk-str">&quot;decode_ai&quot;</span>: d_flops <span class="tk-op">/</span> d_bytes,
+            <span class="tk-str">&quot;decode_ms&quot;</span>: d_bytes <span class="tk-op">/</span> BW <span class="tk-op">*</span> <span class="tk-num">1e3</span>}               <span class="tk-com"># 带宽受限 → 用带宽算</span>
+
+<span class="tk-kw">def</span> <span class="tk-fn">pd_cost</span>(seq_len, out_tokens, link_gbs<span class="tk-op">=</span><span class="tk-num">50.0</span>):
+    <span class="tk-str">&quot;&quot;&quot;PD 分离：KV 搬一次的代价，以及它被输出长度摊薄的程度。&quot;&quot;&quot;</span>
+    kv_mb <span class="tk-op">=</span> KV_PER_TOKEN <span class="tk-op">*</span> seq_len <span class="tk-op">/</span> <span class="tk-num">2</span><span class="tk-op">**</span><span class="tk-num">20</span>
+    ms <span class="tk-op">=</span> kv_mb <span class="tk-op">/</span> <span class="tk-num">2</span><span class="tk-op">**</span><span class="tk-num">10</span> <span class="tk-op">/</span> link_gbs <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    total <span class="tk-op">=</span> ms <span class="tk-op">+</span> out_tokens <span class="tk-op">*</span> <span class="tk-fn">stage_profile</span>(seq_len, <span class="tk-num">1</span>)[<span class="tk-str">&quot;decode_ms&quot;</span>]
+    <span class="tk-kw">return</span> kv_mb, ms, <span class="tk-num">100</span> <span class="tk-op">*</span> ms <span class="tk-op">/</span> total
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 1. 两阶段算术强度 (ridge=%.0f) ===&quot;</span> <span class="tk-op">%</span> RIDGE)
+    <span class="tk-kw">for</span> T, B <span class="tk-kw">in</span> [(<span class="tk-num">2048</span>, <span class="tk-num">1</span>), (<span class="tk-num">32768</span>, <span class="tk-num">1</span>), (<span class="tk-num">2048</span>, <span class="tk-num">64</span>)]:
+        p <span class="tk-op">=</span> <span class="tk-fn">stage_profile</span>(T, B)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;T={T:&gt;6} B={B:&gt;3}: prefill AI={p[&#x27;prefill_ai&#x27;]:&gt;8.0f} &quot;</span>
+              f<span class="tk-str">&quot;({p[&#x27;prefill_ms&#x27;]:&gt;7.1f} ms) | decode AI={p[&#x27;decode_ai&#x27;]:&gt;6.1f} &quot;</span>
+              f<span class="tk-str">&quot;({p[&#x27;decode_ms&#x27;]:&gt;6.1f} ms)&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 2. 长 prompt 的 generation stall ===&quot;</span>)
+    stall <span class="tk-op">=</span> <span class="tk-fn">stage_profile</span>(<span class="tk-num">32768</span>, <span class="tk-num">1</span>)[<span class="tk-str">&quot;prefill_ms&quot;</span>]     <span class="tk-com"># 32K prefill 独占 GPU</span>
+    tpot <span class="tk-op">=</span> <span class="tk-fn">stage_profile</span>(<span class="tk-num">4096</span>, <span class="tk-num">64</span>)[<span class="tk-str">&quot;decode_ms&quot;</span>]
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;32K prefill 独占 {stall:.0f} ms → 32 个 decode 的 TPOT &quot;</span>
+          f<span class="tk-str">&quot;{tpot:.1f} → {stall:.0f} ms ({stall / tpot:.0f}x 劣化)&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 3. PD 分离的代价 ===&quot;</span>)
+    <span class="tk-kw">for</span> T, out <span class="tk-kw">in</span> [(<span class="tk-num">4096</span>, <span class="tk-num">500</span>), (<span class="tk-num">32768</span>, <span class="tk-num">500</span>), (<span class="tk-num">4096</span>, <span class="tk-num">20</span>)]:
+        mb, ms, pct <span class="tk-op">=</span> <span class="tk-fn">pd_cost</span>(T, out)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;T={T:&gt;6} out={out:&gt;4}: KV={mb:&gt;7.1f} MB, 搬运={ms:&gt;6.1f} ms, &quot;</span>
+              f<span class="tk-str">&quot;占端到端 {pct:&gt;5.1f}%&quot;</span>)</code></pre>
+<p><strong>设计注释（为什么这么写）</strong>：</p>
+<ul>
+<li><code>d_bytes</code> 里<strong>必须</strong>加 <code>batch × KV × seq_len</code>：这是&quot;真实瓶颈是 KV 而非权重&quot;的定量体现（64 并发时 KV 项 32 GiB &gt; 权重 15 GB）。<strong>漏掉这一项，decode 耗时会被低估 3 倍以上。</strong></li>
+<li>decode 用<strong>带宽</strong>算时间而不是算力算时间——因为 <code>decode_ai ≪ ridge</code>。<strong>这就是&quot;decode 不该买算力&quot;的代码化表达。</strong></li>
+<li><code>p_bytes</code> 里没加 KV 写入量：prefill 写的 KV 决定的是<strong>显存峰值</strong>（Day 24 的账），不是瓶颈判断的账。</li>
+<li><code>pd_cost</code> 里 <code>out_tokens</code> 在分母：<strong>这是整段代码要证明的因果</strong>——搬运成本固定，摊薄只靠输出长度。</li>
+</ul>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个服务同时跑「短 prompt 短输出」和「长 prompt 长输出」两类请求，调度器把 prefill 和 decode 混在同一个 batch 里。你观察到 P99 TTFT 尚可但 P99 TPOT 极差，且 GPU 利用率曲线呈锯齿状。诊断是什么？两种修法各自的代价？</li>
+<li>你要把 8 张 H100 拆成 PD 分离：6 张做 prefill、2 张做 decode。算一下 T=8192 的 KV 有多大、搬运要多久；然后回答：如果 decode 侧只有 2 张卡，这个配比合理吗？</li>
+<li>有人说「我把 decode 的 batch 从 32 提到 128，TPOT 会线性下降」。用今天的两条结论反驳。</li>
+<li>PD 分离之后，prefill 节点写完的 KV 已经不再需要了，但一直占着显存。为什么不能立刻释放？释放的时机由谁决定？这和 NIXL 有什么关系？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>诊断是 generation stall。</strong> 锯齿状利用率曲线 = 一个长 prefill 独占 GPU、期间 decode 饿着。<strong>修法①（chunked prefill）</strong>：把长 prompt 切块，让 decode 能插进 chunk 间隙——代价是<strong>本请求的 TTFT 被拉长</strong>（总工作量不变、切碎后还要付调度开销）。<strong>修法②（PD 分离）</strong>：prefill 和 decode 放到不同卡池——代价是<strong>一次 KV 跨节点搬运延迟直接计入 TTFT</strong> + <strong>KV 显存双份峰值</strong>。两类请求混跑时，最优解往往是<strong>按长度分池</strong>，而不是全局切块。</li>
+<li><code>KV = 131072 × 8192 = 1.07 GB = 1024 MiB</code>。按 50 GB/s 有效带宽，<strong>搬运 ≈ 20.5 ms</strong>——<strong>这个量级已经接近 TTFT 的主要成分</strong>，短上下文场景会直接吃掉 TTFT 的一大截。<strong>2 张 decode 卡不合理</strong>：decode 是带宽瓶颈，2 张卡 HBM 总带宽只有 6.7 TB/s，而 6 张 prefill 卡的算力（6 × 989 TFLOPS）远超 2 张 decode 卡能消化的吞吐。<strong>合理比例应让两侧的&quot;服务能力&quot;匹配</strong>（prefill 每秒产出多少 token/s vs decode 每秒消费多少 token/s），而不是拍脑袋给整数。短上下文下 2 张 decode 也许勉强够。</li>
+<li><strong>两条理由。</strong> ① <strong>GEMM 的 AI 随 B 线性上升，但 attention kernel 的 AI 几乎不变</strong>（<em>Mind the Memory Gap</em>）：每个请求的 KV 独立读一遍、访存无序分散，<strong>DRAM 在很小的 batch 就已饱和</strong>——加 batch 不再提高效率，只线性增加 KV 显存和 TTFT。② <strong>TPOT 不会线性下降</strong>：decode step 时间里 <strong>KV 那一项随 B 线性增长</strong>（B×KV 都要读），所以 step 时间随 B 增长，<strong>TPOT 不降反升</strong>。<strong>batch 优化的是吞吐（tokens/s 总数），不是单请求的 TPOT。</strong></li>
+<li><strong>因为 decode 节点还没接收到。</strong> KV 要跨节点搬过去，prefill 侧只有在<strong>确认 decode 侧已经接管</strong>（或数据已落到可以独立持有的存储上）之后才能释放——这是<strong>跨资源的生命周期协议问题</strong>，不是内存管理问题。<strong>释放时机的决定方在编排层（调度器 / Dynamo）</strong>，而不是 prefill 引擎自己；<strong>搬运的执行和生命周期追踪（lease / 引用计数）正是 NIXL 的语义</strong>——vLLM 里的 <code>NIXL KV Cache Lease Renewal</code> 就是这个机制。<strong>这也解释了为什么&quot;KV 跨引擎转移&quot;是 Dynamo + NIXL 的核心场景：它需要一套带生命周期语义的传输原语，不是裸的 byte copy。</strong></li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>推荐（最贴今天核心）：NVIDIA Dynamo 的官方架构文档 / 博客</strong></p>
+<p>读 Dynamo 的官方文档首页（<code>https://docs.nvidia.com/dynamo/latest/</code>）与 &quot;Disaggregated Serving&quot; 相关章节（或对应的 Dynamo 博客文章）。记 3 条，每条 ≤ 40 字：</p>
+<ol>
+<li><strong>KV cache 的传输路径</strong>——prefill 节点算完的 KV 是通过什么组件（NIXL？）送到 decode 节点的？走的是哪条网络通路（NVLink / RDMA / IB）？</li>
+<li><strong>&quot;Router / KV router&quot; 的职责</strong>——它是怎么决定&quot;这个请求应该送到哪个 decode 引擎&quot;的？依据是什么（负载均衡 / 亲和性 / KV 局部性）？</li>
+<li><strong>Dynamo 文档里怎么描述 prefill 和 decode 各自的资源特性</strong>——原文怎么说它们&quot;吃&quot;不同的硬件资源？有没有给出具体的数字或占比？</li>
+</ol>
+<p><strong>备选 A：Sarathi-Serve（OSDI&#x27;24）</strong>，论文 <code>https://arxiv.org/abs/2403.02310</code>：① &quot;chunked prefill&quot; 的 chunk size 怎么选的、有没有给出 stall 的定量定义？② &quot;stall-free batching&quot; 相比 &quot;prefill-prioritizing&quot; 的 TTFT/TPOT 权衡曲线长什么样？③ 论文怎么度量 stall——有没有给出&quot;generation stall 导致的 TPOT 劣化倍数&quot;的实测数据？</p>
+<p><strong>备选 B：vLLM 的 chunked prefill 文档与调参说明</strong>：① <code>enable_chunked_prefill</code> 打开后默认 chunk size 是多少、由什么决定？② 官方明确说它会<strong>增加</strong> TTFT 吗？原文怎么措辞？③ 什么负载下官方建议关掉它？</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天我们把 decode 的三个瓶颈摆清楚了：<strong>访存字节数、kernel launch 开销、memory-bound 本质</strong>。前两个都指向同一个方向——<strong>每个 token 都要把整套权重和 KV 完整搬一遍</strong>。那能不能<strong>不搬</strong>？明天的<strong>投机解码（Speculative Decoding）</strong>给出一个反直觉的答案：用一个极小的&quot;草稿模型&quot;一次猜 5 个 token，然后大模型<strong>一次性并行验证</strong>——大模型的<strong>权重只读一次</strong>，却确认了 5 个 token。<strong>算术强度从 1 变成 5，访存字节数不变。</strong></p>
+<p>但这里埋着今天的坑，也是明天要正面回答的问题：<strong>草稿模型要多少算力？草稿猜错了怎么办（全部作废）？接受率怎么测？以及——投机解码只优化 decode，prefill 那 2 秒的 stall 它一点都帮不上。</strong> 明天见。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-26-prefill-decode.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

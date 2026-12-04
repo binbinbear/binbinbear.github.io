@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 06：阶段小结：  第一批必须记住的词</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 06：阶段小结：  第一批必须记住的词</h1>
+  <span class="meta">Day 6 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-6阶段小结第一批必须记住的词">Day 6：阶段小结：第一批必须记住的词</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-1-5">本课依赖的前课（Day 1-5）</a>
+    <a class="lvl3" href="#这-5-课各自的一句话">这 5 课，各自的一句话</a>
+    <a class="lvl3" href="#类比-1这是一次通关后的存档">类比 1：这是一次「通关后的存档」</a>
+    <a class="lvl3" href="#类比-2把-20-个词挂在一棵树上">类比 2：把 20 个词挂在一棵树上</a>
+    <a class="lvl3" href="#类比-3把-20-个词做成-20-张卡片">类比 3：把 20 个词做成 20 张卡片</a>
+    <a class="lvl3" href="#类比-4饭桌上的三种角色">类比 4：饭桌上的三种角色</a>
+    <a class="lvl3" href="#类比-5翻菜谱不是背菜谱">类比 5：翻菜谱，不是背菜谱</a>
+    <a class="lvl3" href="#先做个自查现在这-5-课你到底记住了多少">先做个自查：现在这 5 课，你到底记住了多少？</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#第一批必须记住的-20-个词">第一批必须记住的 20 个词</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-一条因果链这-5-课其实在回答同一个问题的五个层次">3.1 一条因果链：这 5 课其实在回答同一个问题的五个层次</a>
+    <a class="lvl3" href="#32-三个最容易混的对照组">3.2 三个最容易混的对照组</a>
+    <a class="lvl3" href="#33-估值是个区间这句话在-5-课之后长什么样了">3.3 「估值是个区间」这句话，在 5 课之后长什么样了</a>
+    <a class="lvl3" href="#34-阶段小结phase-1-到底交付了什么">3.4 阶段小结：Phase 1 到底交付了什么</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1市盈率低就是便宜高就是贵">误解 1：「市盈率低就是便宜，高就是贵」</a>
+    <a class="lvl3" href="#误解-2好消息出来股价就该涨">误解 2：「好消息出来，股价就该涨」</a>
+    <a class="lvl3" href="#误解-3估值算出来是-41-亿那就是-41-亿">误解 3：「估值算出来是 41 亿，那就是 41 亿」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡20-个词一页纸">一张口袋卡：20 个词，一页纸</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-6阶段小结第一批必须记住的词">Day 6：阶段小结：第一批必须记住的词</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 前 5 课其实只教了三个动作：钱怎么进来（Day 2）、价格怎么变（Day 3）、这门生意值多少（Day 4-5）—— 而「股票是一份所有权」（Day 1）是这一切的地基。</strong> <strong>2. 「市盈率多少算便宜」没有标准答案 —— 你得先问三句：这是什么行业？它还在不在长大？它是不是一家周期股？同一个数字，落在三家公司身上，意思可以完全相反。</strong> <strong>3. 三种估值方法都有各自的适用边界，没有哪一个是万能的 —— 你真正要练的不是「算出一个数」，而是「说清楚这个数建立在什么假设上」。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-1-5">本课依赖的前课（Day 1-5）</h3>
+<p>这一课没有新知识点。<strong>它的任务是把前 5 课散落的词串成一条线。</strong></p>
+<table><thead><tr><th>Day</th><th>那一课解决的核心问题</th><th>它留下的工具</th></tr></thead><tbody><tr><td><strong>1</strong></td><td><strong>股票到底是什么</strong></td><td><strong>所有权凭证、股东的三项权利、市值 vs 股价</strong></td></tr><tr><td><strong>2</strong></td><td><strong>钱怎么变成公司的一部分</strong></td><td><strong>融资、IPO、一级/二级市场、稀释、回购</strong></td></tr><tr><td><strong>3</strong></td><td><strong>股价为什么天天变</strong></td><td><strong>供需、预期差、成交量、股息率</strong></td></tr><tr><td><strong>4</strong></td><td><strong>怎么给一家公司估值（1）</strong></td><td><strong>利润、现金流、资产、P/E、P/B、倍数</strong></td></tr><tr><td><strong>5</strong></td><td><strong>怎么给一家公司估值（2）</strong></td><td><strong>成长股、周期股、相对估值、DCF</strong></td></tr></tbody></table>
+<p>现在把这 5 天连起来，其实是一条完整的路径：</p>
+<p><strong>你先是理解「我买的是什么东西」（Day 1）→ 知道「钱是怎么进到这家公司里的」（Day 2）→ 看懂「每天的价格在反映什么」（Day 3）→ 学会「这门生意该值多少」（Day 4-5）。</strong></p>
+<p><strong>而这一课要做的，是让你能把这 5 天的内容，   用自己的话讲给别人听。</strong></p>
+<h3 id="这-5-课各自的一句话">这 5 课，各自的一句话</h3>
+<p><strong>如果你只想要 5 行总结，那就是这 5 行。</strong></p>
+<table><thead><tr><th>Day</th><th>这一课的一句话</th><th>它最该被记住的一句</th></tr></thead><tbody><tr><td><strong>1</strong></td><td><strong>你买的是公司的一小块所有权，不是一堆东西。</strong></td><td><strong>股价 20 元 ≠ 公司值 20 元。</strong></td></tr><tr><td><strong>2</strong></td><td><strong>公司靠出让股权筹钱，上市后股份在投资者之间流转。</strong></td><td><strong>看「卖东西的人是谁」，   就分清了一级和二级。</strong></td></tr><tr><td><strong>3</strong></td><td><strong>股价是供需和预期共同成交出来的结果，不是原因。</strong></td><td><strong>股价反映的不是「发生了什么」，   而是「相对之前以为的，   发生了什么」。</strong></td></tr><tr><td><strong>4</strong></td><td><strong>估值是把「这门生意能赚多少」换算成一个价格。</strong></td><td><strong>利润是账上的， 现金流是口袋里的。</strong></td></tr><tr><td><strong>5</strong></td><td><strong>倍数是尺子，   每把尺子都有它不能用的地方。</strong></td><td><strong>成长股的高 P/E 是未来利润的折现； 周期股的低 P/E 常常是最危险的信号。</strong></td></tr></tbody></table>
+<p><strong> 你会发现这 5 句话的顺序不能乱：</strong> <strong>先有「你买了什么」，   才有「钱怎么进来」；  先有「钱怎么进来」，</strong> 才有「价格怎么动」；  而只有搞懂了「价格怎么动」，<strong> 你才分得清「价格」和「价值」——    这正是 Day 3 和 Day 4 之间的那道接缝。</strong></p>
+<h3 id="类比-1这是一次通关后的存档">类比 1：这是一次「通关后的存档」</h3>
+<p>你打了 5 关游戏，每关都有新技能。</p>
+<p><strong>通关的时候，你未必意识到技能之间是怎么连起来的 —— 你只管用。</strong> <strong>但如果你现在回头看技能栏，「这个技能是那个技能的前置」就一眼看出来了。</strong></p>
+<p><strong>Day 6 就是这个「回头看技能栏」的动作。</strong> <strong>它不教你新东西，它教你「你已经会的东西，   到底组成了什么」。</strong></p>
+<h3 id="类比-2把-20-个词挂在一棵树上">类比 2：把 20 个词挂在一棵树上</h3>
+<p>Day 1-5 教了 20 多个词。<strong>如果只是平铺着记，它们就是 20 个孤立的名词。</strong></p>
+<p><strong>但它们其实长在一棵树上：</strong></p>
+<pre><code>        股东·股价·市值·分红    ← 股票（一份所有权）
+                            │
+              ┌─────────────┼─────────────┐
+          钱怎么进来      价格怎么变      生意值多少
+              │             │             │
+        融资·IPO        供需·预期差     估值·利润
+        二级市场        成交量·股息率    现金流
+        稀释                            P/E·P/B
+                                        成长股·周期股</code></pre>
+<p><strong>看这张图你会发现一件事：   「市值」和「估值」分属不同的枝丫。</strong></p>
+<p><strong>Day 3 说「市值 = 总股数 × 股价」，这是「我买了多大一摊东西」；Day 4 说「估值 = 把能赚的钱换算成价格」，这是「这门生意本身值多少」。</strong> <strong>两个词长得像，中间隔着整整一课。   而「弄混它」是外行最常犯的错之一。</strong></p>
+<h3 id="类比-3把-20-个词做成-20-张卡片">类比 3：把 20 个词做成 20 张卡片</h3>
+<p>你可以把 Phase 1 想成：<strong>有人给了你 20 张词卡。</strong></p>
+<p><strong>第一天，你把 20 张卡片摊在桌上，看得眼花缭乱，一个都串不起来。</strong> <strong>今天是第二天，你发现它们其实全都挂在四根横梁上。</strong></p>
+<p><strong>这 20 张分别挂在四根横梁上：</strong></p>
+<table><thead><tr><th>一根横梁</th><th>挂着的词</th></tr></thead><tbody><tr><td><strong>「我到底买了什么」</strong></td><td>股票/股份、股东、股价、市值、分红</td></tr><tr><td><strong>「钱怎么进来的」</strong></td><td>融资、IPO、二级市场、稀释</td></tr><tr><td><strong>「价格为什么天天动」</strong></td><td>供需、预期差、成交量、股息率</td></tr><tr><td><strong>「这门生意值多少」</strong></td><td>估值、利润、现金流、市盈率、市净率、成长股、周期股</td></tr></tbody></table>
+<p><strong> 其中有 3 张是「接口」——    它们各自只挂在一根横梁上，   却同时搭着另一根：</strong> <strong>市值</strong>（第一根和第三根之间）、<strong>市盈率</strong>（第三根和第四根之间）、<strong>估值</strong>（贯穿全部四根）。</p>
+<p><strong> 这也解释了为什么「接口词」最容易被人说混：   因为它们同时站在两个位置上。</strong></p>
+<h3 id="类比-4饭桌上的三种角色">类比 4：饭桌上的三种角色</h3>
+<p>假设你坐在饭桌边，听两个人聊股票。</p>
+<p><strong>第一种是「股东」——  他关心的是「我这一份今年给我分了多少」。</strong> <strong>第二种是「做交易的人」——  他关心的是「今天谁在买谁在卖、成交量多大」。</strong> <strong>第三种是「吃瓜的人」——  他只关心「这价格贵不贵、这门生意到底怎么样」。</strong></p>
+<p><strong>同一个话题，三种角色关心的完全不是一回事。</strong> <strong>而 Phase 1 这 5 课，   恰好把这三种角色的话都教了一遍：</strong> Day 1-2 是股东的账，<strong> Day 3 是交易者的账，</strong> Day 4-5 是吃瓜的人的账。</p>
+<p><strong> 这也解释了为什么饭桌上「你说市盈率我说现金流」经常吵不出结果：   两人说的根本不是同一个话题。</strong></p>
+<h3 id="类比-5翻菜谱不是背菜谱">类比 5：翻菜谱，不是背菜谱</h3>
+<p><strong>「背下 20 个词」和「会做菜」是两件事。</strong></p>
+<p><strong>背下 20 个词，最多让你认得出菜名；</strong> <strong>会做菜，是知道这道菜什么时候该上、什么时候该换一道。</strong></p>
+<p><strong>Phase 1 到此为止，只给了你菜名。</strong> <strong>真正的「什么时候上哪道菜」，是后面 24 课的事：</strong> 财报（Phase 2）、利率与指数（Phase 3）、<strong> 参与者与市场结构（Phase 4）、</strong> 判断与风险（Phase 5）。</p>
+<p><strong> 但没有菜名，你连菜谱都看不懂。   Phase 1 的作用就在这儿。</strong></p>
+<h3 id="先做个自查现在这-5-课你到底记住了多少">先做个自查：现在这 5 课，你到底记住了多少？</h3>
+<p>别急着往下读。<strong>先对着下面这三问打个勾：</strong></p>
+<table><thead><tr><th>问题</th><th>如果你答不上来</th></tr></thead><tbody><tr><td><strong>你能分清「市值」和「估值」吗？</strong></td><td>回去重读 Day 3 的第 ② 条和 Day 4 的第 ① 条</td></tr><tr><td><strong>你能说出「利润」和「现金流」差在哪吗？</strong></td><td>回去重读 Day 4 的「类比 2：房东收租」</td></tr><tr><td><strong>你能解释「为什么周期股的低 P/E 反而危险」吗？</strong></td><td>回去重读 Day 5 的「类比 3：西瓜地的价格」</td></tr></tbody></table>
+<p><strong>这一课剩下的部分，   就是在帮你把这 20 个词一个一个钉牢。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="第一批必须记住的-20-个词">第一批必须记住的 20 个词</h3>
+<p>下面每个词都用同一个格式：<strong>一句话定义</strong> +<strong>一个类比回扣（ 把它连回它被教出来的那一课 ）</strong>。</p>
+<hr>
+<p><strong>① 股票 / 股份（Stock / Share）</strong></p>
+<p>一句话：<strong>公司所有权的一小块凭证。</strong> 类比回扣：<strong>买下奶茶店的一小块</strong> ——  你买的不是奶茶，是这间店的一根吸管的所有权（Day 1）。</p>
+<p><strong>② 股东（Shareholder）</strong></p>
+<p>一句话：<strong>持有股票的人，也就是公司的一部分所有者。</strong> 类比回扣：<strong>股东有三项权利：分红权、投票权、剩余索取权</strong> ——  就像合伙店铺的合伙人（Day 1）。</p>
+<p><strong>③ 市值（Market Cap）</strong></p>
+<p>一句话：<strong>把整家公司所有股份按当前股价加总的钱。</strong> 类比回扣：<strong>切成一万份的奶茶店，整家店值 100 万，每份值 10 块</strong> ——  「整家店」是市值，「一份」是股价（Day 1）。 <strong> 最容易混的是它和「估值」——    市值是「别人现在出价多少」， 估值是「这门生意本身值多少」（Day 3 讲前半个，Day 4 讲后半个）。</strong></p>
+<p><strong>④ 股价（Price）</strong></p>
+<p>一句话：<strong>最近一次成交时，一股的成交价格。</strong> 类比回扣：<strong>菜市场里葱今天 3 块、明天 4 块</strong> ——  没人规定这个价，是买卖双方当场谈出来的（Day 1、Day 3）。</p>
+<p><strong>⑤ 分红（Dividend）</strong></p>
+<p>一句话：<strong>公司把赚到的钱拿出一部分，按持股比例分给股东。</strong> 类比回扣：<strong>合伙店铺赚了钱按比例分给大家</strong> ——  分红的钱来自公司，<strong>拿了分红股价会相应下调，</strong> 你的总市值不会因为分红而变多（Day 1、Day 3）。</p>
+<p><strong>⑥ 融资（Equity Financing）</strong></p>
+<p>一句话：<strong>公司通过出让股权，换来一笔钱用于经营。</strong> 类比回扣：<strong>合伙人凑钱开店</strong> ——  写 100 万不是「公司值 100 万」，<strong>是「你承诺拿出 100 万」（Day 2）。</strong></p>
+<p><strong>⑦ IPO（首次公开发行）</strong></p>
+<p>一句话：<strong>公司第一次把股票公开卖给大众，并因此获得交易所的上市资格。</strong> 类比回扣：<strong>IPO = 开业那天的第一次营业流水</strong> ——<strong>一家公司的 IPO 只有一次</strong>（Day 2）。</p>
+<p><strong>⑧ 二级市场（Secondary Market）</strong></p>
+<p>一句话：<strong>已经发行出去的股票在投资者之间互相转让的市场 —— 也就是你买卖股票的地方。</strong> 类比回扣：<strong>卖东西的人是老股东</strong> ——   公司不参与，<strong>钱在股东之间转（Day 2）。</strong> <strong> 最容易混的是它和「一级市场」——    一句话判断：</strong> 看「卖东西的人是谁」。<strong> 公司卖给你是一级（钱进公司），老股东卖给你是二级（钱在股东之间转，Day 2）。</strong></p>
+<p><strong>⑨ 稀释（Dilution）</strong></p>
+<p>一句话：<strong>公司增发新股后，原股东的持股比例被摊薄。</strong> 类比回扣：<strong>一杯水里加更多的水，浓度就低了</strong> ——  糖没少，只是占比降了（Day 2）。 <strong> 最容易混的是它和「回购」——    回购是稀释的反向操作， 一个往水里加水，一个把水舀掉（Day 2）。</strong></p>
+<p><strong>⑩ 供需（Supply &amp; Demand）</strong></p>
+<p>一句话：<strong>愿意卖的人多还是愿意买的人多，决定了成交价往哪边走。</strong> 类比回扣：<strong>菜市场里葱价不是被谁定出来的，是买卖双方当场谈出来的</strong> ——  股价是「结果」，不是「原因」；<strong>Day 3 那条供需曲线讲的就是这件事（Day 3）。</strong></p>
+<p><strong>⑪ 预期差（Expectation Gap）</strong></p>
+<p>一句话：<strong>实际发生的结果，和市场之前以为会发生的结果之间的差距。</strong> 类比回扣：<strong>股价反映的不是「已经发生的事」，而是「大家以为会发生的事」</strong> ——<strong>好消息也可能让股价下行，   因为「好消息兑现」的那一刻买盘就消失了（Day 3）。</strong></p>
+<p><strong>⑫ 成交量（Volume）</strong></p>
+<p>一句话：<strong>一段时间内一共成交了多少股。</strong> 类比回扣：<strong>给股价「加注水」或「抽水」</strong> ——  换手率长期极低，说明持股的人非常稳定（Day 3）。</p>
+<p><strong>⑬ 股息率（Dividend Yield）</strong></p>
+<p>一句话：<strong>每股分红 ÷ 股价 —— 你一年光靠分红能拿回几个点的现金。</strong> 类比回扣：<strong>20 块的股票每年分 1 块，股息率 5%</strong> ——   它只算「从口袋里拿到的现金」，<strong> 不算你买卖本身的差价（Day 3）。</strong> <strong> 最容易混的是它和「收益率」——    股息率是「你从口袋里拿到的现金比例」， 股价本身的涨跌不在里面（Day 3）。</strong></p>
+<p><strong>⑭ 估值（Valuation）</strong></p>
+<p>一句话：<strong>这门生意本身值多少钱 —— 不看别人现在出多少，只看它自己能赚多少。</strong> 类比回扣：<strong>100 万买下一家一年赚 20 万的面馆 = 5 倍</strong> ——   「值多少」和「别人出多少」是两个问题（Day 3 讲前半个，Day 4-5 讲后半个）。 <strong> 最容易混的是它和「市值」——    市值是「别人现在出价多少」， 估值是「它自己值多少」（Day 3 / Day 4）。</strong></p>
+<p><strong>⑮ 利润（Profit / Net Profit）</strong></p>
+<p>一句话：<strong>收入减掉所有成本、费用和税之后，真正剩下的钱。</strong> 类比回扣：<strong>账本上写着「账面上的收入」</strong> ——<strong>赚 ≠ 收到手</strong>（Day 4）。 <strong> 最容易混的是它和「现金流」——    账上的钱和口袋里的钱（Day 4）。</strong></p>
+<p><strong>⑯ 现金流（Cash Flow）</strong></p>
+<p>一句话：<strong>真正流进公司账户、能用来发工资还货款扩店的现金。</strong> 类比回扣：<strong>房东收租</strong> ——  口袋里的钱，和账本上的钱是两回事（Day 4）。</p>
+<p><strong>⑰ 市盈率（P/E）</strong></p>
+<p>一句话：<strong>市值 ÷ 一年净利润，等于你为公司每 1 块钱利润付了多少钱。</strong> 类比回扣：<strong>100 万买下一年赚 20 万的面馆 = 5 年回本</strong> ——   那个「5」就是这把尺子（Day 3、Day 4）。 <strong> 最容易混的是它和「市净率」——    一个量赚钱能力，一个量家底（Day 4）。</strong></p>
+<p><strong>⑱ 市净率（P/B）</strong></p>
+<p>一句话：<strong>市值 ÷ 净资产，等于你为公司每 1 块钱家底付了多少钱。</strong> 类比回扣：<strong>球场的球员不在账上</strong> ——   拿 P/B 估软件公司，等于用「清点桌椅板凳」的方法评估一家理发店的招牌（Day 4）。</p>
+<p><strong>⑲ 成长股（Growth Stock）</strong></p>
+<p>一句话：<strong>利润还在快速增长、所以现在这个倍数看起来很高的公司。</strong> 类比回扣：<strong>毛坯铺</strong> ——   它现在的租金还没开始收，但明年装修好之后能收 30 年；<strong>高 P/E 是「未来利润的折现」（Day 5）。</strong> <strong> 最容易混的是它和「周期股」——    成长股的利润在往上走， 周期股的利润上下摆动（Day 5）。</strong></p>
+<p><strong>⑳ 周期股（Cyclical Stock）</strong></p>
+<p>一句话：<strong>利润跟着商品价格大起大落、赚一年亏一年的公司。</strong> 类比回扣：<strong>西瓜地</strong> ——   利润最高的那一年，恰恰是「所有人都觉得它好、都来抢着做」的那一年；<strong>利润最高 → P/E 最低 → 那通常是最危险的时刻（Day 5）。</strong></p>
+<hr>
+<p><strong> 这 20 个词，按「你在哪一课遇到的」重新排一遍：</strong></p>
+<table><thead><tr><th>来源课</th><th>词</th></tr></thead><tbody><tr><td><strong>Day 1</strong></td><td>股票/股份、股东、市值、股价、分红</td></tr><tr><td><strong>Day 2</strong></td><td>融资、IPO、二级市场、稀释</td></tr><tr><td><strong>Day 3</strong></td><td>供需、预期差、成交量、股息率、估值、（股价、市盈率也在这一课露过面）</td></tr><tr><td><strong>Day 4</strong></td><td>估值、利润、现金流、市盈率、市净率、（市值也在这一课）</td></tr><tr><td><strong>Day 5</strong></td><td>成长股、周期股、（P/E 的边界、DCF 也在这一课）</td></tr></tbody></table>
+<p><strong>注意有三个词是横跨两课的 —— 市值、市盈率、估值。</strong> <strong>这不是重复，   而是因为它们是「接缝处的词」：   Day 3 讲它们的「价格面」，Day 4-5 讲它们的「生意面」。</strong></p>
+<p><strong> 另外有两个词，在这 20 个之外，但同样重要：</strong>一级市场<strong>（公司卖新股，钱进公司）和</strong>回购<strong>（公司买回自己的股）——    它们是 Day 2 的内容，</strong> 但第一天用不上，先记住「钱和股份在谁手里转」这条线就够了。</p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节不教新东西，只做两件事：<strong>① 把 5 课的逻辑串成一条因果链；  ② 讲清 3 个最容易混的对照组。</strong></p>
+<h3 id="31-一条因果链这-5-课其实在回答同一个问题的五个层次">3.1 一条因果链：这 5 课其实在回答同一个问题的五个层次</h3>
+<p><strong>这 5 课不是 5 个并列的知识块，   它们是一条从「所有权」到「价格」的因果链：</strong></p>
+<pre><code>① 股票 = 一份所有权                    ← 你到底买了什么
+        │
+        ▼
+② 融资 / IPO / 上市                    ← 钱怎么进来，谁进来
+        │
+        ▼
+③ 一级市场 → 二级市场                   ← 之后你的股份在谁手里流转
+        │
+        ▼
+④ 供需 + 预期差 + 成交量                ← 每天的价格为什么变
+        │
+        ▼
+⑤ 利润 / 现金流 / 资产 → 估值            ← 撇开噪音，这门生意本身值多少
+        │
+        ▼
+    倍数（P/E、P/B）+ 边界（成长股/周期股/DCF）  ← 怎么换算、什么时候不能用</code></pre>
+<p><strong>这个链条最值钱的地方在于： 它解释了为什么「价格」和「价值」是两个词。</strong></p>
+<p><strong>因为第 ④ 层和第 ⑤ 层根本不是一回事：</strong> <strong>第 ④ 层是「今天大家愿意出多少」，第 ⑤ 层是「这门生意本身能赚多少」。</strong> <strong>股价的短期波动由第 ④ 层主导，   长期的走向由第 ⑤ 层主导 —— 这就是 Day 3 那句话的完整版：   「短期是情绪，长期是生意。」</strong></p>
+<h3 id="32-三个最容易混的对照组">3.2 三个最容易混的对照组</h3>
+<p><strong>这 5 课里，最容易被人说混的，是下面三组。   它们看起来只差一个字，   但整句话的意思完全不同。</strong></p>
+<p><strong> 第一组：市值 vs 估值</strong></p>
+<table><thead><tr><th>词</th><th>它在说什么</th><th>什么时候变</th></tr></thead><tbody><tr><td><strong>市值</strong></td><td><strong>这家公司现在被标价多少（总股数 × 股价）</strong></td><td><strong>每时每刻都在变，因为股价在变</strong></td></tr><tr><td><strong>估值</strong></td><td><strong>这门生意值多少（能赚的钱换算出来的价）</strong></td><td><strong>只在基本面变化时变，股价波动不影响它</strong></td></tr></tbody></table>
+<p><strong>一句话记住：   市值是「别人现在出价多少」， 估值是「它自己值多少」。</strong> <strong>两者差得远，   说明市场要么在犯傻，要么是市场知道一些你不知道的事 ——    而这正是「研究从哪里开始」的信号。</strong></p>
+<p><strong> 第二组：利润 vs 现金流</strong></p>
+<p><strong>利润是「这一年生意做得好不好」，现金流是「这钱有没有真到我手里」。</strong> <strong>面馆的 20 万利润里，如果有 12 万是赊出去的， 那它真实的回本速度是 12.5 年，不是 5 年。</strong></p>
+<p><strong>这个区别在课程后面会越来越重要： Day 9 会专门讲「利润和现金为什么会打架」，   Day 11 会讲「财务造假长什么样」——    而造假最常被下的手，就在这里。</strong></p>
+<p><strong> 第三组：绝对估值 vs 相对估值</strong></p>
+<table><thead><tr><th>方法</th><th>它怎么做</th><th>它的强项</th><th>它的软肋</th></tr></thead><tbody><tr><td><strong>绝对估值（DCF）</strong></td><td>自己算未来能收到多少钱，折到今天</td><td><strong>最接近「值多少」本身</strong></td><td><strong>最依赖假设， 一个数改了结果就翻倍</strong></td></tr><tr><td><strong>相对估值（P/E、P/B）</strong></td><td>跟同行比</td><td><strong>省事， 市场共识现成的</strong></td><td><strong>可比性一旦不成立，整套推论全塌</strong></td></tr></tbody></table>
+<p><strong> 这两个不是二选一，   是互相验证：</strong> <strong>两种方法结论差得远时， 先别急着站队，先去查「我的假设」和「市场的假设」差在哪 ——    这个不一致，往往比任何一个结论本身更值得研究。</strong></p>
+<h3 id="33-估值是个区间这句话在-5-课之后长什么样了">3.3 「估值是个区间」这句话，在 5 课之后长什么样了</h3>
+<p><strong>Day 4 说「估值是区间不是数」， 当时你可能只是记住了一句。</strong> <strong>现在走过 5 课，这句话有了具体的来源：</strong></p>
+<p><strong>区间之所以存在，不是因为「你算得不够精细」，</strong> 而是因为<strong>你的信息本来就有限</strong>。</p>
+<table><thead><tr><th>不确定性从哪来</th><th>具体表现</th><th>谁能减小它</th></tr></thead><tbody><tr><td><strong>未来增长多快</strong></td><td>DCF 算出来的数，在增长假设上下浮动时能差一倍</td><td>靠时间， 靠把预测期拆短</td></tr><tr><td><strong>利润的可持续性</strong></td><td><strong>一次性收入把当年利润抬高，让 P/E 显得便宜</strong></td><td>靠看利润的构成， 而不是看总数</td></tr><tr><td><strong>周期在哪个位置</strong></td><td><strong>周期股用去年利润算的 P/E，可能正好是最没参考价值的那个数</strong></td><td>靠看多年平均， 而不是看最近一年</td></tr><tr><td><strong>参照对象选谁</strong></td><td><strong>拿银行比软件公司，倍数再准也没有意义</strong></td><td>靠业务可比性， 这是选人的活， 不是算的活</td></tr></tbody></table>
+<p><strong> 所以成熟的说法不是「这家公司值 41 亿」，而是「这家公司值 36 到 45 亿，   前提是未来三年利润年均增长 15%，   折现率取 10%，   可比对象是这 4 家同行」。</strong></p>
+<h3 id="34-阶段小结phase-1-到底交付了什么">3.4 阶段小结：Phase 1 到底交付了什么</h3>
+<p><strong>回头看这 5 课，最容易被忽视的是：</strong> 它们其实只交付了 3 个能力，<strong> 而不是 20 个词。</strong></p>
+<p><strong> 能力一：听到一个说法，能判断它是不是在混淆概念。</strong> <strong>比如有人把「市值」和「估值」混着说， 或者把「分红」说成「白拿钱」——    你能立刻听出来。</strong></p>
+<p><strong> 能力二：知道该去查哪个数，而不是被数字带着走。</strong> <strong>听到「这家公司市盈率只有 5 倍」，   你现在会追问： 5 倍是跟谁比的？   利润是常态还是顶点？   是哪一年的？</strong></p>
+<p><strong> 能力三：知道每种方法的天花板在哪。</strong> <strong>P/E 用不了的时候你知道换 P/B 或现金流；</strong> DCF 太依赖假设的时候你知道回头看相对估值；<strong>  你知道「什么时候不该用哪把尺子」，   而不是「哪把尺子最准」。</strong></p>
+<p><strong> 这 3 个能力，比那 20 个词更值钱。</strong> <strong>词只是能力的载体。 能力才是你带走的东西。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p><strong>这 3 个误解，都不是某一个具体的知识点讲错，   而是前 5 课连起来之后，   特别容易长出来的一整片错误图景。</strong></p>
+<p><strong>先看它们的「危险等级」：</strong></p>
+<table><thead><tr><th>误解</th><th>它错在哪</th><th>它会让人做出什么</th></tr></thead><tbody><tr><td><strong>「市盈率低就是便宜」</strong></td><td>忽略了分母的常态性： 周期顶点、一次性收入、即将塌陷的利润， 都会造出「假低」</td><td><strong>在最危险的时候，   觉得最便宜</strong></td></tr><tr><td><strong>「好消息股价就该涨」</strong></td><td>混淆了「好消息本身」和「预期差」： 市场早知道好消息时，兑现就是卖点</td><td><strong>把「利好落地」读成「利好」，  在最不该动的时候动</strong></td></tr><tr><td><strong>「估值是客观答案」</strong></td><td><strong>忽略了估值是一组假设的函数：同一个公司、同一套模型， 换个折现率能差出一倍</strong></td><td><strong>把「算出一个数」当成「搞清楚了」，   然后拿着这个数做决定</strong></td></tr></tbody></table>
+<p><strong> 这三个的共同点： 它们都发生在「你知道了一个词，就以为自己懂了」的瞬间。</strong> <strong> 而它们错掉的方式完全一样：   把一个「需要判断的东西」，   当成了一个「查到就能用的东西」。</strong></p>
+<h3 id="误解-1市盈率低就是便宜高就是贵">误解 1：「市盈率低就是便宜，高就是贵」</h3>
+<p><strong>为什么错： 这句话把「倍数」当成了「结论」， 而倍数只是「提问的方式」。</strong></p>
+<p><strong>一个 6 倍 P/E，可能是三件完全不同的事：</strong> <strong>① 它真便宜；</strong> ② 它的利润含着一大笔一次性收入（明年没这笔）；<strong> ③ 它正好处在周期顶点，利润明年会腰斩。</strong></p>
+<p><strong> 而在这三种情况里，「低 P/E」这个数字本身</strong>一次都没变<strong>。</strong> <strong> 所以下次听到「P/E 只有 6 倍」，</strong> 正确反应不是「便宜」，<strong> 而是「6 倍是怎么来的？   分母是哪一年的？   这个数跟我手里的参照对象比，是高了还是低了？」</strong></p>
+<p><strong> 一句话记住：   倍数是「读数」，不是「判决」。</strong></p>
+<h3 id="误解-2好消息出来股价就该涨">误解 2：「好消息出来，股价就该涨」</h3>
+<p><strong>为什么错： 股价反映的不是「发生了什么」， 而是「发生了什么，相对之前的预期」。</strong></p>
+<p><strong> 同一个好消息，在三种情况下是三件事：</strong></p>
+<table><thead><tr><th>情况</th><th>市场之前知道吗</th><th>股价的反应</th></tr></thead><tbody><tr><td><strong>完全没料到</strong></td><td>不知道</td><td><strong>通常会有明显反应</strong></td></tr><tr><td><strong>部分知道，传开了</strong></td><td>知道一点</td><td><strong>反应可能很弱，甚至没有</strong></td></tr><tr><td><strong>早就传开了</strong></td><td>全都知道</td><td><strong>公布当天反而是「利好兑现」，   买盘消失</strong></td></tr></tbody></table>
+<p><strong>  第三种是新手最容易吃亏的地方：   你看到「重大利好公布」，   心里想的是「该涨了」，  而盘面上发生的是「等着接盘的人终于等到，跑掉了」。</strong></p>
+<p><strong> 所以你只需要记一个词：   预期差。</strong> 它是「实际」减「预期」，<strong> 不是「好消息」减「坏事」。</strong></p>
+<h3 id="误解-3估值算出来是-41-亿那就是-41-亿">误解 3：「估值算出来是 41 亿，那就是 41 亿」</h3>
+<p><strong>为什么错： 41 亿是一个</strong>结果<strong>，不是一个</strong>事实<strong>。</strong></p>
+<p><strong> 这个数字是从四个假设里长出来的：   未来几年赚多少、增长能持续多久、最后拿多少、折现率取多少。</strong> <strong>这四个数，每一个都是你</strong>填进去的<strong>，不是它自己长出来的。</strong></p>
+<p><strong>同样一家公司，</strong> 换一个人的假设，算出 28 亿；<strong> 再换一个人，算出 55 亿。</strong></p>
+<p><strong>  那谁错了？</strong> <strong> 一个都没错 ——    他们只是对「未来会发生什么」有不同的看法。</strong> <strong> 而估值的全部价值，   就藏在这些「不同的看法」里。</strong></p>
+<p><strong> 所以专业的说法永远是两句一起说：</strong> <strong> 「它值 41 亿」+「这个 41 亿假设了未来三年利润年均增长 15%」。</strong> <strong> 只有第一句，是话术； 两句一起，才是估值。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> Phase 1 的 5 课，其实只搭了一副地基：   你知道了股票是什么、钱怎么进来、价格怎么变、   以及这门生意该值多少。</strong> <strong> 而这副地基真正的作用，   不是让你能报出一个数，   是让你在听到任何一个数的时候，   知道该问哪个问题。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这 6 课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>「股票」到底是什么</strong>  → 一份所有权凭证， 你买的是公司的一小块，不是它的东西</li>
+<li><strong>市值和股价有什么区别</strong>  → 一个说整家店，一个说其中一份；  5 元的股不等于便宜</li>
+<li><strong>钱是怎么变成公司的一部分的  → 融资、IPO；  一级市场钱进公司，</strong>二级市场钱在股东之间转</li>
+<li><strong>「稀释」在说什么</strong>  → 一杯水加水， 糖没少但占比降了</li>
+<li><strong>股价为什么会天天变  → 供需 + 预期差 + 成交量；</strong>是「结果」不是「原因」</li>
+<li><strong>为什么「好消息」也可能让股价下行</strong>  → 市场早知道的话，   利好兑现那天买盘就消失了</li>
+<li><strong>利润和现金流差在哪  → 账上的钱 vs 口袋里的钱；</strong>赊出去的 12 万不算</li>
+<li><strong>市盈率、市净率分别在量什么</strong>  → 一个量赚钱能力，一个量家底；  都不是「贵不贵」的答案</li>
+<li><strong>为什么「P/E 低就是便宜」是错的</strong>  → 分母可能是虚高、一次性、   或者正处在周期顶点</li>
+<li><strong>DCF 到底在说什么</strong>  → 把未来能收到的钱折算成今天值多少；  难点不在算，   在假设</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 预期差 ② 稀释 ③ 市盈率 ④ 周期股 ⑤ 估值</strong></p>
+<p><strong> 其中最值钱的是第 1 个：</strong> <strong> 「预期差」——    它是前 5 课里唯一一个「能同时解释好消息和坏消息」的词，   也是你以后听任何财经新闻时最先该找的那根线。</strong></p>
+<h3 id="一张口袋卡20-个词一页纸">一张口袋卡：20 个词，一页纸</h3>
+<p><strong>如果你打算把 Phase 1 带走，这是最省事的版本 ——    把这一页存下来就够用一阵子。</strong></p>
+<table><thead><tr><th>#</th><th>词</th><th>你自己复述时</th><th>它来自哪一课</th></tr></thead><tbody><tr><td>1</td><td><strong>股票</strong></td><td>我买的是公司的一小块所有权</td><td>Day 1</td></tr><tr><td>2</td><td><strong>股东</strong></td><td>我是所有者， 我有分红权、投票权、剩余索取权</td><td>Day 1</td></tr><tr><td>3</td><td><strong>市值</strong></td><td>总股数 × 股价， 整家公司现在被标价多少</td><td>Day 1、Day 3</td></tr><tr><td>4</td><td><strong>股价</strong></td><td>一股最近一次成交的价， 是结果不是原因</td><td>Day 1、Day 3</td></tr><tr><td>5</td><td><strong>分红</strong></td><td>公司把赚到的钱按比例分给大家</td><td>Day 1、Day 3</td></tr><tr><td>6</td><td><strong>融资</strong></td><td>出让股权换钱， 不是「公司值这个价」</td><td>Day 2</td></tr><tr><td>7</td><td><strong>IPO</strong></td><td>第一次公开发行， 一家公司只有一次</td><td>Day 2</td></tr><tr><td>8</td><td><strong>二级市场</strong></td><td>老股东之间转手， 公司不参与</td><td>Day 2</td></tr><tr><td>9</td><td><strong>稀释</strong></td><td>增发新股， 原股东占比被摊薄</td><td>Day 2</td></tr><tr><td>10</td><td><strong>供需</strong></td><td>愿意卖的多还是愿意买的多</td><td>Day 3</td></tr><tr><td>11</td><td><strong>预期差</strong></td><td>实际结果 － 之前的预期</td><td>Day 3</td></tr><tr><td>12</td><td><strong>成交量</strong></td><td>成交了多少股， 给股价加注水或抽水</td><td>Day 3</td></tr><tr><td>13</td><td><strong>股息率</strong></td><td>每股分红 ÷ 股价， 光靠分红能拿回几个点</td><td>Day 3</td></tr><tr><td>14</td><td><strong>估值</strong></td><td>这门生意本身值多少， 不看别人出价</td><td>Day 3、Day 4</td></tr><tr><td>15</td><td><strong>利润</strong></td><td>账上的数， 收入减掉成本费用和税</td><td>Day 4</td></tr><tr><td>16</td><td><strong>现金流</strong></td><td>口袋里的数， 真收到手的</td><td>Day 4</td></tr><tr><td>17</td><td><strong>市盈率</strong></td><td>为每 1 块利润付了多少钱</td><td>Day 3、Day 4</td></tr><tr><td>18</td><td><strong>市净率</strong></td><td>为每 1 块家底付了多少钱</td><td>Day 4</td></tr><tr><td>19</td><td><strong>成长股</strong></td><td>利润在猛涨， 高倍数是未来利润的折现</td><td>Day 5</td></tr><tr><td>20</td><td><strong>周期股</strong></td><td>利润上下摆， 低倍数常常是最危险的时候</td><td>Day 5</td></tr></tbody></table>
+<p><strong> 注意：   这张卡上的每一行，   都是前 5 课真的教过的东西 ——    没有一个是这一课新造的。</strong> <strong> 而「你能用自己的话把第二列填满」， 就是 Phase 1 的结业标准。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<p>不看正文，<strong>试着回答这四个问题。</strong> <strong>能答出来，说明 Phase 1 真的在你脑子里了；  答不出来的，回对应那一课翻一眼。</strong></p>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>「市值」和「估值」分别是谁在报价？</strong></td><td>Day 3 / Day 4</td></tr><tr><td>2</td><td><strong>为什么说「利润不等于收到手」？</strong></td><td>Day 4</td></tr><tr><td>3</td><td><strong>高 P/E 为什么可能是合理的？低 P/E 为什么可能是危险的？</strong></td><td>Day 5</td></tr><tr><td>4</td><td><strong>「好消息公布股价反而下行」怎么解释？</strong></td><td>Day 3</td></tr></tbody></table>
+<p><strong> 这四题，   就是你 Phase 1 的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 2 第一课：利润表 —— 这家店赚没赚钱。</strong></p>
+<p>前面 5 课一直在讲「概念」，<strong>接下来 6 课要进真东西了。</strong></p>
+<p><strong>你会拿到一张真实存在的表：   收入、成本、毛利、净利，一行一行排在那里， 等着被读。</strong> <strong>而第一个要拆的雷，</strong> 就在 Day 4 埋下过：<strong>  「利润高，不等于这家公司真的健康」——    净利可以很好看，   而好看的方式不止一种。</strong></p>
+<p><strong>下一课开始，   我们就进 Phase 2：</strong>「上市公司的账本」。</p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>  顺便说一句：</strong>你现在已经能听懂身边人聊股票了，<strong>但「听得懂」和「看得准」之间还隔着整整 24 课。</strong>下一阶段开始学怎么读那些账。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-06-phase1-recap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

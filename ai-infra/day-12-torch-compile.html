@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 12: 算子融合与 torch.compile</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 12: 算子融合与 torch.compile</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-12-算子融合与-torchcompile">Day 12: 算子融合与 torch.compile</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-融合的经济学为什么省带宽-省时间">1. 融合的经济学：为什么省带宽 = 省时间</a>
+    <a class="lvl3" href="#2-torchdynamo它不编译-python它跑一遍-python">2. TorchDynamo：它不编译 Python，它&quot;跑&quot;一遍 Python</a>
+    <a class="lvl3" href="#3-graph-break-与重编译图在哪里漏了代价是什么">3. Graph Break 与重编译：图在哪里漏了，代价是什么</a>
+    <a class="lvl3" href="#4-inductor-与四个-mode把图变成-kernel各自换了什么代价">4. Inductor 与四个 mode：把图变成 kernel，各自换了什么代价</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-12-算子融合与-torchcompile">Day 12: 算子融合与 torch.compile</h1>
+<blockquote><p>先看一个具体场景：你的模型里有一串 LayerNorm → 激活 → 缩放。四个逐元素算子，每个都要把 256 MB 的中间结果写回显存再读出来——<strong>四个算子、八次 HBM 往返，而真正有用的计算只有一次</strong>。在 A100 上这八次往返约 1732 μs；融合成一个 kernel 之后是 433 μs。</p>
+<p>这不是魔法，是<strong>可以被算出来的硬件经济学</strong>。今天拆三层：<strong>Dynamo 怎么把你的 Python 变成一张图</strong> → <strong>Inductor 怎么把图变成 Triton kernel</strong> → <strong>中间哪里会漏（graph break），以及为什么&quot;漏&quot;了反而比不开 compile 还慢</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：算子融合与 <code>torch.compile</code> —— 为什么「省带宽 = 省时间」，TorchDynamo 到底在干什么（它不编译 Python，它「跑」一遍 Python），图断裂在哪、代价是什么，Inductor 生成的四种 kernel 各自换了什么代价。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中职责第 2 条</strong>，而且是这批课里<strong>技术含量最贴近 JD 原文</strong>的一课。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate <strong>data movement</strong> - focusing on throughput, latency, and memory efficiency</td><td>融合的本质就是<strong>减少中间张量落地</strong> = 减少数据搬运。今天把这条因果链讲透，你就能自己判断一个模型该 fusion 到什么程度</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong></td><td>TorchDynamo / Inductor 就是运行时。JD 说的「设计新的运行时特性」，PyTorch 这条链是最佳教材</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques</td><td>融合的收益要靠 profile 验证；Graph Break 的诊断靠 trace</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 原文 &quot;Design and prototype features and optimizations&quot; —— <strong>prototype</strong> 这个词很关键。NVIDIA 团队日常做的事就是：发现一个搬运开销 → 写个新 kernel/新运行时特性 → 证明它更快。torch.compile 这条链就是这件事的完整案例。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>前向计算链：算子之间靠显存里的中间张量连接</li>
+<li>一个矩阵乘在 GPU 上是一次 kernel launch</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>看到一段逐元素算子链，能<strong>心算</strong>出融合前后的 HBM 访存量和理论加速上限，判断&quot;值不值得 compile&quot;。</li>
+<li>拿到一份 <code>TORCH_LOGS=&quot;graph_breaks&quot;</code> 日志，能说出<strong>图在哪里断了、为什么断、断掉的代价</strong>，并给出修法。</li>
+<li>面对四个 <code>mode</code>，能说出<strong>每个 mode 换走了什么代价</strong>，以及 <code>reduce-overhead</code> 与 CUDA Graph 的关系。</li>
+<li>遇到&quot;编译后反而变慢 / 训练跑几十步后掉回原速&quot;，能定位到 <strong>guard 失败重编译</strong> 或 <strong>graph break 开销</strong>。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-融合的经济学为什么省带宽-省时间">1. 融合的经济学：为什么省带宽 = 省时间</h3>
+<p><strong>原理推导。</strong> 先算账。取一个 <code>[B=32, T=1024, d=4096]</code> 的 bf16 激活张量：<code>32 × 1024 × 4096 × 2 bytes = 256 MiB</code>。这四个逐元素算子（<code>+bias</code> → <code>gelu</code> → <code>*scale</code> → <code>relu</code>）在 eager 下是四个独立 kernel：</p>
+<pre><code>kernel 1 (add):   读 x (256 MiB) + 写 h1 (256 MiB) = 512 MiB
+kernel 2 (gelu):  读 h1 (256 MiB) + 写 h2 (256 MiB) = 512 MiB
+kernel 3 (mul):   读 h2 (256 MiB) + 写 h3 (256 MiB) = 512 MiB
+kernel 4 (relu):  读 h3 (256 MiB) + 写 h4 (256 MiB) = 512 MiB
+总访存: 4 × 512 MiB = 2.00 GB</code></pre>
+<p><strong>融合后（1 个 kernel，中间结果只活在寄存器里）：</strong> 读 x (256 MiB) + 写 out (256 MiB) = <strong>512 MiB</strong>。换成时间（A100 HBM2e 标称 1.55 TB/s，按 ~80% 有效带宽 ≈ 1.24 TB/s）：<code>eager ≈ 1732 μs</code> → <code>fused ≈ 433 μs</code>。<strong>访存降到 1/4，时间也跟着降到 1/4。</strong> 这来自一个可以背下来的等式：</p>
+<pre><code>一段 N 个逐元素算子的链：
+  eager 访存量 ≈ N × (读 x + 写 out) = 2N × |x|
+  融合后访存量 = 1 × (读 x + 写 out) = 2 × |x|
+  → 访存降低 N 倍，理论加速上限 N 倍</code></pre>
+<p><strong>为什么逐元素算子特别值得融合？</strong> 因为算术强度极低。<code>gelu</code> 对每个元素做约 10 次浮点运算，读 2 bytes、写 2 bytes：<code>I ≈ 10 FLOP / 4 bytes = 2.5 FLOP/byte</code>。而 A100 的机器平衡点是 <code>312 TFLOPS / 1.55 TB/s ≈ 200 FLOP/byte</code>（H100 是 <code>494 / 3.35 ≈ 147</code>）。<strong>2.5 vs 200，差 80 倍</strong>——纯逐元素算子 99% 的时间花在搬数据上。融合就是把搬运次数从 O(算子数) 压到 O(1)。</p>
+<p><strong>但这个加速上限只对逐元素链成立。</strong> 链里有 matmul 时，matmul 自己的访存（读 A、读 B、写 C）省不掉，能省的只是 matmul <strong>之后</strong>的那串逐元素算子——这正是后面 epilogue fusion 的战场。</p>
+<p><strong>设计动机。</strong> 为什么不让硬件支持&quot;多算子一趟&quot;？因为 <strong>CUDA Graph 只能减少 launch 次数，减少不了访存字节数</strong>——内核之间仍要通过 HBM 传数据。融合是从<strong>访存次数</strong>下刀，两者互补而不重叠。</p>
+<p><strong>系统全局视角。</strong> 激活值显存账单里的 <code>12 × B × T × d × L × bytes</code>，假设了<strong>每个中间张量都要物化到 HBM</strong>。融合直接攻击这个假设——<strong>被融合掉的中间张量根本不进显存账本</strong>。这就是&quot;compile 既省显存又省时间&quot;。</p>
+<h3 id="2-torchdynamo它不编译-python它跑一遍-python">2. TorchDynamo：它不编译 Python，它&quot;跑&quot;一遍 Python</h3>
+<p><strong>原理推导。</strong> <code>torch.compile</code> 不是编译器，是一条流水线，第一环是 <strong>TorchDynamo</strong>。它干的事听起来违反直觉：<strong>它不编译 Python 字节码，而是用一个定制解释器&quot;执行&quot;你的 Python，把过程记录成一张图。</strong></p>
+<p>三步走。<strong>第一步：字节码级解释</strong>——Dynamo 逐条执行 <code>model.forward</code> 的字节码，同时在旁路记录&quot;这条字节码产生了什么 tensor 操作&quot;。<strong>第二步：收集成 FX Graph</strong>——记录的不是字节码，而是一串 ATen 级别的算子节点：</p>
+<pre><code>def forward(self, L_x_: &quot;f32[32, 1024, 4096]&quot;):
+    add = torch.ops.aten.add(L_x_, 1.0); gelu = torch.ops.aten.gelu(add)</code></pre>
+<p>它是<strong>声明式</strong>的：图里没有控制流、没有 Python 对象，只剩下&quot;哪个输入喂给哪个算子&quot;。</p>
+<p><strong>第三步：装 guard，编译，缓存。</strong> 编译产物被缓存，key 是&quot;这张图 + 一组 <strong>guard</strong>（守卫条件）&quot;。下次调用<strong>先检查 guard 是否全过</strong>：过了就复用已编译的图，没过就<strong>重新追踪并编译（recompile）</strong>。官方 troubleshooting 文档里的真实 guard：</p>
+<pre><code>+- RootGuardManager
+||  +- GuardManager: source=L[&#x27;x&#x27;]
+||     +- TENSOR_MATCH: check_tensor(L[&#x27;x&#x27;], Tensor, ..., torch.float32,
+||                                   device=None, requires_grad=False,
+||                                   size=[3, 3], stride=[3, 1])</code></pre>
+<p><code>TENSOR_MATCH</code> 这一条就把 <strong>dtype / device / shape / stride / requires_grad</strong> 全锁死了——<strong>这就是&quot;重新编译&quot;的根源</strong>：batch 从 32 变成 33，guard 就失败。</p>
+<p>追踪时 Dynamo 手里拿的不是真 tensor 而是 <strong>FakeTensor</strong>：只有 shape/dtype/stride、没有数据。这样追踪不会真的算结果、不分配显存，代价是<strong>任何依赖张量数值的控制流都无法追踪</strong>。</p>
+<p><strong>设计动机。</strong> 为什么不做真正的 Python 编译（像 TorchScript）？官方文档说得很清楚：</p>
+<blockquote><p>Unlike the previous compiler solution, TorchScript, <code>torch.compile</code> requires fewer code changes... It also manages unsupported code more gracefully - unsupported code results in a <strong>lost optimization opportunity rather than a crash</strong>.</p></blockquote>
+<p>这是本课最重要的设计哲学之一：<strong>Dynamo 遇到不支持的代码不会崩，而是&quot;图断开&quot;（graph break），退回普通 Python 执行，继续追踪后面的部分。</strong> 代价是失去优化机会，收益是<strong>任何模型都能跑</strong>。</p>
+<p><strong>系统全局视角。</strong> guard 的存在是 <strong>Python 动态性的代价</strong>。因为 <code>x.shape[0]</code> 随时可能变，Dynamo 无法静态证明&quot;这个 shape 不变&quot;，只能运行时检查。这决定了它永远不可能像 C++ 编译器那样&quot;一次编译永久复用&quot;——<strong>重编译是设计的一部分，不是 bug</strong>。</p>
+<h3 id="3-graph-break-与重编译图在哪里漏了代价是什么">3. Graph Break 与重编译：图在哪里漏了，代价是什么</h3>
+<p><strong>原理推导。</strong> <strong>graph break</strong> 是 Dynamo 遇到无法追踪的代码时的降级行为。官方定义非常精确：</p>
+<blockquote><p>A graph break involves compiling the FX graph that has been determined so far, running the unsupported code, then resuming tracing after the unsupported code with a new FX graph.</p></blockquote>
+<p>也就是：<strong>把到目前为止的图编译掉 → 用普通 Python 跑那段不支持的代码 → 从那里开始重新追踪一张新图。</strong></p>
+<table><thead><tr><th>类别</th><th>例子</th><th>官方日志里的 Reason</th></tr></thead><tbody><tr><td><strong>数据依赖控制流</strong></td><td><code>if y.sum() &gt; 0:</code></td><td><code>Reason: Data-dependent jump</code></td></tr><tr><td><strong>取张量标量值</strong></td><td><code>y.item()</code></td><td><code>Reason: Unsupported: Tensor.item</code></td></tr><tr><td><strong>Python 内建函数</strong></td><td><code>print(...)</code></td><td><code>Reason: call_function BuiltinVariable(print)</code></td></tr><tr><td><strong>C 扩展 / IO</strong></td><td>第三方 C 库、<code>open().read()</code></td><td>Dynamo 看不见，<strong>无法插入必要的 guard</strong></td></tr></tbody></table>
+<p><strong>设计动机。</strong> 为什么 <code>.item()</code> 一定要断图？因为它需要<strong>读张量的实际数值</strong>——而追踪时 Dynamo 手里只有 FakeTensor。更本质的是<strong>正确性</strong>：如果 Dynamo 假设 <code>y &gt; 0</code> 恒真而实际是假，编译出来的图就会给出错误结果。<strong>Dynamo 选择&quot;宁可慢也不错&quot;。</strong> 官方给的修法是<strong>把数据依赖决策提到图外</strong>——判断在 eager 下算好，作为一个 Python bool 参数传进被编译的函数：</p>
+<pre><span class="lang">text</span><code># ❌ 旧写法：图内做数据依赖判断 → graph break
+@torch.compile
+def fn(y):
+    if x.sum() &gt; 0:      # 每次调用都要读 x 的数值
+        return y + x
+    return y - x
+
+# ✅ 新写法：判断提到编译之外，作为 Python bool 参数传进来 → 不 break
+cond = (x.sum() &gt; 0).item()   # eager 下算一次
+@torch.compile
+def fn(y, cond):
+    return y + x if cond else y - x</code></pre>
+<p>（官方还推荐用 <strong><code>torch.cond</code></strong> 这类高阶算子表达&quot;分支但两边都是张量计算&quot;。）</p>
+<p><strong>系统全局视角：graph break 到底损失多少？</strong> <strong>它的代价不是&quot;少融合了一点&quot;，而是三样叠加：</strong></p>
+<ol>
+<li><strong>多一张图 → 多一套编译产物</strong>。每张图都要重走 AOTAutograd + Inductor 调度 + Triton codegen。</li>
+<li><strong>多一次 guard 检查 + 一次 host-device 同步</strong>。不支持的代码段跑在 eager 里，中间结果必须<strong>落回 HBM</strong>（不能留在寄存器里跨图传递）。</li>
+<li><strong>失去跨边界的融合机会</strong>。break 两侧算子<strong>无法融合</strong>——哪怕它们本来是完美的逐元素链。</li>
+</ol>
+<p>第 2 点尤其致命：<strong>graph break 处通常就是一个隐式的同步点</strong>。如果每层都有一次 <code>.item()</code>，<code>torch.compile</code> 不但不快，<strong>还可能比 eager 更慢</strong>。官方的判断很克制：</p>
+<blockquote><p>If a function has many graph breaks, consider disabling compilation on that function, as the overhead cost for the graph breaks may become prohibitive.</p></blockquote>
+<p>以及&quot;要不要消灭每一个 break&quot;：官方的结论是 <strong>&quot;it is not crucial to prevent every single break, but rather to prevent the ones that cause significant performance hits&quot;</strong>——forward 中间的 break 比开头的更伤。<strong>先 profile 找热点，只治真正影响性能的那个 break，不要为了&quot;零 break&quot;重写整个模型。</strong></p>
+<p><strong>同一个静默陷阱的另一个变体：重编译。</strong> guard 失败 = <strong>recompilation</strong>，官方日志长这样：</p>
+<p><code>Recompiling function fn in /playground.py:3 triggered by the following guard failure(s): - 0/0: tensor &#x27;L[?]&#x27; size mismatch at index 0. expected 3, actual 4</code>；超限后还有 <code>torch._dynamo hit config.recompile_limit (8) function: &#x27;fn&#x27;</code>。</p>
+<p><strong>默认 <code>recompile_limit</code> 是 8。超过之后 Dynamo 永久回退到 eager——没有任何报错，只有一行 warning。</strong> 三个最常见来源：</p>
+<ul>
+<li><strong>形状变化</strong>：变长 batch、变长序列、<code>drop_last=False</code> 的最后一个 batch。</li>
+<li><strong>Python 标量被当成常量</strong>（最反直觉的）：<code>fn(torch.ones(i), 0.5 + i)</code> 每次 <code>c</code> 都是新值，guard 是 <code>2/0: c == 0.5</code>——<strong>Python float 被 guard 成了常量</strong>。修法是包成 tensor：<code>fn(torch.ones(i), torch.tensor(0.5 + i))</code>。tensor 只做 dtype/shape guard，<strong>不做值比较</strong>。</li>
+<li><strong>学习率调度器</strong>：<code>sched.step()</code> 让 <code>lr</code> 每步都变 → guard <code>self.param_groups[0][&#x27;lr&#x27;] == 0.01</code> 失败 → <strong>每次 lr 变一次就重编译一次 Adam 的 step，8 步后彻底放弃 compile</strong>。</li>
+</ul>
+<p>官方给了三条解法：<strong>消除动态性</strong>（<code>mark_dynamic</code> / padding 到固定长度）→ <strong><code>dynamic=True</code></strong>（图对所有 shape 通用）→ <strong>调高 limit</strong>（<code>torch._dynamo.config.cache_size_limit = 16</code>）。但 <code>dynamic=True</code> 有明确代价，官方警告 &quot;This is often overkill... many graph optimization techniques (e.g., <strong>CUDA graphs</strong>) assume static shapes. These are automatically disabled when this setting is applied.&quot;</p>
+<p>也就是说：<strong><code>dynamic=True</code> 和 CUDA Graph 二选一</strong>，而且它会让所有算子走符号 shape，<strong>丧失常量折叠机会</strong>（比如把 <code>x[:, :128]</code> 里的 128 折进索引计算）。</p>
+<h3 id="4-inductor-与四个-mode把图变成-kernel各自换了什么代价">4. Inductor 与四个 mode：把图变成 kernel，各自换了什么代价</h3>
+<p><strong>原理推导。</strong> Dynamo 产出的 FX Graph 还不能直接编译。中间这段叫 <strong>AOTAutograd</strong>：在编译期就把反向传播也算出来，生成<strong>前向 + 反向的完整图</strong>。然后是 Inductor：</p>
+<pre><code>FX Graph → ① decomposition（layer_norm / gelu / softmax 拆成基础算子）
+          ② FX passes（reorder、group GEMM、normalization fusion）
+    ↓
+Inductor IR —— 只有三类节点！
+    Pointwise（逐元素）/ Reduction（归约）/ ExternKernel（cuBLAS、cuDNN）
+    / TemplateBuffer（Triton matmul、attention 模板）
+    ↓
+Scheduler（融合分组 → 内存规划）→ TritonKernel / CppKernel → PTX → cubin</code></pre>
+<p><strong>IR 只有三类节点是 Inductor 设计的核心洞察。</strong> ATen 有 2000+ 算子，decompose 之后还有几百个，但 Inductor 自己的循环级 IR 只有约 50 个构造——因为<strong>所有复合算子都被分解成了这三类原语</strong>。</p>
+<p><strong>融合是怎么发生的？</strong> IR 节点不是静态表达式树，而是一个 Python 可调用对象 <code>inner_fn</code>（define-by-run：给它一批 SymPy 符号，它返回一棵 SymPy 表达式树）。融合两个 Pointwise 节点，就是<strong>把两个 <code>inner_fn</code> 复合起来</strong>。以 <code>y = relu(x + bias)</code> 为例，融合后的 Triton kernel 里，add 和 relu 都变成寄存器里的两行——<strong>HBM 往返从 6 次降到 2 次</strong>（读 x + 写 out），这正是第 1 节&quot;访存降低 N 倍&quot;公式的实现：</p>
+<pre><span class="lang">text</span><code>tmp0 = tl.load(in_ptr0 + xindex, mask=xmask, other=0.0)
+tmp1 = tmp0 + 1.0                        # add —— 在寄存器里
+tmp2 = triton_helpers.maximum(tmp1, 0.0)  # relu —— 还在寄存器里</code></pre>
+<p><strong>哪些能融，哪些不能？</strong> <code>Pointwise</code> + <code>Pointwise</code>（迭代域相同）✅；<code>Pointwise</code> + <code>Reduction</code> ✅（Pointwise 只读 Reduction 的输出，即 <strong>epilogue</strong>）；<code>Reduction</code> + <code>Reduction</code> 同轴 ✅（<strong>水平融合</strong>）、不同轴 ❌（循环会嵌套，无法共享寄存器状态）；<code>TemplateBuffer</code> + <code>Pointwise</code> ✅（<strong>epilogue fusion</strong>）；<strong><code>ExternKernel</code> + 任意 ❌</strong>——外部库边界是<strong>不透明</strong>的。</p>
+<p>这一条解释了一个常见困惑：<strong>为什么 <code>matmul</code> 之后的 <code>relu</code> 有时没被融合？</strong> 因为如果 Inductor 选的是 cuBLAS GEMM（<code>ExternKernel</code>），它<strong>无法把 relu 塞进 cuBLAS 内部</strong>。而 <code>max-autotune</code> 改用 <strong>Triton 模板 GEMM</strong>（<code>TemplateBuffer</code>），模板在 <code>tl.store</code> 之前留了一个 <strong>epilogue 注入点</strong>：没有 epilogue fusion 时 GEMM 输出往返是 <code>写 C (4MN) + 读 C (4MN) = 8MN bytes</code>；有的话，<code>acc = tl.dot(...)</code> 之后直接注入 <code>acc + bias</code> 和 <code>tl.maximum(acc, 0.0)</code> 再 <code>tl.store</code>——<strong>C 从未落到 HBM，往返为 0</strong>。</p>
+<p><strong>设计动机：融合和 CUDA Graph 是正交的。</strong> 融合解决&quot;<strong>GPU 内部</strong>的浪费&quot;——少读少写 HBM，把 N 个小 kernel 变成 1 个大 kernel。CUDA Graph 解决&quot;<strong>CPU→GPU</strong> 的浪费&quot;——把剩余的 M 个 kernel 的 launch 打包成 1 次提交。<code>reduce-overhead</code> 做的事就是<strong>捕获</strong>编译后的整张图到 CUDA Graph 里，每次调用<strong>重放</strong>；捕获的前提是<strong>输入地址固定</strong>——所以它要求静态 shape、静态输入 buffer 地址，这就是和动态 shape 冲突的原因。</p>
+<p><strong>mode 参数：四个档位，四种代价。</strong></p>
+<table><thead><tr><th>mode</th><th>官方描述</th><th>实际做了什么</th><th>代价</th></tr></thead><tbody><tr><td><code>default</code></td><td>&quot;a good balance between performance and overhead&quot;</td><td>融合 + 模板 kernel + 基础 autotune</td><td>编译时间秒级到分钟级</td></tr><tr><td><code>reduce-overhead</code></td><td>&quot;reduces the overhead of python with CUDA graphs&quot;</td><td>default + <strong>CUDA Graph 捕获/重放</strong></td><td><strong>显存上涨</strong>（缓存 workspace）</td></tr><tr><td><code>max-autotune</code></td><td>&quot;leverages Triton or template based matrix multiplications&quot;</td><td>大量候选 GEMM 配置<strong>实测 benchmark</strong> 选最优</td><td><strong>编译时间暴涨</strong></td></tr><tr><td><code>max-autotune-no-cudagraphs</code></td><td>&quot;similar to max-autotune but without CUDA graphs&quot;</td><td>同上但不含 CUDA Graph</td><td>适合 CUDA Graph 不可用的场景</td></tr></tbody></table>
+<p><code>reduce-overhead</code> 的显存代价，官方原文说得很直接：</p>
+<blockquote><p>Reduction of overhead can come at the cost of <strong>more memory usage</strong>, as we will cache the workspace memory required for the invocation so that we do not have to reallocate it on subsequent runs.</p></blockquote>
+<p><strong>系统全局视角：什么时候不该用 <code>torch.compile</code>。</strong> 官方对 CUDA Graph 的限制写得很明确：</p>
+<blockquote><p>Reduction of overhead is not guaranteed to work; today, we only reduce overhead for CUDA only graphs which <strong>do not mutate inputs</strong>. There are other circumstances where CUDA graphs are not applicable; use <code>TORCH_LOGS=perf_hints</code> to debug.</p></blockquote>
+<p>&quot;不修改输入&quot;这条在实践中踩坑极多：<code>x.relu_()</code>、<code>out.copy_(other)</code> 这类 in-place 操作都会让捕获失败。而<strong>生态里一个广为人知的雷区是 RNN/LSTM</strong>：CUDA Graph 捕获 cuDNN 的 RNN workspace 会失败（需在 graph 之外分配），报 <code>RuntimeError</code>。（第三方 C 扩展多也要谨慎——Dynamo 看不见 C 函数，<strong>无法插入 guard</strong>。）把所有约束汇总成决策表：</p>
+<table><thead><tr><th>场景</th><th>该不该用</th><th>理由</th></tr></thead><tbody><tr><td><strong>RNN / LSTM 模型</strong></td><td>⚠️ 只用 <code>default</code></td><td>CUDA Graph 与 cuDNN RNN workspace 冲突</td></tr><tr><td><strong>形状每步都变且无法标注</strong></td><td>❌</td><td>重编译到 8 次上限后静默退回 eager</td></tr><tr><td><strong>大量 <code>.item()</code> / 数据依赖分支</strong></td><td>❌</td><td>graph break 开销可能超过融合收益</td></tr><tr><td><strong><code>reduce-overhead</code> + in-place 改输入</strong></td><td>❌</td><td>捕获失败</td></tr><tr><td><strong>memory-bound 的逐元素链</strong></td><td>✅ 首选</td><td>融合的主战场</td></tr><tr><td><strong>GPU 长期空转的小 batch 推理</strong></td><td>✅ <code>reduce-overhead</code></td><td>CUDA Graph 消灭 launch 开销</td></tr></tbody></table>
+<p><strong>还有几条元规则</strong>：<strong>小实验别用</strong>（编译要秒到分钟，10 步摊不平）；<strong>compute-bound 的大 GEMM 为主时收益有限</strong>（已在算力屋顶）；<strong>显存只剩几 MB 余量时 <code>reduce-overhead</code> 是危险选项</strong>（CUDA Graph 缓存 workspace 可能推你下 OOM）。归根结底是同一条——<strong>先算账，再选刀</strong>：没有 profile 数据支撑就不要开 <code>max-autotune</code>。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「<code>torch.compile</code> 是加速开关，开了就快」</td><td>它是<strong>一条流水线</strong>，可能因 graph break 或重编译<strong>比 eager 还慢</strong></td><td>编译产物 + guard 检查有成本</td></tr><tr><td>「融合只是把 kernel 拼一起，省不了多少」</td><td>纯逐元素链的<strong>理论上限就是 N 倍</strong>（N=链长）</td><td>访存次数从 O(算子数) 降到 O(1)，字节数不变</td></tr><tr><td>「融合总是稳赚」</td><td>中间值塞进寄存器，<strong>用超会降低 occupancy</strong></td><td>带宽收益可能被 occupancy 损失抵消</td></tr><tr><td>「graph break 只是少融合了一点」</td><td>它带来<strong>多套编译产物 + 落回 HBM + 隐式同步</strong>三重代价</td><td>break 两侧结果无法留在寄存器里跨图传递</td></tr><tr><td>「重编译超限会报错」</td><td><strong>不会</strong>，一行 warning 后<strong>永久静默退回 eager</strong></td><td><code>recompile_limit</code> 默认 8，是&quot;放弃&quot;不是&quot;暂停&quot;</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>最小但完整：先算融合的账（决定值不值得 compile），再演示 graph break 的定位与修法。都能在 CPU-only 环境跑。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">_dynamo</span> <span class="tk-kw">as</span> dynamo
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">fusion_ledger</span>(shape<span class="tk-op">=</span>(<span class="tk-num">32</span>, <span class="tk-num">1024</span>, <span class="tk-num">4096</span>), n_pointwise<span class="tk-op">=</span><span class="tk-num">4</span>, dtype_bytes<span class="tk-op">=</span><span class="tk-num">2</span>, bw_tbs<span class="tk-op">=</span><span class="tk-num">1.24</span>):
+    <span class="tk-str">&quot;&quot;&quot;融合能省多少带宽。这个公式比任何 API 都重要——它决定你要不要花编译时间。&quot;&quot;&quot;</span>
+    numel <span class="tk-op">=</span> <span class="tk-num">1</span>
+    <span class="tk-kw">for</span> s <span class="tk-kw">in</span> shape:
+        numel <span class="tk-op">*=</span> s
+    mib <span class="tk-op">=</span> numel <span class="tk-op">*</span> dtype_bytes <span class="tk-op">/</span> <span class="tk-num">2</span><span class="tk-op">**</span><span class="tk-num">20</span>
+    eager_bytes <span class="tk-op">=</span> n_pointwise <span class="tk-op">*</span> <span class="tk-num">2</span> <span class="tk-op">*</span> mib   <span class="tk-com"># 每个算子读一个、写一个</span>
+    fused_bytes <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> mib                <span class="tk-com"># 读 x + 写 out</span>
+    bw <span class="tk-op">=</span> bw_tbs <span class="tk-op">*</span> <span class="tk-num">1e12</span>
+
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;=== 融合账本：{n_pointwise} 个逐元素算子, shape={shape} ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  eager 访存  : {eager_bytes/1024:7.3f} GiB  ({n_pointwise*2} 次 HBM 往返)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  融合后访存  : {fused_bytes/1024:7.3f} GiB  (2 次 HBM 往返)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  理论加速上限: {eager_bytes/fused_bytes:.1f}×   &quot;</span>
+          f<span class="tk-str">&quot;耗时 {eager_bytes*2**20/bw*1e6:.0f} → {fused_bytes*2**20/bw*1e6:.0f} μs&quot;</span>)
+    <span class="tk-kw">return</span> eager_bytes <span class="tk-op">/</span> fused_bytes
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">diagnose_graph_breaks</span>():
+    <span class="tk-str">&quot;&quot;&quot;用 dynamo.explain() 定位 break，并演示官方推荐的修法。&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">has_break</span>(x):
+        s <span class="tk-op">=</span> x.<span class="tk-attr">sum</span>()
+        <span class="tk-kw">if</span> s <span class="tk-op">&gt;</span> <span class="tk-num">0</span>:                    <span class="tk-com"># 数据依赖控制流 → 断图</span>
+            <span class="tk-kw">return</span> x <span class="tk-op">+</span> s.<span class="tk-attr">item</span>()
+        <span class="tk-kw">return</span> x <span class="tk-op">-</span> s.<span class="tk-attr">item</span>()
+
+    <span class="tk-kw">def</span> <span class="tk-fn">no_break</span>(x, cond):
+        <span class="tk-com"># cond 必须是编译期就确定的 Python bool（在图外算好传进来）</span>
+        <span class="tk-kw">return</span> x <span class="tk-op">+</span> <span class="tk-num">1.0</span> <span class="tk-kw">if</span> cond <span class="tk-kw">else</span> x <span class="tk-op">-</span> <span class="tk-num">1.0</span>
+
+    <span class="tk-kw">for</span> name, fn, args <span class="tk-kw">in</span> [(<span class="tk-str">&quot;有 graph break&quot;</span>, has_break, (<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">64</span>, <span class="tk-num">64</span>),)),
+                           (<span class="tk-str">&quot;已修复&quot;</span>, no_break, (<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">64</span>, <span class="tk-num">64</span>), <span class="tk-kw">True</span>))]:
+        <span class="tk-com"># 注意：torch 2.8 起 explain(f) 返回 ExplainOutput 对象，调用方式是 explain(f)(*args)</span>
+        exp <span class="tk-op">=</span> dynamo.<span class="tk-attr">explain</span>(fn)(<span class="tk-op">*</span>args)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {name:16s}: {exp.graph_break_count} 个 break, {exp.graph_count} 张图&quot;</span>)
+        <span class="tk-kw">for</span> r <span class="tk-kw">in</span> exp.<span class="tk-attr">break_reasons</span>:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;      reason: {r.reason}&quot;</span>)
+
+    <span class="tk-com"># fullgraph=True 把&quot;悄悄变慢&quot;变成&quot;明确报错&quot;，适合放进 CI</span>
+    <span class="tk-kw">try</span>:
+        <span class="tk-typ">torch</span>.<span class="tk-attr">compile</span>(has_break, fullgraph<span class="tk-op">=</span><span class="tk-kw">True</span>)(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">64</span>, <span class="tk-num">64</span>))
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;    has_break: 编译成功（说明没有 break）&quot;</span>)
+    <span class="tk-kw">except</span> Exception <span class="tk-kw">as</span> e:
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    has_break: 编译失败 -&gt; {str(e).splitlines()[0][:90]}&quot;</span>)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">fusion_ledger</span>()
+    <span class="tk-fn">print</span>()
+    <span class="tk-fn">diagnose_graph_breaks</span>()</code></pre>
+<p><strong>跑完你应该看到什么：</strong> eager 访存 2.000 GiB、融合后 0.500 GiB、<strong>理论加速 4.0×</strong>、1732 μs → 433 μs；<code>有 graph break</code> 报 <strong>1 个 break、2 张图</strong>，<code>已修复</code> 报 <strong>0 个 break、1 张图</strong>（修法有效）。</p>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 <code>B=16, T=2048, d=4096</code> 的 bf16 激活张量，链上接了 6 个逐元素算子。eager 和融合后的 HBM 访存量各是多少？理论上限多少倍？如果实际只加速 2.5 倍，缺口来自哪里？</li>
+</ol>
+<ol>
+<li><code>torch.compile(model)</code> 之后训练反而慢了 15%。profiler 显示 GPU 泳道有空隙，<code>TORCH_LOGS=&quot;graph_breaks&quot;</code> 显示 <code>forward</code> 里有 3 个 break。怎么排查？给出&quot;最容易修的&quot;和&quot;最彻底的&quot;两种修法。</li>
+</ol>
+<ol>
+<li><code>reduce-overhead</code> 让推理服务从 45 QPS 提到 120 QPS，但显存峰值从 8 GB 涨到 11 GB。官方怎么解释&quot;会涨显存&quot;？这 3 GB 花在哪里？什么情况下放弃这个 mode？</li>
+</ol>
+<ol>
+<li>训练脚本里有 <code>Adam(lr=0.001)</code> 和 <code>ExponentialLR(gamma=0.9)</code>，<code>torch.compile</code> 包住整个 training step。跑几十步后吞吐稳定在 eager 水平，<code>TORCH_LOGS=&quot;recompiles&quot;</code> 显示 <code>optimizer/adam.py</code> 的 <code>step</code> 每步都在重编译。根因是什么？两种修法的代价？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>单张量 = <code>16 × 2048 × 4096 × 2 bytes = 256 MiB</code>；eager 访存 ≈ <code>N × 2 × |x|</code> = <code>3.00 GiB</code>，融合后 = 读 x + 写 out = <code>512 MiB</code>，理论上限 <strong>6×</strong>。只到 2.5× 的三个来源：<strong>寄存器压力</strong>（中间值挤在寄存器里，用超会降低 occupancy——主要缺口）、<strong>实际带宽达不到峰值</strong>（实测 ~1.2-1.3 TB/s）、<strong>L2 对小张量有复用</strong>。推论：融合的带宽收益随张量变大而增大。</li>
+</ol>
+<ol>
+<li>3 个 break 意味着<strong>三套独立编译产物 + 三次跨图 host-device 同步</strong>。<strong>最容易修的</strong>：用 <code>torch._dynamo.explain(model.forward)</code> 拿 break reason——最常见的是 <code>.item()</code>、<code>print</code>、第三方 C 扩展，把它们挪出图。<strong>最彻底的</strong>：break 在主干中间就重写让它可追踪，或<strong>对这个函数关掉 compile</strong>（官方原话：&quot;the overhead cost for the graph breaks may become prohibitive&quot;）。前提是先确认 break 真在热点路径上。</li>
+</ol>
+<ol>
+<li>官方原话：&quot;Reduction of overhead can come at the cost of <strong>more memory usage</strong>, as we will cache the workspace memory required for the invocation...&quot; 这 3 GB 花在<strong>CUDA Graph 的内存池</strong>——捕获阶段分配的 workspace 被缓存常驻，换取重放时地址固定。放弃条件：<strong>显存余量不足</strong>、<strong>CUDA Graph 捕获会失败</strong>（in-place 改输入、RNN/LSTM 的 cuDNN workspace）、<strong>动态 shape</strong>。还有个边界：捕获的输出 buffer 归 graph 所有，<strong>下次重放会覆盖它</strong>。</li>
+</ol>
+<ol>
+<li>根因是 <strong>Python float 被 Dynamo guard 成了常量</strong>：<code>lr</code> 每次 <code>sched.step()</code> 后都变 → <code>optimizer.step</code> 每次重编译 → 默认 <code>recompile_limit</code> 是 8，<strong>8 次后永久放弃、悄悄退回 eager</strong>（所以是&quot;吞吐稳定在 eager 水平&quot;而不是崩溃）。<strong>修法一（推荐）</strong>：<code>Adam(params, lr=torch.tensor(0.001))</code>——代价是 <code>param_groups[0][&#x27;lr&#x27;]</code> 变成 0-dim tensor，假设它是 float 的第三方代码会出错。<strong>修法二</strong>：只 compile <code>model.forward</code>——代价是 optimizer 自身的逐元素链<strong>不会被融合</strong>；好处是它的 in-place 更新与 CUDA Graph 不冲突，此时 <code>reduce-overhead</code> 反而安全。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>PyTorch 官方 Troubleshooting 文档</strong>（<code>https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_troubleshooting.html</code>），重点看 <strong>&quot;Terminology&quot;</strong> 和 <strong>&quot;Dealing with recompilations&quot;</strong>。记 3 条：</p>
+<ol>
+<li>从真实日志里抄全 <code>TENSOR_MATCH</code> guard 锁死了哪些属性，以及它上面还有哪几类 guard。</li>
+<li>原文怎么解释&quot;graph break 的影响在不同位置不一样&quot;——为什么 forward 中间的 break 比开头的 break 更伤。</li>
+<li>&quot;Wrapping constants with tensors&quot; 这条建议背后的机制——为什么 tensor 不需要值相等 guard，而 Python float 需要。</li>
+<li><code>mode</code> 参数的四段说明里：<code>reduce-overhead</code> 的显存代价原文怎么表述，<code>TORCH_LOGS=perf_hints</code> 出现在哪，<code>max-autotune</code> 到底 autotune 了什么。</li>
+</ol>
+<blockquote><p>CPU 环境也能跑 <code>diagnose_graph_breaks()</code>。想看 kernel 数变化需要 CUDA。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把融合用到了极致——但只限在<strong>逐元素算子链</strong>这个尺度上。Transformer 里真正吃带宽的从来不是 GELU，而是 <strong>attention 的 <code>T×T</code> score 矩阵</strong>：它要写回 HBM、再读回来做 softmax、再读回来加权求和，三次 HBM 往返 × <code>B×h×T×T</code>。</p>
+<p>明天讲 <strong>FlashAttention</strong>。它比 Inductor 激进得多——<strong>连这个矩阵都不 materialize</strong>，用 online softmax 在分块之间递推统计量，把平方项从显存账本里彻底划掉。</p>
+<p>两者共享同一个内核：<strong>在 memory-bound 区，减少访存字节数才是唯一的加速手段</strong>。今天的方式是&quot;把 N 个算子融成 1 个&quot;（减少访存<strong>次数</strong>），明天的方式是&quot;让中间结果根本不产生&quot;（减少访存<strong>字节数</strong>）。两者叠加会碰到同一个天花板——<strong>HBM 带宽本身</strong>，那时就要靠 tiling + 异步拷贝把数据<strong>搬得更快</strong>而不是搬得更少。</p>
+<p><strong>明天要解开的具体坑</strong>：为什么 FlashAttention 需要 <code>O(T²)</code> 的 FLOPs 却比普通 attention <strong>更快</strong>？以及那个著名的反直觉结论——<strong>FlashAttention 是精确算法，不是近似</strong>，输出和标准 attention 数学上等价，误差只来自浮点累加顺序。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-12-torch-compile.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

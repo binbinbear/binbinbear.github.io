@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 20：基金与公募私募</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 20：基金与公募私募</h1>
+  <span class="meta">Day 20 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-20基金与公募私募">Day 20：基金与公募私募</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-19">本课依赖的前课（Day 19）</a>
+    <a class="lvl3" href="#类比-1合租厨房-十个人凑钱请一个掌勺师傅">类比 1：合租厨房 —— 十个人凑钱请一个掌勺师傅</a>
+    <a class="lvl3" href="#类比-2自己逛菜市场-vs-中央厨房配好的盒饭">类比 2：自己逛菜市场 vs 中央厨房配好的盒饭</a>
+    <a class="lvl3" href="#类比-3健身房年卡-管理费">类比 3：健身房年卡 —— 管理费</a>
+    <a class="lvl3" href="#类比-4餐馆打赏-业绩报酬与高水位">类比 4：餐馆打赏 —— 业绩报酬与高水位</a>
+    <a class="lvl3" href="#类比-5理发店的首席招牌-基金经理人设">类比 5：理发店的「首席」招牌 —— 基金经理人设</a>
+    <a class="lvl3" href="#类比-6公共食堂-vs-熟人饭局-公募和私募">类比 6：公共食堂 vs 熟人饭局 —— 公募和私募</a>
+    <a class="lvl3" href="#类比-7一网下去能捞多少鱼-规模对策略的容量限制">类比 7：一网下去能捞多少鱼 —— 规模对策略的容量限制</a>
+    <a class="lvl3" href="#类比-8桶底有个小洞-费用对长期结果的侵蚀">类比 8：桶底有个小洞 —— 费用对长期结果的侵蚀</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#把这-10-个词排成一张地图">把这 10 个词排成一张地图</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-把机制装进一个假设的例子主动基金要多跑赢多少才划算">3.1 把机制装进一个假设的例子：主动基金要多跑赢多少才划算</a>
+    <a class="lvl3" href="#32-高水位为什么必须存在不设高水位会发生什么">3.2 高水位为什么必须存在：不设高水位会发生什么</a>
+    <a class="lvl3" href="#33-主动的真正对手不是运气差是费用-规模">3.3 主动的真正对手不是「运气差」，是「费用 + 规模」</a>
+    <a class="lvl3" href="#34-公募和私募约束不同所以能做的事不同">3.4 公募和私募：约束不同，所以能做的事不同</a>
+    <a class="lvl3" href="#35-三个可以立刻用的问题">3.5 三个可以立刻用的问题</a>
+    <a class="lvl3" href="#36-一张费用体检表">3.6 一张费用体检表</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1基金经理是明星经理我买的是他的能力">误解 1：「基金经理是明星经理，我买的是他的能力」</a>
+    <a class="lvl3" href="#误解-2指数基金没有基金经理在判断所以它一定更安全">误解 2：「指数基金没有基金经理在判断，所以它一定更安全」</a>
+    <a class="lvl3" href="#误解-3基金经理和我的利益是一致的所以他一定会替我着想">误解 3：「基金经理和我的利益是一致的，所以他一定会替我着想」</a>
+    <a class="lvl3" href="#误解-4费率差那-05不重要反正业绩能盖过去">误解 4：「费率差那 0.5%，不重要，反正业绩能盖过去」</a>
+    <a class="lvl3" href="#误解-5私募门槛高信息少说明它一定更专业">误解 5：「私募门槛高、信息少，说明它一定更专业」</a>
+    <a class="lvl3" href="#误解-6买基金比买股票安全因为有人替你管">误解 6：「买基金比买股票安全，因为有人替你管」</a>
+    <a class="lvl3" href="#误解-7排行榜第一名的基金说明它最强">误解 7：「排行榜第一名的基金，说明它最强」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡听到某某基金过这-6-个问题">一张口袋卡：听到「某某基金」，过这 6 个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-20基金与公募私募">Day 20：基金与公募私募</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 基金不是一个「产品」，是一份合同：钱怎么进来、谁替你决定买什么、你什么时候能拿回来、每一步扣你多少钱 —— 这四件事写在纸上，它们对你最后拿到手的结果的影响，比任何业绩宣传都大。</strong> <strong>2. 主动还是被动，不是一个「谁更聪明」的道德判断，而是一笔账：主动基金多收的那部分费用，必须靠长期、稳定地跑赢才能赚回来 —— 这笔账算不清，「明星经理」就只是包装。</strong> <strong>3. 私募不是「更高级的公募」，而是约束更少、信息更少、费用更高的另一种容器：你接受它，是因为你为灵活性付了钱，不是因为买了它你就变聪明了。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-19">本课依赖的前课（Day 19）</h3>
+<p>Day 19 我们把市场里的参与者按动机分了六类：散户、机构、产业资本、政策性资金、ETF、量化。那一课的落点是<strong>同一只股票的上涨，可能来自公司真的变好，也可能只来自某类资金必须执行的规则 —— 而这两件事在走势图上长得一模一样。</strong></p>
+<p>本课要把镜头再推近一层：<strong>当替你管钱的人本身就是一家公司、并且要收你的钱的时候，它的动机就多了一层。</strong></p>
+<p>打个比方：Day 19 讲的是「路上有哪些车」，本课讲的是「你上了别人的车，车票怎么算、司机能开去哪、你自己能做什么」。</p>
+<table><thead><tr><th>Day 19 留下的工具</th><th>本课拿它做什么</th></tr></thead><tbody><tr><td>六类参与者</td><td>缩到一类：代你管钱的机构</td></tr><tr><td>动机各不相同</td><td>追问：它收什么钱、钱和我的收益是不是同一方向</td></tr><tr><td>规则驱动的成交</td><td>对照：哪些「决定」是规则做的，哪些是人做的</td></tr></tbody></table>
+<h3 id="类比-1合租厨房-十个人凑钱请一个掌勺师傅">类比 1：合租厨房 —— 十个人凑钱请一个掌勺师傅</h3>
+<p>十个人想吃饭，但谁都只有一口灶、一把锅。于是大家商量：每人出一份钱凑成一个池子，雇一个掌勺师傅，他有专业设备、有经验，去市场买什么、怎么配、怎么火候，全听他的。做完大家按份额分。</p>
+<p><strong>基金就是这件事。</strong> 你出的那份钱换成「份额」，池子里的钱由一个管理人按事先写好的规则去投资，池子整体的价值决定每一份的价值。</p>
+<p>这个类比里有三个机制值得单独拎出来：</p>
+<p><strong>第一，集合让专业变得可获得。</strong> 一个人请不动研究所，但十个人凑钱可以。这解释了为什么全世界有大量「不自己管钱」的人 —— 不是因为他们笨，而是规模能把一个人做不到的事变得划算。</p>
+<p><strong>第二，你交出去的不只是钱，还有决定权。</strong> 掌勺师傅决定今天买什么，你只能事后评价他做得怎么样。</p>
+<p><strong>第三，工钱是一定要付的，不管这个月生意好不好。</strong> 这钱从这个月的收入里扣，<strong>哪怕这个月亏了，师傅照样收。</strong></p>
+<h3 id="类比-2自己逛菜市场-vs-中央厨房配好的盒饭">类比 2：自己逛菜市场 vs 中央厨房配好的盒饭</h3>
+<p>假设你月薪 8000，工作日晚上根本没空去菜场。</p>
+<p><strong>主动基金</strong>相当于请一个每天替你去挑菜、还负责做的人。他有判断力，看得出哪家的菜新鲜、但他要收工钱；而且他今天挑到烂菜，你只能在月底看总账才知道。</p>
+<p><strong>被动基金</strong>（也叫指数基金）相当于中央厨房按固定营养配比给你装好的盒饭。每天一样，不用挑，不会惊喜，也不会翻车。</p>
+<p><strong>两种服务都合法、都有人在用，因为它们卖的根本不是同一种东西。</strong> 主动卖的是「判断」，被动卖的是「省心 + 极低的价格」。</p>
+<p>新手最容易混的是这里：被动基金并不是「没有人管」—— 它一样有人管，有基金经理、有研究员、有运营团队，只是<strong>他们的工作不是决定买什么，而是执行一套事先公布的规则，并尽量让结果贴近规则</strong>。</p>
+<p>所以你听到「指数基金不需要选股，所以它最聪明」这类话时，应该立刻反问一句：<strong>「不选」是它的能力，还是它的成本优势？</strong> —— 它省下的正是判断的成本，也就是那部分费用。</p>
+<h3 id="类比-3健身房年卡-管理费">类比 3：健身房年卡 —— 管理费</h3>
+<p>健身房年卡 3000 元，不管你这个月去几次，它都照收。你去不去，它都不退。</p>
+<p><strong>管理费就是年卡。</strong> 它按基金资产净值的一定比例计提，通常每天扣一次，扣在净值里。你在账单上看到「上个月净值 1.0520」，心里想「这个月涨了 5.2%」，但这个 5.2% 是<strong>已经扣掉管理费之后的</strong>结果。</p>
+<p>这里有一个很多人忽略的机制：<strong>费用不是从你的「收益」里扣，是从「净值」里扣 —— 也就是说它在你的收益之前。</strong> 一只去年涨 20% 的基金，管理费 1.5% 的话，你实际拿到的不是 20%，而是先被削掉一块之后的那个数。</p>
+<p>年卡还有个特征：<strong>它不看你练得好不好。</strong> 管理费不随净值涨跌浮动，业绩报酬才随业绩浮动 —— 这就是为什么这两者在合同里是两条完全不同的条款。</p>
+<h3 id="类比-4餐馆打赏-业绩报酬与高水位">类比 4：餐馆打赏 —— 业绩报酬与高水位</h3>
+<p>再换一个角度。上面说的是固定工钱，还有一种更常见的收费方式：<strong>打赏。</strong></p>
+<p>假设一家餐馆按营业额收固定房租（管理费），另外还约定：利润超过某个线之后，超出部分老板再拿 20%。这就是业绩报酬。</p>
+<p>但打赏有个现实问题：如果这个月客人少了、亏了，老板还按老规矩抽成吗？<strong>不会。</strong> 所以合同里通常还会加一条叫<strong>高水位</strong>的机制：只有净值超过历史最高点的那部分，超额部分才算数。</p>
+<p>举个具体的假设例子。基期净值 1.0000，中途最高涨到过 1.5000，现在净值是 1.6000。</p>
+<ul>
+<li>涨到 1.5000 那次，高水位被推到 1.5000</li>
+<li>后来回落到 1.2000，高水位<strong>不动</strong>，还是 1.5000</li>
+<li>现在回到 1.6000，比高水位高出 0.1000</li>
+<li>业绩报酬按这 0.1000 算，不是按 1.6000 - 1.0000 = 0.6000 算</li>
+</ul>
+<p><strong>高水位机制的作用是让收费方和承担回撤的一方站在同一边</strong>：你在 1.5 到 1.2 这段回撤里一分钱没被抽走，而不是先被抽一遍、再眼看着自己亏。</p>
+<p>顺带记住一件事：<strong>打赏只在生意好的时候收，所以业绩报酬天然是「顺周期」的。</strong> 看一份产品说明时，业绩报酬那一栏读的不是「它能赚多少」，而是「它在什么条件下才收你钱」。</p>
+<h3 id="类比-5理发店的首席招牌-基金经理人设">类比 5：理发店的「首席」招牌 —— 基金经理人设</h3>
+<p>一家理发店门口的招牌上写「首席造型师，手艺十年」。你知道这意味着什么吗？意味着这店收费比隔壁贵，而你会把一部分心理预期押在这个人身上。</p>
+<p><strong>基金经理人设是同一个东西。</strong> 「某某出身名校」「管理过百亿规模」「连续X年获得某某奖」—— 这些标签在销售环节的作用和理发店的招牌一模一样：它解释了你为什么要多付一点钱。</p>
+<p>但这个类比还藏着一个更重要的事实：<strong>理发店可以换人，招牌可以不换。</strong> 首席设计师离职去了隔壁，招牌可能还挂着，只是换了张脸。</p>
+<p>这对应一个真实机制：<strong>基金的业绩记录属于「这个产品在这个管理人手里这段时期」，而不是属于「基金」或者「公司」。</strong> 你看到「近五年年化多少」时，要同时问一句：<strong>这五年里管理它的人，一直是同一个人吗？</strong></p>
+<p>配套的另一个机制叫<strong>风格漂移</strong>：一个写着「专注消费」的产品，某天开始重仓另一个行业。漂移本身不一定是坏事，但它说明<strong>你买的和你以为你买的，可能已经不是同一样东西了</strong> —— 而这件事合同里往往查不出来，只能靠定期看持仓发现。</p>
+<h3 id="类比-6公共食堂-vs-熟人饭局-公募和私募">类比 6：公共食堂 vs 熟人饭局 —— 公募和私募</h3>
+<p><strong>公共食堂</strong>：门口挂着菜单，任何人花规定的钱就能进；菜品标准化，用料和价格公开挂在墙上；有卫生评级，你随时能看到今天做了什么。</p>
+<p><strong>熟人饭局</strong>：只有被邀请的人能来，带自己的食材，菜单临场定；做什么大家提前商量，事后也不必公布细节。</p>
+<p><strong>这个类比几乎把公募和私募的差别全说完了：</strong></p>
+<table><thead><tr><th>维度</th><th>公共食堂（公募）</th><th>熟人饭局（私募）</th></tr></thead><tbody><tr><td>谁能进</td><td>公开募集，门槛通常很低</td><td>只面向合格投资者，有资产门槛</td></tr><tr><td>菜单</td><td>受合同和监管约束，不能随便改</td><td>策略更灵活，可用的工具更多</td></tr><tr><td>透明度</td><td>定期披露净值、持仓、规模</td><td>披露要求低得多，你能看到的信息少得多</td></tr><tr><td>进出</td><td>通常按约定周期开放赎回</td><td>可能有锁定期，退出条件由合同写死</td></tr><tr><td>收费</td><td>费率低，且受监管上限约束</td><td>费率可以更高，常带业绩报酬</td></tr></tbody></table>
+<p><strong>最关键的一列是「透明度」。</strong> 公共食堂让你看见后厨，熟人饭局让你只看见端上来的菜。<strong>这不是私募更不诚实，而是它的产品形态就是「你信任我，所以我少向你解释」。</strong> 当你选择少看到信息的那一方，你买的不只是「专业能力」，还有「无法验证」。</p>
+<h3 id="类比-7一网下去能捞多少鱼-规模对策略的容量限制">类比 7：一网下去能捞多少鱼 —— 规模对策略的容量限制</h3>
+<p>一条渔船出海，一网能捞多少鱼？鱼太多，网会被撑破，而且鱼会被惊走 —— 捞上来的鱼卖不上价。</p>
+<p><strong>基金经理面对的是同一道数学题。</strong> 假设某个策略专门买那些成交量不大的中小市值公司，因为它要在市场还没反应过来之前把货收完。</p>
+<ul>
+<li>手里只有 1 亿时，买进一家公司 5% 的股份，可能当天就完成，成交价基本不受影响。</li>
+<li>手里有 100 亿时，同一个动作要连续买 20 天甚至更久。<strong>这 20 天里，你的买盘本身就在把价格推高。</strong> 你付的钱比策略假设的贵了，收益被自己的规模吃掉。</li>
+</ul>
+<p><strong>这就是「规模是业绩的敌人」的机制。</strong> 而且它是指数化的：从 1 亿到 10 亿，影响还温和；从 10 亿到 100 亿，同一个策略的性价比可能完全不同。</p>
+<p>再补一句更扎心的：<strong>基金经理自己并不为此受损。</strong> 管理费按规模收，规模大他收入高。所以<strong>「把规模做大」和「把业绩做好」在很多情况下方向不一致</strong> —— 这不是道德问题，是收费方式决定的。</p>
+<h3 id="类比-8桶底有个小洞-费用对长期结果的侵蚀">类比 8：桶底有个小洞 —— 费用对长期结果的侵蚀</h3>
+<p>一个水桶，每天有水从桶顶加进来，同时桶底有个针眼大的洞在往外漏。每天加 10 升、漏 1 升，看起来无所谓 —— 但如果把这个洞叫做「每年 1.5% 的管理费」，把桶里的水叫「你的资产」，你立刻能看出问题：<strong>漏损的量是固定的，底子越大比例越小，底子越小比例越大；更要命的是，它在你不赚钱的时候也在漏。</strong></p>
+<p>两只基金一只管理费 0.5%、一只 2.5%，长期差的那 2% 不是「业绩差 2%」，是<strong>净值每天差 2%</strong> —— 年复利下来，十年是一道很宽的沟。</p>
+<p>所以正确的问法是：<strong>「我多付的这些费用，多久能赚回来？」</strong> 这不是一个道德问题，是一个算术问题，而算术问题是可以算的。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>上面八个类比指向三件事，正好就是开篇那三句话：</strong></p>
+<p><strong>第一，基金不是一个「产品」，是一份合同。</strong> 钱怎么进来、谁替你决定买什么、你什么时候能拿回来、每一步扣你多少钱 —— 这四件事写在纸上，比任何业绩宣传都更能决定你最后拿到手的结果。</p>
+<p><strong>第二，主动还是被动，不是一个「谁更聪明」的道德判断，而是一笔账。</strong> 主动基金多收的那部分费用，必须靠长期、稳定地跑赢才能赚回来 —— 算不清这笔账，「明星经理」就只是包装。</p>
+<p><strong>第三，私募不是「更高级的公募」，而是约束更少、信息更少、费用更高的另一种容器。</strong> 你接受它，是因为你为灵活性付了钱，不是因为买了它你就变聪明了。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 10 个词，是你以后在任何基金页面、任何销售话术里都会遇见的。每个词先给一句大白话定义，再回扣类比。</strong></p>
+<p><strong>① 基金（fund）</strong></p>
+<p>一句话：<strong>把很多人的钱汇成一个池子，交给一个管理人按合同去投资，你换来的是「份额」而不是具体的某样东西。</strong></p>
+<p>类比回扣：合租厨房的池子。<strong>你拿到的不是一道菜，是一份「按师傅的手艺分」的份额。</strong></p>
+<p><strong>② 公募基金</strong></p>
+<p>一句话：<strong>公开向所有人募集、按基金合同投资、定期公开披露持仓的基金。</strong> 它受合同和监管的双重约束，费率有上限，持仓比例和投资范围在合同里写死。</p>
+<p>类比回扣：公共食堂。<strong>菜单公开、不能临时改、进门门槛低。</strong></p>
+<p><strong>③ 私募基金</strong></p>
+<p>一句话：<strong>只向特定合格投资者募集的基金。</strong> 策略更灵活、可用工具更多，通常有锁定期，赎回受约定限制，费率更高，披露少得多。</p>
+<p>类比回扣：熟人饭局。<strong>你得被邀请，你看到的信息少，你换来的是「菜单临场定」。</strong></p>
+<p><strong>④ 主动型基金（active fund）</strong></p>
+<p>一句话：<strong>管理人自己决定买什么、买多少、什么时候换的基金。</strong> 它卖的是判断，费用里包含了这份判断的成本。</p>
+<p>类比回扣：请人替你买菜做饭的那位。<strong>他可能有真本事，但你要为他的判断付费。</strong></p>
+<p><strong>⑤ 被动型基金 / 指数基金（index fund）</strong></p>
+<p>一句话：<strong>按一套事先公布的规则持有一篮子资产、目标是尽量贴合指数的基金。</strong> 基金经理的工作不是选股，是执行规则并控制偏离。</p>
+<p>类比回扣：中央厨房的固定配比盒饭。<strong>省心、便宜、稳定；不会惊喜，也不会翻车。</strong></p>
+<p><strong>⑥ 管理费</strong></p>
+<p>一句话：<strong>不管业绩好坏、每年按你的资产规模收的固定费用，通常每日从净值里扣。</strong> 它在收益之前扣。</p>
+<p>类比回扣：健身房年卡。<strong>去不去都收。</strong></p>
+<p><strong>⑦ 业绩报酬（carry）</strong></p>
+<p>一句话：<strong>产品赚了钱之后，管理人从超额收益里再分走的一部分。</strong> 通常设了高水位（只有超过历史最高点才计），并且只在达到合同约定的门槛后计提。</p>
+<p>类比回扣：餐馆打赏。<strong>生意好才收，而且只对超出历史最好水平的那一段收。</strong></p>
+<p><strong>⑧ 基金净值（NAV）</strong></p>
+<p>一句话：<strong>每一份基金当前值多少钱。</strong> 你买的不是股价，是净值份额；净值涨了这份就值钱，跌了你就亏。</p>
+<p>类比回扣：桶里的水位。<strong>水位是每天结算出来的，不是你当初花了多少钱决定的。</strong></p>
+<p><strong>⑨ 申购与赎回</strong></p>
+<p>一句话：<strong>申购是你往基金里出钱换份额，赎回是你拿份额换钱出来。</strong> 它们是资金进出的两个阀门，能不能随时开、什么条件能开，都在合同里。</p>
+<p>类比回扣：食堂的饭票和退饭窗口。<strong>饭票能换菜，但能不能退、什么时候退，得看店规。</strong></p>
+<p><strong>⑩ 跟踪误差（tracking error）</strong></p>
+<p>一句话：<strong>被动基金实际表现和它跟踪的指数之间的偏离。</strong> 偏离越小，说明「照规则做」这件事执行得越到位。</p>
+<p>类比回扣：标准盒饭和营养配比表的差额。<strong>差额来自交易成本、申赎冲击和税费，不来自谁更聪明。</strong></p>
+<h3 id="把这-10-个词排成一张地图">把这 10 个词排成一张地图</h3>
+<table><thead><tr><th>维度</th><th>公募</th><th>私募</th><th>主动</th><th>被动</th></tr></thead><tbody><tr><td>谁能进</td><td>公开募集，门槛低</td><td>合格投资者，有资产门槛</td><td>不限</td><td>不限</td></tr><tr><td>谁做决定</td><td>管理人</td><td>管理人</td><td>人（自主判断）</td><td>规则（事先公布）</td></tr><tr><td>费用结构</td><td>管理费为主，费率有上限</td><td>管理费 + 业绩报酬</td><td>管理费较高</td><td>管理费很低</td></tr><tr><td>透明度</td><td>定期披露净值和持仓</td><td>披露要求低</td><td>披露有滞后</td><td>持仓几乎全公开</td></tr><tr><td>灵活性</td><td>受合同约束</td><td>较高</td><td>高（但受合同约束）</td><td>低</td></tr></tbody></table>
+<p><strong>这张表里最容易读错的一格是「谁做决定」这一行的最后两列：主动和被动的差别不在「有没有人管」，而在「决定是现场做的还是照表做的」。</strong> 这也是下一节要算的那笔账的起点。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>这一节讲机制，不讲预测。<strong>下面所有数字都是假设的，只用来看结构，不对应任何真实公司、真实产品或真实业绩。</strong></p>
+<h3 id="31-把机制装进一个假设的例子主动基金要多跑赢多少才划算">3.1 把机制装进一个假设的例子：主动基金要多跑赢多少才划算</h3>
+<p>先看被动这一侧。假设一只指数基金，管理费 0.15%，加上其他摩擦按 0.35% 算。</p>
+<p><strong>假设第一年市场整体涨 10%。</strong> 这只基金大致拿到：</p>
+<ul>
+<li>市场涨幅 10.00%</li>
+<li>扣掉费用和摩擦 0.35%</li>
+<li>你的实际到手：<strong>9.65%</strong></li>
+</ul>
+<p>再看主动这一侧。假设管理费 1.20%，业绩报酬 20%（设了高水位）。<strong>同样的市场涨幅 10%，一个基金经理想拿到 9.65%，他需要做出多少超额收益？</strong></p>
+<p>反推一下：超额收益是 X，超额部分被抽走 20%，到手是 0.8X。加上市场 10%，再扣掉 1.20% 的管理费：</p>
+<p><strong>10% + 0.8X − 1.20% = 9.65% → 0.8X = 0.85% → X ≈ 1.06%</strong></p>
+<p><strong>也就是说，在这套假设下，这位基金经理每年只需要跑赢指数 1.06 个百分点，你拿到的钱就和一只 0.35% 费的指数基金一样多。</strong> 听起来门槛很小 —— 但请注意，这只是<strong>费率差</strong>。</p>
+<p>真正的账要拉长看。<strong>费用差是每年都发生的，超额收益不是每年都有的。</strong> 假设这位基金经理有 5 年跑赢、5 年跑输，跑赢的年份超额 5%，跑输的年份超额 0%（保守估计），管理费照样每年扣：</p>
+<table><thead><tr><th>年份</th><th>市场</th><th>超额</th><th>扣费后你的收益</th></tr></thead><tbody><tr><td>第 1 年（跑赢）</td><td>+10%</td><td>+5%</td><td><strong>10% + 5%×0.8 − 1.20% =12.80%</strong></td></tr><tr><td>第 2 年（跑输）</td><td>+8%</td><td>0%</td><td><strong>8% + 0 − 1.20% =6.80%</strong></td></tr><tr><td>第 3 年（跑赢）</td><td>−5%</td><td>+5%</td><td><strong>−5% + 4% − 1.20% =−2.20%</strong></td></tr><tr><td>第 4 年（跑输）</td><td>+12%</td><td>0%</td><td><strong>12% − 1.20% =10.80%</strong></td></tr></tbody></table>
+<p>注意第 3 行：<strong>市场在跌的那年，管理费一分没少。</strong> 而那一年你的超额收益帮了你 4 个百分点，等于把 −5% 拉回到 −2.2%。</p>
+<p><strong>这就是费用和超额收益最本质的区别：费用是确定的、超额是不确定的。</strong> 一个只记住这一条的人，已经比大多数人更懂基金了。</p>
+<h3 id="32-高水位为什么必须存在不设高水位会发生什么">3.2 高水位为什么必须存在：不设高水位会发生什么</h3>
+<p>沿用上面的假设。假设某只基金：</p>
+<ul>
+<li>第 1 年：净值从 1.000 涨到 1.300，业绩报酬按超出部分抽成</li>
+<li>第 2 年：净值从 1.300 跌到 1.100</li>
+<li>第 3 年：净值从 1.100 涨回 1.300</li>
+</ul>
+<p><strong>没有高水位</strong>，第 3 年回到 1.300 时，管理人会说：「相对起点 1.000，我赚了 0.30，要抽 20%。」 结果就是：</p>
+<p><strong>你在第 2 年亏掉的 0.20，加上第 3 年的 0.30，管理人两次都抽了提成，而你自己两头拿的是负的。</strong> 这叫「净值涨回原点，管理人已经赚过两轮」。</p>
+<p><strong>设了高水位</strong>，第 3 年的计费基准是 1.300（历史最高），你正好回到 1.300，<strong>超出为零，一分钱不抽</strong>。</p>
+<p><strong>高水位机制的本质是：让收费方只对「从历史高点算起的新增收益」收费，不对「你替它扛过的回撤」收费。</strong> 这是基金合同里少数几条真正保护投资人的条款。</p>
+<h3 id="33-主动的真正对手不是运气差是费用-规模">3.3 主动的真正对手不是「运气差」，是「费用 + 规模」</h3>
+<p>回到 Day 19 留下的悬念：<strong>规模是业绩的结果，而业绩是规模的敌人。</strong> 这一课把它补完整。</p>
+<p>假设一个主动基金经理，策略是买中小市值公司的股票。</p>
+<ul>
+<li>规模 1 亿时：买一个标的占 3% 仓位，几天完成，成交价基本不动</li>
+<li>规模 100 亿时：同样的 3% 仓位就是 3 亿，需要连续买很多天，<strong>买盘本身推高价格</strong></li>
+</ul>
+<p><strong>推高价格的部分，直接从「超额收益」里扣掉。</strong> 规模不只让策略变差，它让「需要多大超额才能覆盖费用」这个门槛变高。</p>
+<p>再叠一层：<strong>基金经理按规模收费，所以他从规模增长中直接受益。</strong> 你作为出资人从超额收益中受益。<strong>两者的激励在规模这个问题上是背离的。</strong></p>
+<p>这条推导链的价值在于：<strong>它把「基金经理人设」从感性判断变成了可查证的问题。</strong> 具体的查法有三个：</p>
+<ol>
+<li>看规模：<strong>这只产品的规模最近三年怎么变的？</strong> 规模暴增之后，它的超额收益是变好还是变差？</li>
+<li>看换手：<strong>换手率极高说明它靠频繁交易获取超额</strong>，交易成本和冲击成本都在吃掉超额 —— 而这类策略对规模最敏感。</li>
+<li>看持仓：<strong>宣传「专注消费」但重仓变了行业</strong>，这是风格漂移，说明宣传口径和实际操作脱节。</li>
+</ol>
+<p><strong>三条都是公开信息，不需要任何内部消息。</strong> 这就是本课最实用的一点：<strong>人设是叙事，而这三项是可查的事实。</strong></p>
+<h3 id="34-公募和私募约束不同所以能做的事不同">3.4 公募和私募：约束不同，所以能做的事不同</h3>
+<p><strong>约束少，看起来是优势，但它同时把风险转移给了出资人。</strong> 举个假设的场景：某只私募的策略是在某类资产上做集中配置，并且使用杠杆。</p>
+<ul>
+<li>策略顺的时候，杠杆放大收益</li>
+<li>策略不顺的时候，杠杆放大亏损，而且<strong>很多私募合同的赎回安排是按固定周期开放的</strong> —— 你想跑，锁定期内跑不了</li>
+</ul>
+<p><strong>这对「谁在承担风险」有个直接影响：公募的净值波动会实时反映在你能看到的数字上，私募的波动可能只在你赎回收到的结算单上才第一次被你看见。</strong></p>
+<p>所以<strong>「私募更灵活」这句话的完整版本是：「私募更灵活，同时更难看清、也未必更容易出来」。</strong></p>
+<p>还有一个容易被忽略的机制叫<strong>净值平滑</strong>：有些私募在估值上采用相对保守的方法，某些资产的价值更新比较滞后。<strong>这意味着你看到的净值，不一定等于此刻把这只基金全部变现能拿到的数。</strong> 这不是造假，是估值方法的选择 —— 但它是一个你必须知道的信息差。</p>
+<h3 id="35-三个可以立刻用的问题">3.5 三个可以立刻用的问题</h3>
+<p>当有人向你介绍一只基金时，问这三个问题，答案基本能定它的性质：</p>
+<p><strong>问题一：它收什么钱，在什么条件下收？</strong></p>
+<p>看管理费率和业绩报酬条款。重点是三个细节：计提比例、有没有高水位、门槛（hurdle）是多少。<strong>「赚 20% 才收 20%」和「赚 5% 就收 20%」是完全不同的两件事。</strong></p>
+<p><strong>问题二：它凭什么能比成本更低地拿到结果？</strong></p>
+<p>如果对方答「因为基金经理很厉害」，这不算答案 —— 「厉害」无法证伪。要问的是可查证的东西：策略类型、换手率、规模、持仓和宣传是否一致。</p>
+<p><strong>问题三：如果这个管理人明天离开，这个产品会变成什么样？</strong></p>
+<p>这是从类比 5 来的问题。答案不一定是灾难（很多产品有团队机制），但<strong>你必须知道答案是哪一个</strong>。</p>
+<h3 id="36-一张费用体检表">3.6 一张费用体检表</h3>
+<p>拿到一只基金的资料，先看这五行，其他都可以往后放：</p>
+<table><thead><tr><th>要看的东西</th><th>在哪看</th><th>你要判断什么</th></tr></thead><tbody><tr><td>管理费率</td><td>招募说明书 / 基金合同</td><td>每年无条件扣掉的固定成本</td></tr><tr><td>业绩报酬条款</td><td>合同里的收费条款</td><td>比例、门槛、高水位三个细节</td></tr><tr><td>申赎费率</td><td>费率表</td><td>短期进出的摩擦有多大</td></tr><tr><td>规模与换手率</td><td>定期报告</td><td>规模和策略是否还匹配</td></tr><tr><td>管理人任职时间</td><td>定期报告</td><td>业绩数字对应的是哪一段任期</td></tr></tbody></table>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1基金经理是明星经理我买的是他的能力">误解 1：「基金经理是明星经理，我买的是他的能力」</h3>
+<p><strong>为什么错：</strong> 能力是真的，但它长在人身上，而产品合同是写下来的。人可以走，合同留下。<strong>你买的其实是「一段任期加一套规则」，不是一个人。</strong></p>
+<p>更现实的问题是：你听到「明星」这个标签时，看到的往往是<strong>已经被筛选过的结果</strong> —— 媒体和渠道反复讲的是那些做出来的，几年没做出来的没人采访。<strong>这正是 Day 17 讲的幸存者偏差，只不过主角从「某个牛股」换成了「某个牛经理」。</strong></p>
+<p>真正该问的是三个可查的事实：这个人的任职从哪年开始、这只产品的规模在任期内怎么变的、它的持仓和它宣传的策略是否一致。</p>
+<h3 id="误解-2指数基金没有基金经理在判断所以它一定更安全">误解 2：「指数基金没有基金经理在判断，所以它一定更安全」</h3>
+<p><strong>为什么错：</strong> 被动基金的风险一点没少，它买的就是整个市场。<strong>它省掉的是判断，不是波动。</strong></p>
+<p>用类比 2 的盒饭来说：中央厨房的配比表不代表今天这批菜一定好吃，只代表你不用操心。<strong>指数基金降低的是「选错」的风险和费用，不是「市场下跌」的风险。</strong></p>
+<p>而且「没有人做判断」这个说法本身也不准确 —— 规则也是人定的。指数编制方案里哪些行业权重高、成分股怎么调整，是有人定的；只不过这个决定被提前写下来，并且不随情绪变化。<strong>这才是它真正的优势：可预期，而不是安全。</strong></p>
+<h3 id="误解-3基金经理和我的利益是一致的所以他一定会替我着想">误解 3：「基金经理和我的利益是一致的，所以他一定会替我着想」</h3>
+<p><strong>为什么错：</strong> 基金经理的收入来自<strong>规模</strong>和<strong>业绩报酬</strong>，不是来自你的实际到手收益。这两者方向常常一致（业绩好 → 规模涨 → 管理费多），但<strong>在几个关键节点上会分叉</strong>：</p>
+<ul>
+<li>规模太大时业绩变差，<strong>但管理费照收</strong></li>
+<li>业绩报酬常有门槛，<strong>小年份抽不到钱，旱涝保收的是你</strong></li>
+<li>换人的成本由基金公司承担，<strong>留任对他更安全</strong></li>
+</ul>
+<p><strong>不是他坏，是收费方式决定了他会怎么想。</strong> 「利益一致」这类话在实践中要翻译成具体问题：<strong>他收什么钱，什么条件下收。</strong></p>
+<h3 id="误解-4费率差那-05不重要反正业绩能盖过去">误解 4：「费率差那 0.5%，不重要，反正业绩能盖过去」</h3>
+<p><strong>为什么错：</strong> 因为费用是<strong>确定的</strong>，业绩是<strong>不确定的</strong>。而且费用扣在收益<strong>之前</strong>，复利之后差距会被放大。</p>
+<p><strong>更要命的是它的不对称：</strong> 顺风年份，费用让你少赚一点；逆风年份，费用一分不少，还额外拉低你的净值 —— 而净值低本身会影响赎回时的实际到手金额。<strong>费用在两种年份都收，但只有逆风年份你会真的感觉到它。</strong></p>
+<h3 id="误解-5私募门槛高信息少说明它一定更专业">误解 5：「私募门槛高、信息少，说明它一定更专业」</h3>
+<p><strong>为什么错：</strong> 门槛高和信息披露少<strong>不构成能力证明</strong>，它们是产品结构的选择。</p>
+<p>具体说：<strong>高门槛的主要作用是降低销售成本和合规风险</strong>（不用向散户解释复杂策略、不用管大规模赎回），而不是筛选能力。<strong>信息披露少是它的代价，不是它的资质。</strong></p>
+<p>而且按类比 6 的说法，你买到的是「你信任我，所以我少向你解释」。<strong>这句话在私募这里的意思是：你既然信了，就别问那么多。</strong> 判断私募只能靠合同条款和它历史行为的一致性，判断不了「专业」。</p>
+<h3 id="误解-6买基金比买股票安全因为有人替你管">误解 6：「买基金比买股票安全，因为有人替你管」</h3>
+<p><strong>为什么错：</strong> 「有人管」降低的是<strong>你的时间和注意力成本</strong>，不是<strong>市场的波动</strong>。你买的是一篮子资产，篮子里那家公司出问题，一样会掉。</p>
+<p><strong>真正的差别在「分散」这件事上，而不是「有人管」这件事上。</strong> 分散 Day 15、Day 16 讲过了 —— 关键不在你持有了多少只，而在它们之间<strong>相关性</strong>高不高。</p>
+<p>顺带提醒一个常见的自我欺骗：<strong>买基金容易让人产生「我已经分散了」的错觉，但如果你买的三只基金重仓同样的行业和股票，那是伪分散</strong> —— 三个篮子装的是同一批鸡蛋。</p>
+<h3 id="误解-7排行榜第一名的基金说明它最强">误解 7：「排行榜第一名的基金，说明它最强」</h3>
+<p><strong>为什么错：</strong> 排行榜是<strong>过去一段时间的结果排序</strong>，它有三个系统性问题：<strong>幸存者偏差</strong>（榜单上只留下活下来的）、<strong>规模问题</strong>（排前面的往往就是规模最大的那几个，而规模大本身会拖累超额收益）、<strong>时间窗口问题</strong>（「近一年」和「近十年」的榜首常常是完全不同的产品）。</p>
+<p><strong>所以榜单的正确用法是「从哪里开始查」，不是「答案是什么」。</strong> 拿到第一名，你该反过来查它的规模变化、换手率、持仓和费率。</p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这七条误解背后是同一个毛病：把「结构性的机制」当成「人的品质」或「产品的标签」。</strong> 费用高不高、透明度够不够、规模大不大、排名靠不前 —— 这些都是可以查证的事实。<strong>先把事实查清楚，再看故事。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 基金是一个合同，不是一个产品 —— 它的费用在收益之前扣、它的约束由合同写死、它的业绩属于那段任期而不是那个人；所以判断一只基金，永远先读条款和费用，再读故事。</strong> <strong> 记住这五个词就够了：费用、条款、约束、任期、规模。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂基金的人讲清楚下面 8 件事：</p>
+<ol>
+<li>为什么买基金买的不是「一家好公司」，而是一份<strong>有约束的委托</strong> →<strong>你把钱和决定权一起交出去了，换回的是份额</strong></li>
+<li>为什么主动基金「跑赢一点」往往不够 →<strong>费用每年无条件扣，且扣在收益之前；超额收益不确定，费用是确定的</strong></li>
+<li>为什么高水位条款存在 →<strong>它保证管理人只对「超出历史最高点的新增收益」收费，不对你扛过的回撤收费</strong></li>
+<li>为什么「明星基金经理」是个可疑标签 →<strong>能力长在人身上，人会走；历史业绩属于那段任期</strong></li>
+<li>为什么规模大是主动策略的敌人 →<strong>大额买盘自己会推高价格，这部分直接从超额收益里扣掉</strong></li>
+<li>为什么私募门槛高 ≠ 更专业 →<strong>门槛主要是销售和合规成本，信息披露少是代价不是资质</strong></li>
+<li>为什么指数基金「省心」但不「安全」 →<strong>它省掉的是判断和费用，不是市场本身的波动</strong></li>
+<li>拿到一份基金资料先看哪五行 →<strong>费率、业绩报酬条款、申赎费率、规模与换手、管理人任职时间</strong></li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 费用 ② 条款 ③ 约束 ④ 任期 ⑤ 规模</strong></p>
+<p><strong>其中最值钱的是第 4 个：任期。</strong> 因为它能一次性拆掉很多故事 —— 看到这个产品「近五年年化多少」，先问一句「<strong>这五年是不是同一个人在管</strong>」，很多故事会在这一问里变形。</p>
+<h3 id="一张口袋卡听到某某基金过这-6-个问题">一张口袋卡：听到「某某基金」，过这 6 个问题</h3>
+<table><thead><tr><th>问</th><th>它在拦什么</th></tr></thead><tbody><tr><td>它收什么费用，在什么条件下收</td><td>只看收益率，不看扣了多少</td></tr><tr><td>它凭什么能比成本更低地拿到结果</td><td>把「经理很厉害」当答案</td></tr><tr><td>规模多大，这三年怎么变的</td><td>用过去的排名直接推断现在</td></tr><tr><td>换手率高不高，策略容量撑得住吗</td><td>忽略规模对主动策略的侵蚀</td></tr><tr><td>基金经理任职多久了，业绩对应哪段任期</td><td>把公司业绩当成现在这批人的业绩</td></tr><tr><td>它和同类产品的差别在约束还是费用</td><td>把「策略不同」当成「能力不同」</td></tr></tbody></table>
+<p><strong>这六个问题里，没有一个问「该买还是该卖」。</strong> 它们问的全是「这个东西怎么运作、它的钱和谁的钱绑在一起」。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th></tr></thead><tbody><tr><td>1</td><td><strong>一只管理费 2% 的基金，一年收益 10%，你实际拿到多少？</strong></td></tr><tr><td>2</td><td><strong>为什么说「费用是确定的，业绩是不确定的」这句话改变了基金的评估方式？</strong></td></tr><tr><td>3</td><td><strong>高水位条款具体防的是什么情况？</strong></td></tr><tr><td>4</td><td><strong>一只基金规模从 5 亿涨到 100 亿，对主动策略意味着什么？</strong></td></tr><tr><td>5</td><td><strong>私募和公募最大的差别，在能力还是在透明度？</strong></td></tr><tr><td>6</td><td><strong>一个基金经理离任后，这只基金的历史业绩应该怎么读？</strong></td></tr></tbody></table>
+<p><strong>第 6 题答不出来也没关系 —— 它本来就是留给 Day 21 的引子。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 4 第三课：内幕信息与违规的边界。</strong></p>
+<p>今天我们拆的是「把钱交给别人之后会发生什么」。但有一个问题它没解决，而且它才是整个 Phase 4 最锋利的那一块：</p>
+<p><strong>如果有人比你先知道一件会改变公司价值的事 —— 账上有一笔大额订单要来了、监管要来查了、核心产品的检测结果下周出 —— 他先买入，法律边界在哪里？</strong></p>
+<p><strong>留一个可以自己想一想的问题：</strong></p>
+<p><strong>假设你在公司工作，饭桌上随口跟亲戚说「我们这个季度订单还不错」。第二天亲戚把这话转述给他公司的供应商，供应商股价当天涨了 6%。</strong></p>
+<p><strong>请判断三件事：</strong></p>
+<ol>
+<li>说话的人有没有违法？</li>
+<li>亲戚有没有违法？</li>
+<li>供应商的股价上涨，是不是基于「内幕信息」？</li>
+</ol>
+<p><strong>第三个问题才是重点 —— 因为答案很可能让你意外：真正的边界不画在「谁说了什么」，而画在「信息是不是未公开的重大信息」和「当事人是不是利用它交易」这两件事上。</strong></p>
+<p><strong>下一课我们把这条线画出来。</strong> 顺便说一句：今天讲的「基金经理的信息优势」，和明天的「内幕信息」其实是同一件事的两端 —— 区别在于，<strong>基金经理用公开的研究方法得出结论是合法的，而用不公开的重大信息下单不是。</strong> 中间那条线具体画在哪里，明天见。</p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不涉及任何具体标的，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-20-funds.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

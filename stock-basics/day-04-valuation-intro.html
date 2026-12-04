@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 04：怎么给一家公司估值（1）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 04：怎么给一家公司估值（1）</h1>
+  <span class="meta">Day 4 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-4怎么给一家公司估值1">Day 4：怎么给一家公司估值（1）</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-3">本课依赖的前课（Day 3）</a>
+    <a class="lvl3" href="#主线老李的面馆要转让">主线：老李的面馆要转让</a>
+    <a class="lvl3" href="#类比-1这就像买一个赚钱的机会而不是买一堆东西">类比 1：这就像买一个「赚钱的机会」，而不是买一堆东西</a>
+    <a class="lvl3" href="#类比-2房东收租-现金流才是真的">类比 2：房东收租 —— 现金流才是真的</a>
+    <a class="lvl3" href="#类比-3球场上的球员-看不见的资产">类比 3：球场上的球员 —— 看不见的资产</a>
+    <a class="lvl3" href="#类比-4二手手机-资产会折旧账面值-现在能卖的值">类比 4：二手手机 —— 资产会折旧，账面值 ≠ 现在能卖的值</a>
+    <a class="lvl3" href="#类比-5奶茶店加盟费-估值是为未来的钱付的价">类比 5：奶茶店加盟费 —— 估值是「为未来的钱付的价」</a>
+    <a class="lvl3" href="#类比-6演唱会门票-市价不等于这场演出的价值">类比 6：演唱会门票 —— 市价不等于这场演出的价值</a>
+    <a class="lvl3" href="#类比-7拼单-同一门生意切成多少份">类比 7：拼单 —— 同一门生意，切成多少份</a>
+    <a class="lvl3" href="#换个身份看同一家面馆">换个身份看同一家面馆</a>
+    <a class="lvl3" href="#动手算一遍三个数三个倍数">动手算一遍：三个数，三个倍数</a>
+    <a class="lvl3" href="#这三个数分别从哪来-三张报表预告">这三个数，分别从哪来？—— 三张报表预告</a>
+    <a class="lvl3" href="#用倍数把三个数换算成价格">用倍数把三个数换算成「价格」</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-8-个词">必须记住的 8 个词</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-为什么未来的钱要打折">3.1 为什么「未来的钱」要打折</a>
+    <a class="lvl3" href="#32-dcf-的一句话版本">3.2 DCF 的一句话版本</a>
+    <a class="lvl3" href="#33-相对估值找一把别人已经量好的尺子">3.3 相对估值：找一把别人已经量好的尺子</a>
+    <a class="lvl3" href="#34-pe-最常见的三种失真">3.4 P/E 最常见的三种失真</a>
+    <a class="lvl3" href="#35-三种方法怎么配合用">3.5 三种方法怎么配合用</a>
+    <a class="lvl3" href="#36-估值是一个区间不是一个数">3.6 估值是一个区间，不是一个数</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1pe-低就是便宜">误解 1：「P/E 低就是便宜」</a>
+    <a class="lvl3" href="#误解-2pe-高就贵高-pe-迟早要跌">误解 2：「P/E 高就贵，高 P/E 迟早要跌」</a>
+    <a class="lvl3" href="#误解-3公司账上资产多所以更安全">误解 3：「公司账上资产多，所以更安全」</a>
+    <a class="lvl3" href="#误解-4利润高就是好公司估值低就是好机会">误解 4：「利润高就是好公司，估值低就是好机会」</a>
+    <a class="lvl3" href="#误解-5估值能算准那就能算准股价">误解 5：「估值能算准，那就能算准股价」</a>
+    <a class="lvl3" href="#误解-6公司自己说它值多少就值多少">误解 6：「公司自己说它值多少，就值多少」</a>
+    <a class="lvl3" href="#误解-7pe-越低越安全越高越危险">误解 7：「P/E 越低越安全，越高越危险」</a>
+    <a class="lvl3" href="#误解-8估值算出来了就等于找到了便宜货">误解 8：「估值算出来了，就等于找到了便宜货」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-4怎么给一家公司估值1">Day 4：怎么给一家公司估值（1）</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 估值不是「算出一个该有的股价」，而是回答一个问题：现在这个价格，相对这家公司未来能赚的钱，究竟是贵了还是便宜了。</strong> <strong>2. 一家公司能被估的只有三样东西 —— 利润（赚了多少）、现金流（有多少真的收到手）、资产（手里有什么家底）；而市盈率、市净率这些「倍数」，只是把这三样换算成价格的那把尺子。</strong> <strong>3. 倍数本身没有好坏：高倍数不自动等于贵，低倍数不自动等于便宜 —— 真正要问的是「这个倍数，是跟哪门生意、哪个行业、哪个周期位置比出来的」。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-3">本课依赖的前课（Day 3）</h3>
+<table><thead><tr><th>Day 3 建立的</th><th>今天的用途</th></tr></thead><tbody><tr><td><strong>价格 = 公司未来能赚的钱 × 别人愿意付的倍数</strong></td><td><strong>今天把前半段补上：怎么估「未来能赚的钱」</strong></td></tr><tr><td><strong>股价是成交价码，不是公司价值</strong></td><td><strong>今天要把「股价 / 市值 / 估值」三个数分清楚</strong></td></tr><tr><td><strong>便宜不便宜，是相对于未来赚钱能力说的</strong></td><td><strong>今天给这句话配一个能动手的方法：算倍数</strong></td></tr></tbody></table>
+<p>Day 3 结尾留了个话头：「贵不贵要看它未来能赚多少钱」——<strong>今天就正式开始算这笔账。</strong></p>
+<h3 id="主线老李的面馆要转让">主线：老李的面馆要转让</h3>
+<p><strong> （以下所有数字都是虚构的假设例子，不对应任何真实公司。）</strong></p>
+<p>老李在巷口开了家面馆，开了 6 年，现在要转让，报价<strong>100 万</strong>。他把账本推过来：</p>
+<table><thead><tr><th>项目</th><th>数字（ 假设 ）</th></tr></thead><tbody><tr><td>一年营业额</td><td>120 万</td></tr><tr><td>一年净利润（ 扣掉食材、房租、店员工钱后剩下的 ）</td><td>20 万</td></tr><tr><td>店里现金</td><td>5 万</td></tr><tr><td>厨房设备（ 按二手折价算 ）</td><td>8 万</td></tr><tr><td>欠供应商的货款</td><td>6 万</td></tr></tbody></table>
+<p>现在问题来了：<strong>这 100 万，贵不贵？</strong></p>
+<p>你可能会说：「20 万 ÷ 100 万 = 5 年回本，听着不错。」 也可能会说：「面馆这行，说倒就倒，5 年哪能保证。」 还有人会说：「隔壁那家也是面馆，人家卖 60 万。」</p>
+<p><strong>这三个反应，分别对应估值要回答的三个问题：</strong></p>
+<ol>
+<li><strong>这门生意一年能赚多少？</strong>  →<strong>利润</strong>（ 能力问题 ）</li>
+<li><strong>赚的这钱，有多少真的收到手了？</strong>  →<strong>现金流</strong>（ 质量问题 ）</li>
+<li><strong>它手里有什么、欠着什么？</strong>  →<strong>资产与负债</strong>（ 家底问题 ）</li>
+</ol>
+<p><strong>而「贵不贵」这个判断，还需要第四步：把上面这些换算成一个统一的「倍数」，   才好和别的东西比。</strong></p>
+<h3 id="类比-1这就像买一个赚钱的机会而不是买一堆东西">类比 1：这就像买一个「赚钱的机会」，而不是买一堆东西</h3>
+<p>你买面馆的时候，买的其实是「<strong>未来这间店能持续往你口袋里放钱</strong>」这件事。</p>
+<p>所以你不会说「这间店值 100 万，因为那台冰柜价值 3 万」——<strong>值钱的是位置、招牌、手艺、客源，是这台机器每个月替你赚回来的那 20 万。</strong></p>
+<p><strong>一家上市公司，本质上就是把面馆拆成无数份卖给你 ——   你买的也不是它的服务器和办公楼，  是它每个季度替你赚回来的那笔钱。</strong></p>
+<h3 id="类比-2房东收租-现金流才是真的">类比 2：房东收租 —— 现金流才是真的</h3>
+<p>假设你有一栋房子出租出去，<strong>每年收 10 万租金</strong>，房子当初买价 200 万。</p>
+<p>房东有一天跟你说：「这房子现在值 300 万了。」  你心里算的第一件事是什么？ <strong>「那我一年收 10 万租金，300 万买的，要 30 年才回本。」</strong></p>
+<p><strong>这个「要多少年回本」的感觉，就是市盈率（P/E）的原型。</strong> <strong>同样，「用 100 万买下一间年赚 20 万的面馆，5 年回本」——   那个「5」，就是那把尺子。</strong></p>
+<p>再补一个更狠的对比： 如果老李的面馆<strong>账面显示一年赚 20 万，但其中有 12 万是赊出去的</strong>（客人下馆子赊账，年底才还），<strong>那你真正收到手的一年只有 8 万。</strong></p>
+<p><strong>这时候「5 年回本」就变成了「12.5 年回本」——   同一张账本，两个完全不同的答案。</strong></p>
+<p><strong>记住这句话：</strong> 利润是「这一年生意做得好不好」，现金流是「这钱有没有真到我手里」。   在菜市场里，前者是「账面上的收入」，后者是「口袋里能花出去的钱」。</p>
+<h3 id="类比-3球场上的球员-看不见的资产">类比 3：球场上的球员 —— 看不见的资产</h3>
+<p>一支足球队花 6000 万转会费签下一个球员。 <strong>这笔钱，在球队的账本上几乎没有对应的东西</strong> —— 它不是厂房，不是球员的「净资产」。</p>
+<p>但谁都知道这支球队值钱，值钱就值钱在这个球员身上。 <strong>如果有人拿着账本说「这家俱乐部净资产只有 5000 万，所以它不值钱」，你信吗？</strong></p>
+<p><strong>这就是市净率（P/B）的软肋：它只数「账上看得见的家底」，数不到品牌、专利、渠道、团队、客户习惯。</strong> 拿 P/B 去给一家软件公司、一家奶茶品牌估值，  等于用「清点桌椅板凳」的方法去评估一家理发店的招牌。</p>
+<h3 id="类比-4二手手机-资产会折旧账面值-现在能卖的值">类比 4：二手手机 —— 资产会折旧，账面值 ≠ 现在能卖的值</h3>
+<p>你手机三年前 8000 买的，现在想卖，能卖 1500。 <strong>它还在你手里，也还在账上（如果你当初记了这笔账），但它「值」多少已经不是当年那个数了。</strong></p>
+<p><strong>公司里的机器、仓库里的存货、别人欠它的货款，全是同一个道理。</strong> <strong>所以「净资产」这个数，只在「立刻清算、把所有东西按今天价格倒卖」这个极端假设下，才接近它真实的价值。</strong></p>
+<p>正常经营的公司，资产的价值在「继续帮你赚钱」这件事里，而不在「拆了卖钱」这件事里。</p>
+<h3 id="类比-5奶茶店加盟费-估值是为未来的钱付的价">类比 5：奶茶店加盟费 —— 估值是「为未来的钱付的价」</h3>
+<p>有人想开奶茶店，找品牌方，对方要一笔<strong>30 万加盟费</strong>。 你心里算的是：<strong>「我一天卖 500 杯，每杯净赚 3 块，一个月大概 4 万 5。30 万，七八个月就回来了。」</strong></p>
+<p><strong>注意：你付 30 万，买的也不是那台封口机，而是「每个月源源不断流进来的 4 万 5」。</strong> <strong>如果这家店之后每个月能给你 5 万，那 30 万这个价就划算；如果只能给你 5000，那它等于把一整年的钱提前一次性收走了。</strong></p>
+<p><strong>这个「一次性付一笔，换未来很多年的现金流」的结构，就是估值的核心。</strong> 而「未来很多年到底有多少」，正是下一课（Day 5）要正面处理的问题。</p>
+<h3 id="类比-6演唱会门票-市价不等于这场演出的价值">类比 6：演唱会门票 —— 市价不等于这场演出的价值</h3>
+<p>一场演唱会的门票，原价 580 元，二手市场炒到 1200 元。 <strong>票面价 580，说明主办方给这场演出定的「心理价位」是 580；二手价 1200，说明当下愿意买的人只认这个价。</strong></p>
+<p><strong>演出本身的质量，没有因为黄牛价高了 1000 就变好一丁点。</strong></p>
+<p><strong>这就是「公司值多少钱」和「股票现在卖多少钱」的分工：前者是演出本身的质量，后者是当下这批观众有多饿。</strong> （Day 3 已经讲过后半句：短期是情绪，长期是生意。今天补的是前半句 —— 演出本身的质量，到底该怎么估。）</p>
+<h3 id="类比-7拼单-同一门生意切成多少份">类比 7：拼单 —— 同一门生意，切成多少份</h3>
+<p>同一间面馆可以自己开，也可以切成 100 份卖给 100 个人。<strong>切完之后，这家店总共还是值 100 万，但每一份只值 1 万。</strong></p>
+<p><strong>所以「这家店总共值多少钱」和「我这一份值多少钱」是两回事 ——   这正是 Day 1 说的「市值 vs 股价」。</strong> <strong>而后面所有倍数，拿的都是「整家店的总价」去比「整家店一年的利润」，  跟它切成几份没有关系。</strong></p>
+<p><strong>这解释了一件很实用的事：</strong> <strong>为什么不能拿「一股多少钱」跨公司比，却可以拿 P/E 跨公司比。</strong> 5 元的股票和 500 元的股票，前者不一定更便宜；   但如果它们一个是 5 倍 P/E、一个是 50 倍 P/E，<strong>这个差别是真实的、可比的。</strong></p>
+<h3 id="换个身份看同一家面馆">换个身份看同一家面馆</h3>
+<p>老李继续自己开 ——<strong>他不需要给任何人「估值」，他只是继续赚那 20 万。</strong> 你接手 ——<strong>你付了 100 万，换来的是「未来能分到的那笔钱」的一部分。</strong></p>
+<p><strong>注意这里的关键：「估值」这个动作，只在「你要买下别人手里的东西」时才真正存在。</strong> <strong>公司上市之前，它的估值是一个内部数字；</strong>上市之后，每天都有人在用真金白银给你算出一个新的估值。</p>
+<h3 id="动手算一遍三个数三个倍数">动手算一遍：三个数，三个倍数</h3>
+<p>还是用面馆那组数：</p>
+<table><thead><tr><th>你想知道</th><th>拿哪个数去算</th><th>结果</th><th>它在说什么</th></tr></thead><tbody><tr><td>我为每 1 块钱利润付了多少</td><td>100 万 ÷ 20 万</td><td><strong>5 倍</strong></td><td><strong>利润不变的话，5 年回本</strong></td></tr><tr><td>我为每 1 块钱家底付了多少</td><td>100 万 ÷ 7 万</td><td><strong>约 14 倍</strong></td><td><strong>家底薄的公司这个数天然高，不必惊慌</strong></td></tr><tr><td>我为每 1 块钱真正到手的钱付了多少</td><td>100 万 ÷ 8 万</td><td><strong>约 12.5 倍</strong></td><td><strong>这才是「真实的回本速度」</strong></td></tr></tbody></table>
+<p><strong>三行字，估值这件事的骨架就出来了：</strong> <strong>① 分子永远是「你付的价」；  ② 分母永远选「你想衡量的那个基本量」；  ③ 倍数的大小，要跟同类比，不能自己跟自己比。</strong></p>
+<h3 id="这三个数分别从哪来-三张报表预告">这三个数，分别从哪来？—— 三张报表预告</h3>
+<p>你可能会好奇：利润、现金流、资产这三个数，平时在哪看？</p>
+<p><strong>它们来自三张「表」，而且是三张不同的表：</strong></p>
+<table><thead><tr><th>表</th><th>回答什么问题</th><th>在估值里的角色</th></tr></thead><tbody><tr><td><strong>利润表</strong></td><td>这一年做生意是赚是赔</td><td><strong>分母：P/E 的那个「利润」</strong></td></tr><tr><td><strong>资产负债表</strong></td><td>我手里有什么、欠着什么</td><td><strong>分母：P/B 的那个「净资产」</strong></td></tr><tr><td><strong>现金流量表</strong></td><td>赚的钱有没有真的进来</td><td><strong>分母：DCF 的那个「自由现金流」</strong></td></tr></tbody></table>
+<p><strong>记住这个对应关系就够了：</strong> <strong>P/E 看利润表，P/B 看资产负债表，DCF 看现金流量表 —— 三把尺子，三张表。</strong></p>
+<p><strong>而「为什么要分三张表」，是本课程 Phase 2（Day 7 到 Day 12）要专门讲的事。   今天你只要知道：    三个数不是一回事，</strong>而且它们经常互相打架。</p>
+<h3 id="用倍数把三个数换算成价格">用倍数把三个数换算成「价格」</h3>
+<p>现在回到老李的面馆。三个数都有了：利润、现金流、资产。 <strong>接下来需要一把「尺子」，把公司和市场上别的东西放在同一把尺子上量。</strong></p>
+<p><strong>第一把尺子：市盈率（P/E）—— 市值 ÷ 一年净利润。</strong> 面馆：100 万 ÷ 20 万 =<strong>5 倍</strong>。 含义：<strong>你为公司每 1 块钱利润，付了 5 块钱。</strong></p>
+<p><strong>第二把尺子：市净率（P/B）—— 市值 ÷ 净资产（家底）。</strong> 面馆：净资产 = 现金 5 万 + 设备 8 万 − 欠款 6 万 =<strong>7 万</strong>。 100 万 ÷ 7 万 ≈<strong>14 倍</strong>。</p>
+<p><strong>你看，同一家面馆，两把尺子给出完全不同的数 ——   一把量「赚钱能力」，一把量「家底厚薄」。</strong> 一家好公司通常资产轻（不用投很多机器），一家重资产公司通常赚钱慢但家底厚。   所以哪把尺子更合适，取决于这门生意长什么样。</p>
+<p><strong>还有第三类尺子，会在 Day 5 详细讲：现金流折现（DCF）——   不比倍数，直接算「未来这些年的现金，今天值多少」。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-8-个词">必须记住的 8 个词</h3>
+<p><strong>① 估值（Valuation）</strong> 一句话：<strong>你为这家公司整体付了多少钱，相对它能赚的钱，是贵还是便宜。</strong> 它是一个「判断」，不是一个「精确数字」。<strong>看到有人报出一个精确到小数点后两位的估值，先打个问号。</strong></p>
+<p><strong>② 市值（Market Cap）</strong> 一句话：<strong>把整家公司所有股份按当前股价加总的钱。</strong> 公式：<strong>总股数 × 股价</strong>。 它<strong>每天都在变</strong>，因为股价每天都在变。</p>
+<p><strong>③ 净利润（Net Profit）</strong> 一句话：<strong>收入减掉所有成本、费用和税之后，真正剩下的钱。</strong> 这是「一年赚了多少」的会计说法。<strong>注意：赚 ≠ 收到手</strong>（见下一条）。</p>
+<p><strong>④ 现金流（Cash Flow）</strong> 一句话：<strong>真正流进公司账户、能用来发工资、还货款、扩店的现金。</strong> 判断一家公司「是不是真的赚钱」，<strong>看的是这个，不是净利润</strong>。 Day 9 会专门讲三张表怎么互相打架。</p>
+<p><strong>⑤ 资产 / 净资产（Assets / Net Assets）</strong> 一句话：<strong>资产是公司拥有的东西；净资产（也叫股东权益）是资产减掉负债后，真正属于股东的那部分。</strong> 面馆那个 7 万就是净资产。<strong>它衡量「家底」，不衡量「赚钱能力」。</strong></p>
+<p><strong>⑥ 市盈率（P/E，Price to Earnings）</strong> 一句话：<strong>市值 ÷ 一年净利润，等于你为公司每 1 块钱利润付了多少钱。</strong> 5 倍 = 5 年赚回投资（利润不变的话）。<strong>它是「过去一年」的镜子，不看未来。</strong></p>
+<p><strong>⑦ 市净率（P/B，Price to Book）</strong> 一句话：<strong>市值 ÷ 净资产，等于你为公司每 1 块钱家底付了多少钱。</strong> <strong>只对重资产、老实巴交做实业的公司比较有意义</strong>； 品牌和人才算不进账面时，这把尺子会严重失真。</p>
+<p><strong>⑧ 倍数（Multiple）</strong> 一句话：<strong>所有「拿价格去除以某个基本量」得到的比值，市盈率、市净率都是倍数。</strong> 倍数是<strong>相对量</strong> ——<strong>它本身没有贵贱，必须和「同类生意」「自己的历史」「市场整体」比，才有意义。</strong></p>
+<p><strong>⑨ 自由现金流（FCF，Free Cash Flow）</strong> 一句话：<strong>公司赚到的钱里，扣掉维持生意运转必须花的那部分，剩下的、真正能拿出来分给股东或再投资的钱。</strong> 它是估值里<strong>最该被盯着的那个数</strong> ——<strong>因为利润可以调整，现金流很难调整。</strong></p>
+<p><strong>⑩ 折现率（Discount Rate）</strong> 一句话：<strong>你把「未来的钱」换算成「今天的钱」时，使用的换算比例 —— 它越高，未来那些钱折到今天就越不值钱。</strong> 它其实是你对「等待」和「风险」开出的价。<strong>今天先记住它有这么个作用就够了，  具体怎么算，Day 5 讲。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节是给「想再往下一层」的你。 读不懂可以先跳过，<strong>不影响你把本课用起来</strong>。</p>
+<h3 id="31-为什么未来的钱要打折">3.1 为什么「未来的钱」要打折</h3>
+<p>今天的 100 块和一年后的 100 块，不是一回事。 因为<strong>今天的 100 块可以先去做生意，一年之后可能变成 110 块</strong>； 而一年后的 100 块，你还得干等一年。</p>
+<p><strong>所以估值天然要「打折」：未来赚到的钱，不能和今天到手的钱等价。</strong> 折现率越高（你要求的回报越高、或者你觉得风险越大），打折越狠，算出来的估值就越低。</p>
+<p>这也是为什么同一门生意、同一家公司，在利率环境不同的两个时期，估值能差出一大截。</p>
+<h3 id="32-dcf-的一句话版本">3.2 DCF 的一句话版本</h3>
+<p><strong>DCF（现金流折现）= 把公司未来 N 年能自由支配的现金，一笔一笔折算成今天的值，再加起来。</strong></p>
+<p>它的公式不复杂，难的是输入：<strong>未来每年赚多少、增长能持续几年、最后拿多少、折现率取多少。</strong> 而这四个数全都要靠预测 ——   这就是为什么估值永远是一个「区间」，而不是一个精确答案。</p>
+<p>Day 5 会讲：为什么「预测未来五年」这件事本身就不可能准，以及大家是怎么处理的。</p>
+<h3 id="33-相对估值找一把别人已经量好的尺子">3.3 相对估值：找一把别人已经量好的尺子</h3>
+<p>上面那个「算未来现金流」的活儿太重了。<strong>相对估值换了个思路：不自己算，跟同行比。</strong></p>
+<p>比如你发现 A 公司市值 100 亿、一年净利 10 亿，P/E = 10； 同行的 B、C 公司都在 8~12 倍之间。 <strong>那么市场对这一行给出的「共识价格」大约就是 10 倍 ——   你就可以拿这把现成的尺子，去量别的公司。</strong></p>
+<p><strong>相对估值的前提是「可比」： 要么业务像，要么盈利模式像。</strong> 拿银行（靠利差赚钱）的 P/E 去比软件公司（靠用户规模赚钱），  就好比拿菜市场的摊位费去比理发店的剪发价 ——    都不是不能算，是没有可比性。</p>
+<h3 id="34-pe-最常见的三种失真">3.4 P/E 最常见的三种失真</h3>
+<p><strong>① 周期股在周期顶上，P/E 会低得吓人。</strong> 比如造船的、炼钢的、挖矿的 ——<strong>利润最好那年 P/E 最低，而那年恰恰是生意最好、股价最容易把未来透支光的时候。</strong></p>
+<p><strong>② 利润里混了一次性收入。</strong> 比如公司卖了一块地，或者收到一笔赔偿款，<strong>这笔钱把当年利润抬高一大截，P/E 就显得特别低 —— 但明年没有这块地了。</strong></p>
+<p><strong>③ 利润在剧烈变动时，P/E 基本失去意义。</strong> 亏损的公司 P/E 是负数，没法比； 利润暴涨暴跌的公司，你算出来的 3 倍或 80 倍，<strong>数字上没错，但没法解释。</strong></p>
+<p><strong>共同点：这三种情况下，你拿到的「倍数」都不代表常态。</strong> 而倍数一旦不代表常态，用它做的比较就是空中楼阁。</p>
+<h3 id="35-三种方法怎么配合用">3.5 三种方法怎么配合用</h3>
+<p><strong>上面这几种方法不是「选一个」，而是「互相验证」。</strong></p>
+<p><strong>DCF（绝对估值）</strong> ——  最接近真相，但<strong>最依赖假设</strong>。 <strong>P/E、P/B（相对估值）</strong> ——  最省事，但<strong>最依赖可比对象选得对不对</strong>。 <strong>两者结论差太远的时候，   那多半说明「你的假设」和「市场的假设」不一致 ——    而这个不一致本身，就是最值得研究的东西。</strong></p>
+<p><strong>举一个虚构的例子：</strong> 一家面馆，你算下来值 100 万； 而这条街上同类的面馆，市场给的都是 60 万。 <strong>这时候有三种可能：</strong> <strong>① 你的算错了</strong>（比如漏了一笔成本，或者把赊账当成了现金）； <strong>② 市场错了</strong>（这片区域要拆、这条街要修地铁，没人知道）； <strong>③ 你比市场多看到了一件事</strong>（比如这家的位置有独家排他协议）。</p>
+<p><strong>三种可能你没法排除任何一种 ——    而这正是「估值是个区间」的真正含义：</strong> <strong>不是「算得不够精细」，</strong>而是「你掌握的信息本来就有限」。</p>
+<h3 id="36-估值是一个区间不是一个数">3.6 估值是一个区间，不是一个数</h3>
+<p>换个假设、换个折现率、换个可比公司，算出来的数能差出一倍。 这不代表谁算错了，而是说明：估值精度取决于你假设的质量，而不取决于计算器的档次。</p>
+<p><strong>所以更诚实的做法是给一个区间 + 一组关键假设，  而不是甩一个孤零零的数字。</strong> 「这家公司未来 10 年赚 3 亿、市场给 12 倍，值 36 亿到 45 亿」 比「这家公司值 41 亿」诚实得多，也有用得多。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1pe-低就是便宜">误解 1：「P/E 低就是便宜」</h3>
+<p><strong>只说对了一半。</strong></p>
+<p>为什么错：<strong>P/E 的分母是「过去一年的利润」，而市场定价看的是「未来几年的利润」。</strong> 一家面馆现在一年赚 20 万，P/E 5 倍，看起来很便宜。<strong>但如果隔壁新开了三家面馆，明年它只能赚 5 万 —— 那个 5 倍 P/E 就不是「便宜」，而是「市场早就知道它要完」。</strong></p>
+<p><strong>低 P/E 可能是「便宜」，也可能是「分母虚高」，还可能是「分母即将塌」。  不看生意本身，光看倍数，判断不出来。</strong></p>
+<h3 id="误解-2pe-高就贵高-pe-迟早要跌">误解 2：「P/E 高就贵，高 P/E 迟早要跌」</h3>
+<p><strong>为什么错： P/E 高可能是因为分母还没长出来。</strong></p>
+<p>一家新公司今年只赚 1 亿，市值 100 亿，P/E 100 倍。<strong>如果它明年能赚 10 亿，P/E 立刻变成 10 倍 —— 在这中间，高 P/E 描述的是「现在的利润相对于现在的价格很小」，不是「价格不合理」。</strong></p>
+<p><strong>但请注意：这也不等于「高 P/E 就没事」。   市场愿意给高 P/E，前提是它真的能长出来；   长不出来的时候，高 P/E 会自己塌。问题从来不是「倍数高不高」，而是「高倍数背后的假设能不能兑现」。</strong></p>
+<h3 id="误解-3公司账上资产多所以更安全">误解 3：「公司账上资产多，所以更安全」</h3>
+<p><strong>为什么错： 资产要打折，而且不看「有没有」，要看「能不能变成钱」。</strong></p>
+<p>那台三年前 8000 块的设备，现在二手只能卖 1500； 仓库里堆了三年的存货，现在可能要打折处理； 别人欠的 100 万货款，可能永远收不回来。</p>
+<p>「账面净资产」和「清算价值」是两回事；  「有资产」和「这资产能持续帮你赚钱」更是两回事。</p>
+<h3 id="误解-4利润高就是好公司估值低就是好机会">误解 4：「利润高就是好公司，估值低就是好机会」</h3>
+<p><strong>为什么错： 这句话把两件事混成了一件。</strong></p>
+<p><strong>「生意好不好」和「价格贵不贵」是两个独立的判断。</strong> 一家好公司可以贵到没法买； 一家差公司可以便宜到没人接。</p>
+<p>你要做的是两次判断：先判断生意，再判断价格 ——   而「便宜」这两个字，是第二次判断的结果，  不是第一次判断的属性。</p>
+<h3 id="误解-5估值能算准那就能算准股价">误解 5：「估值能算准，那就能算准股价」</h3>
+<p><strong>为什么错： 估值算的是「值多少」，股价是「此刻大家愿意出多少」。</strong></p>
+<p>面馆的演出质量不变，二手票价照样能从 580 炒到 1200，<strong>也能从 1200 掉回 580。</strong> <strong>你的估值准，只能说明「如果价格回到内在价值附近，它就便宜了」，  说明不了「什么时候回到那里」。</strong></p>
+<p>这是估值最容易被滥用的地方：  它能回答「贵不贵」，  回答不了「什么时候」，  更回答不了「买不买、买多少」。</p>
+<h3 id="误解-6公司自己说它值多少就值多少">误解 6：「公司自己说它值多少，就值多少」</h3>
+<p><strong>为什么错： 公司说的、别人估的、你自己算的，是三个不同的数。</strong></p>
+<p>管理层有动机把自己的公司说值钱（谈收购、谈融资、发股权激励）； 卖方分析师报出来的数字，很多是对着「市场能接受什么」倒推的； 而你自己算的，还得先承认「我的假设可能会错」。</p>
+<p><strong>所以听别人报估值的时候，先问三个问题：  ① 这个数说的是「内在价值」还是「市价」？  ② 它背后的假设是公司未来赚多少、给几倍？   ③ 这个假设有没有可能只是顺着现价倒推出来的？</strong></p>
+<h3 id="误解-7pe-越低越安全越高越危险">误解 7：「P/E 越低越安全，越高越危险」</h3>
+<p><strong>为什么错： 倍数不是风险等级，是「市场预期」的读数。</strong></p>
+<p>一个 8 倍 P/E 的公司，如果市场普遍预期它明年利润要腰斩，<strong>那 8 倍其实已经很贵了 —— 分母还没跌下来。</strong> 一个 60 倍 P/E 的公司，如果利润确实在翻倍，<strong>那 60 倍可能一点都不高。</strong></p>
+<p><strong>倍数的高低，只有在「分母稳不稳、是不是常态」确定之后，   才有讨论意义。</strong></p>
+<h3 id="误解-8估值算出来了就等于找到了便宜货">误解 8：「估值算出来了，就等于找到了便宜货」</h3>
+<p><strong>为什么错： 估值给的是「一个数」，  而不是「一个机会」。</strong></p>
+<p>你算出面馆值 100 万，<strong>但市场愿意出的价是 60 万 ——   那它是「便宜」，   还是「市场不认你这门生意」？</strong> <strong>这两件事你必须分开判断，否则你会把「市场不同意」误当成「市场是错的」。</strong></p>
+<p><strong>更现实的问题是：   就算它真的便宜，你还得等得起。</strong> <strong>一家生意正在垮掉的餐馆，估值算出来再对，也可能是「对得慢」——    等它垮完，价格更便宜，但生意也没了。</strong></p>
+<p><strong>所以「便宜」从来不是一个充分条件，它只是必要条件的一部分。</strong> <strong> 而「买不买、买多少」，   还要看你自己的钱、你的期限、   以及你能承受多大的回撤 ——    这些要到 Day 27（风险与仓位）才谈。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 估值就是把「这家公司能赚多少」换算成一个价格，   再拿这个价格和「市场现在付的价」比一比；</strong> <strong> 而所有倍数都只是尺子，   尺子本身没有好坏，  关键永远是「跟谁比、跟什么比」。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这课，你应该能对不懂股票的人讲清楚下面五件事：</p>
+<ol>
+<li><strong>「这家公司值多少钱」和「它现在卖多少钱」有什么区别</strong>  → 前者是估值（换算出来的），后者是市价（成交的）</li>
+<li><strong>为什么说利润不等于现金</strong>  → 赊出去的 12 万和到手的钱不是一回事， 现金流才决定生死</li>
+<li><strong>市盈率是什么，为什么不能跨行业比</strong>  → 它是「为每 1 块钱利润付多少」， 而不同行业的赚钱模式根本不可比</li>
+<li><strong>为什么「P/E 低」不等于「便宜」</strong>  → 分母可能是虚高的一次性利润、可能是周期顶点， 也可能马上要塌</li>
+<li><strong>为什么账上资产很多的公司不一定值钱</strong>  → 账面资产 ≠ 现在能变现的价值， 而品牌和团队根本不在账上</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 估值 ② 利润 ③ 现金流 ④ 市盈率（P/E） ⑤ 市净率（P/B）</strong></p>
+<p><strong> 其中最值钱的是第 3 个：</strong> <strong> 「现金流」——    它是「这家公司是真的在赚钱，还是只是账上好看」的分水岭。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Day 5：怎么给一家公司估值（2）—— P/E 的适用边界、成长股、周期股、DCF。</strong></p>
+<p>今天我们说「倍数只是尺子，要跟同类比」。<strong>下一课就正式处理「怎么比」这件事：</strong> <strong>为什么同样是 30 倍市盈率，一家刚起步的连锁奶茶品牌和一家成熟银行完全不是一回事？</strong> <strong>如果一家公司今年赚 5 亿、明年要亏 2 亿，它的市盈率到底算多少？</strong> <strong>以及那个最要命的问题：  我们说要预测它未来五年的现金流，  但谁真的能预测准？</strong>如果预测不准，估值还有意义吗？</p>
+<p><strong>继续之前，  建议回头看一眼今天的 3 句话，  试着不看正文复述一遍。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>  顺便提醒一句：   下一课你会看到，估值这件事最容易被滥用成「一个精确数字」。   记住 —— 估值是区间，   不是水晶球。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-04-valuation-intro.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

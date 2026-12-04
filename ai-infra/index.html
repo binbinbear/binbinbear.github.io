@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Infra Phase 1 · 课程目录</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{font-size:18px; font-weight:700; margin:0; color:#fff}
+.topbar .meta{font-size:12px; color:var(--fg-faint); margin-left:auto}
+.wrap{max-width:900px; margin:0 auto; padding:32px 32px 80px}
+h1.page{font-size:26px; margin:0 0 8px; color:#fff}
+p.lede{color:var(--fg-dim); margin:0 0 28px}
+h2{font-size:18px; margin:36px 0 12px; color:#fff;
+   border-bottom:1px solid var(--border-soft); padding-bottom:8px}
+ul.days{list-style:none; margin:0; padding:0}
+ul.days li{border-bottom:1px solid var(--border-soft)}
+ul.days li:last-child{border-bottom:none}
+ul.days a{display:block; padding:11px 4px; color:var(--fg)}
+ul.days a:hover{background:var(--bg-soft); text-decoration:none; color:var(--accent)}
+ul.days .n{display:inline-block; min-width:74px; color:var(--accent-2);
+           font-variant-numeric:tabular-nums; font-weight:700}
+ul.days .x{color:var(--fg-faint); font-size:12px; margin-left:8px}
+ul.plain{list-style:none; margin:0; padding:0}
+ul.plain li{border-bottom:1px solid var(--border-soft)}
+ul.plain li:last-child{border-bottom:none}
+ul.plain a{display:block; padding:11px 4px; color:var(--fg)}
+ul.plain a:hover{background:var(--bg-soft); text-decoration:none; color:var(--accent)}
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px}
+.card{background:var(--bg-soft); border:1px solid var(--border); border-radius:10px;
+      padding:22px 22px 18px}
+.card h3{margin:0 0 6px; font-size:19px; color:#fff}
+.card .sub{color:var(--fg-faint); font-size:13px; margin:0 0 14px}
+.card p{color:var(--fg-dim); font-size:14px; margin:0 0 16px}
+.card a.go{display:inline-block; padding:8px 16px; border-radius:7px;
+           background:var(--accent); color:#06121f; font-weight:700; font-size:14px}
+.card a.go:hover{text-decoration:none; filter:brightness(1.1)}
+.note{background:var(--bg-code); border:1px solid var(--border);
+      border-radius:8px; padding:16px 20px; color:var(--fg-dim); font-size:14px}
+.note strong{color:var(--fg)}
+footer{margin-top:48px; padding-top:18px; border-top:1px solid var(--border-soft);
+       color:var(--fg-faint); font-size:13px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">AI Infra Phase 1 · 课程目录</h1>
+  <span class="meta">33 天 + 3 页</span>
+</div>
+<div class="wrap">
+<h1 class="page">AI Infra Phase 1 · 课程目录</h1>
+<p class="lede">面向 NVIDIA System Software Architect（AI / GPU Networking）岗位的 33 天地基课。共 33 篇每日课程，另有 3 页大纲与 JD 对照表。</p>
+<h2>每日课程（33 天）</h2>
+<ul class="days">
+  <li><a href="day-01-what-is-ml.html"><span class="n">Day 1</span>机器学习与深度学习是什么</a></li>  <li><a href="day-02-neural-network-backprop.html"><span class="n">Day 2</span>神经网络与反向传播</a></li>  <li><a href="day-03-attention-transformer.html"><span class="n">Day 3</span>（预备课）：Attention 与 Transformer</a></li>  <li><a href="day-04-pytorch-tensor-basics.html"><span class="n">Day 4</span>PyTorch 张量基础</a></li>  <li><a href="day-05-autograd.html"><span class="n">Day 5</span>autograd 自动求导</a></li>  <li><a href="day-06-nn-module.html"><span class="n">Day 6</span>nn.Module 与训练循环</a></li>  <li><a href="day-07-dataloader.html"><span class="n">Day 7</span>DataLoader 与数据管线</a></li>  <li><a href="day-08-mixed-precision-amp.html"><span class="n">Day 8</span>混合精度训练（AMP）—— autocast 与 GradScaler</a></li>  <li><a href="day-09-memory-management.html"><span class="n">Day 9</span>显存管理与显存优化</a></li>  <li><a href="day-10-profiler.html"><span class="n">Day 10</span>性能剖析（Profiling）—— PyTorch Profiler</a></li>  <li><a href="day-11-gradient-checkpointing.html"><span class="n">Day 11</span>梯度检查点 —— 用算力换显存的那笔交易</a></li>  <li><a href="day-12-torch-compile.html"><span class="n">Day 12</span>算子融合与 torch.compile</a></li>  <li><a href="day-13-flash-attention.html"><span class="n">Day 13</span>FlashAttention 原理 —— 把 T×T 从显存账本里划掉</a></li>  <li><a href="day-14-kv-cache.html"><span class="n">Day 14</span>KV Cache 与自回归推理优化</a></li>  <li><a href="day-15-quantization.html"><span class="n">Day 15</span>量化基础 —— INT8 / INT4</a></li>  <li><a href="day-16-collective-communication.html"><span class="n">Day 16</span>集合通信原语（Collective Communication）</a></li>  <li><a href="day-17-ddp.html"><span class="n">Day 17</span>DDP 数据并行</a></li>  <li><a href="day-18-zero-fsdp.html"><span class="n">Day 18</span>ZeRO 与 FSDP —— 分片策略、通信时机与流水线气泡</a></li>  <li><a href="day-19-tensor-parallel.html"><span class="n">Day 19</span>张量并行（Tensor Parallelism）</a></li>  <li><a href="day-20-pipeline-parallel.html"><span class="n">Day 20</span>流水线并行（Pipeline Parallelism）</a></li>  <li><a href="day-21-sequence-parallel.html"><span class="n">Day 21</span>序列并行与上下文并行（Sequence &amp; Context Parallelism）</a></li>  <li><a href="day-22-comm-compute-overlap.html"><span class="n">Day 22</span>通信与计算重叠</a></li>  <li><a href="day-23-inference-engine.html"><span class="n">Day 23</span>推理引擎架构（Inference Engine Architecture）</a></li>  <li><a href="day-24-paged-attention.html"><span class="n">Day 24</span>KV Cache 管理与显存复用（PagedAttention）</a></li>  <li><a href="day-25-continuous-batching.html"><span class="n">Day 25</span>Continuous Batching（连续批处理）</a></li>  <li><a href="day-26-prefill-decode.html"><span class="n">Day 26</span>Prefill / Decode 两阶段</a></li>  <li><a href="day-27-speculative-decoding.html"><span class="n">Day 27</span>Speculative Decoding</a></li>  <li><a href="day-28-inference-parallelism.html"><span class="n">Day 28</span>模型并行推理与多卡服务</a></li>  <li><a href="day-29-gpu-architecture.html"><span class="n">Day 29</span>GPU 架构：SM / warp / 调度</a></li>  <li><a href="day-30-memory-hierarchy.html"><span class="n">Day 30</span>显存层次与 HBM 带宽</a></li>  <li><a href="day-31-cuda-kernel.html"><span class="n">Day 31</span>CUDA kernel 基础</a></li>  <li><a href="day-32-nccl.html"><span class="n">Day 32</span>NCCL 与集合通信实现</a></li>  <li><a href="day-33-phase1-to-phase2-bridge.html"><span class="n">Day 33</span>Phase 1 → Phase 2 桥梁</a></li>
+</ul>
+<h2>大纲与对照表（3 页）</h2>
+<ul class="plain">
+  <li><a href="JD-MAP.html">JD 对照表 · System Software Architect, AI and GPU Networking (JR2013092)</a></li>  <li><a href="phase1-outline.html">Phase 1 地基大纲（33 天 · v2）</a></li>  <li><a href="phase2-outline.html">Phase 2 大纲（30 天）· 从「会调模型」到「能改运行时」</a></li>
+</ul>
+<p style="margin-top:32px"><a href="../index.html">← 返回首页</a></p>
+<footer>本页由脚本从源 HTML 的 <code>&lt;h1&gt;</code> / <code>&lt;title&gt;</code> 提取标题生成，未人工改写。</footer>
+</div>
+</body>
+</html>

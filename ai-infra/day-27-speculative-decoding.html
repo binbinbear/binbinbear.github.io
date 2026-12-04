@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 27: Speculative Decoding</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 27: Speculative Decoding</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-27-speculative-decoding">Day 27: Speculative Decoding</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-收益的账一次权重读取换-k1-个-token">1. 收益的账：一次权重读取，换 K+1 个 token</a>
+    <a class="lvl3" href="#2-无损性接受概率-min1-pxqx-是一切的地基">2. 无损性：接受概率 min(1, p(x)/q(x)) 是一切的地基</a>
+    <a class="lvl3" href="#3-实现的两块硬骨头tree-attention-与-kv-rollback">3. 实现的两块硬骨头：tree attention 与 KV rollback</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-27-speculative-decoding">Day 27: Speculative Decoding</h1>
+<blockquote><p>一张 H100 上跑 Llama-3.1-70B（bf16，140 GB 权重），decode 阶段光把权重搬一遍就要 <strong>41.8 ms</strong>——一个 token 的时间。而这个 token 的&quot;工作量&quot;只是一次矩阵-向量乘：<strong>Tensor Core 有 99% 的时间在空转等 HBM</strong>。</p>
+<p>换一种玩法：让一个 1B 小模型一口气猜 5 个 token，再让 70B 模型<strong>一次前向并行检查这 5 个猜测</strong>。权重还是只搬一遍，但这一次读回来能换走 3~4 个 token——<strong>一次 memory-bound 的读取，换 K 个 token 的计算</strong>。而且<strong>70B 模型输出的分布一个字节都没变</strong>：这不是&quot;用小模型凑合&quot;，这是&quot;借小模型的手，让大模型一次干多点活&quot;。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一套<strong>&quot;把 memory-bound 的 decode 打穿&quot;的第二个杠杆</strong>。读完你会拿到三样东西：① 能算清<strong>收益账</strong>（接受率 × 摊薄倍数 − draft 开销），并知道什么时候它是<strong>负收益</strong>；② 能说清<strong>无损性的数学保证</strong>来自哪一步（修正拒绝采样），以及为什么它比&quot;直接用小模型&quot;强一个数量级；③ 能读懂实现里的两个硬骨头——<strong>tree attention</strong> 和 <strong>KV rollback</strong>。</p>
+<p><strong>对应 JD 哪一条</strong>：投机解码在 JD 里<strong>没有被直接点名</strong>（B5 的四项是 Prefill/Decode、DP、TP、FSDP）。它是 <strong>D2 的间接体现</strong>：D2 要的是 &quot;accelerate data movement - focusing on throughput, latency, and <strong>memory efficiency</strong>&quot;，而投机解码正是<strong>在不减少任何数据的前提下，把同样的搬运摊到更多 token 上</strong>——移动数据总量不变，移动的<strong>效率</strong>变了。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>...accelerate data movement — focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>投机解码是<strong>不减字节、提搬运效率</strong>的典型：一次权重读取服务 K+1 个 token。KV 量化砍 payload 字节数，投机解码砍<strong>每字节换到的 token 数</strong>——两个正交旋钮</td></tr><tr><td><strong>D4</strong></td><td>...<strong>runtime systems</strong> ... AI-specific technologies</td><td>tree attention + KV rollback 是<strong>运行时状态管理</strong>问题：候选树共享前缀的 KV、拒绝后精确回滚到分歧点。这类&quot;逻辑序列 ↔ 物理 KV 块&quot;的映射正是 Dynamo / NIXL 要暴露的语义</td></tr><tr><td><strong>B5</strong></td><td>Inference and Training workloads and optimizations, like <strong>Prefill/Decode</strong></td><td>投机解码是 decode 侧<strong>首要优化手段之一</strong>，收益完全取决于你对 prefill/decode 瓶颈差异的理解</td></tr><tr><td><strong>R5</strong></td><td>performance profiling and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>接受率是<strong>必须实测的运行时指标</strong>（vLLM <code>--log-stats</code> 打 <code>spec_decode/acceptance_rate</code>）</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：面试官问「你的推理服务 ITL 压不下去，怎么优化」，差的回答是「上投机解码」，好的回答是「decode 是 memory-bound，投机解码能把一次权重读取摊到多个 token 上；前提是接受率到 60% 以上，否则 draft 开销会吃掉收益。而且我会先上<strong>低 QPS、单请求延迟敏感</strong>场景——高并发时权重读取本来就被 batch 摊薄了，投机解码反而帮不上忙」。<strong>前者把工具当答案，后者先判断工具的适用边界</strong>——这正是这个岗位要的判断力。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>推理 = 不更新参数</li>
+<li>采样的随机性（temperature）</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能用 <strong>roofline 算术</strong>说清投机解码为什么有效：decode 的 AI ≈ 1，一次前向验证 K+1 个 token 时<strong>权重那一份 bytes 不变、FLOPs 变 K+1 倍</strong>，AI 从 1 变成 K+1。</li>
+<li>能算出<strong>盈亏平衡的接受率</strong>，并解释&quot;接受率低时反而更慢&quot;的机制。</li>
+<li>能<strong>写出修正拒绝采样的接受概率</strong> <code>min(1, p(x)/q(x))</code>，并解释为什么它是<strong>输出分布严格不变</strong>的来源。</li>
+<li>能区分四种 draft 方案的<strong>工程代价</strong>：独立 draft model、Medusa（多头预测）、EAGLE（特征层自回归）、n-gram/suffix（零权重、靠检索）。</li>
+<li>能识别两个实现坑：<strong>tree attention</strong>（多候选共享前缀的注意力 mask）和 <strong>KV rollback</strong>（拒绝后精确裁掉被否决分支的 KV）。</li>
+<li>能判断<strong>什么时候不该用</strong>：高并发饱和、极低接受率、draft 显存吃不下、词表不兼容。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-收益的账一次权重读取换-k1-个-token">1. 收益的账：一次权重读取，换 K+1 个 token</h3>
+<p><strong>原理推导。</strong> 先把 decode 的账摆平。设 target 参数量 <code>N</code>（参与 matmul 的部分），bf16 每参数 2 字节，decode 一个 token（batch=1）：</p>
+<pre><code>FLOPs = 2 × N            # 每个参数一次乘 + 一次加
+bytes = 2 × N            # 权重从 HBM 读一遍
+AI    = 1 FLOP/byte     # ← 灾难。H100 ridge ≈ 295 FLOP/byte</code></pre>
+<p><strong>AI = 1 意味着 Tensor Core 有 99.7% 的周期在空转。</strong> 时间完全由带宽决定：<code>t = 2N / BW</code>。70B 在 H100（3.35 TB/s）：<code>140e9 / 3.35e12 = 41.8 ms/token</code>。</p>
+<p>投机解码登场：draft 小模型连续生成 K 个候选，<strong>target 一次前向同时处理这 K+1 个位置</strong>（K 个候选 + 1 个 bonus token）：</p>
+<pre><code>FLOPs = 2 × N × (K+1)         # ← 涨了 K+1 倍
+bytes = 2 × N + KV × (K+1)    # ← 权重那一份几乎不变，只有 KV 增加
+AI    ≈ K+1 FLOP/byte         # ← K=4 时 AI = 5，虽仍远低于 ridge，但已是 5 倍</code></pre>
+<p><strong>关键：权重是&quot;一次性沉没成本&quot;，K 个 token 共享它。</strong> 投机解码<strong>强行把 K 个 token 绑到同一次权重读取上</strong>——这正是&quot;多少 token 共享同一次权重读取&quot;决定 AI 的直接应用。</p>
+<p><strong>设计动机。</strong> 为什么不用更&quot;暴力&quot;的办法——把 batch 拉到 K，让 K 个独立请求共享一次权重读取？<strong>因为那不叫加速，那叫排队。</strong> batch 提升的是<strong>吞吐</strong>，每个请求的<strong>延迟</strong>不变甚至变差。投机解码的特殊之处：<strong>K 个 token 属于同一个请求</strong>——draft 之所以能猜对，正因为它&quot;看到了&quot;前面的 token。这就把它卡在了非常具体的位置：</p>
+<table><thead><tr><th>场景</th><th>效果</th><th>原因</th></tr></thead><tbody><tr><td><strong>低 QPS、单请求延迟敏感</strong></td><td><strong>最好，2-3×</strong></td><td>batch=1 时 AI=1，权重搬运几乎全是浪费，主场</td></tr><tr><td>中等并发</td><td>中等，1.3-1.8×</td><td>权重开始被 batch 摊薄，收益收窄</td></tr><tr><td><strong>高 QPS、GPU 已饱和</strong></td><td><strong>可能变慢</strong></td><td>瓶颈已变成 compute，投机解码额外增加 draft 的算力和权重读取</td></tr></tbody></table>
+<p><strong>接受率是</strong>投机解码唯一真正重要的数字，它和期望接受长度 <code>E</code> 的关系是：</p>
+<pre><code>E[接受长度] = 1 + a₁ + a₂ + ... + a_K</code></pre>
+<p>其中 <code>aᵢ</code> 是第 i 个位置的<strong>边际接受概率</strong>。注意结构：<strong><code>a₁</code> 贡献最大</strong>。第一个候选紧跟真实上下文，最容易被接受；越往后条件依赖链越长，draft 与 target 分歧概率累积，<code>aᵢ</code> 单调递减。</p>
+<p>实测数字（Red Hat 在 vLLM 上用 gpt-oss + EAGLE3 跑出的公开 benchmark）：</p>
+<table><thead><tr><th>Draft token 数</th><th>平均接受率</th><th>平均接受长度</th></tr></thead><tbody><tr><td>2</td><td><strong>45.4%</strong></td><td>1.91</td></tr><tr><td>3</td><td>35.6%</td><td>2.00</td></tr><tr><td>4</td><td><strong>28.3%</strong></td><td>2.13</td></tr></tbody></table>
+<p><strong>两条极其重要的信息：</strong></p>
+<p><strong>第一，draft 越深，边际接受率掉得很快。</strong> 2→4 个 draft，接受率 45.4% → 28.3%。因为 draft 是自回归的：猜错第一个后面全废，每多猜一个接受率<strong>乘性</strong>下降而非线性。<strong>K 不是越大越好</strong>，这是最常见的部署错误。</p>
+<p><strong>第二，平均接受长度从 1.91 只涨到 2.13。</strong> 但每个 draft token 都要<strong>多猜一次</strong>（一次 draft 前向）——K=4 时多付 2 次 draft 前向只换来 0.22 个额外 token，<strong>大概率亏</strong>。</p>
+<p>算盈亏平衡。设 <code>γ</code> = draft 与 target 的单步速度比（典型 <code>γ = 10~30</code>，70B/1B 显存带宽比 ≈ 70 再扣 launch 开销），<code>K</code> = draft token 数，<code>a</code> = 接受率。标准模型：</p>
+<pre><code>baseline: 生成 N 个 token → N 次 target 前向
+投机:    每轮 1 次 target 前向 + K 次 draft 前向，产出 E 个 token → N/E 轮
+加速比 = E / (1 + K/γ)</code></pre>
+<p>代入 <code>γ = 20</code>：</p>
+<table><thead><tr><th>K</th><th>a</th><th>E</th><th>加速比 <code>E/(1+K/γ)</code></th><th>判定</th></tr></thead><tbody><tr><td>4</td><td>0.45</td><td>1.91</td><td><strong>1.59×</strong></td><td>赚</td></tr><tr><td>5</td><td>0.30</td><td>2.13</td><td><strong>1.70×</strong></td><td>赚</td></tr><tr><td>8</td><td>0.20</td><td>2.30</td><td><strong>1.64×</strong></td><td>赚</td></tr><tr><td>8</td><td><strong>0.05</strong></td><td>1.09</td><td><strong>0.78×</strong></td><td><strong>亏！</strong></td></tr></tbody></table>
+<p><strong>最后一行就是&quot;接受率低时反而更慢&quot;的完整机制。</strong> 当 <code>a → 0</code>，<code>E → 1</code>，加速比 → <code>1/(1 + K/γ) &lt; 1</code>。你花了 K 次 draft 前向，只换回 1 个 token（等于没投机），<strong>净亏</strong>。</p>
+<p><strong>不亏条件：<code>E ≥ 1 + K/γ</code></strong>。代入 <code>γ=20, K=4</code>：<strong>接受率 ≥ 5% 就保本</strong>。但&quot;保本&quot;和&quot;值得做&quot;是两个门槛——接受率 5% 时加速比就是 1.0×；要拿 1.8×（E=1.91），<strong>接受率必须到 45%</strong>。</p>
+<p>接受率不是模型属性，而是 <strong>(模型对, 任务, 采样参数) 三元组</strong>的属性。实测典型区间：同族 draft model（Llama-3.1-70B + Llama-3.2-1B）<strong>60-75%</strong>；<strong>EAGLE/EAGLE-3 70-80%</strong>（特征层自回归，工业界主流）；<strong>Medusa 50-65%</strong>（多头预测，不需要额外 draft 模型）；<strong>n-gram/suffix 视任务</strong>。</p>
+<p><strong>任务难度是最强的调节变量</strong>：写代码（<code>def</code>、<code>import</code>、括号补全）接受率极高，因为语法约束强；开放式创意写作接受率低，因为下一个词真的没规律。</p>
+<p><strong>接受率必须实测，不能拍脑袋。</strong> vLLM 把它做成了运行时指标（<code>--log-stats</code> 打 <code>spec_decode/acceptance_rate</code>）。<strong>没实测数据就调 <code>num_speculative_tokens</code> 等于闭眼调参。</strong> 既然接受率是<strong>每请求</strong>的量，vLLM 后来加了 <code>Dynamic Speculative Decoding</code>——按请求动态决定投多少个 draft token。</p>
+<p><strong>系统全局视角。</strong> vLLM 官方文档这句话是整套方法论的定位声明：</p>
+<blockquote><p>This document shows how to use Speculative Decoding with vLLM to <strong>reduce inter-token latency under medium-to-low QPS (queries per second), memory-bound workloads</strong>. —— vLLM 官方文档 <code>features/speculative_decoding</code></p></blockquote>
+<p><strong>&quot;inter-token latency&quot; 和 &quot;memory-bound&quot; 两个限定词是并列的。</strong> 翻译成架构师的语言：<strong>投机解码是 latency 优化技术，不是 throughput 优化技术</strong>——它把 GPU 的空闲算力<strong>换成</strong>了请求延迟。它和 continuous batching 互补：后者把多个<strong>请求</strong>塞进一次前向（提吞吐），投机解码把<strong>同一请求的多个 token</strong> 塞进一次前向（降延迟）。</p>
+<h3 id="2-无损性接受概率-min1-pxqx-是一切的地基">2. 无损性：接受概率 <code>min(1, p(x)/q(x))</code> 是一切的地基</h3>
+<p><strong>原理推导。</strong> 投机解码有两条路：&quot;接受/拒绝&quot;，或&quot;直接用小模型输出&quot;。前者才是投机解码。</p>
+<p>设 <code>q(x)</code> 是 draft 的 token 分布，<code>p(x)</code> 是 target 的分布。draft 采样出 <code>x ~ q</code>，target 按</p>
+<pre><code>accept(x) = min(1, p(x) / q(x))</code></pre>
+<p>决定是否接受。若拒绝（意味着 <code>q(x) &gt; p(x)</code>），则从<strong>残差分布</strong>重采样：</p>
+<pre><code>p&#x27;(x) = normalize( max(0, p(x) - q(x)) )</code></pre>
+<p>这套规则来自 Leviathan et al. 2023（arXiv:2211.17192），论文摘要原句：</p>
+<blockquote><p>we introduce speculative decoding - an algorithm to sample from autoregressive models faster <strong>without any changes to the outputs</strong>, by computing several tokens in parallel ... and <strong>without changing the distribution</strong>.</p></blockquote>
+<p><strong>为什么这个式子能保证分布不变？</strong> 接受 + 拒绝重采样的组合，输出分布恰好是 <code>p</code>。逐项算贡献：</p>
+<ul>
+<li><code>q(x) ≤ p(x)</code>（draft 保守）→ <strong>全盘接受</strong>，贡献 <code>q(x) × 1 = q(x)</code>；</li>
+<li><code>q(x) &gt; p(x)</code>（draft 过于自信）→ <strong>以概率 <code>p(x)/q(x)</code> 接受</strong>，贡献 <code>q(x) × p(x)/q(x) = p(x)</code>；</li>
+<li>剩下的 <code>q(x) - p(x)</code> 落到残差分布 <code>p&#x27;</code>，重采样贡献 <code>p(x) - q(x)</code>。</li>
+</ul>
+<p>三者相加：<code>q(x) + (p(x) - q(x)) = p(x)</code>。<strong>逐 token 精确成立 → 整个序列的联合分布精确成立。</strong></p>
+<p><strong>设计动机。</strong> 它把&quot;投机解码&quot;和&quot;降级到小模型&quot;<strong>在数学上彻底区分开</strong>：</p>
+<table><thead><tr><th></th><th>投机解码</th><th>直接用小模型</th></tr></thead><tbody><tr><td>输出分布</td><td><strong>与 target 精确相同</strong></td><td>小模型自己的分布（已变）</td></tr><tr><td>质量</td><td>和 target 一模一样</td><td>明显下降</td></tr><tr><td>何时可用</td><td>任意质量档位</td><td>低质量容忍场景</td></tr><tr><td>成本</td><td>多跑 draft + 一次并行验证</td><td>便宜，但<strong>输出不可控</strong></td></tr></tbody></table>
+<p><strong>这解释了一个反直觉现象</strong>：为什么大家还在用投机解码，而不是&quot;把小模型蒸馏进大模型&quot;？因为蒸馏改的是<strong>模型本身</strong>（要重训、要评测、要维护两套权重），而投机解码<strong>不改任何东西</strong>——论文明确说 &quot;without retraining or architecture changes&quot;。</p>
+<p><strong>系统全局视角。</strong> 无损性有一个重要推论：<strong>接受率高 → 接近免费；接受率低 → 纯亏，但绝不更差</strong>（分布还是对的）。所以<strong>你永远可以安全地开启投机解码</strong>，唯一的问题是<strong>性能</strong>，不是<strong>正确性</strong>。vLLM 把这件事写成三条保证：</p>
+<blockquote><p><strong>Algorithmic Losslessness</strong> - vLLM&#x27;s implementation of speculative decoding is algorithmically validated to be lossless. —— vLLM 官方文档</p></blockquote>
+<p>它列了两条具体测试：<code>Rejection Sampler Convergence</code>（拒绝采样器输出与 target 分布对齐）和 <code>Greedy Sampling Equality</code>（greedy 采样下开启投机与不开启<strong>完全一致</strong>）。而 <code>Output Consistency</code> 是有条件的——<strong>FLy 这类&quot;故意放松验证&quot;的方法不是分布保持的</strong>，vLLM 把 <code>fly</code> 标为 <code>the lossy fly verifier</code>。<strong>用之前先确认你要无损还是&quot;更快的近似&quot;。</strong></p>
+<h3 id="3-实现的两块硬骨头tree-attention-与-kv-rollback">3. 实现的两块硬骨头：tree attention 与 KV rollback</h3>
+<p><strong>原理推导。</strong> 到这里都是数学。真正难的是实现，而难的地方<strong>不在数学，在状态管理</strong>。</p>
+<p><strong>难点一：tree attention。</strong> 朴素实现是&quot;一条链&quot;：draft 依次生成 <code>x₁ x₂ x₃ x₄</code>，target 用一条因果 mask 一次验证 5 个位置。但这<strong>放弃了一个巨大的优化机会</strong>：第一个候选被拒，后面三个就是废稿。<strong>树状投机</strong>让 draft 在第一个 token 上就生成 top-k 个候选（如 4 个），每个再展开 2 个，形成深度 4、宽度 4 的树，60+ 个节点，target 一次前向验证<strong>整棵树</strong>。</p>
+<p>树形直接决定<strong>接受率</strong>，但实现上带来两个难题：</p>
+<ol>
+<li><strong>注意力 mask 不再是简单的下三角</strong>。每个节点只能看它的<strong>祖先路径</strong>，必须构造 <strong>tree attention mask</strong>（<code>(1, 1, K+1, K+1)</code>），第 <code>i</code> 行只允许看 <code>path(i)</code> 上的位置。</li>
+<li><strong>RoPE 要按路径重排</strong>。节点在树里的&quot;深度&quot;才是它的序列位置，同深度的不同分支<strong>共享 RoPE 位置但 KV 不同</strong>。</li>
+</ol>
+<p><strong>难点二：KV rollback。</strong> 验证结束后你只接受了一条从根到叶的路径（加一个 bonus token）。<strong>其他所有分支的 KV 都是垃圾，必须精确移除</strong>——而且要移除的不只是&quot;被拒的那一个 token&quot;，而是<strong>整条被否决的分支</strong>（每个节点都往 cache 写过 KV）。这就是为什么 HF 的 <code>StaticCache</code> 提供 <code>crop()</code>：</p>
+<blockquote><p><code>crop(0)</code> does not clear the cache. It removes no tokens from the cached sequence and is a no-op for full-attention layers. —— HuggingFace Transformers 文档（<code>Cache.crop()</code> 说明）</p></blockquote>
+<p><strong><code>crop(0)</code> 对全注意力层是 no-op，不是&quot;清空&quot;。</strong> 混用滑动窗口层时行为还不同——滑动窗口层会<strong>释放下次用不到的状态</strong>。所以 <code>crop()</code> 绝不是&quot;随便裁一下&quot;。</p>
+<p><strong>设计动机。</strong> 为什么不用&quot;每轮重新 prefill 整个前缀&quot;来避开 rollback？① <strong>代价 O(T²)</strong>，长上下文下每步重算全部前缀，不可接受；② <strong>prefill 是 compute-bound、decode 是 memory-bound</strong>，把 decode 的活交给 prefill 路径，等于把省下的带宽又花在算力上；③ 长上下文的 KV 本身是显存大头，<strong>反复重算意味着反复读写</strong>。</p>
+<p>正确做法是：<strong>验证后把 KV cache 精确裁剪回&quot;已接受路径 + 1 个 bonus token&quot;的长度</strong>。在分页实现里这变成 block table 操作——<strong>裁掉的 block 要归还 free list</strong>。</p>
+<p><strong>系统全局视角。</strong> 这两件事的性质决定了<strong>投机解码对推理运行时架构的要求</strong>：</p>
+<table><thead><tr><th>需求</th><th>为什么必须有</th></tr></thead><tbody><tr><td><strong>draft 与 target 共享 KV cache 的调度器</strong></td><td>draft 要读 target 已算出的 KV（省 prefill），又写自己的 KV</td></tr><tr><td><strong>变长 / 变结构的状态</strong></td><td>target 前向输入长度每轮不同（K+1）→ <strong>和 <code>StaticCache</code> + <code>torch.compile</code> 的兼容性是真实的工程坑</strong></td></tr><tr><td><strong>精确的 cache 裁剪 API</strong></td><td>拒绝分支的 KV 必须精确回收，粒度是 token 或 block</td></tr><tr><td><strong>接受路径到物理 block 的映射</strong></td><td>树状投机下，被接受的路径可能是<strong>不连续的物理块序列</strong></td></tr></tbody></table>
+<p><strong>&quot;为什么 tree attention 在生产里没那么普及&quot;</strong> —— 树状投机<strong>期望收益</strong>更高（一次 target 前向覆盖更多候选路径），但代价是：mask 构造复杂、每轮 input shape 高度可变（对 CUDA graph / <code>torch.compile</code> 极不友好）、KV 回滚逻辑复杂。工业界因此分两派：<strong>EAGLE 派用&quot;树&quot;</strong>，<strong>Medusa 派用&quot;多头&quot;</strong>（固定数量头，形状静态）。<strong>当&quot;形状可变&quot;的开销大于&quot;多覆盖几条路径&quot;的收益时，静态方案赢。</strong></p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「投机解码是用小模型的输出凑合大模型，质量会降」</td><td><strong>输出分布与 target 精确相同</strong>。掉质量的是<strong>直接用小模型</strong>，不是投机解码</td><td>无损性来自<strong>修正拒绝采样</strong>，不是来自&quot;猜得准&quot;——接受率低只是变慢，不会变错</td></tr><tr><td>「接受率低的时候投机解码还是比不投机好」</td><td><strong>可能更慢</strong>。<code>γ=20, K=4</code> 时接受率 8%，加速比 ≈ 0.91×</td><td>加速比 = <code>E/(1 + K/γ)</code>；<code>E→1</code> 时白付 K 次 draft 前向</td></tr><tr><td>「<code>num_speculative_tokens</code> 越大越快；投机解码还能提吞吐」</td><td><strong>边际接受率乘性衰减</strong>（实测 2→4 个 draft，接受率 45.4% → 28.3%）；而且它是 <strong>latency 优化不是 throughput 优化</strong>——GPU 饱和时多跑 draft 是在抢满的 Tensor Core</td><td>每多猜一个，draft 的误差链就长一节；vLLM 官方定位是 &quot;reduce inter-token latency under medium-to-low QPS&quot;</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<p>下面这段代码把整条链路写出来：<strong>draft 提议 → target 并行验证 → 修正拒绝采样 → 精确回滚 KV</strong>。模型是词表极小的假模型，但<strong>接受/拒绝的数学和 KV 裁剪逻辑是真的</strong>。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">rejection_sample</span>(q, p):
+    <span class="tk-str">&quot;&quot;&quot;修正拒绝采样：接受概率 min(1, p(x)/q(x))，拒绝则从残差分布 norm(max(0, p-q)) 重采样。
+    无损性的全部来源 —— 返回 token 精确服从 p，不是 q。q, p: (N, V)。&quot;&quot;&quot;</span>
+    <span class="tk-com"># 逐 token 的接受率: accept_prob[i, v] = min(1, p[i,v] / q[i,v])</span>
+    ratio <span class="tk-op">=</span> p <span class="tk-op">/</span> q.<span class="tk-attr">clamp_min</span>(<span class="tk-num">1e-10</span>)
+    accept_prob <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">minimum</span>(ratio, <span class="tk-typ">torch</span>.<span class="tk-attr">ones_like</span>(ratio))
+    <span class="tk-com"># 从 q 抽一个候选 token, 只有当该 token 的接受概率 &gt; rand 时才接受</span>
+    cand <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">multinomial</span>(q, <span class="tk-num">1</span>).<span class="tk-attr">squeeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)                    <span class="tk-com"># (N,)</span>
+    u <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">rand</span>(q.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>], device<span class="tk-op">=</span>q.<span class="tk-attr">device</span>)                    <span class="tk-com"># (N,)</span>
+    accepted <span class="tk-op">=</span> u <span class="tk-op">&lt;</span> accept_prob.<span class="tk-attr">gather</span>(<span class="tk-num">1</span>, cand.<span class="tk-attr">unsqueeze</span>(<span class="tk-num">1</span>)).<span class="tk-attr">squeeze</span>(<span class="tk-num">1</span>)
+    <span class="tk-com"># 被拒的位置从残差分布 norm(max(0, p-q)) 重采样</span>
+    residual <span class="tk-op">=</span> (p <span class="tk-op">-</span> q).<span class="tk-attr">clamp_min</span>(<span class="tk-num">0</span>)
+    residual <span class="tk-op">=</span> residual <span class="tk-op">/</span> residual.<span class="tk-attr">sum</span>(<span class="tk-op">-</span><span class="tk-num">1</span>, keepdim<span class="tk-op">=</span><span class="tk-kw">True</span>).<span class="tk-attr">clamp_min</span>(<span class="tk-num">1e-10</span>)
+    fb <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">multinomial</span>(residual, <span class="tk-num">1</span>).<span class="tk-attr">squeeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)
+    <span class="tk-kw">return</span> <span class="tk-typ">torch</span>.<span class="tk-attr">where</span>(accepted, cand, fb), accepted
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">speculative_step</span>(target_p, draft_p, cache, k<span class="tk-op">=</span><span class="tk-num">4</span>):
+    <span class="tk-str">&quot;&quot;&quot;一轮投机解码。返回 (tokens, new_cache, n_accepted)。
+
+    cache 是&quot;已接受 token&quot;的 KV 列表；每轮只追加本轮接受的那几个，
+    被否决分支的 KV 永远不写进来 —— 这就是 rollback 的全部含义。
+    &quot;&quot;&quot;</span>
+    cands <span class="tk-op">=</span> [<span class="tk-typ">torch</span>.<span class="tk-attr">multinomial</span>(draft_p, <span class="tk-num">1</span>).<span class="tk-attr">item</span>() <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(k)]   <span class="tk-com"># 阶段1: draft 提议</span>
+    p <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(target_p.<span class="tk-attr">unsqueeze</span>(<span class="tk-num">0</span>).<span class="tk-attr">repeat</span>(k <span class="tk-op">+</span> <span class="tk-num">1</span>, <span class="tk-num">1</span>), <span class="tk-op">-</span><span class="tk-num">1</span>)      <span class="tk-com"># 阶段2: target 一次前向并行验证</span>
+    accepted <span class="tk-op">=</span> []                                                       <span class="tk-com"># 阶段3: 逐位置修正拒绝采样</span>
+    <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-fn">len</span>(cands)):
+        token, ok <span class="tk-op">=</span> <span class="tk-fn">rejection_sample</span>(draft_p.<span class="tk-attr">unsqueeze</span>(<span class="tk-num">0</span>), p[i].<span class="tk-attr">unsqueeze</span>(<span class="tk-num">0</span>))
+        <span class="tk-kw">if</span> <span class="tk-kw">not</span> ok:
+            <span class="tk-kw">break</span>                          <span class="tk-com"># ← 分歧点：后续候选全部丢弃</span>
+        accepted.<span class="tk-attr">append</span>(<span class="tk-fn">int</span>(token.<span class="tk-attr">item</span>()))
+    accepted.<span class="tk-attr">append</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">multinomial</span>(p[<span class="tk-fn">len</span>(accepted)], <span class="tk-num">1</span>).<span class="tk-attr">item</span>())      <span class="tk-com"># bonus token</span>
+    <span class="tk-com"># 阶段4: KV rollback —— 只把已接受路径的 KV 追加进 cache（被否决分支的 KV 必须丢弃）</span>
+    new_cache <span class="tk-op">=</span> <span class="tk-fn">list</span>(cache) <span class="tk-op">+</span> [f<span class="tk-str">&quot;kv{len(cache) + j}&quot;</span> <span class="tk-kw">for</span> j <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-fn">len</span>(accepted))]
+    <span class="tk-kw">return</span> accepted, new_cache, <span class="tk-fn">len</span>(accepted)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    V <span class="tk-op">=</span> <span class="tk-num">8</span>
+    <span class="tk-com"># draft 质量集中在 token 0，target 集中在 token 1 → 会触发拒绝</span>
+    draft_p <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">4.0</span>, <span class="tk-num">1.0</span>, <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>.]), <span class="tk-op">-</span><span class="tk-num">1</span>)
+    target_p <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">1.0</span>, <span class="tk-num">4.0</span>, <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>., <span class="tk-num">0</span>.]), <span class="tk-op">-</span><span class="tk-num">1</span>)
+
+    <span class="tk-com"># 验证1: 无损性 —— 大量采样，检查经验分布是否贴合 target</span>
+    n <span class="tk-op">=</span> <span class="tk-num">20000</span>
+    tokens, _ <span class="tk-op">=</span> <span class="tk-fn">rejection_sample</span>(draft_p.<span class="tk-attr">unsqueeze</span>(<span class="tk-num">0</span>).<span class="tk-attr">repeat</span>(n, <span class="tk-num">1</span>),
+                                 target_p.<span class="tk-attr">unsqueeze</span>(<span class="tk-num">0</span>).<span class="tk-attr">repeat</span>(n, <span class="tk-num">1</span>))
+    emp <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">bincount</span>(tokens, minlength<span class="tk-op">=</span>V).<span class="tk-attr">float</span>() <span class="tk-op">/</span> n
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  target p = {[round(x, 4) for x in target_p.tolist()]}&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  经验分布 = {[round(x, 4) for x in emp.tolist()]}&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  最大偏差 = {(emp - target_p).abs().max().item():.4f}  (应 &lt; 0.02)&quot;</span>)
+
+    <span class="tk-com"># 验证2: KV rollback —— 不变式：cache 长度 = 之前长度 + 本轮接受数</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== KV rollback ===&quot;</span>)
+    cache, total <span class="tk-op">=</span> [], <span class="tk-num">0</span>
+    <span class="tk-kw">for</span> step <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">5</span>):
+        toks, cache, n_acc <span class="tk-op">=</span> <span class="tk-fn">speculative_step</span>(target_p, draft_p, cache, k<span class="tk-op">=</span><span class="tk-num">4</span>)
+        <span class="tk-kw">assert</span> <span class="tk-fn">len</span>(cache) <span class="tk-op">==</span> total <span class="tk-op">+</span> n_acc, <span class="tk-str">&quot;KV cache 回滚不精确！&quot;</span>
+        total <span class="tk-op">+=</span> n_acc
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  step {step}: 接受 {n_acc} 个 token {toks} → cache 长度 {len(cache)}&quot;</span>)
+
+    <span class="tk-com"># 验证3: 盈亏平衡 —— 接受率太低时加速比 &lt; 1，就是亏（γ=20, K=4）</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 盈亏平衡 ===&quot;</span>)
+    <span class="tk-kw">for</span> a <span class="tk-kw">in</span> [<span class="tk-num">0.05</span>, <span class="tk-num">0.20</span>, <span class="tk-num">0.45</span>, <span class="tk-num">0.70</span>]:
+        E <span class="tk-op">=</span> <span class="tk-fn">sum</span>(a <span class="tk-op">**</span> i <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">5</span>))          <span class="tk-com"># 期望接受长度</span>
+        sp <span class="tk-op">=</span> E <span class="tk-op">/</span> (<span class="tk-num">1</span> <span class="tk-op">+</span> <span class="tk-num">4</span> <span class="tk-op">/</span> <span class="tk-num">20</span>)
+        v <span class="tk-op">=</span> <span class="tk-str">&quot;赚&quot;</span> <span class="tk-kw">if</span> sp <span class="tk-op">&gt;</span> <span class="tk-num">1.02</span> <span class="tk-fn">else</span> (<span class="tk-str">&quot;平&quot;</span> <span class="tk-kw">if</span> sp <span class="tk-op">&gt;</span> <span class="tk-num">0.98</span> <span class="tk-kw">else</span> <span class="tk-str">&quot;亏&quot;</span>)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  接受率 {a:&gt;5.0%} → E={E:.2f} → 加速比 {sp:.2f}×  [{v}]&quot;</span>)
+</code></pre>
+<p><strong>真实 API（vLLM）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">from</span> vllm <span class="tk-kw">import</span> LLM, SamplingParams
+
+llm <span class="tk-op">=</span> <span class="tk-fn">LLM</span>(model<span class="tk-op">=</span><span class="tk-str">&quot;meta-llama/Llama-3.1-70B-Instruct&quot;</span>,
+          speculative_config<span class="tk-op">=</span>{<span class="tk-str">&quot;method&quot;</span>: <span class="tk-str">&quot;draft_model&quot;</span>,
+                              <span class="tk-str">&quot;model&quot;</span>: <span class="tk-str">&quot;meta-llama/Llama-3.2-1B-Instruct&quot;</span>,
+                              <span class="tk-str">&quot;num_speculative_tokens&quot;</span>: <span class="tk-num">3</span>})   <span class="tk-com"># K=3，别贪多</span>
+out <span class="tk-op">=</span> llm.<span class="tk-attr">generate</span>([<span class="tk-str">&quot;写一个快排&quot;</span>], <span class="tk-fn">SamplingParams</span>(temperature<span class="tk-op">=</span><span class="tk-num">0.0</span>, max_tokens<span class="tk-op">=</span><span class="tk-num">128</span>))
+<span class="tk-com"># 验证：temperature=0 时，开启与不开启投机解码，输出必须逐 token 相同</span></code></pre>
+<blockquote><p><strong>踩坑提示</strong>：vLLM 文档列了已知不兼容项：<strong>pipeline parallelism 与 speculative decoding 在 <code>vllm&lt;=0.15.0</code> 上不可组合</strong>；<strong>draft model 在 <code>vllm&lt;=0.10.0</code> 上不支持</strong>。跨版本升级前先查这张表。</p></blockquote>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>你的推理服务在单请求延迟敏感场景（QPS≈10）下 ITL 是 45 ms/token，70B 模型。有人说&quot;上投机解码能快 3 倍&quot;。你会问他哪三个问题？</li>
+<li>有人实现了投机解码，发现输出质量比不用的时候略降。你的第一反应是什么？接下来查什么？</li>
+<li>draft 模型接受率 40%，K=4，γ=20。加速比是多少？接受率掉到 8% 又是多少？</li>
+<li>一棵深度 4、宽度 4 的投机树，target 一次前向要验证 60+ 个节点。实现上比&quot;一条链&quot;多出了哪两个必须处理的问题？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>三个问题</strong>：① <strong>接受率是多少</strong>（必须实测 <code>spec_decode/acceptance_rate</code>，不能听宣传）；② <strong>QPS 档位对不对</strong>（官方定位是 medium-to-low QPS 的 memory-bound 负载，高 QPS 下 GPU 已饱和）；③ <strong>draft 的显存和词表兼容性</strong>（70B 已吃掉 140 GB，再塞一个 draft 可能放不下；跨词表要走 <code>use_heterogeneous_vocab</code>，收益大打折）。补一句：70B 单卡 ITL 45 ms 基本是物理下限，<strong>投机解码是延迟优化的第一优先级</strong>。</li>
+<li><strong>第一反应：确认用的是不是无损路径。</strong> 无损投机解码在 <code>temperature=0</code> 下输出<strong>必须与不投机逐 token 相同</strong>，vLLM 有 <code>Greedy Sampling Equality</code> 测试保证。质量掉了可能是：① 用了 <strong>FLy 这类 lossy verifier</strong>；② <strong>draft 采样方法不一致</strong>（<code>draft_sample_method</code> 的 <code>greedy</code> vs <code>probabilistic</code>）；③ 不是质量问题而是<strong>KV 回滚不精确</strong>，后续 token 基于脏 KV 生成。查的顺序：先对比开关投机的逐 token 输出。</li>
+<li><strong>接受率 40%，K=4</strong>：<code>E = 1 + 0.4 + 0.16 + 0.064 + 0.0256 = 1.65</code>，加速比 <code>= 1.65/(1 + 4/20) = **1.38×**</code>。<strong>接受率 8%</strong>：<code>E ≈ 1.087</code>，加速比 <code>= 1.087/1.2 = **0.91×**</code>——<strong>已经亏了</strong>（白付 4 次 draft 前向，只换回 1.09 个 token）。这说明 K=4 时 40% 接受率只能换来 1.38×，远不如宣传的 2-3×——那些数字通常对应 EAGLE 的 70-80% 接受率。</li>
+<li><strong>两个问题</strong>：① <strong>tree attention mask</strong>——每个节点只能看自己的<strong>祖先路径</strong>，不再是下三角 mask，要构造 <code>(K+1, K+1)</code> 的路径 mask，且 <strong>RoPE 位置按树深度重排</strong>（同深度分支共享位置但 KV 不同）；② <strong>KV rollback 的粒度</strong>——树的<strong>每个节点都往 cache 写过 KV</strong>，被否决分支的 KV 必须<strong>精确裁剪并归还 block</strong>，不是只删&quot;被拒的那个 token&quot;。隐藏的第三个问题：<strong>输入 shape 每轮高度可变</strong>，对 CUDA graph / <code>torch.compile</code> 是硬伤——<strong>这正是 Medusa 用固定多头、EAGLE 用树，各有取舍的根源</strong>。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>主题 A（推荐，最贴今天的核心）：vLLM 官方文档 <code>features/speculative_decoding</code></strong></p>
+<p>读 <code>https://docs.vllm.ai/en/latest/features/speculative_decoding</code>。记 3 条：① <strong>&quot;Method Selection at a Glance&quot; 那张表</strong>——各方法在 <strong>Low QPS（延迟导向）vs High QPS（吞吐导向）</strong> 两列的评级差异，以及为什么 n-gram/suffix 在高 QPS 反而是 &quot;Medium gain&quot;（不消耗额外算力）；② <strong>&quot;Lossless guarantees&quot;</strong> 一节三条保证各自的条件与验证测试，<strong>FLy 为什么被标为 lossy</strong>；③ <strong>&quot;Known Feature Incompatibility&quot;</strong> 里 pipeline parallelism 和 draft model 的版本限制——<strong>版本时效性对架构师意味着什么</strong>。</p>
+<p><strong>主题 B：Leviathan et al. 2023 原始论文（arXiv:2211.17192）</strong></p>
+<p>读 <code>https://arxiv.org/abs/2211.17192</code>（以及 Chen et al. 同期论文 arXiv:2302.01318，vLLM 文档引的就是这篇）。记 3 条：① <strong>§3.2 修改拒绝采样的完整推导</strong>——接受概率 <code>min(1, p/q)</code> 和残差分布 <code>norm(max(0, p-q))</code> 各自解决了什么问题，为什么必须有&quot;残差重采样&quot;（只接受不重采样会<strong>低估</strong>分布）；② <strong>speedup 的理论公式</strong>和它的假设（draft 与 target <strong>词表一致</strong>、接受率模型）；③ <strong>T5-XXL 上 2-3× 加速</strong>的实验条件——<strong>对比今天的 LLaMA 场景，为什么数字看起来不一样</strong>（模型规模、draft 质量、batch 都变了）。</p>
+<p><strong>主题 C：EAGLE 论文（arXiv:2401.15077）</strong> —— 读 <code>https://arxiv.org/abs/2401.15077</code>。记 3 条：① <strong>&quot;feature-level autoregression&quot;</strong> 在自回归什么（不是 token，是<strong>上一层的 hidden state</strong>），为什么能带来 70-80% 的高接受率；② <strong>EAGLE-2 的 dynamic draft tree</strong> 怎么决定每个候选的扩展深度和宽度（top-k + global confidence），以及对接受率 vs 计算量的权衡；③ EAGLE 相比 Medusa 为什么更主流（接受率高，但<strong>要训练一个额外模型</strong>的代价）。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天我们把<strong>单个请求内部</strong>的 token 摊到了一次权重读取里。但当单卡放不下模型、或要撑住几百并发时，<strong>权重本身就得切开分到多张卡上</strong>——每一次切分都会引入&quot;矩阵乘要跨卡通信&quot;的代价。明天讲<strong>推理并行（Day 28）</strong>：TP 切权重、PP 切层、EP 切专家，三种切法的通信量公式各是多少，以及一个关键判断——<strong>draft 模型要不要跟 target 一起做 TP、还是单独占一张卡跑小 TP</strong>（这直接决定 draft 的延迟会不会拖垮整轮）。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-27-speculative-decoding.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

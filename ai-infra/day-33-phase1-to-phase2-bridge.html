@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 33: Phase 1 → Phase 2 桥梁</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 33: Phase 1 → Phase 2 桥梁</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-33-phase-1-phase-2-桥梁">Day 33: Phase 1 → Phase 2 桥梁</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-五层栈把-33-天收成一台机器的纵切面">1. 五层栈：把 33 天收成一台机器的纵切面</a>
+    <a class="lvl3" href="#2-贯穿-33-天的一条暗线所有优化都在省带宽">2. 贯穿 33 天的一条暗线：所有优化都在省带宽</a>
+    <a class="lvl3" href="#3-缺口账本jd-逐条核对诚实标红">3. 缺口账本：JD 逐条核对，诚实标红</a>
+    <a class="lvl3" href="#4-缺口的具体样子nccl-nixlucx-gpunetio-的分工">4. 缺口的具体样子：NCCL / NIXL+UCX / GPUnetIO 的分工</a>
+    <a class="lvl3" href="#5-phase-2-的路线为什么是这个顺序">5. Phase 2 的路线：为什么是这个顺序</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-33-phase-1-phase-2-桥梁">Day 33: Phase 1 → Phase 2 桥梁</h1>
+<blockquote><p>昨天你把 NCCL 的日志翻到底，看到 <code>via P2P/IPC</code> 那一行，明白了 8 张 H100 挂在 NVSwitch 上却有一部分通信走了 PCIe，25 GB/s。</p>
+<p>今天是你在 Phase 1 的最后一天。<strong>不是复习日</strong> —— 是把 33 天压缩成一张能背下来的图，然后看清这张图上哪一块是空的。</p>
+<p>而那一块恰好是这个岗位的名字：<strong>NIXL / UCX / GPUnetIO</strong>。你投的是 NVIDIA AI Networking Research 团队，Phase 1 花了 2 天讲 NCCL（Day 16 语义 + Day 32 实现），<strong>但团队真正做的是推理侧的数据搬运总线</strong>。今天这道桥，就搭在这条缝上。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你三样东西。① <strong>一张五层栈图</strong> —— 把 Day 4 到 Day 32 收成一台从「用户写 <code>loss.backward()</code>」到「字节从 NIC 出来」的纵切面，以后你看到任何 AI Infra 材料都能定位到某一层；② <strong>一张缺口账本</strong> —— 按 <code>JD-MAP.md</code> 逐条核对 Phase 1 覆盖了什么、漏了什么，诚实标出 🔴 的那几条（<strong>C++/CUDA 编程</strong>、<strong>NIXL/UCX/GPUnetIO</strong>、<strong>虚拟化/存储</strong>）；③ <strong>一张 Phase 2 路线图</strong> —— 不是大纲复述，是「为什么这 30 天是这个顺序，第一周为什么从 C++ 而不是从网络开始」。</p>
+<p>学完你拿到的是<strong>判断力</strong>：不是「知道 30 个知识点」，而是「知道自己站在哪、缺什么、下一步往哪走、凭什么这么走」。</p>
+<p><strong>对应 JD 哪一条</strong>：这一课是<strong>全局整合课</strong>，对应 JD 整体而不是某一条 —— 但它交付的正是 JD 职责里那个横跨 runtime / 通信库 / 网络 / 数据中心的架构师视角，以及 JD-MAP 审计出的三个真实缺口。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D1</strong></td><td>Enhance NVIDIA&#x27;s GPU Networking offerings ... such as <strong>NVIDIA Dynamo, NVIDIA NIXL and NVIDIA UCX</strong></td><td>Phase 1 的 33 天<strong>一次都没碰过这三个库</strong> —— 只讲了 NCCL（Day 16 语义 + Day 32 实现）。今天把「NCCL 只做 collective、NIXL 做任意 buffer 搬运」这条边界摊开，Phase 2 第 4 周直接进去。<strong>这是你投的团队的核心栈，Phase 1 覆盖率目前是 0</strong></td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>D5 的动词是 &quot;enhancements&quot;，前提是知道这些库<strong>现在哪里不够</strong>。今天给出三者的定位分工（NCCL 训练侧 / NIXL+UCX 推理与搬运侧 / GPUnetIO 裸 GPU IO），这就是你入职后第一个技术方案的立项依据</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems, communication libraries</strong></td><td>「runtime systems」在 JD 里指 Dynamo 那一类推理编排框架。Phase 1 讲过 vLLM/TensorRT-LLM 的调度，但<strong>没讲 NVIDIA 自己的编排</strong>。今天把 Dynamo 放进栈图</td></tr><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>system programming</strong>, computer architecture and operating systems</td><td>缺口账本上标红的一条：Phase 1 有 CUDA 概念、零 C++ 代码。<strong>这是简历上的分水岭</strong> —— 今天诚实标出它，并说明 Phase 2 第一周为什么必须先补 C++</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：架构师岗最爱问的开放题有两个 ——「你怎么理解 AI Infra 的分层」和「你觉得自己缺什么」。<strong>第二个问得更狠</strong>：它不是考你会不会承认自己不会，是考<strong>你知不知道自己不会、缺的那块在路线图的哪个位置、打算怎么补</strong>。差的回答是「我还需要多学习」；好的回答是「Phase 1 我把 NCCL 吃透了，但它只做 collective；Dynamo 推理栈要搬 KV cache 到不同 GPU，需要任意 buffer 搬运，这是 NIXL 的活。我看了 NIXL 的 backend guide，它用插件机制抽象 UCX/GDS/GPUnetIO，代价是 descriptor 语义要 backend-agnostic —— 这正是 Phase 2 第 4 周要做的」。</p>
+<p><strong>今天这一课还有一个隐藏任务</strong>：Phase 1 的 33 课是你简历上「自学」栏目的素材。<strong>这一课决定你能不能把它们写成一段有说服力的自述</strong>，而不是 33 条堆砌。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>训练 vs 推理</li>
+<li>显存账单三类数据</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能<strong>默画</strong>五层栈（PyTorch 地基 / GPU 编程 / 分布式训练 / 推理栈 / 网络与搬运），并对每一层给出<strong>一个具体的 Day 编号 + 一个具体的技术名词</strong>。</li>
+<li>解释 Phase 1 反复出现的那条暗线 —— <strong>为什么所有优化动作都在省带宽而不是省算力</strong>，并用具体数字（算力 17.6× vs HBM 带宽 8.9× vs 机间链路 2×）支撑。</li>
+<li>按 <code>JD-MAP.md</code> 说出 Phase 1 的<strong>三个真实缺口</strong>（R6 的 C++/CUDA 编程、D1/D5 的 NIXL/UCX/GPUnetIO、R4 的虚拟化/存储），并解释每个缺口<strong>为什么难绕</strong>、哪些缺口<strong>本来就不该指望课程解决</strong>。</li>
+<li>说清 <strong>NCCL / NIXL+UCX / GPUnetIO 三者的分工</strong>，能解释「为什么推理场景不能用 NCCL 搬 KV cache」，并理解 Phase 2 的<strong>排课逻辑</strong>（为什么第 1 周是 C++、第 4 周才进 NIXL）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-五层栈把-33-天收成一台机器的纵切面">1. 五层栈：把 33 天收成一台机器的纵切面</h3>
+<p><strong>原理推导。</strong> 先说清楚为什么要收图。<strong>33 个知识点如果只是 33 个知识点，它们的价值是线性的 —— 忘一个少一个。</strong> 但 AI Infra 的真实困难不在单点，而在<strong>层与层的接缝</strong>：一个 PagedAttention 的 block table 调度会改变 Layer 2 的访存模式；一次 continuous batching 的 step 边界会改变 Layer 3 的 all-reduce 频率；一个 NCCL 的 ring 绕行顺序会决定 Layer 4 的 TP 能不能跨节点。<strong>这些接缝才是 bug 的产地和优化的产地。</strong></p>
+<p>所以先摆图。<strong>从下往上</strong>（每一层对应一个「谁在动」的问题）：</p>
+<pre><code>┌─────────────────────────────────────────────────────────────┐
+│ Layer 5 · 网络与数据搬运（Phase 2 主战场）                    │
+│   PCIe · NVLink/NVSwitch · IB/RoCE · RDMA · fat-tree        │
+│   NCCL（训练侧 collective）· NIXL/UCX（推理侧搬运）· GPUnetIO │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 4 · 推理栈（Day 23–28）                                │
+│   推理引擎调度 · KV cache · PagedAttention · continuous batch │
+│   prefill/decode · speculative decoding · 模型并行推理        │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 3 · 分布式训练（Day 16–22）                             │
+│   集合通信语义 · DDP · ZeRO/FSDP · TP · PP · 序列并行 · 3D/4D  │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 2 · GPU 编程（Day 29–31）                               │
+│   SM/warp/调度 · 显存层次与 roofline · CUDA kernel · occupancy │
+├─────────────────────────────────────────────────────────────┤
+│ Layer 1 · PyTorch 地基（Day 4–15）                            │
+│   tensor/stride · autograd · nn.Module · DataLoader · AMP     │
+│   显存账单 · profiler · 融合 · FlashAttention · KV cache · 量化│
+├─────────────────────────────────────────────────────────────┤
+│ Layer 0 · 深度学习概念地基（Day 1–3 · 预备课）                │
+│   训练是什么 · 损失/梯度/学习率 · epoch/batch · 神经网络      │
+│   手写反向传播 · 优化器 · Attention/QKV/Transformer            │
+└─────────────────────────────────────────────────────────────┘</code></pre>
+<p><strong>每层的锚点（不重复讲解内容，只给 Day + 技术名词）：</strong></p>
+<p>L1 → Day 4 <code>stride</code>、Day 9 allocator 碎片、Day 12 融合；L2 → Day 29 warp divergence、Day 30 roofline、Day 31 bank conflict；L3 → Day 16 <code>2(n-1)</code> 步、Day 18 FSDP 分片、Day 19 TP 插入点；L4 → Day 24 block table、Day 26 decode memory-bound；L5 → Day 32 NCCL ring 绕行，<strong>以及 NIXL / UCX / GPUnetIO（缺口）</strong>。</p>
+<p><strong>注意 Layer 5 在 Phase 1 里只有 Day 32 一课，而且只覆盖了它的四分之一。</strong> 这个「一课 vs 三个周」的比例，本身就是最重要的信息。</p>
+<p><strong>设计动机。</strong> 为什么按这五层排，而不是按「重要性」或「时间顺序」？<strong>因为这是执行一次训练/推理 step 时，调用栈从用户代码走到硬件的真实顺序</strong>：</p>
+<pre><code>loss.backward()                    ← L1: autograd 回放计算图
+  → 生成 CUDA kernel launch         ← L2: 硬件怎么执行
+    → 多卡时夹 NCCL collective     ← L3: 卡间同步
+      → collective 走 NVLink/IB    ← L5: 字节真的要走物理链路
+        → 推理时重排成 prefill+decode ← L4: 同一堆 kernel 换个调度</code></pre>
+<p><strong>你看到的「AI Infra」就是这条纵切面。</strong> 而 Layer 4 在图上画在 L3 之上、但在 L5 之下 —— 这不是笔误：推理栈的每个决策最终都要落到 Layer 5 的带宽账单上。<strong>PagedAttention 解决的是 L4 的碎片，但它省下的是 L2 的访存，最终兑现成 L5 的传输量下降。</strong></p>
+<p><strong>系统全局视角。</strong> 这张图的实用价值是<strong>给陌生材料定位</strong>：读「MoE 的 all-to-all」→ L3；读「NVLink 5 的 1.8 TB/s」→ L5；读「CUDA graph 减少 launch 开销」→ L2。<strong>定位完再决定从哪学。</strong></p>
+<h3 id="2-贯穿-33-天的一条暗线所有优化都在省带宽">2. 贯穿 33 天的一条暗线：所有优化都在省带宽</h3>
+<p><strong>原理推导。</strong> 先给你三个数字，这是今天最需要记住的一组：</p>
+<table><thead><tr><th></th><th>2017 (Volta V100)</th><th>2025 (Blackwell B200)</th><th>变化</th></tr></thead><tbody><tr><td>单卡稠密算力 (bf16 tensor core)</td><td>~125 TFLOPS</td><td>~2.2 PFLOPS</td><td><strong>约 18×</strong></td></tr><tr><td>单卡 HBM 带宽</td><td>900 GB/s (HBM2)</td><td>8 TB/s (HBM3e)</td><td><strong>约 9×</strong></td></tr><tr><td>机间链路 (IB NDR 400G)</td><td>25 GB/s</td><td>50 GB/s</td><td><strong>约 2×</strong></td></tr></tbody></table>
+<p>（算力口径各家统计差异大，这里只取<strong>数量级</strong>。）</p>
+<p><strong>算力涨了 18 倍，HBM 带宽涨了 9 倍，机间链路只涨了 2 倍。</strong> 三条曲线不同斜率，直接决定了一个结论：<strong>当模型大到一定程度，瓶颈不在「算得不够快」，而在「搬不动」。</strong></p>
+<p><strong>回看这 33 天的优化动作，几乎全部在省带宽，只有一个在省算力：</strong></p>
+<table><thead><tr><th>Day</th><th>动作</th><th>省的是什么</th></tr></thead><tbody><tr><td>8</td><td>AMP：bf16 替代 fp32</td><td><strong>带宽砍一半</strong>，同时 tensor core 吞吐翻倍</td></tr><tr><td>12</td><td><code>torch.compile</code> 融合</td><td>省中间结果落 HBM 再读回来的往返带宽</td></tr><tr><td>13</td><td>FlashAttention</td><td>分块进 SRAM，<strong>IO-aware</strong> —— 纯粹的带宽账</td></tr><tr><td>15</td><td>INT8/INT4 量化</td><td>权重字节数砍 2–4×，<strong>省的是传输带宽</strong></td></tr><tr><td>16</td><td>all-reduce = reduce-scatter + all-gather</td><td>通信量从 <code>2S</code> 降到 <code>2S(n-1)/n</code></td></tr><tr><td>18</td><td>FSDP 分片</td><td>每卡只存 <code>1/n</code> 的参数/梯度/optimizer state</td></tr><tr><td>22</td><td>通信计算重叠</td><td><strong>不减少字节，减少「字节独占带宽的时间」</strong></td></tr><tr><td>24</td><td>PagedAttention</td><td>消除 KV cache 内部碎片 → 同样容量少搬无效字节</td></tr><tr><td><strong>11</strong></td><td><strong>梯度检查点</strong></td><td><strong>拿算力换显存 —— 唯一的例外，代价明确</strong></td></tr></tbody></table>
+<p><strong>设计动机。</strong> 为什么这条暗线成立而不是巧合？<strong>因为算力的增长速度是硅工艺 + 张量核心红利驱动的，而带宽的增长受限于封装、功耗和信号完整性。</strong> 这两条曲线会<strong>继续分开</strong>。<strong>「省带宽」的技巧在未来五年的边际价值会持续上升，「省算力」的技巧会被硬件自动吃掉。</strong></p>
+<p>而省带宽又分成三个层次，Phase 1 主要在第一层：<strong>① 少搬字节</strong>（融合、量化、FlashAttention、分片 —— Phase 1 全部内容）；<strong>② 搬得更快</strong>（NVLink 5、IB NDR、SHARP、RDMA 零拷贝 —— Phase 2 主体）；<strong>③ 搬得更少</strong>（压缩、稀疏、in-network compute —— Phase 2/3）。</p>
+<p><strong>Phase 1 让你学会第一层的账怎么算。Phase 2 教你第二层能拿到什么，以及第三层的部分手段。</strong></p>
+<p><strong>系统全局视角。</strong> 这条暗线还有一个直接的战术含义：<strong>做性能优化时，第一问永远是「这个操作搬了多少字节」，第二问才是「这个操作花了多少 FLOP」。</strong> 绝大多数人反过来问，然后花三天优化一个算力瓶颈（收益 5%），而真正的带宽瓶颈（收益 3×）就在旁边。<strong>你现在的直觉已经反过来了 —— 这就是 Phase 1 最值钱的那部分遗产。</strong></p>
+<h3 id="3-缺口账本jd-逐条核对诚实标红">3. 缺口账本：JD 逐条核对，诚实标红</h3>
+<p><strong>原理推导。</strong> 这一节是今天的<strong>核心交付物</strong>。<code>JD-MAP.md</code> 已经做过一次审计，我把结论压缩成一张表 —— <strong>左边是 JD 原文，右边是 Phase 1 的真实覆盖度</strong>。不美化，不模糊。</p>
+<table><thead><tr><th>JD 条目</th><th>Phase 1 覆盖</th><th>状态</th></tr></thead><tbody><tr><td><strong>D2</strong> throughput/latency/<strong>memory efficiency</strong></td><td>Day 9/10/11/12/13/14/15/22/24/26</td><td>✅ 覆盖度最高的一条</td></tr><tr><td><strong>R5</strong> <strong>performance profiling</strong> + 硬件特性</td><td>Day 10/29/30/31/32</td><td>✅ 覆盖极好</td></tr><tr><td><strong>B5</strong> <strong>Prefill/Decode, DP, TP, FSDP</strong></td><td>Day 26/17/19/18 —— 点名的四样<strong>位置精确</strong></td><td>✅</td></tr><tr><td><strong>R2</strong> 5+ 年 system architecture / AI scaling</td><td>Day 16–22 全谱</td><td>✅</td></tr><tr><td><strong>R7</strong> 跨时区协作</td><td>非知识项</td><td>✅</td></tr><tr><td><strong>R3</strong> <strong>system programming</strong>, computer architecture, OS</td><td>Day 4/13/29/30/31 概念齐，<strong>但零 C++ 代码</strong></td><td>🟡</td></tr><tr><td><strong>B2</strong> CPU/GPU/memory/<strong>storage</strong>/networking</td><td>Day 4/9/13/29/30/31 —— 缺 storage</td><td>🟡</td></tr><tr><td><strong>D1</strong> <strong>Dynamo, NIXL, UCX</strong></td><td>Day 16/32 只讲了 NCCL</td><td>🟡 <strong>缺 3/3</strong></td></tr><tr><td><strong>D4</strong> <strong>runtime systems</strong>, communication libraries</td><td>Day 16–33 —— runtime 内部不深</td><td>🟡</td></tr><tr><td><strong>D5</strong> <strong>NIXL, UCX, GPUnetIO</strong></td><td>Day 16/32 只讲了 NCCL</td><td>🟡 <strong>缺 3/3</strong></td></tr><tr><td><strong>B4</strong> <strong>NCCL, UCX, MPI</strong></td><td>Day 16/32 有 NCCL，UCX/MPI 🔴</td><td>🟡</td></tr><tr><td><strong>R4</strong> virtualization, networking, <strong>storage</strong></td><td>Day 16 只有拓扑概念；虚拟化/存储空白</td><td>🔴</td></tr><tr><td><strong>R6</strong> Strong <strong>C++</strong>, Python, <strong>CUDA</strong></td><td>Python ✅；C++ 🟡 概念非代码；CUDA 只有 Day 31</td><td>🔴 <strong>最大缺口</strong></td></tr><tr><td><strong>R1</strong> / <strong>D3</strong> / <strong>B1</strong></td><td>学历等效经验 / 技术雷达 / research track</td><td>🔴（靠工作）</td></tr></tbody></table>
+<p><strong>设计动机 —— 为什么这三个缺口不能靠「多看几个 blog」绕过去？</strong></p>
+<ul>
+<li><strong>缺口 1：R6 的 C++/CUDA 编程。</strong> JD 写的是 &quot;Strong programming background in C++, Python, and ideally CUDA&quot;。这不是「了解 CUDA 概念」，是<strong>简历上的分水岭</strong>。Phase 1 一天 CUDA C++ 没写（Day 31 补了一课，但那是概念 + 最小 kernel）。<strong>面试官可以出题：「你写过一个把 PyTorch 模型接到自写 kernel 的扩展吗？stream 语义怎么处理？」</strong> —— 答不出 R6 就出局。<strong>没有捷径。</strong></li>
+<li><strong>缺口 2：D1/D5 的 NIXL/UCX/GPUnetIO。</strong> <strong>你投的正是做这三个库的团队。</strong> Phase 1 只讲 NCCL —— 而 NCCL 是<strong>训练侧</strong>的集合通信库，你团队做的是<strong>推理侧的数据搬运总线</strong>。面试时能说出「NCCL 只做 collective、不做任意 buffer 搬运，所以推理栈的 KV cache 迁移需要另一套抽象」，<strong>这一句话的分量比任何 CUDA 细节都重</strong>，因为它证明你读过他们的 README。</li>
+<li><strong>缺口 3：R4 的虚拟化/存储。</strong> JD 单列了一条。这块 Phase 1 基本空白，可以放 Phase 3。<strong>但你要知道它在 JD 里被单列了</strong> —— 意味着团队关心「多租户 GPU 共享」和「checkpoint 存储路径」这类问题。</li>
+</ul>
+<p><strong>而 R1（学历）、D3（技术雷达）、B1（research track record）—— 这三个不是课程能解决的，而且理论上也不该指望课程解决。</strong> R1 走明文的等效经验路径；D3 是架构师的日常职责（读论文、追竞品、对齐 roadmap）；B1 靠实际产出（内部技术方案文档 / 开源 PR / 专利）替代论文。<strong>把它们从「课程待办清单」里划掉，是今天这节课的另一个交付。</strong></p>
+<p><strong>系统全局视角。</strong> <strong>这份账本就是你的面试弹药。</strong> 「我不会 C++」是致命的；「我知道我不会 C++，而且我知道为什么它不能靠看 blog 补上、Phase 2 第 1-2 周专门补它，我准备怎么做」是加分的。<strong>架构师岗考的不是「你什么都会」，是「你的知识地图边界在哪、你怎么管理它」。</strong></p>
+<h3 id="4-缺口的具体样子nccl-nixlucx-gpunetio-的分工">4. 缺口的具体样子：NCCL / NIXL+UCX / GPUnetIO 的分工</h3>
+<p><strong>原理推导。</strong> 上一节说「NIXL 是推理侧的任意 buffer 搬运」，这句话需要具体化。<strong>先看 NCCL 到底不能做什么</strong>，因为这是最容易混淆的地方。</p>
+<p><strong>NCCL 的 API 面</strong>（Day 32 讲过）：<code>AllReduce</code>、<code>Broadcast</code>、<code>Reduce</code>、<code>AllGather</code>、<code>ReduceScatter</code>、<code>AlltoAll</code>、<code>Gather</code>、<code>Scatter</code>。<strong>全部是 collective —— 语义上要求「所有 rank 参与」。</strong></p>
+<p>而推理栈要干的事是这样的：</p>
+<pre><code>用户请求 42 到达
+  → 路由到 GPU 3（这台机器有它的 KV cache 前 100 个 block）
+  → 用户又发了 200 个 token，请求被路由到 GPU 5（prefill 在这里做完了）
+  → 需要把 100 个 KV block 从 GPU 3 搬到 GPU 5</code></pre>
+<p><strong>这个搬运有三个 NCCL 语义根本表达不了的特点：</strong></p>
+<ol>
+<li><strong>不是 collective</strong> —— 只有两个 GPU 参与，第三张卡完全不相关。NCCL 的 <code>all_to_all</code> 要求<strong>所有</strong> rank 参与。</li>
+<li><strong>不是等量</strong> —— 源是 100 个 block，目标可能是 37 个（部分块被复用）。没有 all-gather / reduce-scatter 这种语义。</li>
+<li><strong>目标位置运行时才知道</strong> —— 谁需要这些 KV，取决于调度器在那一刻的决策，<strong>不是通信原语启动时就能定的</strong>。</li>
+</ol>
+<p><strong>这就是「NIXL 存在的理由」的完整论证。</strong> NIXL 官方 Overview 的定义是：&quot;NIXL (NVIDIA Inference Xfer Library) accelerates <strong>point-to-point</strong> data transfers in AI inference frameworks such as NVIDIA Dynamo.&quot;</p>
+<p>注意两个关键词：<strong>point-to-point</strong>（不是 collective）和 <strong>inference frameworks</strong>（不是训练）。</p>
+<p><strong>三者的分工，用一张表说清：</strong></p>
+<table><thead><tr><th></th><th>NCCL</th><th>NIXL + UCX</th><th>GPUnetIO</th></tr></thead><tbody><tr><td><strong>管什么</strong></td><td>集合通信（同步语义）</td><td><strong>任意 buffer 搬运</strong>（数据平面）</td><td>裸 GPU 侧的网络 IO 原语</td></tr><tr><td><strong>谁用</strong></td><td>训练：DP / TP / PP 的同步</td><td>推理：KV cache 迁移、权重加载、跨节点数据流</td><td>上面两者的<strong>传输层实现</strong></td></tr><tr><td><strong>抽象层次</strong></td><td>算法层（ring/tree 选型、channel 调度）</td><td>API 层（agent / descriptor / backend plugin）</td><td>驱动层（QP、CQ、doorbell）</td></tr><tr><td><strong>CPU 在路径上吗</strong></td><td>proxy thread 做控制，数据不过 CPU</td><td>看 backend</td><td><strong>不在</strong> —— GPU kernel 直接敲门铃（doorbell）</td></tr><tr><td><strong>技术栈</strong></td><td>CUDA + 私有协议</td><td>UCX / GDS / Libfabric / POSIX / Mooncake</td><td>DOCA Verbs / RDMA (IB &amp; RoCE)</td></tr><tr><td><strong>JD 对应</strong></td><td>D1/D5/B4</td><td><strong>D1/D5/B4</strong></td><td><strong>D5</strong></td></tr></tbody></table>
+<p><strong>看最后一行 —— JD 原文点名的四个库：<code>NIXL, UCX, GPUnetIO, NCCL</code>。Phase 1 只覆盖了最后一个。</strong></p>
+<p><strong>GPUnetIO 那一列最反直觉</strong>：<strong>GPU-Initiated 通信（GDAKI）</strong> —— 让 <strong>CUDA kernel 直接控制网卡</strong>，在 kernel 里 post RDMA Write、直接写 NIC 的 doorbell 寄存器。官方 README 原文是 &quot;Directly ring NIC doorbells from the GPU (update registers)&quot;（NVIDIA-DOCA/gpunetio）。</p>
+<p><strong>为什么重要？</strong> 传统的 GPUDirect RDMA 是<strong>主机发起（host-initiated）</strong>的：CPU 下命令、NIC 去搬数据。<strong>CPU 在数据路径上</strong>，意味着每次小消息传输都要一次系统调用 + 一次轮询往返，延迟被 CPU 的调度抖动主导。GDAKI 把 CPU 从关键路径上摘掉 —— 官方原话 &quot;removing the CPU from the critical path&quot;。</p>
+<p><strong>顺带一个值得注意的生态事实</strong>：GPUnetIO 正在成为<strong>跨库的公共底座</strong> —— NCCL 2.27 起把它的 Verbs 路径作为 GIN（GPU-Initiated Networking）的后端，NVSHMEM 3.7 加了基于 GPUnetIO 的 transport，UCX/NIXL 也在往这靠。<strong>你团队维护的这几个库，正在被其他所有通信库复用。</strong> 这是「技术路线图对齐」（D3）最具体的一个例子。</p>
+<p><strong>设计动机。</strong> 为什么不让 NCCL 直接支持任意点对点搬运？三个理由：① <strong>语义不同</strong> —— collective 强调「所有 rank 参与 + 结果一致」，P2P 强调「谁要、给谁、多少字节」；② <strong>生命周期不同</strong> —— collective 的 buffer 是临时同步用的，P2P 的 KV cache 是<strong>长生命周期的、要注册（register）给远端直接访问的</strong>；③ <strong>失败语义不同</strong> —— collective 失败就是整个通信组失败，P2P 失败可能只是「这个请求的迁移没成」。<strong>NCCL 是一个通信组（communicator）模型，NIXL 是一个 agent 模型</strong> —— 模型不同，所以库不同。</p>
+<p><strong>系统全局视角。</strong> <strong>这是今天最值钱的一段。</strong> 因为你在面试里可以说出一句<strong>只有真正读过这个团队代码的人才说得出的话</strong>：</p>
+<blockquote><p>「NCCL 只做 collective，是 communicator 模型；NIXL 是 agent 模型 —— 每个进程一个 agent，注册内存、交换 metadata、然后 post 任意方向的 transfer。<strong>KV cache 迁移的需求天然是 agent 模型</strong>：目标 GPU 在运行时才知道自己要什么，buffer 要跨进程注册并让远端能直接访问。这不是 NCCL 加个 API 能解决的，是模型层面的差异。」</p></blockquote>
+<p><strong>这句话把「我学过 NCCL」升级成「我知道你们为什么需要 NIXL」。</strong> 对一个投 NVIDIA AI Networking 团队的候选人，这是最高效的差异化。</p>
+<h3 id="5-phase-2-的路线为什么是这个顺序">5. Phase 2 的路线：为什么是这个顺序</h3>
+<p><strong>原理推导。</strong> Phase 2 已有完整大纲（<code>phase2-outline.md</code>，30 天）。但大纲只说「讲什么」，不说「<strong>为什么这个顺序</strong>」—— 而顺序才是今天这节课真正要交付的东西。<strong>一个排课顺序背后是一套依赖关系判断，面试时讲出来比讲知识点更有说服力。</strong></p>
+<p><strong>依赖方向是单向的</strong>：C++ 系统编程 → CUDA C++ 实战；PCIe/NVLink/IB 硬件底座 → NIXL/UCX/GPUnetIO。</p>
+<table><thead><tr><th>周</th><th>Day</th><th>主题</th><th>为什么排在这里</th></tr></thead><tbody><tr><td><strong>W1</strong></td><td>31–36</td><td><strong>C++ 系统编程</strong></td><td>W2 的<strong>语言地基</strong>，也是最大缺口（R6）。RAII / 所有权 / 移动语义 / 内存序 / 无锁</td></tr><tr><td><strong>W2</strong></td><td>37–42</td><td><strong>CUDA C++ 实战</strong></td><td>W1 的 C++ 直接用在这里。<strong>Day 42 = <code>load_inline</code></strong> —— Day 31 伏笔的兑现</td></tr><tr><td><strong>W3</strong></td><td>43–49</td><td><strong>GPU 网络硬件底座</strong></td><td>到这里才有资格理解「链路」。<strong>PCIe / NVLink / IB / RDMA</strong> 是 W4 的地基</td></tr><tr><td><strong>W4</strong></td><td>50–56</td><td><strong>NIXL / UCX / GPUnetIO</strong></td><td><strong>★ 你投的团队的核心栈。</strong> 50 三库定位（今天的预告片）、51–52 UCX UCT 与内存域、53–54 NIXL 描述符与 CUDA IPC、55 GPUnetIO、56 语义抽象层取舍</td></tr><tr><td><strong>W5</strong></td><td>57–60</td><td><strong>集合通信算法与集群故障</strong></td><td>回到 NCCL 源码与拓扑，加 fat-tree / rail-optimized / PFC storm 定位</td></tr></tbody></table>
+<p><strong>设计动机 —— 三条排序依据：</strong></p>
+<p><strong>依据 ①：依赖方向是单向的，所以必须顺序学。</strong></p>
+<p><strong>为什么 C++ 排在 CUDA 前面？</strong> 因为 CUDA C++ <strong>就是 C++</strong>。kernel 里要处理 RAII、要理解 <code>at::Tensor</code> 的生命周期、要写对移动语义 —— 不懂现代 C++ 写 CUDA 就是「能编译但全是坑」。而 Day 31 已经暴露了这个顺序问题：那一课里 C++ 侧的 <code>TORCH_CHECK</code>、stream 语义、<code>at::Tensor</code> 所有权都只能点到为止。<strong>Phase 2 W1 补的就是这些。</strong></p>
+<p><strong>为什么硬件底座排在 NIXL 之前？</strong> 因为 <strong>UCX 的传输层（UCT）选择是硬件驱动的</strong> —— <code>rc_mlx5</code>、<code>rc_verbs</code>、<code>ud</code> 这些 transport 模块，对应的就是 IB / RoCE / TCP。<strong>你不懂 IB 的 credit-based flow control，就懂不了 <code>rc_mlx5</code> 那个 &quot;rc&quot; 是什么。</strong> 反过来先讲 NIXL 就会变成背 API。</p>
+<p><strong>依据 ②：把「缺口最大」和「权重最高」放在最前面，因为注意力会衰减。</strong> W1 补的是<strong>最大缺口</strong>（R6 的 C++/CUDA，🔴 → ✅）；W4 是<strong>岗位权重最高</strong>的一段（JD 点名的三个库，D1/D5 从 🟡 到 ✅）。</p>
+<p><strong>依据 ③：把「可验证的成果」放前面，把「需要工作才能补的」明确排除。</strong> W1 和 W2 每天都有<strong>可运行、可验证的产物</strong>（一个编译通过的扩展、一个跑出数字的 kernel）。<strong>你有 10 年工程经验，最怕的是学了一段发现自己没进展。</strong> 而 R1/D3/B1 这三条 Phase 2 也不碰 —— 靠工作产出。</p>
+<p><strong>系统全局视角。Phase 2 结束时你会变成什么样？</strong> 用一句话说：</p>
+<blockquote><p>Phase 1 结束时：<strong>能说清</strong>「这个 kernel 慢是因为 occupancy 37%，这个 all-reduce 慢是因为 ring 有条边走了 PCIe」。 Phase 2 结束时：<strong>能改掉</strong>它们 —— 写一个 occupancy 50% 的 kernel，或者让 NCCL 的 ring 绕开那条 PCIe 边。</p></blockquote>
+<p><strong>从「诊断」到「动手」，这是 Phase 1 到 Phase 2 的本质转变。</strong> 而 JD 那句 &quot;Design and <strong>prototype</strong> features and optimizations&quot; —— prototype 就是「动手做出原型」，这个词精确地描述了 Phase 2 的性质。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>这一课的代码是「可运行的检查表」，不是新知识。</strong> 三件事：(1) 把五层栈的 Day 映射写成机器可读的表；(2) 用 <code>JD-MAP.md</code> 的真实内容做<strong>覆盖度自检</strong>，避免自欺欺人；(3) 把「带宽 vs 算力」的暗线算成数字。</p></blockquote>
+<blockquote><p><strong>运行环境</strong>：纯 Python 标准库，<strong>不依赖 torch</strong>（收官复盘课，不需要真 GPU）。 <strong>实测于 Python 3.12.16（Apple Silicon）</strong> — 跑法： <code>cd ~/Documents/curriculum &amp;&amp; env -u PYTHONPATH ./.venv/bin/python3 &lt;本文件&gt;</code> （环境细节见 <code>ENVIRONMENT.md</code>）。硬件数字取自厂商公开规格，<strong>算力口径各家有差异，这里只取数量级</strong> —— 断言写的是量级关系。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;
+Day 33 · Phase 1 → Phase 2 桥梁
+把 33 天收成可查询的地图, 并做覆盖度自检。
+
+环境: Python 3.12.16 (本机 Apple Silicon)
+跑法: cd ~/Documents/curriculum &amp;&amp; env -u PYTHONPATH ./.venv/bin/python3 &lt;本文件&gt;
+&quot;&quot;&quot;</span>
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 1. 五层栈 —— 每层挂上它的 Day 和一个具体技术名词</span>
+<span class="tk-com">#    用途: 以后读到任何 AI Infra 材料, 先定位到某一层, 再决定从哪学</span>
+<span class="tk-com"># ============================================================</span>
+STACK <span class="tk-op">=</span> {
+    <span class="tk-com"># Day 编号必须跟 phase1-outline.md v2 分周表一致</span>
+    <span class="tk-com"># （v2 插入 Day 01-03 预备课后，原 04-30 整体顺延为 09-33）</span>
+    <span class="tk-str">&quot;L1 PyTorch 地基&quot;</span>:   (<span class="tk-fn">range</span>(<span class="tk-num">4</span>, <span class="tk-num">16</span>),  <span class="tk-str">&quot;数据在内存里长什么样&quot;</span>,
+                          <span class="tk-str">&quot;stride / caching allocator / 融合&quot;</span>),
+    <span class="tk-str">&quot;L2 GPU 编程&quot;</span>:       (<span class="tk-fn">range</span>(<span class="tk-num">29</span>, <span class="tk-num">32</span>), <span class="tk-str">&quot;硬件怎么执行我的代码&quot;</span>,
+                          <span class="tk-str">&quot;warp divergence / roofline / bank conflict&quot;</span>),
+    <span class="tk-str">&quot;L3 分布式训练&quot;</span>:     (<span class="tk-fn">range</span>(<span class="tk-num">16</span>, <span class="tk-num">23</span>), <span class="tk-str">&quot;多卡之间怎么同步、切什么&quot;</span>,
+                          <span class="tk-str">&quot;all-reduce 2(n-1) 步 / FSDP 分片 / TP 插入点&quot;</span>),
+    <span class="tk-str">&quot;L4 推理栈&quot;</span>:         (<span class="tk-fn">range</span>(<span class="tk-num">23</span>, <span class="tk-num">29</span>), <span class="tk-str">&quot;同一个模型换成服务怎么组织&quot;</span>,
+                          <span class="tk-str">&quot;PagedAttention block table / decode memory-bound&quot;</span>),
+    <span class="tk-str">&quot;L5 网络与搬运&quot;</span>:     (<span class="tk-fn">range</span>(<span class="tk-num">32</span>, <span class="tk-num">33</span>), <span class="tk-str">&quot;字节怎么离开这张卡&quot;</span>,
+                          <span class="tk-str">&quot;NCCL ring 绕行 / NIXL+UCX / GPUnetIO&quot;</span>),
+}
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 五层栈覆盖 ===&quot;</span>)
+<span class="tk-kw">for</span> layer, (days, question, anchor) <span class="tk-kw">in</span> STACK.<span class="tk-attr">items</span>():
+    days <span class="tk-op">=</span> <span class="tk-fn">list</span>(days)
+    span <span class="tk-op">=</span> f<span class="tk-str">&quot;{days[0]}-{days[-1]}&quot;</span> <span class="tk-kw">if</span> <span class="tk-fn">len</span>(days) <span class="tk-op">&gt;</span> <span class="tk-num">1</span> <span class="tk-kw">else</span> f<span class="tk-str">&quot;{days[0]:&gt;3d}&quot;</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{layer:20s} Day {span:&lt;8s} ({len(days):2d}天)  {question}&quot;</span>)
+
+<span class="tk-com"># 不变量: Day 01-32 必须被这五层 + Layer 0(预备课 1-3) 恰好覆盖一次。</span>
+<span class="tk-com"># 这条断言是防「层与层的 Day 区间漂移」的护栏 —— 之前 Day 32 曾被同时算进 L2 和 L5。</span>
+_layer0 <span class="tk-op">=</span> {<span class="tk-num">1</span>, <span class="tk-num">2</span>, <span class="tk-num">3</span>}
+_seen <span class="tk-op">=</span> {}
+<span class="tk-kw">for</span> _layer, (_days, _, _) <span class="tk-kw">in</span> STACK.<span class="tk-attr">items</span>():
+    <span class="tk-kw">for</span> _d <span class="tk-kw">in</span> _days:
+        <span class="tk-kw">assert</span> _d <span class="tk-kw">not</span> <span class="tk-kw">in</span> _seen, f<span class="tk-str">&quot;Day {_d} 同时落在 {_seen[_d]} 和 {_layer}&quot;</span>
+        _seen[_d] <span class="tk-op">=</span> _layer
+_all <span class="tk-op">=</span> <span class="tk-fn">set</span>(_seen) <span class="tk-op">|</span> _layer0
+<span class="tk-kw">assert</span> _all <span class="tk-op">==</span> <span class="tk-fn">set</span>(<span class="tk-fn">range</span>(<span class="tk-num">1</span>, <span class="tk-num">33</span>)), f<span class="tk-str">&quot;覆盖不全: 缺 {sorted(set(range(1, 33)) - _all)}&quot;</span>
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n✓ 不变量通过: Day 01-32 恰好被 6 层覆盖一次, 无重复无遗漏&quot;</span>)
+
+<span class="tk-com"># 关键观察: L5 在 Phase 1 只有 1 天 (Day 32 NCCL), Phase 2 给了它 3 周。</span>
+<span class="tk-com"># 这个比例差就是「缺口」的量化表达 —— 不是&quot;学得不够多&quot;, 是&quot;投错了地方&quot;。</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nL5 在 Phase 1 只有 1 天 (Day 32 NCCL), Phase 2 第 3+4 周给了 13 天 —— &quot;</span>
+      <span class="tk-str">&quot;这 13 天就是缺口。&quot;</span>)
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 2. JD 覆盖度自检 —— 抄自 JD-MAP.md, 不靠记忆</span>
+<span class="tk-com">#    规则: 覆盖度必须能追溯到具体 Day, 否则算 &quot;未覆盖&quot;</span>
+<span class="tk-com">#    (完整的 16 条对照表在正文第 3 节, 这里只放需要行动的真缺口)</span>
+<span class="tk-com"># ============================================================</span>
+JD_GAPS <span class="tk-op">=</span> {
+    <span class="tk-com"># Day 编号同样按 outline v2 新编号（预备课插入后整体 +3）</span>
+    <span class="tk-str">&quot;R3&quot;</span>:  (<span class="tk-str">&quot;🟡&quot;</span>, [<span class="tk-num">4</span>, <span class="tk-num">13</span>, <span class="tk-num">26</span>, <span class="tk-num">29</span>, <span class="tk-num">30</span>, <span class="tk-num">31</span>]),  <span class="tk-com"># 概念齐, C++ 系统编程缺</span>
+    <span class="tk-str">&quot;R4&quot;</span>:  (<span class="tk-str">&quot;🔴&quot;</span>, []),                        <span class="tk-com"># 虚拟化/存储基本空白</span>
+    <span class="tk-str">&quot;R6&quot;</span>:  (<span class="tk-str">&quot;🔴&quot;</span>, [<span class="tk-num">31</span>]),                     <span class="tk-com"># 只有 Day 31 一课概念 CUDA</span>
+    <span class="tk-str">&quot;D1&quot;</span>:  (<span class="tk-str">&quot;🟡&quot;</span>, [<span class="tk-num">16</span>, <span class="tk-num">32</span>]),                 <span class="tk-com"># 缺 Dynamo / NIXL / UCX</span>
+    <span class="tk-str">&quot;D5&quot;</span>:  (<span class="tk-str">&quot;🟡&quot;</span>, [<span class="tk-num">16</span>, <span class="tk-num">32</span>]),                 <span class="tk-com"># 缺 NIXL / UCX / GPUnetIO</span>
+    <span class="tk-str">&quot;B4&quot;</span>:  (<span class="tk-str">&quot;🟡&quot;</span>, [<span class="tk-num">16</span>, <span class="tk-num">32</span>]),                 <span class="tk-com"># NCCL 有, UCX/MPI 缺</span>
+}
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 真缺口 (Phase 2 必须补) ===&quot;</span>)
+<span class="tk-kw">for</span> jd, (status, days) <span class="tk-kw">in</span> JD_GAPS.<span class="tk-attr">items</span>():
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {jd}: {status}  目前 {len(days)} 课  {days}&quot;</span>)
+
+<span class="tk-com"># 注意 R1 / D3 / B1 不在这里 —— 学历、技术雷达、research track</span>
+<span class="tk-com"># 本来就不该指望课程解决, 靠工作产出。这是&quot;知识地图边界&quot;的一部分。</span>
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 3. 把「带宽 vs 算力」算成数字 —— 今天最该内化的判断</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">growth</span>(flops_a, flops_b, bw_a, bw_b, label):
+    <span class="tk-str">&quot;&quot;&quot;算力增速 vs 带宽增速。差距越大, &quot;少搬字节&quot;的价值越高。&quot;&quot;&quot;</span>
+    f, b <span class="tk-op">=</span> flops_b <span class="tk-op">/</span> flops_a, bw_b <span class="tk-op">/</span> bw_a
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{label:24s} 算力 {f:5.1f}×  带宽 {b:4.1f}×  缺口 {f / b:4.1f}×&quot;</span>)
+    <span class="tk-kw">return</span> f <span class="tk-op">/</span> b
+
+<span class="tk-com"># V100 (Volta, 2017) -&gt; B200 (Blackwell, 2025); 算力用稠密 bf16 保守口径</span>
+gap <span class="tk-op">=</span> <span class="tk-fn">growth</span>(<span class="tk-num">125e12</span>, <span class="tk-num">2.2e15</span>, <span class="tk-num">900e9</span>, <span class="tk-num">8.0e12</span>, <span class="tk-str">&quot;V100 -&gt; B200 (单卡)&quot;</span>)
+<span class="tk-kw">assert</span> <span class="tk-num">1.5</span> <span class="tk-op">&lt;</span> gap <span class="tk-op">&lt;</span> <span class="tk-num">2.5</span>, f<span class="tk-str">&quot;单卡缺口应在 2× 左右, 实际 {gap:.2f}&quot;</span>
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n机间 IB NDR 400G = 50 GB/s, 只有 HBM3e 的 {50e9/8e12*100:.4f}% &quot;</span>
+      <span class="tk-str">&quot;← 这就是 scale-up/scale-out 的墙&quot;</span>)
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 4. 带宽账单: 70B 模型一次 all-reduce 搬多少字节</span>
+<span class="tk-com"># ============================================================</span>
+<span class="tk-kw">def</span> <span class="tk-fn">allreduce_traffic</span>(params_b, dtype_bytes, world_size):
+    <span class="tk-str">&quot;&quot;&quot;Ring all-reduce: 每 rank 发出 2(n-1)/n * S 字节。&quot;&quot;&quot;</span>
+    total <span class="tk-op">=</span> params_b <span class="tk-op">*</span> <span class="tk-num">1e9</span> <span class="tk-op">*</span> dtype_bytes
+    <span class="tk-kw">return</span> total, <span class="tk-num">2</span> <span class="tk-op">*</span> (world_size <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> world_size <span class="tk-op">*</span> total
+
+
+<span class="tk-kw">for</span> n <span class="tk-fn">in</span> (<span class="tk-num">8</span>, <span class="tk-num">64</span>, <span class="tk-num">1024</span>):
+    total, per_rank <span class="tk-op">=</span> <span class="tk-fn">allreduce_traffic</span>(<span class="tk-num">70</span>, <span class="tk-num">2</span>, n)   <span class="tk-com"># bf16 = 2 bytes</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;n={n:5d}  总梯度 {total/1e9:7.1f} GB   每 rank 发出 {per_rank/1e9:7.1f} GB&quot;</span>)
+
+<span class="tk-com"># 读法: n 从 8 涨到 1024, 每 rank 通信量几乎不变 (2S 的上界),</span>
+<span class="tk-com"># 但链路由 NVLink(450 GB/s) 掉到 IB(50 GB/s) —— 带宽降 9x, 通信量不变</span>
+<span class="tk-com"># =&gt; 时间涨 9x。这就是&quot;scale-out 的墙&quot;的算术形式。</span>
+_, per_8 <span class="tk-op">=</span> <span class="tk-fn">allreduce_traffic</span>(<span class="tk-num">70</span>, <span class="tk-num">2</span>, <span class="tk-num">8</span>)
+_, per_1024 <span class="tk-op">=</span> <span class="tk-fn">allreduce_traffic</span>(<span class="tk-num">70</span>, <span class="tk-num">2</span>, <span class="tk-num">1024</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n通信量比 {per_1024/per_8:.2f}× (几乎不变), &quot;</span>
+      f<span class="tk-str">&quot;链路带宽比 {450/50:.1f}× (掉 9 倍) =&gt; 通信时间涨 ~9 倍&quot;</span>)
+
+
+<span class="tk-com"># ============================================================</span>
+<span class="tk-com"># 5. 收尾: Phase 2 的依赖顺序</span>
+<span class="tk-com">#    依赖方向是单向的 —— 顺序错了, 后面学不动</span>
+<span class="tk-com"># ============================================================</span>
+DEPS <span class="tk-op">=</span> [(<span class="tk-str">&quot;C++ 系统编程&quot;</span>, <span class="tk-str">&quot;CUDA C++ 实战&quot;</span>),
+        (<span class="tk-str">&quot;网络硬件底座&quot;</span>, <span class="tk-str">&quot;NIXL/UCX/GPUnetIO&quot;</span>)]
+<span class="tk-kw">for</span> a, b <span class="tk-kw">in</span> DEPS:
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {a} ──→ {b}&quot;</span>)
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\nPhase 1 收官: 33 天 → 5 层栈 → 3 个真缺口 → 30 天路线。&quot;</span>)</code></pre>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>原理</th></tr></thead><tbody><tr><td>「Phase 1 学了 30 天，NCCL 也学了，可以直接面 NIXL 岗了」</td><td><strong>差一个模型层。</strong> NCCL 是 <strong>communicator 模型</strong>（集合通信，全 rank 参与，结果一致）；NIXL 是 <strong>agent 模型</strong>（任意 buffer 搬运，谁要、给谁、多少字节、运行时才知道）</td><td>两者<strong>不是同一个东西的新版本</strong>，是两种通信语义模型。推理栈的 KV cache 迁移天然是 agent 模型 —— 不加一个 API 能补上的</td></tr><tr><td>「JD 里的 <code>Dynamo / NIXL / UCX / GPUnetIO</code> 是同义词，指的都是 GPU 通信」</td><td><strong>四个库分三个层次</strong>：Dynamo = 推理编排框架（最上层）；NIXL = 推理侧搬运 API；UCX = NIXL 背后的传输层；GPUnetIO = 裸 GPU 侧的 NIC IO 原语（驱动层）</td><td><strong>层次不同，所以面试时不能用一句话打包。</strong> 说得出这个分层，才证明你读过它们的文档而不是听说过名字</td></tr><tr><td>「算力涨 18×、带宽涨 9×，所以瓶颈从算力转到带宽了 —— 这是硬件问题」</td><td><strong>方向对了，但这条暗线是「优化题」不是「等硬件」的借口。</strong> 算力/带宽曲线继续分开，意味着<strong>「少搬字节」的技巧在未来边际价值持续上升</strong></td><td>硬件不会自动帮你省带宽 —— 省带宽要靠<strong>算法</strong>（融合、分块、量化、分片、重叠），这正是 Phase 1 教的东西，也是你能贡献的部分</td></tr><tr><td>「缺口账本标了 🔴，说明我 Phase 1 学得不合格」</td><td><strong>不是。</strong> R1（学历）、D3（技术雷达）、B1（research track）<strong>本来就不该指望课程解决</strong> —— 靠工作产出</td><td>课程能补知识，不能补「资历」和「行业 track」。把 R1/D3/B1 从待办清单里划掉，<strong>本身就是一课</strong> —— 它教的是「知识地图的边界管理」</td></tr><tr><td>「Phase 2 第一周学 C++，我在业务里写了 10 年 C++，可以跳过」</td><td><strong>跳不过。</strong> 业务 C++ 的 <code>new</code>/<code>delete</code> 配对在系统层是错的：异常逃出回调会泄漏<strong>已注册的 RDMA 内存</strong>（几百 MB 的 MR，不是 8 字节）；按值传 buffer 一次拷贝就是几百 MB memcpy</td><td>业务 C++ 优化的是<strong>开发效率</strong>，系统 C++ 优化的是<strong>所有权与生命周期</strong>。NIXL/UCX 的 API 全是 <code>unique_ptr</code> + move —— <strong>RAII 不是「风格」，是正确性前提</strong></td></tr><tr><td>「五层栈是分类学，画出来就够了」</td><td>图是<strong>定位工具</strong>，不是知识。真正的用法是「读到一段陌生材料 → 先定位到某一层 → 再决定从哪学」</td><td>Layer 与 Layer 的<strong>接缝</strong>才是 bug 和优化的产地：PagedAttention 的 block table 调度改变 L2 的访存模式；continuous batching 的 step 边界改变 all-reduce 频率。<strong>分类学只能定位，接缝才是战场</strong></td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>你接手一个推理服务：TTFT 正常，但 TPOT 抖动很大，且抖动周期恰好等于 KV cache 被迁移的频率。请指出这个问题落在五层栈的哪几层、Phase 1 哪几课直接相关、以及 Phase 2 哪一周是真正的解法。</li>
+</ol>
+<ol>
+<li>一份简历上写「熟悉 NCCL、CUDA、PyTorch」。用今天学的五层栈和缺口账本判断：这份简历在<strong>哪个 JD 条目上会被卡</strong>，为什么，以及你会追问对方哪三个问题来区分「真做过」和「看过」。</li>
+</ol>
+<ol>
+<li>有人说：「NCCL 加一个 <code>send</code>/<code>recv</code> 就能替代 NIXL，反正都是搬字节。」请给出<strong>至少三条</strong>技术上不同的反驳。</li>
+</ol>
+<ol>
+<li>一张 H100 机器（8 卡 NVLink），和一个 8 机 × 8 卡集群（机内 NVLink、机间 IB NDR）。同样是 70B 模型 bf16 的一次梯度 all-reduce。请估算两种配置下<strong>通信时间之比</strong>，并说明这个比值主要由什么决定。</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>跨 Layer 3、4、5。</strong> TTFT 正常 → prefill（Layer 4）没问题；TPOT 抖动 → decode 阶段被什么打断了，而打断周期与 KV 迁移同步 → <strong>KV cache 迁移本身（Layer 4 的调度决策 + Layer 5 的数据搬运）</strong>。Phase 1 直接相关：Day 14（KV cache）、Day 24（block table 决定迁移粒度）、Day 19（TP 切分决定 KV 分布在哪些卡上）、Day 28（推理并行策略决定迁移频率）、Day 32（collective 与任意搬运的边界）。<strong>真正的解法在 Phase 2 W4（Day 53–56，NIXL/UCX 搬 KV cache）+ W3（Day 45 IB/RoCE、Day 47 GPUDirect RDMA 的硬件路径）</strong> —— 因为现在这一步大概率走的是「复制到 pinned host memory → 走普通 socket/RDMA → 再拷回显存」，多了一次 CPU 侧落地。</li>
+<li><strong>卡在 R6 和 D1/D5。</strong> 「熟悉 NCCL、CUDA、PyTorch」只覆盖了 <strong>B4 的一半</strong>（NCCL 有，UCX/MPI 没有）和 <strong>R6 的前半</strong>（CUDA 只是「熟悉」而非 &quot;Strong programming background&quot;，且没有 C++）。<strong>但 D1/D5 点名的 NIXL / UCX / GPUnetIO 一个都没提 —— 而这正是这个团队每天在改的库。</strong> 追问三问：①「CUDA 具体写过什么？自写 kernel 接过 PyTorch 模型吗？stream 语义怎么处理？」②「NCCL 的 ring 绕行在拓扑不均的机器上怎么定？日志怎么看？」③「NIXL / UCX 你用过吗？和 NCCL 的语义差别在哪？」—— <strong>能答出 ③ 的人，基本可以断定真在这个领域待过。</strong></li>
+<li><strong>至少三条不同的反驳：</strong> ① <strong>语义不同</strong> —— NCCL 是 communicator 模型，collective 要求全部 rank 参与且结果一致；KV cache 迁移是「A 给 B 搬 37 个 block」，源和目标运行时才确定，<strong>没有任何 collective 原语能表达</strong>。② <strong>生命周期不同</strong> —— NCCL 的 buffer 是同步期间的临时缓冲；KV cache 是长生命周期的，且必须<strong>注册（register）给远端直接访问</strong>（RDMA 需要 MR），是完全不同的资源管理模型。③ <strong>失败语义不同</strong> —— collective 失败意味着整个通信组失败；单次 KV 迁移失败应该只让这个请求降级或换卡重试。④ （加分）<strong>性能路径不同</strong> —— NCCL 为 collective 优化的 ring/tree 与 channel 调度，对「任意两点搬不规则大小的块」几乎没意义。</li>
+<li><strong>约 10 倍。</strong> 通信量几乎相同（70B bf16 = 140 GB，per-rank 发出 <code>2(n-1)/n × 140 GB</code>，n=8 时 <code>245 GB</code>，n=64 时 <code>275.6 GB</code>）；但链路带宽从 NVLink 的 ~450 GB/s 掉到 IB NDR 的 ~50 GB/s，<strong>约 9×</strong>。所以单机 8 卡 <code>245/450 ≈ 0.54 s</code>，64 卡 <code>275.6/50 ≈ 5.51 s</code>，<strong>比值约 10.1×</strong>。<strong>这个比值主要由「机内链路带宽 ÷ 机间链路带宽」决定</strong>（450/50 = 9），再乘上通信量那 1.13× 的微小增长 —— 因为 ring all-reduce 的通信量对 n 几乎不敏感（n 从 8 到 1024 只涨 1.14×）。<strong>这就是 scale-up 和 scale-out 的墙，也是「为什么大规模训练必须配 IB 而不是以太网」的算术理由。</strong></li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>读 NIXL 官方 Overview + Quick Start 两页</strong>（<code>https://docs.nvidia.com/nixl/getting-started/overview</code> 和 <code>.../quick-start</code>，<strong>在页尾 URL 加 <code>.md</code> 可以拿到 Markdown 原文</strong>），记 3 条 ≤30 字的加深点：</p>
+<ol>
+<li><strong>它的 &quot;Agent lifecycle&quot; 是哪几步？</strong> 官方顺序：create agent → create backends → <strong>register memory</strong> → <strong>exchange metadata</strong> → create/execute transfer → check status → cleanup。<strong>重点记那个 Warning</strong>：「Memory must be registered before metadata exchange. Metadata exchanged before memory registration will not include the memory segment information needed for transfers.」—— 想想为什么这个顺序不能颠倒（提示：metadata 里必须包含对端能直接访问的地址和长度）。</li>
+<li><strong>它的 backend plugin 有哪些？</strong> 从 Backend guide 里找出除 UCX 之外的几个（GDS / GDS_MT / GPUNETIO / LIBFABRIC / POSIX / MOONCAKE / OBJ / AZURE_BLOB / HF3FS / UCCL…），并写下 <strong>&quot;backend-agnostic&quot; 这个抽象要付出的代价</strong>是什么。</li>
+<li><strong>它的 metadata exchange 为什么有三种模式</strong>（side-channel 直接 TCP / etcd / 编程式 <code>getLocalMD</code>+<code>loadRemoteMD</code>）？三种模式分别适合<strong>什么样的部署规模</strong>？这一条直接对应 Dynamo 在 K8s 上的部署方式 —— 想想为什么一个 etcd 会被引入。</li>
+</ol>
+<blockquote><p><strong>版本时效提醒</strong>：NIXL 迭代很快（GitHub 上千余次提交），<strong>backend 列表、plugin 名称、Python API 类名都会变</strong>。<strong>引用时以你读的那一天的在线文档为准</strong>，不要引用博客或记忆里的 API 名。<strong>会背 API 名字的人很容易翻车，会讲「为什么需要这层抽象」的人不会。</strong></p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Phase 1 到此结束。<strong>Phase 2 明天开课：Day 31 —— 现代 C++ 与业务 C++ 的断层。</strong></p>
+<p>第一课不讲语法，讲<strong>断层</strong>：你写了 10 年业务 C++，但那套 C++ 在系统层有几处是「错的」——</p>
+<ul>
+<li><strong>RAII</strong>：业务里 <code>new</code>/<code>delete</code> 配对，编译器不替你检查；在通信库里，一个 exception 逃出回调会<strong>泄漏已经注册的 RDMA 内存</strong>，而且泄漏的不是 8 字节，是几百 MB 的 MR。</li>
+<li><strong>移动语义</strong>：UCX 和 NIXL 的 API 全是 <code>std::unique_ptr</code> + move；按值传一个 buffer，<strong>拷贝一次就是一次几百 MB 的 memcpy</strong>。</li>
+<li><strong>内存序</strong>：今天提到的 GPUnetIO「CPU 不在关键路径」，代价是<strong>你要自己保证内存可见性</strong> —— 这正是 <code>memory_order</code> 要解决的东西。</li>
+</ul>
+<p>明天第一件事：<strong>把手里的业务 C++ 和系统 C++ 的差异列成一张清单</strong>，然后你会发现你要补的不是一个语法点，是<strong>一套所有权模型</strong>。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-33-phase1-to-phase2-bridge.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 22: 通信与计算重叠</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 22: 通信与计算重叠</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-22-通信与计算重叠">Day 22: 通信与计算重叠</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-重叠的真相你在拿什么换什么">1. 重叠的真相：你在拿什么换什么</a>
+    <a class="lvl3" href="#2-三层重叠与-nccl-的串行化陷阱">2. 三层重叠与 NCCL 的串行化陷阱</a>
+    <a class="lvl3" href="#3-3d4d-并行拓扑每一维的通信量公式">3. 3D/4D 并行拓扑：每一维的通信量公式</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-22-通信与计算重叠">Day 22: 通信与计算重叠</h1>
+<blockquote><p>先看一张时间账单。你用 8 张 H100 训一个 70B 模型，TP=8、PP=8。每层 forward 的 TP all-reduce 要搬 67 MB，<strong>8 卡 all-reduce 的总线流量是 <code>2(n-1)/n = 1.75</code> 倍</strong>，跨节点 IB 有效 50 GB/s 算是 <strong>376 ms</strong>；而这一层的 GEMM 只要 <strong>12 ms</strong>。<strong>通信是计算的 31 倍。</strong></p>
+<p>你当然希望这 376 ms 能和计算重叠——但它们抢的是<strong>同一张卡</strong>：NCCL 的 kernel 要占 SM，通信的 DMA 要抢显存带宽，SM 一被占走，GEMM 的 occupancy 就掉。</p>
+<p>核心矛盾一句话：<strong>重叠不是&quot;白赚&quot;，是把一份资源在时间上复用两份</strong>。今天要算清这笔账——哪些重叠真的免费、哪些是零和博弈，以及并行策略的每一维该怎么排才不互相打架。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一套<strong>判断&quot;这次通信能不能藏起来&quot;的决策工具</strong>。今天算清三笔账：① 重叠后到底省了多少时间（不是通信消失，是转移）；② 3D/4D 并行每一维的通信量公式，以及<strong>哪一维应该放在最内层</strong>；③ MoE 的 all-to-all 为什么是&quot;最难重叠的通信&quot;。读完你会拿到两个判断力：看到一个并行配置能算出它的通信暴露比例，看到一段 <code>overlap</code> 配置能说出它到底省在哪。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 职责第 2 条和第 4 条</strong>，以及硬性要求第 5 条。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype ... optimizations that accelerate data movement — focusing on <strong>throughput, latency</strong>, and memory efficiency</td><td>重叠就是同时打 throughput 和 latency 两张牌：吞吐（bandwidth 侧不闲）和延迟（关键路径上少一段）。学会<strong>算暴露比例</strong>，你就能判断一次优化值不值</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong>, communication libraries</td><td>重叠的粒度选择（算子级 / chunk 级 / layer 级）是 runtime 的核心决策。PyTorch 的 <code>process_group</code> + <code>Work</code> 对象就是这套机制的抽象面</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, GPUnetIO</strong></td><td><strong>同一个 communicator 上的 NCCL 操作永远被串行化</strong>（第 1 节）——这正是通信库必须暴露&quot;多 communicator / 多 stream&quot;语义的原因。UCX 的 iface、NIXL 的 desc 设计都在解决这件事</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>通信与计算抢 SM、抢带宽——这正是&quot;用好硬件特性&quot;的反面：知道什么时候<strong>不该</strong>让两者同时跑</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of ... Prefill/Decode, data parallelism, tensor parallelism, FDSP</td><td>3D/4D 并行拓扑（DP × TP × PP × SP）就是 B5 那四项的<strong>组合排布</strong>，今天的核心表格就是它的答案</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 D5 是&quot;<strong>改造</strong>通信库&quot;，不是&quot;使用&quot;它们。改造的前提是知道当前实现的瓶颈在哪儿。而&quot;通信能不能和计算重叠&quot;是 NVIDIA 全家桶的核心命题——NCCL 的 user buffer（<code>tp_comm_overlap</code>）、Dynamo 的 KV 传输、UCX 的 async 语义，全是这一题的不同答案。面试官问「你的训练只有 40% MFU，通信占一半，怎么优化」，差的回答是「开 <code>overlap_comm=true</code>」，好的回答是「先算暴露比例：TP 的 all-reduce 在 IB 上是 376 ms 对 12 ms，<strong>重叠最多也只能救回 12 ms</strong>——真正的问题是 TP 跨了节点，应该把 TP 压到节点内」。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来； 标「Day N」的条目在更前面的课程里，回翻对应那一课。</p>
+<ul>
+<li><strong>集合通信的语义</strong>（all-reduce 搬多少字节、ring 实现的成本模型）—— 见 Day 16</li>
+<li><strong>通信与计算抢同一张卡</strong>这个矛盾（SM 被通信 kernel 占走、带宽被 DMA 吃掉）—— 见 Day 19 / Day 22 引子</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能用 <code>t = α·步数 + β·字节数/带宽</code>（Day 16 的尺子）算出<strong>一个并行配置里通信占了关键路径的百分之多少</strong>，并区分&quot;带宽受限&quot;和&quot;延迟受限&quot;两种暴露。</li>
+<li>说清<strong>重叠的三个层次</strong>（算子级 / chunk 级 / layer 级）各自能藏什么、藏不了什么，以及<strong>重叠不是免费的</strong>——通信 kernel 抢 SM，通信 DMA 抢显存带宽。</li>
+<li>掌握 <strong>3D/4D 并行的通信量公式表</strong>：DP ∝ 模型大小、TP ∝ batch 大小、PP ∝ 每层边界激活、SP/CP ∝ 激活，并能推出&quot;<strong>TP 必须放最内层</strong>&quot;这条排序规则。</li>
+<li>判断 <strong>MoE 的 all-to-all 为什么最难重叠</strong>，并解释 DeepSpeed/Megatron 的真实配置项（<code>overlap_comm</code>、<code>tp_comm_overlap</code>、<code>overlap_p2p_comm</code>）各自在打哪种重叠。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-重叠的真相你在拿什么换什么">1. 重叠的真相：你在拿什么换什么</h3>
+<p><strong>原理推导。</strong> 先把&quot;重叠&quot;这件事拆开。通信时间 <code>t_comm</code> 和计算时间 <code>t_comp</code> 串行时：</p>
+<pre><code>串行:  step = t_comp + t_comm
+重叠:  step = max(t_comp, t_comm) + t_overhead     ← 理想情况</code></pre>
+<p><strong>理论上限是 <code>max</code>，不是 <code>min</code></strong>——通信并没有消失，它被藏进了计算的时间窗里。省下的是 <code>min(t_comp, t_comm)</code>。</p>
+<p><strong>但这不是免费的午餐。</strong> 通信 kernel 跑在 GPU 上，它要占 SM。虽然 NCCL 的数据搬运主要走 DMA 引擎（NVLink/IB 的 copy engine），但它仍需要<strong>少量 SM 做 channel 调度和聚合</strong>。NCCL 的做法是把每个 collective 拆成多个 channel，每个 channel 是一个 CUDA block——<strong>这些 block 抢的是 SM 资源</strong>。</p>
+<p>于是出现一个反直觉的结果：<strong>重叠后的 step 时间不是 <code>max(t_comp, t_comm)</code>，而是 <code>max(t_comp + t_comm·ε, t_comm + t_comp·δ)</code></strong>，其中 <code>ε</code> 是通信对计算资源的侵占比例，<code>δ</code> 是计算对通信资源的侵占比例。实测中这两项都不是零。</p>
+<p><strong>设计动机。</strong> 那为什么还要重叠？因为<strong>资源错配</strong>——计算是 SM-bound，通信是 link-bound，<strong>两者用的是硬件的不同部分</strong>。理想情况下它们可以各占各的流水线，把墙钟时间压到 <code>max</code>。而&quot;侵占&quot;只是流水线的填充延迟（pipeline fill），不是资源冲突。</p>
+<p><strong>系统全局视角。</strong> 这是本课最反直觉的一点，也是最容易被面试官追着问的地方：</p>
+<blockquote><p><strong>陷阱：「开了 overlap 就等于通信免费了」</strong> —— 错。重叠把<strong>串行变并行</strong>，它有两个前提：<strong>(1) 通信能被藏进计算的时间窗</strong>（即 <code>t_comp ≥ t_comm</code>，否则白搭）；<strong>(2) 两者不抢同一份稀缺资源</strong>（SM 数量、显存带宽、PCIe 带宽）。</p></blockquote>
+<p><strong>第 (2) 条经常被忽略</strong>：如果通信走 PCIe（而不是 NVLink/IB），它抢的就是 HBM 带宽和 PCIe 带宽——<strong>这时通信和计算是在抢同一份资源</strong>，重叠的收益会大幅缩水。这就是为什么&quot;把通信从 IB 挪到 NVLink&quot;往往比&quot;打开 overlap&quot;更值钱。</p>
+<h3 id="2-三层重叠与-nccl-的串行化陷阱">2. 三层重叠与 NCCL 的串行化陷阱</h3>
+<p><strong>原理推导。</strong> 重叠的粒度决定你能藏多少。按粒度从小到大：</p>
+<table><thead><tr><th>层次</th><th>做法</th><th>能藏什么</th><th>藏不了什么</th><th>谁在做</th></tr></thead><tbody><tr><td><strong>算子级</strong></td><td>通信和计算在<strong>不同 stream</strong>，靠 stream 优先级让计算优先</td><td>小消息（延迟主导）、细粒度 GEMM</td><td>通信对 SM 的占用无法避免</td><td>Megatron <code>tp_comm_overlap</code>（user buffer）</td></tr><tr><td><strong>chunk 级</strong></td><td>把计算/通信切成块，<strong>边算边传</strong></td><td>一块通信和另一块计算</td><td>需要手工切分，改动大</td><td>NCCL 分桶、DDP bucket</td></tr><tr><td><strong>layer 级</strong></td><td>下一层的通信和上一层的计算同时跑</td><td>大块通信（带宽主导）</td><td>层内不可分割的部分</td><td>FSDP2 的 AG stream、PP 的 P2P</td></tr></tbody></table>
+<p><strong>这里必须讲清 NCCL 的一个硬约束</strong>，它是很多&quot;我明明用了独立 stream 为什么没重叠&quot;的根因。NCCL 开发者 Sylvain Marin 在 <a href="https://github.com/NVIDIA/nccl/issues/574" target="_blank" rel="noopener">nccl#574</a> 里说得很直白：</p>
+<blockquote><p>&quot;NCCL collective operations on a given communicator are <strong>always serialized</strong>; NCCL adds CUDA events to enforce that. This is because you can&#x27;t have two operations use the same resources (intermediate FIFOs) otherwise they would cause data corruption.&quot;</p></blockquote>
+<p><strong>翻译成人话：同一个 <code>ncclComm_t</code> 上的操作永远串行，和你把它们扔到几个 stream 上无关。</strong> NCCL 靠 CUDA event 在内部强制了这个顺序，因为多个 collective 会共用同一批 intermediate FIFO 缓冲区，并发跑会踩内存。</p>
+<p>那怎么办？他给了两条路：</p>
+<blockquote><p>&quot;You could create <strong>two communicators</strong> and that could effectively allow you to run both operations in parallel, but that can also cause <strong>random deadlocks</strong> if one operation blocks the other on one GPU and the reverse happens on another GPU. CUDA gives no forward progress guarantees, so this is discouraged.&quot;</p></blockquote>
+<p>NCCL 官方文档也确认了这个设计（<em>Using multiple NCCL communicators concurrently</em>）：多个 communicator 可以在<strong>不同 stream</strong> 上真正并发。</p>
+<blockquote><p>&quot;You could however run both operations within a NCCL group (<code>ncclGroupStart/ncclGroupEnd</code>) and if they&#x27;re small operations, they would run in parallel within the same CUDA kernel (each operation using different SMs).&quot;</p></blockquote>
+<p><strong>设计动机。</strong> 所以&quot;通信能不能重叠&quot;这个问题，答案要分两层看：</p>
+<ol>
+<li><strong>通信 vs 计算</strong>（今天的主题）—— <strong>可以重叠</strong>，因为它们在不同的 stream 上，NCCL 不禁止。</li>
+<li><strong>通信 vs 通信</strong>（同一 communicator）—— <strong>不能重叠</strong>，NCCL 强制串行。</li>
+</ol>
+<p>这个区分很重要，因为它直接决定 API 设计：<strong>NIXL/UCX 要暴露&quot;多 descriptor 流&quot;语义，就是因为单通道串行化会让多流传输退化。</strong> 这也是 Phase 2 要拆的东西。</p>
+<p><strong>系统全局视角。</strong> PyTorch 这层怎么落地的？<code>dist.all_reduce(t, async_op=True)</code> 返回一个 <code>Work</code> 对象；<code>work.wait()</code> 在<strong>当前 stream 上插入一个 event 依赖</strong>。所以标准的重叠写法是：</p>
+<pre><code>主 stream:  [compute block i] [compute block i+1] ...
+通信 stream:      [AG(i+1)]        [AG(i+2)]     ← 提前发
+主 stream:            [wait AG(i+1)]               ← 只在要用时才等</code></pre>
+<p><strong>关键在于&quot;提前发&quot;</strong>——这依赖 <strong>CPU 跑在 GPU 前面</strong>（CUDA 异步）。如果 CPU 被同步点卡住（比如 <code>torch.cuda.synchronize()</code>、<code>.item()</code>、DDP 的 <code>no_sync</code> 边界），领先量就没了，重叠窗口随之塌掉。</p>
+<blockquote><p><strong>陷阱（第二个反直觉点）</strong>：「<code>async_op=True</code> 就等于异步了」 —— Day 16 讲过一次，这里补上第二层：<code>async_op=True</code> 异步的是 <strong>CPU 侧的 enqueue</strong>。真正决定重叠成败的是<strong>CPU 的领先量</strong>：CPU 必须比 GPU 早一个 block 发起通信，否则通信永远排在计算后面。<strong>任何 CPU 侧同步点都会吃掉领先量。</strong></p></blockquote>
+<h3 id="3-3d4d-并行拓扑每一维的通信量公式">3. 3D/4D 并行拓扑：每一维的通信量公式</h3>
+<p><strong>原理推导。</strong> 这是本课的灵魂表格。设：模型参数量 <code>Ψ</code>（字节），隐藏维度 <code>d</code>，序列长度 <code>T</code>，micro-batch 数 <code>m</code>，层数 <code>L</code>，并行度 <code>tp/dp/pp/sp</code>。</p>
+<p><strong>先把 Day 16/16 的结论对齐</strong>（只回指，不重讲）：</p>
+<ul>
+<li><strong>DP</strong>：每步 all-reduce 全部梯度 → 通信量 <code>2Ψ</code>，<strong>与 batch 无关</strong></li>
+<li><strong>TP</strong>：每层每 micro-batch 一次 all-reduce → 通信量 <code>2 · L · m · (B·T·d·bytes)</code>，<strong>与模型大小无关，与 batch 成正比</strong></li>
+<li><strong>PP</strong>：只在层边界传激活 → 通信量 <code>(pp-1) · m · (B·T·d·bytes)</code>，<strong>每个边界只传一次</strong></li>
+</ul>
+<p>现在把它们摆成一张表，加上 SP/CP：</p>
+<table><thead><tr><th>维度</th><th>切什么</th><th>通信量（每步）</th><th>与谁成正比</th><th>原语</th><th>能否重叠</th></tr></thead><tbody><tr><td><strong>DP</strong></td><td>批次</td><td><code>2Ψ</code></td><td><strong>模型大小</strong></td><td>all-reduce</td><td>✅ 天然（桶化 + 独立 stream）</td></tr><tr><td><strong>TP</strong></td><td>权重矩阵</td><td><code>2·L·m·B·T·d·bytes</code></td><td><strong>batch 大小</strong></td><td>all-reduce / AG+RS</td><td>⚠️ 层内，难重叠</td></tr><tr><td><strong>PP</strong></td><td>层</td><td><code>(pp-1)·m·B·T·d·bytes</code></td><td><strong>激活大小</strong></td><td>P2P</td><td>✅ 下一层通信 vs 上一层计算</td></tr><tr><td><strong>SP/CP</strong></td><td>序列</td><td><code>4·(tp-1)/tp · (B·T·d·bytes)/sp</code></td><td><strong>激活大小</strong></td><td>AG + RS</td><td>✅ 可与层内计算重叠</td></tr></tbody></table>
+<p><strong>这张表直接推出三条排序规则：</strong></p>
+<p><strong>规则一：TP 放最内层。</strong> TP 的通信量正比于 <strong>batch</strong>，而 batch 是你能调小的量（DP 吸收）。TP 的通信量正比于 batch，DP 的通信量正比于模型大小，PP 的通信量正比于激活大小——<strong>量级完全不同</strong>。标准排法是 <strong>TP 在内（NVLink 域内）、PP 在外（跨节点）</strong>。</p>
+<p><strong>规则二：DP 放最外层。</strong> DP 的 <code>2Ψ</code> 是所有维度里最大的（70B 模型 = 140 GB），但它<strong>最容易重叠</strong>——因为梯度 reduce 和 backward 是层级的，可以和下一层的 backward 重叠。所以 DP 放最外层，让它的通信走最慢的链路，同时被藏起来。</p>
+<p><strong>规则三：SP/CP 是 TP 的补丁，不是独立维度。</strong> Day 21 讲过 SP 必须配 TP。4D 并行（<code>TP × DP × PP × SP</code>）在 Megatron 里就是 <code>tensor_model_parallel_size</code> × <code>context_parallel_size</code> 同时非 1。</p>
+<p><strong>设计动机。</strong> 为什么&quot;TP 必须放最内层&quot;不能反过来？算一笔 70B 模型、64 卡、TP=8 / DP=8 的账（每卡算一份，<code>d=8192</code>, <code>L=80</code>, <code>T=4096</code>, bf16）：</p>
+<pre><code>单层激活 = B·T·d·2 bytes = 4096×8192×2 = 67 MB
+
+TP 通信量 = 2 · L · m · (B·T·d·2) = 2 × 80 × 67 MB = 10.7 GB per rank per step
+          → all-reduce 的总线流量要乘 2(n-1)/n = 2×7/8 = 1.75
+          → NVLink 300 GB/s: 1.75 × 10.7 / 300 = 62.6 ms
+          → IB 50 GB/s (有效):  1.75 × 10.7 / 50  = 376 ms
+
+DP 通信量 = 2Ψ = 2 × 70 GB = 140 GB
+          → 跨节点 IB: 1.75 × 140 / 50 = 4900 ms   ← 远大于 TP</code></pre>
+<p><strong>注意 <code>1.75</code> 这个系数</strong>——它是 Day 16 那张表里的 all-reduce 总线流量因子 <code>2(n-1)/n</code>：<strong>8 个 rank 的 all-reduce，每张卡实际要发出 1.75 倍于自己那份的数据</strong>（因为要转发别人的分片）。<strong>拿原始字节数直接除带宽，会低估 75%。</strong></p>
+<p><strong>所以真正的瓶颈是 DP 的 <code>2Ψ</code>（4900 ms），不是 TP（62.6 ms）。</strong> 但 DP 的通信最容易藏（桶化 + backward 重叠），TP 的通信最难藏（层内 all-reduce）。<strong>这就是为什么&quot;把 TP 压到 NVLink 域内&quot;的价值极高——它把 376 ms 的那段从&quot;难藏&quot;变成&quot;好藏&quot;，同时把最好藏的 DP 通信推到慢链路上（反正它藏得住）。</strong></p>
+<p><strong>系统全局视角。</strong> 这张表在 NVIDIA 的产品线里有一一对应：NCCL 的 <strong>NVLS / user buffer</strong>（<code>tp_comm_overlap</code>）解决 TP 的算子级重叠；Dynamo 解决推理侧的 KV 搬运；Megatron Bridge 的 <code>CommOverlapConfig</code> 把它统一成四个旋钮：</p>
+<pre><span class="lang">python</span><code>comm_overlap_config <span class="tk-op">=</span> <span class="tk-fn">CommOverlapConfig</span>(
+    tp_comm_overlap<span class="tk-op">=</span><span class="tk-kw">True</span>,      <span class="tk-com"># TP 的 AG→GEMM 算子级重叠（需 user buffer）</span>
+    overlap_p2p_comm<span class="tk-op">=</span><span class="tk-kw">True</span>,      <span class="tk-com"># PP 的 P2P 和非依赖计算重叠</span>
+    batch_p2p_comm<span class="tk-op">=</span><span class="tk-kw">False</span>,       <span class="tk-com"># 用独立 send/recv kernel 而不是 batch_isend_irecv</span>
+    overlap_grad_reduce<span class="tk-op">=</span><span class="tk-kw">True</span>,   <span class="tk-com"># DP 的梯度 reduce 与 backward 重叠</span>
+    overlap_param_gather<span class="tk-op">=</span><span class="tk-kw">True</span>,  <span class="tk-com"># FSDP 的参数 AG 与 forward 重叠</span>
+    bucket_size<span class="tk-op">=</span><span class="tk-num">128</span> <span class="tk-op">*</span> <span class="tk-num">1024</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>,
+)</code></pre>
+<p>DeepSpeed 的对应开关在 JSON 里：<code>zero_optimization.overlap_comm</code>（True 时把梯度归约塞进 backward 的空窗）、<code>reduce_scatter</code>、<code>reduce_bucket_size</code>（默认 <code>5e8</code> 元素 ≈ 2 GB bf16）。</p>
+<blockquote><p><strong>陷阱（第三个）</strong>：「Megatron 的 <code>tp_comm_overlap=True</code> 是免费的加速」—— 不是。TP 的 all-reduce 在<strong>层内</strong>，位于行并行 GEMM 的关键路径上：<strong>前向要等 all-reduce 完成才能进下一个算子</strong>。user buffer 的做法是把通信拆成 chunk，让 chunk <code>i</code> 的 GEMM 和 chunk <code>i-1</code> 的通信重叠——<strong>但这要求 GEMM 本身能分块</strong>，而且 NCCL 需要开 <code>NCCL_UB</code> 之类的 user buffer 支持。<strong>它的收益上限就是&quot;通信时间全部被藏住&quot;——也就是那 12 ms（本来就只能省这么多），不是更多。</strong></p></blockquote>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「重叠让通信消失了」</td><td>通信变成 <code>max</code> 而不是 <code>sum</code></td><td>通信 kernel 仍占 SM、仍抢带宽，只是挪到了计算的时间窗里</td></tr><tr><td>「同一 communicator 上多 stream 就能并发通信」</td><td><strong>NCCL 强制串行</strong></td><td>共享 intermediate FIFO，并发会损坏数据；NCCL 用 CUDA event 强制顺序（nccl#574）</td></tr><tr><td>「CUDA stream 开得越多越快」</td><td>stream 只是并行<strong>许可</strong>，不创造算力</td><td>超过 SM 并发能力后只是在互相抢 SM；PyTorch 的 stream pool 只有 32 个 low-priority + 一组 high-priority</td></tr><tr><td>「<code>async_op=True</code> 就是异步执行」</td><td>异步的是 <strong>CPU enqueue</strong></td><td>GPU 侧仍同步；真正决定成败的是 CPU 的领先量</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>两块：① 把 Day 16 的成本模型扩成<strong>&quot;暴露比例&quot;计算器</strong>——给定一个 3D 并行配置，算每一维的通信量、耗时，以及<strong>重叠最多能救回多少毫秒</strong>；② 演示 <strong>chunk 级重叠</strong>的语义契约（单进程可验证的部分是&quot;分块后总量不变、顺序被正确序列化&quot;）。末尾附 <code>no_sync()</code> 的用法骨架说明。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 22: 通信与计算重叠 —— 暴露比例计算器 + chunk 级重叠的语义验证。
+运行: env -u PYTHONPATH python day-19-comm-compute-overlap.py
+&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">comm_cost</span>(n_ranks, s_bytes, alpha_us<span class="tk-op">=</span><span class="tk-num">2.0</span>, beta_gbs<span class="tk-op">=</span><span class="tk-num">300.0</span>):
+    <span class="tk-str">&quot;&quot;&quot;Day 16 的尺子: t = α·步数 + β·字节数/带宽 (每 rank 视角)。&quot;&quot;&quot;</span>
+    traffic <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> n_ranks <span class="tk-op">*</span> s_bytes      <span class="tk-com"># all-reduce 总线流量</span>
+    <span class="tk-fn">return</span> (<span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> alpha_us <span class="tk-op">/</span> <span class="tk-num">1e3</span>            <span class="tk-com"># 延迟项: ring 的 2(n-1) 步</span>
+            <span class="tk-op">+</span> traffic <span class="tk-op">/</span> (beta_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>)           <span class="tk-com"># 带宽项</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">overlap_report</span>(tp<span class="tk-op">=</span><span class="tk-num">8</span>, dp<span class="tk-op">=</span><span class="tk-num">8</span>, pp<span class="tk-op">=</span><span class="tk-num">4</span>, L<span class="tk-op">=</span><span class="tk-num">80</span>, d<span class="tk-op">=</span><span class="tk-num">8192</span>, T<span class="tk-op">=</span><span class="tk-num">4096</span>, m<span class="tk-op">=</span><span class="tk-num">1</span>, B<span class="tk-op">=</span><span class="tk-num">1</span>,
+                    nvlink_gbs<span class="tk-op">=</span><span class="tk-num">300.0</span>, ib_gbs<span class="tk-op">=</span><span class="tk-num">50.0</span>, comp_ms<span class="tk-op">=</span><span class="tk-num">12.0</span>):
+    <span class="tk-str">&quot;&quot;&quot;各维通信量与暴露比例。
+
+    关键不是&quot;通信占多少&quot;, 而是&quot;**重叠最多能救回多少**&quot;:
+    能救回 = min(t_comp, t_comm) —— 通信不会消失, 只是被藏进计算的时间窗。
+    &quot;&quot;&quot;</span>
+    act <span class="tk-op">=</span> B <span class="tk-op">*</span> T <span class="tk-op">*</span> d <span class="tk-op">*</span> <span class="tk-num">2</span>                                    <span class="tk-com"># 单层激活字节数 (bf16)</span>
+    rows <span class="tk-op">=</span> [(<span class="tk-str">&quot;TP&quot;</span>, <span class="tk-num">2</span> <span class="tk-op">*</span> L <span class="tk-op">*</span> m <span class="tk-op">*</span> act, nvlink_gbs),            <span class="tk-com"># TP: 每层每 micro-batch 一次 all-reduce</span>
+            (<span class="tk-str">&quot;DP&quot;</span>, <span class="tk-num">2</span> <span class="tk-op">*</span> <span class="tk-num">70e9</span>, ib_gbs),                      <span class="tk-com"># DP: 2Ψ</span>
+            (<span class="tk-str">&quot;PP&quot;</span>, (pp <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> m <span class="tk-op">*</span> act, ib_gbs)]            <span class="tk-com"># PP: 边界激活</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;=== 3D 并行暴露报告 (tp={tp} dp={dp} pp={pp}) ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{&#x27;维度&#x27;:&lt;5}{&#x27;通信量/步&#x27;:&gt;12}{&#x27;耗时(ms)&#x27;:&gt;11}{&#x27;串行占比&#x27;:&gt;10}{&#x27;重叠可省&#x27;:&gt;10}&quot;</span>)
+    <span class="tk-kw">for</span> name, nbytes, gbs <span class="tk-kw">in</span> rows:
+        t <span class="tk-op">=</span> <span class="tk-fn">comm_cost</span>(<span class="tk-fn">max</span>(tp, dp), nbytes, beta_gbs<span class="tk-op">=</span>gbs)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{name:&lt;5}{nbytes/1e9:&gt;10.1f}GB{t:&gt;11.1f}&quot;</span>
+              f<span class="tk-str">&quot;{100*t/(t+comp_ms):&gt;9.0f}%{min(comp_ms, t):&gt;10.1f}&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;→ 重叠上限 = min(t_comp, t_comm): TP 通信量 ∝ batch, DP ∝ 模型大小&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;→ TP 必须放 NVLink 域内; DP 通信最大但最容易藏&quot;</span>)
+    <span class="tk-fn">print</span>()
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">chunked_collective</span>(x, chunks<span class="tk-op">=</span><span class="tk-num">4</span>, group<span class="tk-op">=</span><span class="tk-kw">None</span>):
+    <span class="tk-str">&quot;&quot;&quot;把 collective 切成 chunks 依次发出 —— chunk 级重叠的前提。
+
+    反直觉点: 分块后**每次 collective 的步数没变**(还是 2(n-1) 步),
+    但单步字节数降到 1/chunks → 带宽项变小、延迟项不变。
+    chunk 太小会让延迟项主导, 得不偿失。
+    &quot;&quot;&quot;</span>
+    <span class="tk-kw">assert</span> x.<span class="tk-attr">is_contiguous</span>(), <span class="tk-str">&quot;NCCL 要求连续张量&quot;</span>
+    pieces <span class="tk-op">=</span> <span class="tk-fn">list</span>(x.<span class="tk-attr">chunk</span>(chunks))
+    <span class="tk-kw">for</span> p <span class="tk-kw">in</span> pieces:
+        dist.<span class="tk-attr">all_reduce</span>(p, group<span class="tk-op">=</span>group)
+    <span class="tk-kw">return</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cat</span>(pieces)                              <span class="tk-com"># 顺序必须与输入一致</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">check_chunking_equivalence</span>():
+    <span class="tk-str">&quot;&quot;&quot;验证: 分块 all-reduce 的结果 == 整体 all-reduce 的结果 (逐位一致)。&quot;&quot;&quot;</span>
+    <span class="tk-kw">if</span> <span class="tk-fn">not</span> (dist.<span class="tk-attr">is_available</span>() <span class="tk-kw">and</span> dist.<span class="tk-attr">is_initialized</span>()):
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== chunk 等价性 ===&quot;</span>)
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  (需 torchrun 才能跑分布式部分)&quot;</span>)
+        <span class="tk-kw">return</span>
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1024</span>, <span class="tk-num">64</span>)
+    ref <span class="tk-op">=</span> x.<span class="tk-attr">clone</span>()
+    dist.<span class="tk-attr">all_reduce</span>(ref)
+    got <span class="tk-op">=</span> <span class="tk-fn">chunked_collective</span>(x.<span class="tk-attr">clone</span>(), chunks<span class="tk-op">=</span><span class="tk-num">4</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== chunk 等价性 ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  max|diff| = {(got-ref).abs().max().item():.3e} → 应 ≈ 0&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 分块只改搬运粒度, 不改语义; 数值必须逐位一致&quot;</span>)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">overlap_report</span>()
+    <span class="tk-fn">check_chunking_equivalence</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== no_sync() 骨架 ===&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  梯度累积期间用 no_sync() 关通信, 累积完再统一同步:&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  m 次小 collective → 1 次大 collective&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  延迟项从 m·2(n-1)·α 降到 2(n-1)·α&quot;</span>)</code></pre>
+<p><strong>设计注释（为什么这么写）：</strong></p>
+<ul>
+<li><strong>块 1 只算不模拟</strong>——暴露比例是公式的正确性，任何&quot;模拟&quot;都会引入噪声。<code>overlap 可省(ms) = min(t_comp, t_comm)</code> 是这一课的锚点公式：<strong>它告诉你重叠的天花板在哪</strong>。注意它同时暴露了一件事：TP 那行即使通信 376 ms 也只能救回 12 ms——<strong>重叠救不了&quot;通信比计算大一个数量级&quot;的配置，只能靠把通信挪到更快的链路</strong>。</li>
+<li><strong>块 2 的验证点是 <code>max|diff| ≈ 0</code></strong>。分块只是改搬运粒度，<strong>语义必须逐位一致</strong>——这里不为 0 说明分块破坏了顺序（拼接顺序错了），这是数值错误不是性能问题。</li>
+<li><strong>末尾把 <code>no_sync</code> 归到&quot;重叠&quot;下面是有意的</strong>：它不是时间重叠，是<strong>把 m 次延迟主导的小消息换成 1 次带宽主导的大消息</strong>。广义上都是&quot;减少通信暴露&quot;。</li>
+<li><strong>代码块不碰 <code>torch.cuda.Stream</code></strong>：本课讲的是决策框架，stream 编程要等 Phase 2 有 CUDA C++ 基础再展开（Day 40-42）。</li>
+</ul>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 8 卡训练任务，TP=8 放在节点内（NVLink 300 GB/s），DP 跨节点（IB 有效 50 GB/s）。模型 7B，32 层，<code>d=4096</code>，<code>T=4096</code>，<code>B=1</code>，<code>m=1</code>。分别算 TP 和 DP 的每步通信量和耗时（用 Day 16 的公式）。如果只能开一个重叠开关，你开哪个？为什么？</li>
+<li>有人说「我把通信放到独立 CUDA stream 上，就一定能和计算重叠」。这句话哪里对、哪里错？请分别从 (a) 同一个 communicator 上有两个 collective、(b) 通信和计算抢 SM 这两个角度回答。</li>
+<li>Megatron 的 <code>tp_comm_overlap=True</code> 开启后，TP 的 all-reduce 被藏进了 GEMM。有人说「这意味着 TP 不再是瓶颈了」。请用「重叠的上限是 <code>min(t_comp, t_comm)</code>」这个公式说明它在什么条件下成立、什么条件下是白开。</li>
+<li>MoE 模型的 token dispatch 要做一次 all-to-all。为什么它被称为&quot;最难重叠的通信&quot;？请从<strong>通信量对什么成正比</strong>、<strong>数据形状是否规则</strong>、<strong>是否需要全局同步</strong>三个角度回答，并说明这为什么让 MoE 的 MFU 通常比稠密模型低。</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>TP 通信量 = <code>2 · L · m · B·T·d·2 bytes</code> = <code>2 × 32 × 4096×4096×2</code> = <strong>2.15 GB</strong>；乘上 all-reduce 的总线流量因子 <code>2(n-1)/n = 1.75</code> → NVLink 300 GB/s 下 <strong>12.5 ms</strong>（延迟项 <code>2×7×2μs = 28μs</code> 可忽略）。DP 通信量 = <code>2Ψ</code> = <code>2 × 14 GB</code> = <strong>28 GB</strong>，乘 1.75 后 IB 有效 50 GB/s → <strong>980 ms</strong>。<strong>DP 的通信是 TP 的 78 倍。</strong> 所以开重叠应优先给 DP（梯度 reduce 与 backward 重叠，<code>overlap_grad_reduce</code>）——它的绝对时间最大，而且最容易藏；TP 那 12.5 ms 就算全藏也只能省 12.5 ms。</li>
+<li><strong>对的部分</strong>：独立 stream 确实让通信和计算可以并发执行（通信在 stream B，计算在 stream A）。<strong>错的部分</strong>：<strong>(a)</strong> 同一个 <code>ncclComm_t</code> 上的多个 collective 被 NCCL 强制串行（nccl#574：&quot;always serialized; NCCL adds CUDA events to enforce that&quot;），要真正并发必须用<strong>不同 communicator</strong>（且官方警告有死锁风险）；<strong>(b)</strong> 通信 kernel 要占 SM，会侵蚀 GEMM 的 occupancy；通信走 PCIe 时还会抢显存带宽——<strong>这时和计算是零和博弈，重叠收益大幅缩水</strong>。</li>
+<li><strong>重叠的上限是 <code>min(t_comp, t_comm)</code></strong>。TP 的 all-reduce（IB 上 376 ms）远大于它所在 GEMM（12 ms），所以 <code>min = 12 ms</code>——<strong>即使全部藏住，也只能省 12 ms</strong>，TP 依然是瓶颈。<strong>它变成&quot;不是瓶颈&quot;的条件是 <code>t_comm ≤ t_comp</code></strong>，也就是通信带宽要足够高——这正是&quot;TP 必须放 NVLink 域内&quot;的原因：NVLink 下 TP 通信 62.6 ms 仍大于 12 ms，<strong>依然藏不满</strong>，所以 user buffer 的收益上限就是 12 ms（33% 的层内时间）。而且它还有前置条件：需要 NCCL user buffer 支持 + GEMM 可分块。</li>
+<li><strong>通信量正比于 batch 里的 token 数</strong>（<code>B×T</code> 而不是模型大小），<strong>每个专家接收的 token 数由 router 决定，形状不规则</strong>（要等 all-to-all 完成才能知道每个专家的负载），<strong>且 all-to-all 是同步屏障</strong>——所有 rank 必须参与，无法像 Ring 那样流水线化。加上负载不均（hot expert），MoE 的 MFU 通常低于稠密模型。DeepSpeed-MoE 的 <code>overlap_comm</code> 只能重叠 dispatch/combine 和 expert 计算的<strong>部分</strong>，all-to-all 的同步属性改不掉。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>Megatron-LM 的 <code>megatron/core/model_parallel_config.py</code></strong>（https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/model_parallel_config.py），重点看 <code>ParallelConfig</code> 里带 <code>tp_comm</code> / <code>overlap</code> 前缀的那十几个字段，记 3 条：</p>
+<ol>
+<li><code>tp_comm_overlap</code> 的 docstring 说 &quot;overlapping of Linear layer execution with tensor parallel communication collectives like <strong>AllGather/ReduceScatter</strong>&quot;——为什么点名的是 <strong>AllGather/ReduceScatter</strong> 而不是 all-reduce？因为 TP 的列并行/行并行分别对应 AG 和 RS，<strong>all-reduce 是 DP 的原语</strong>，这个细节说明 Megatron 把三种并行当三套独立机制处理。</li>
+<li><code>tp_comm_split_ag</code>、<code>tp_comm_atomic_ag</code>、<code>tp_comm_split_rs</code>、<code>tp_comm_atomic_rs</code> 这四个调试开关分别在切什么？为什么 user buffer 需要 &quot;split&quot; 和 &quot;atomic&quot; 两种模式？</li>
+<li><code>overlap_p2p_comm</code> 的 docstring 写着 &quot;Must be False if <code>batch_p2p_comm</code> is true&quot;——从 Megatron 仓库 Discussion #1070 的解释里找到原因：<strong>为什么非交错（1F1B）调度不支持 P2P 重叠</strong>？（提示：看 <code>Recv → Compute → Send</code> 的依赖链里有没有独立可执行的工作）</li>
+</ol>
+<p><strong>再可选</strong>：NCCL 用户指南的 <em>Using multiple NCCL communicators concurrently</em> 一节（docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/communicators.html），看官方给的并发示例里，两个 communicator 分别绑定了哪两个 stream。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天我们把&quot;通信藏进计算&quot;这件事拆到了硬件和 API 的层面，但有一件事还没解决：<strong>通信 kernel 自己要占 SM，而 NCCL 为了抢带宽，会把一个 collective 拆成多个 channel，每个 channel 一个 CUDA block。channel 怎么分、SM 怎么分、什么时候该合并</strong>——这是 NCCL 内部调度的问题，也是 Phase 2「NCCL 源码结构与调度」要拆的东西。</p>
+<p>今天的坑留给明天：<strong>通信占了 SM 就一定会拖慢计算吗？</strong> 不一定——如果通信 kernel 的 block 数量控制在 SM 并发能力之内，计算 kernel 还能填满剩余的 SM。<strong>但如果 NCCL 一次开 32 个 channel，你的 GEMM 就只剩 40% 的 SM 用了。</strong> 明天讲清楚这个&quot;SM 争夺&quot;的量化模型：channel 数量、并发度、occupancy 三者怎么互相牵制。</p>
+<p>Day 23 开始进推理引擎架构——<strong>从训练切到服务</strong>：vLLM / TensorRT-LLM 怎么调度请求、怎么管 KV cache、怎么在延迟和吞吐之间选。今天学的&quot;重叠&quot;在推理侧会换个面孔出现：<strong>prefill 和 decode 混在一张卡上时，prefill 的算力峰值和 decode 的带宽需求在抢同一批资源</strong>——那是另一种重叠。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-22-comm-compute-overlap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

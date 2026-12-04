@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 21：内幕信息与违规的边界</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 21：内幕信息与违规的边界</h1>
+  <span class="meta">Day 21 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-21内幕信息与违规的边界">Day 21：内幕信息与违规的边界</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-20">本课依赖的前课（Day 20）</a>
+    <a class="lvl3" href="#类比-1奶茶店的备料单-内部知道不等于内幕">类比 1：奶茶店的备料单 —— 「内部知道」不等于「内幕」</a>
+    <a class="lvl3" href="#类比-2考试题提前泄露-为什么这件事要被罚">类比 2：考试题提前泄露 —— 为什么这件事要被罚</a>
+    <a class="lvl3" href="#类比-3房东和涨租通知-信息不对称本身不是罪">类比 3：房东和涨租通知 —— 信息不对称本身不是罪</a>
+    <a class="lvl3" href="#类比-4楼下的彩票站-抢先一步的三个条件">类比 4：楼下的彩票站 —— 「抢先一步」的三个条件</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-三要件是一道乘法题不是加法题">3.1 三要件是一道乘法题，不是加法题</a>
+    <a class="lvl3" href="#32-类比-5鸡尾酒会上的耳语">3.2 类比 5：鸡尾酒会上的耳语</a>
+    <a class="lvl3" href="#33-类比-6二手手机店里那个知情但不买的人">3.3 类比 6：二手手机店里那个「知情但不买」的人</a>
+    <a class="lvl3" href="#34-为什么监管要管选择性披露">3.4 为什么监管要管「选择性披露」</a>
+    <a class="lvl3" href="#35-违法之后会怎样">3.5 违法之后会怎样</a>
+    <a class="lvl3" href="#36-信息不对称为什么这件事不可能也不该被消灭">3.6 信息不对称：为什么这件事不可能也不该被消灭</a>
+    <a class="lvl3" href="#37-一句话把这一节串起来">3.7 一句话把这一节串起来</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1消息准不准跟合不合法没关系准的消息就是内幕">误解 1：「消息准不准，跟合不合法没关系；准的消息就是内幕。」</a>
+    <a class="lvl3" href="#误解-2我只是听朋友说的又不是公司的人我没违法">误解 2：「我只是听朋友说的，又不是公司的人，我没违法。」</a>
+    <a class="lvl3" href="#误解-3公司公告了之后所有人同时知道那就没人占便宜了">误解 3：「公司公告了之后，所有人同时知道，那就没人占便宜了。」</a>
+    <a class="lvl3" href="#误解-4股价突然异动成交量暴增说明有人在内幕交易">误解 4：「股价突然异动、成交量暴增，说明有人在内幕交易。」</a>
+    <a class="lvl3" href="#误解-5内幕交易是大事被抓的都是大人物跟散户没关系">误解 5：「内幕交易是大事，被抓的都是大人物，跟散户没关系。」</a>
+    <a class="lvl3" href="#误解-6我用自己的钱自己担风险做什么交易都不算违法">误解 6：「我用自己的钱、自己担风险，做什么交易都不算违法。」</a>
+    <a class="lvl3" href="#误解-7知道内幕消息但不买只是知道得比别人多最多是不道德">误解 7：「知道内幕消息但不买，只是「知道得比别人多」，最多是不道德。」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡听到听说有内部消息过这-5-个问题">一张口袋卡：听到「听说有内部消息」，过这 5 个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-21内幕信息与违规的边界">Day 21：内幕信息与违规的边界</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 「内幕信息」有两个硬条件：还没公开，而且足够重大 —— 少一条，它就只是普通的行业消息，跟内幕无关。</strong> <strong>2. 内幕交易要成立，需要三样东西同时凑齐：内幕信息、你是知情人（或非法拿到了它）、你利用它做了交易 —— 少一样不构成内幕交易，但可能踩到别的红线。</strong> <strong>3. 罚它不是因为「不公平」这种道德判断，而是因为它会破坏价格发现：只要一部分人能靠内部消息抢跑，价格里就不再包含「所有人对同一信息的判断」，市场也就没法把资金分配给最需要它的地方。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-20">本课依赖的前课（Day 20）</h3>
+<p>昨天讲了基金：把钱交给一个管理人，他替你决定买什么。今天这一课会直接用上 Day 20 的两个结论。</p>
+<p><strong>第一个是「主动型基金靠什么赚钱」。</strong> 基金经理每天真正在做的事，就是比市场更早、更全地知道一家公司发生了什么 —— 这件事本身完全合法，因为它建立在公开披露和自主研究上。<strong>合法的信息优势</strong>和<strong>违法的信息优势</strong>之间，隔着一道非常具体的线，今天这课要把这道线画出来。</p>
+<p><strong>第二个是「你委托出去的不只是钱」。</strong> 当你把钱交给一个管理人，你同时把「决定权」交了出去，而管理人背后可能站着几十、几百个跟你一样的委托人。监管保护的不是某个抽象的「公平」，而是<strong>你</strong> —— 当有人用不该有的信息去交易，损害的是所有持有那只基金的人，是整个市场的价格质量，最后也包括你自己的那一份收益。</p>
+<p>顺带回指 Day 19：那天我们把市场里的参与者按动机分了六类。今天要补的是另一种分类方式 ——<strong>不按动机分，按「你能看到什么信息」分。</strong> 你在这个市场里的位置，一半由你的钱决定，另一半由你的信息决定，而后者是违法的风险所在。</p>
+<h3 id="类比-1奶茶店的备料单-内部知道不等于内幕">类比 1：奶茶店的备料单 —— 「内部知道」不等于「内幕」</h3>
+<p>一家奶茶店的店长，每天手里有一张备料单：明天进多少杯、什么口味、哪些料快用完了。店员全都知道，同行不知道。</p>
+<p>这张单子是「内部信息」，但它<strong>不是内幕信息</strong>，原因很直白：<strong>它不重要</strong>。就算这张单子泄露给隔壁店，老板也顶多多备两杯柠檬茶，不会因此损失一个亿。</p>
+<p>内幕信息要同时满足两个条件：</p>
+<ul>
+<li><strong>还没公开</strong> —— 外边还不知道这件事。</li>
+<li><strong>足够重大</strong> —— 一旦公开，公司股票的价格会明显动一下。</li>
+</ul>
+<p>「重大」不是感觉，是有标准的，大致是「一个理性的投资者知道了这件事，会不会改变自己的买卖决定」。奶茶店店长知道了，不改任何人的投资决定，所以不重大；某家上市公司的高级财务经理知道公司下周要披露一份巨亏的财报 —— 这是重大。</p>
+<p><strong>所以「内部知道的东西」是个巨大的范围，内幕信息是这个范围里极小的一块。</strong> 一天里你在公司、在饭局、在新闻里听到的绝大多数内部消息，都够不上这个门槛。</p>
+<h3 id="类比-2考试题提前泄露-为什么这件事要被罚">类比 2：考试题提前泄露 —— 为什么这件事要被罚</h3>
+<p>一场考试，如果一部分考生提前看到了题目，这场考试的成绩就不再反映能力了 —— 它测的是「谁的关系硬」。</p>
+<p>内幕交易在市场里占的就是这个位置。<strong>价格应该是什么？</strong> 是「市场上所有人对同一家公司的判断，汇总出来的那个数」。这是价格唯一的功能性来源，也是资金能被分配到「最需要它的地方」的唯一理由。</p>
+<p>一旦有一部分人可以靠内部消息抢跑，价格里就不再包含「所有人对同一信息的判断」，而是包含了「谁离信息源更近」。这个数字还是有价格的，但它已经不再回答「这家公司值多少」，只回答「谁下手快」。</p>
+<p><strong>监管要罚它，不是因为「知道得多」本身有罪。</strong> 你去楼下咖啡店问老板生意怎么样、去翻工商登记、去年报读同行财报、去听行业会议的公开分享 —— 这些都叫「知道得多」，完全合法，而且是市场正常运转的前提。违法的是<strong>把还没公开的重大信息当成自己的筹码抢先交易</strong>，让别人只能对着已经被你推高的价格接盘。</p>
+<h3 id="类比-3房东和涨租通知-信息不对称本身不是罪">类比 3：房东和涨租通知 —— 信息不对称本身不是罪</h3>
+<p>这条类比专门用来拆掉一个常见误解。</p>
+<p>一个城市的房东，比租客更清楚这套房明年要涨租；一家公司的老板，比任何股东都更清楚今年的订单；你手机上看到的行情，比身在公司内部的朋友晚一天。<strong>这些信息不对称每天都在发生，是市场的原材料，不是 bug。</strong> 如果「比别人早知道」本身就算罪，那整个市场都不用运转了。</p>
+<p>违法发生在<strong>把不对称变成了抢先交易</strong>。举个例子：某个小区传出要拆迁的消息，公告还没贴。房东 A 知道这件事，他做了两件事 —— 一是把自己的房子留着不租了，二是把这消息先卖给了中介。中介拿着这条消息去低价囤了一堆房，等拆迁公告贴出来，房价涨了，中介再卖出去。</p>
+<p>在这个故事里，<strong>房东不租自己的房子，很可能是完全合法的商业决定</strong>；但「把未公开消息卖给中介，让中介拿它去做交易」这一步，就换了一个性质。房东自己在这个链条上没有被禁止，但中介那一步，是内幕交易的样子。</p>
+<p><strong>记住这个区分：不是「内部人」都违法，是「内部人利用未公开的重大信息去做交易」才违法。</strong> 同样的信息，用在「自己怎么经营公司」上合法，用在「证券市场上抢先下单」上违法。</p>
+<h3 id="类比-4楼下的彩票站-抢先一步的三个条件">类比 4：楼下的彩票站 —— 「抢先一步」的三个条件</h3>
+<p>这条类比把「三要件」拆开讲，是今天最需要记住的一段机制。</p>
+<p>假设某地要改车牌摇号规则。老王是某个办事窗口的工作人员，他在方案还没定稿的第一天就听到风声了。这条消息：还没公开（公告还没贴）+ 足够重大（摇号规则一改，号段价格能翻倍）。如果老王拿着这个消息去囤一批号牌，并且把这事办完了，那么三样东西就同时凑齐了 ——<strong>内幕信息 + 利用 + 交易</strong>。这就是内幕交易。</p>
+<p>现在把这三样拆开，看少一样会变成什么：</p>
+<ul>
+<li><strong>消息已经公开了</strong>（公告贴出来了）再去囤 —— 合法。这不叫内幕，这叫「按规则参与公开市场」。</li>
+<li><strong>消息重大且未公开，你也知道，但你没做交易</strong> —— 你自己可能没犯内幕交易；但如果你把它告诉了别人、怂恿别人去做，法律上有一条单独覆盖「向他人泄露内幕信息」的线，你可能被牵进去。</li>
+<li><strong>消息不重大</strong>（老王还听说「可能要改摇号」，结果公告出来根本没改）—— 那不是内幕信息，只是一条没成真的传闻。</li>
+<li><strong>你不知道消息、也不做交易</strong> —— 零风险。绝大多数人一辈子都在这个格子里。</li>
+</ul>
+<p><strong>内幕交易是三件事的交集，不是任何一件事本身。</strong> 这是它最难被一眼看穿的原因 —— 因为单看「他听到了消息」或者「他买了股票」，都不足以说明什么。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>内幕信息 = 重大 + 未公开；内幕交易 = 内幕信息 + 利用它 + 做交易；三者同时成立才叫违法。</strong> 单拎出任何一条，市场上都有一大堆完全正常的活动长这个样子。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 10 个词，是你以后在任何财经新闻里都会遇见的。每个词先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 内幕信息（inside information）</strong></p>
+<p>一句话：<strong>还没有公开、而且一旦公开就会明显影响公司股票价格的重要信息。</strong></p>
+<p>类比回扣：奶茶店的备料单是内部信息，但不是内幕信息 —— 因为它不够重大。<strong>内幕信息的两个门槛：未公开 + 重大，缺一不可。</strong></p>
+<p><strong>② 重大性（materiality）</strong></p>
+<p>一句话：<strong>衡量一条信息「重要到足以改变别人买卖决定」的程度，是法律上判断某条信息算不算内幕的主要标准。</strong></p>
+<p>类比回扣：老王听到的「摇号规则要改」是重大的，因为他知道了就会改变自己的行为；隔壁店老板听到的「明天多进两杯柠檬茶」不重大，因为他知道了也不会做什么。<strong>重大性不是「公司内部觉得多重要」，是「外部理性的人知道了会不会改主意」。</strong></p>
+<p><strong>③ 公开的时点</strong></p>
+<p>一句话：<strong>一条信息不是「传开了」就算公开，而是要通过法定的披露渠道、在该披露的时刻之后，才算对所有人公开。</strong></p>
+<p>类比回扣：老王的摇号消息在小区群里传了三天，公告还没贴 ——<strong>在公告贴出来之前，它对法律意义上的公众来说都还没公开。</strong> 这个时点差，正是内幕交易能发生的时间窗口。</p>
+<p><strong>④ 内幕信息知情人</strong></p>
+<p>一句话：<strong>因为职务、身份或者合同关系，能接触到公司未公开重大信息的人。</strong></p>
+<p>类比回扣：老王是窗口工作人员，他天然接触得到未公开的方案；某家上市公司要上市，它的承销商、会计师、律师同样接触得到。<strong>这些人手里的信息，一部分是公司主动给的（带着保密义务），一部分是岗位带来的。</strong></p>
+<p><strong>⑤ 非法获取内幕信息的人</strong></p>
+<p>一句话：<strong>本来不该知道，却通过偷听、骗取、翻墙看系统等不正当手段拿到内幕信息的人 —— 法律上，他们和知情人承担同样的责任。</strong></p>
+<p>类比回扣：这一类人就是「消息从哪个群里传出来的」那个源头。<strong>这条线很重要：知道内幕消息的人不只包括公司内部员工，也包括消息链条上的任何一个环节。</strong></p>
+<p><strong>⑥ 利用内幕信息交易</strong></p>
+<p>一句话：<strong>知道了内幕信息，并且因此买或卖了相关证券 —— 这是内幕交易的第三个要件，也是真正把「知情」变成「违法」的那一步。</strong></p>
+<p>类比回扣：拆迁消息传到中介手里，中介如果只是转述一下，不违法；中介拿它去囤房，就落进了这一步。</p>
+<p><strong>⑦ 选择性披露</strong></p>
+<p>一句话：<strong>公司只把重大信息告诉特定几个人（比如某些机构、某些媒体），而不是同时向所有人公开。</strong></p>
+<p>类比回扣：这就像老师改完卷子，只把分数告诉班长的几个亲戚，没贴公告 —— 这本身可能构成违规，而收到消息的人如果去交易，风险更大。</p>
+<p><strong>⑧ 吹哨人</strong></p>
+<p>一句话：<strong>发现并举报违法行为的人；法律通常对内部举报人提供保护，避免举报之后被报复。</strong></p>
+<p>类比回扣：这一条跟散户关系最直接 ——<strong>当内幕交易是被内部人举报出来的时候，最先能察觉异常流向的往往就是普通交易者</strong>（比如成交量突然异常地集中在某只股票上）。</p>
+<p><strong>⑨ 老鼠仓</strong></p>
+<p>一句话：<strong>用别人（往往是亲友）的账户去买卖股票，收益归自己、亏了算别人的 —— 这是内幕交易里最常见的一种伪装形态。</strong></p>
+<p>类比回扣：它跟「同事告诉我一声」的区别在于：<strong>交易是用自己的账户还是别人的账户做的</strong>，以及钱最后归谁。</p>
+<p><strong>⑩ 市场的信息含量</strong></p>
+<p>一句话：<strong>价格里包含了多少「所有人的判断」—— 内幕交易破坏的正是这个比例：抢先的人越多，价格包含的公共判断就越少。</strong></p>
+<p>类比回扣：回到那个例子：如果一半人都提前知道答案，这场考试的成绩就不再反映谁答对了，只反映谁早交卷。<strong>这就是为什么要罚，而不是只说「不公平」。</strong></p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>这一节讲机制，不讲预测。<strong>下面涉及的所有数字、公司和场景都是假设的</strong>，只用来把结构看清楚，不对应任何真实的企业或案件。</p>
+<h3 id="31-三要件是一道乘法题不是加法题">3.1 三要件是一道乘法题，不是加法题</h3>
+<p>把内幕交易写成一道乘法：</p>
+<p><strong>内幕交易 = 内幕信息（重大且未公开）× 利用它 × 做了交易</strong></p>
+<p>任何一项为零，整个结果就是零。这解释了三个现实中的现象。</p>
+<p><strong>第一，为什么「公司有内幕」和「有人被抓」之间隔着很远。</strong> 上市公司内部天天有大量未公开的重大信息在流动 —— 财报草稿、并购谈判、监管沟通。这些信息本身完全正常，它们必须有，否则公司没法运作。<strong>违法不发生在信息存在的那一刻，发生在有人拿它去交易的那一刻。</strong></p>
+<p><strong>第二，为什么「我知道消息但我没买」通常不构成内幕交易。</strong> 因为乘法题里「交易」这一项是零。但这里有个重要的例外：<strong>如果你把消息告诉了别人、并且鼓动对方去买，交易这一项就会通过别人被完成。</strong> 这就是「传递」为什么也被纳入监管 —— 消息本身是别人的，但你是把它接到交易那一端的人。</p>
+<p><strong>第三，为什么「消息准不准」和「违不违法」是两件独立的事。</strong> 一条完全错误的传闻，用来交易不构成内幕交易（因为它可能压根不是内幕信息，甚至不重大）；一条准确率极高的内部消息，照样构成。<strong>准确性不是法律要件，重大性、未公开性、和交易行为才是。</strong></p>
+<h3 id="32-类比-5鸡尾酒会上的耳语">3.2 类比 5：鸡尾酒会上的耳语</h3>
+<p>假设某个行业聚会上，两个高管在角落里聊：「我们那个新项目明年 Q3 才上线，营收指引翻倍。」</p>
+<p>在座的一百个人都听到了。<strong>这一百个人里，没有一个人违法</strong> —— 他们只是在听人说话。只有那个听完之后打电话给券商下单的人，跨过了线。</p>
+<p>这个场景把三件事分开了：</p>
+<ul>
+<li><strong>信息是真的，也是重大的</strong>（营收指引翻倍）。</li>
+<li><strong>但它没有进入「公开」状态</strong> —— 在座的人听到时，公司并没有向市场披露。</li>
+<li><strong>违法发生在「知道 → 交易」这个跳跃上，而不是「知道」本身。</strong></li>
+</ul>
+<p>再进一步：这个在聚会上听到消息的人，是不是知情人？通常不是 —— 他既不是公司员工，也没有合同关系。<strong>但如果他听完之后不自己去买，而是转手卖给一个「刚好能接触到内幕」的分析师朋友，那笔交易的责任会沿着链条往回追。</strong> 这就是为什么监管不只盯着最终下单的那一笔，而是看整条信息的流向。</p>
+<h3 id="33-类比-6二手手机店里那个知情但不买的人">3.3 类比 6：二手手机店里那个「知情但不买」的人</h3>
+<p>一家二手手机店的老板，知道自己手里那批机器的主板是某型号的次品（不能修，只能当配件卖），但他从来没把这批货当「内幕信息」卖过。</p>
+<p>他做的是：<strong>内部知情，但不用它做交易</strong>。他在自己的生意里，把次品挑出来单独定价处理。</p>
+<p>这正是第一节房东那个例子的通用版：<strong>信息在某个人的工作里是日常材料，只有当它跨到「证券交易」这个场景里去，才变成违法问题。</strong> 判断一个人是不是在搞内幕交易，从来不是问「他是不是内部人」，而是问「他有没有把这个信息用在买卖上」。</p>
+<h3 id="34-为什么监管要管选择性披露">3.4 为什么监管要管「选择性披露」</h3>
+<p>假设公司打算 10 月 15 日发一份重大资产重组公告。在 10 月 3 日，公司把这件事只告诉了五家分析师和两家媒体，理由是「让他们先做功课，公告当天好写稿」。</p>
+<p>公司自己没有买卖股票。它做的事是：<strong>让这七个人比其他人早了十二天。</strong></p>
+<p>这十二天里会发生什么？市场的其他参与者会在这七个人之前后的行为里读出信号 —— 比如这几家机构突然集中买入，价格开始异动。这就是「信息泄露」和「股价异动」之间最常见的传导路径。</p>
+<p>监管因此把选择性披露单列为一项违规（对公司和接收方都有要求），并且配套了「公平披露」的原则：<strong>重大信息要么对所有市场参与者同时公开，要么就别公开。</strong> 这不是要求公司什么都别说，是要求它「说的时候是对所有人一起说的」。</p>
+<h3 id="35-违法之后会怎样">3.5 违法之后会怎样</h3>
+<p>假设（纯假设）某人被认定利用内幕信息交易，获利 200 万元，情节严重。</p>
+<p>处理大致沿三条线走：</p>
+<ul>
+<li><strong>行政线</strong>：没收违法所得、罚款、一定期限的市场禁入。</li>
+<li><strong>民事线</strong>：知道消息的其他人如果因为被隐瞒而受损，可以主张赔偿。</li>
+<li><strong>刑事线</strong>：达到「情节严重」门槛的，可能构成内幕交易罪。</li>
+</ul>
+<p><strong>注意这三条线的前提都是同一个：「被认定」</strong>。现实中从「被怀疑」到「被认定」中间隔着调查、举证、和漫长的程序。散户听到「某公司被立案调查」，最该记住的一句话是：<strong>立案是怀疑，判决才是认定。</strong> 在中间这段时间里，被调查的公司和「据说有内幕」的说法，都是<strong>待验证的信息</strong>，不是结论 —— 而这恰恰是本课教你的判断方式：用同一把尺子，用在被调查的公司身上。</p>
+<h3 id="36-信息不对称为什么这件事不可能也不该被消灭">3.6 信息不对称：为什么这件事不可能也不该被消灭</h3>
+<p>回到第一节的房东例子：信息不对称是市场的原材料，消灭它既不可能也不该。</p>
+<p>但市场对信息不对称的态度是<strong>分层的</strong>：</p>
+<ul>
+<li><strong>合法的不对称</strong>：你比别人更懂这家公司（因为你做过研究、读过财报、跑过门店），或者你比别人更早拿到公开信息（因为你订阅了公告）。这种不对称是能力的报酬，是市场运转的动力。</li>
+<li><strong>违法的对称</strong>：你的优势来自「你不该知道的、且还没公开的」信息。</li>
+</ul>
+<p><strong>分界线就画在「公开」两个字上。</strong> 一个人可以比市场聪明一万倍，那不是罪；但他不能靠偷看还没拆封的答案去下注 —— 那就不是聪明了。</p>
+<h3 id="37-一句话把这一节串起来">3.7 一句话把这一节串起来</h3>
+<p><strong>内幕交易被禁止的不是「信息优势」，而是「用未公开的重大信息抢先交易」这件事；而且它是乘法题 —— 三要件同时成立才成立。</strong> 市场可以有聪明人，但不能有「提前看过答案的人」。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p><strong>下面这 7 条，是听到「内幕」两个字时最常冒出来的念头。每一条都要说清楚它错在哪 —— 错的原因往往不是「事实不对」，而是「把两件不同的事混成了一件」。</strong></p>
+<h3 id="误解-1消息准不准跟合不合法没关系准的消息就是内幕">误解 1：「消息准不准，跟合不合法没关系；准的消息就是内幕。」</h3>
+<p><strong>为什么错：准确性不是法律要件，重大性和「未公开」才是。</strong></p>
+<p>这个误解来自一个直觉：既然要罚的是「提前知道」，那消息准不准应该是关键。但法律要保护的不是「信息的正确性」，而是「交易的公平起点」。</p>
+<p>举个具体的例子：某只股票传出「要被收购」的消息，传了半年，最后根本没收购。这个消息如果准确率高，它也不构成内幕交易 —— 因为半年过去公司一直没有任何披露，收购这条消息从未「未公开地重大」地存在过（它一直只是个传闻，而且传闻本身不具备重大性）。</p>
+<p>反过来，一条内部人给出的消息，就算它后来被证明是错的（比如公司其实没亏那么多），它当时依然可能构成内幕信息 ——<strong>因为「重大性」是按「公开后价格会不会动」来判断的，不是按「后来是不是真的」来判断的。</strong></p>
+<p><strong>要问对问题是：这个消息是不是重大、是不是本来没公开，而不是它准不准。</strong></p>
+<h3 id="误解-2我只是听朋友说的又不是公司的人我没违法">误解 2：「我只是听朋友说的，又不是公司的人，我没违法。」</h3>
+<p><strong>为什么错：法律管的是「利用内幕信息交易」，不是「是不是公司的人」。</strong></p>
+<p>这是最普遍的一条误解，来自一个真实的混淆：<strong>把「内幕信息的来源」当成了「违法身份」。</strong></p>
+<p>正确的结构是：违法与否，看的是你有没有拿到一条「重大且未公开」的信息，并且用它做了交易。至于这条信息怎么到你手上的 —— 是你同事告诉你的、是饭局上听见的、是恋人随口说的、是有人在群里转的截图 ——<strong>不影响定性。</strong></p>
+<p>这在逻辑上也很自然：如果「非公司员工」就自动免责，那内幕交易只要找一个外人传话就完成了，规则形同虚设。</p>
+<h3 id="误解-3公司公告了之后所有人同时知道那就没人占便宜了">误解 3：「公司公告了之后，所有人同时知道，那就没人占便宜了。」</h3>
+<p><strong>为什么错：公告之前的那些天，才是内幕交易真正发生的时间窗口；而选择性披露会让「同时」这件事从一开始就不成立。</strong></p>
+<p>一个重大信息从「只有内部人知道」到「所有人知道」，中间总会有一段时差。<strong>这段时差就是内幕交易的作案时间。</strong></p>
+<p>更要紧的是，现实中这段时差经常被人为拉长甚至被人为制造 —— 这就是 3.4 讲的选择性披露：公司把消息先给几个人，等公告那天公开，中间这几天，这几个人已经在市场上了。</p>
+<p><strong>所以「等公告出来再行动」在合规上确实干净，但你对这件事的判断能力，只能在公告出来之后才正常工作。</strong> 这也是为什么公告本身是重大信息 —— 它把一段「只有少数人能用」的窗口，对所有人关上。</p>
+<h3 id="误解-4股价突然异动成交量暴增说明有人在内幕交易">误解 4：「股价突然异动、成交量暴增，说明有人在内幕交易。」</h3>
+<p><strong>为什么错：异动是「值得查」的信号，不是「查实」的结论。</strong></p>
+<p>异动可能来自很多完全正常的原因：一条行业新闻、一个政策传闻、一个主题概念被资金追捧、一只股票进入了某个指数的成分股名单、某个量化策略触发了阈值、大股东在做一个公开披露过的计划。</p>
+<p>监管确实会用「异动」作为启动调查的线索（这是「吹哨」机制的一部分），但<strong>从异动到认定之间隔着调查、举证和漫长的程序</strong>。</p>
+<p>这里有一个非常实用的思维习惯，它同时也是防御自己的方法：<strong>把你听到的每一个「据说有内幕」的说法，都当成一条待验证的信息，而不是一个结论。</strong> 你会发现自己判断消息质量的能力，和判断公司财报的能力，用的是同一套标准。</p>
+<h3 id="误解-5内幕交易是大事被抓的都是大人物跟散户没关系">误解 5：「内幕交易是大事，被抓的都是大人物，跟散户没关系。」</h3>
+<p><strong>为什么错：散户是这条链上最常见的受害方，也是最有价值的发现方。</strong></p>
+<p>先说受害。<strong>内幕交易的直接后果，是价格被推离它本来的位置。</strong> 抢先的人买完走了，剩下的价格里多了一块「水分」。接盘的人 —— 包括绝大多数靠公开信息做判断的普通投资者 —— 承担的就是这个水分。这不是抽象的公平问题，是具体到某个人账户里的数字。</p>
+<p>再说发现。<strong>成交量异常、买卖单高度集中在极短时间内、股价对某条传闻的反应明显过冲 —— 这些现象，普通交易者是能看出来的。</strong> 举报机制的存在，正是因为端倪往往先被市场参与者看到。</p>
+<h3 id="误解-6我用自己的钱自己担风险做什么交易都不算违法">误解 6：「我用自己的钱、自己担风险，做什么交易都不算违法。」</h3>
+<p><strong>为什么错：「用自己的钱」和「自己担风险」这两件事，恰恰是很多市场规则的前提，所以它们不可能自动豁免任何规则。</strong></p>
+<p>这个误解的来源，是把「投资」和「操纵」混在了一起 —— 好像只要你在承担后果，你的动作就不该被管。</p>
+<p>但监管管的不是「你害不害自己」，而是「你的动作有没有影响别人」。<strong>一个人用内幕消息买入，成本是由所有接盘者分摊的。</strong> 这个成本不因为风险最终由他承担就消失 —— 如果他赚到了，成本就是他赚到的钱；如果他亏了，成本就留在价格里由下一个人接。</p>
+<p>顺便把一个相邻的概念也厘清：<strong>「影响价格」本身不违法</strong> —— 你的每一笔买卖都在影响价格，市场因此才有价格。违法的是<strong>用不该用的信息（内幕）或不该用的手段（操纵、比如大量虚假申报）去影响价格。</strong></p>
+<h3 id="误解-7知道内幕消息但不买只是知道得比别人多最多是不道德">误解 7：「知道内幕消息但不买，只是「知道得比别人多」，最多是不道德。」</h3>
+<p><strong>为什么错：不道德和违法之间，往往还隔着一层「你把消息传出去给别人用」。</strong></p>
+<p>前面讲过，乘法题里「做交易」这一项为零，行为本身通常不构成内幕交易。但有两种情况要另算：</p>
+<ul>
+<li><strong>你泄露了。</strong> 把未公开的重大信息告诉别人，本身就可能是违规行为 —— 哪怕你自己一笔都没买。</li>
+<li><strong>你怂恿了。</strong> 你没有明说「你去买吧」，你只是「随口说了句」，但对方正是听了这句才买的 —— 这条链上你也在。</li>
+</ul>
+<p>所以最稳妥的做法不是「我不买就行」，而是<strong>不碰、不传、不暗示</strong>。</p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这七条误解背后是同一个毛病：把「信息来源是不是合法」「消息准不准」「我有没有下单」当成三件互相独立的事。</strong> 它们其实是同一个判断的三个侧面 ——<strong>这条信息重大吗、公开了吗、我用它交易了吗。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 内幕交易不是「知道内幕」这件事，而是「重大且未公开的信息 + 拿它去交易」这个交集；所以判断一条消息该信几分，先问它公开了没有、重不重要、是谁给的，而不是先问它准不准。</strong> <strong> 记住这五个词就够了：内幕信息、重大性、知情人、交易行为、选择性披露。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面 8 件事：</p>
+<ol>
+<li>为什么「内部知道的东西」绝大多数不是内幕 →<strong>因为内幕信息有「未公开」和「重大」两个门槛，缺一不可</strong></li>
+<li>为什么内幕交易是一条乘法题 →<strong>内幕信息 × 利用它 × 做交易，任何一项为零就不成立</strong></li>
+<li>为什么「消息准不准」跟违不合法是两件事 →<strong>法律要件是重大性、公开性、交易行为，不是准确性</strong></li>
+<li>为什么信息不对称本身不违法 →<strong>违法的是把「未公开的重大信息」跨到「证券交易」这个场景里去用</strong></li>
+<li>为什么知道了但不买，通常问题不大，但传给别人就可能有问题 →<strong>泄露和「让第三人去买」这两件事，都被单独写进了监管条文</strong></li>
+<li>为什么「等公告出来就干净了」是对的但不够 →<strong>公告之前那段时差才是真正的作案窗口，而选择性披露会人为拉长它</strong></li>
+<li>为什么股价异动不等于内幕交易被查实 →<strong>异动是启动调查的线索，认定要走完调查和举证程序</strong></li>
+<li>听到「听说有内部消息」时该问什么 →<strong>过一遍口袋卡那 5 个问题：公开了吗、重大吗、谁给的、我要拿它做什么、有没有转给别人</strong></li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong>内幕信息、重大性、知情人、交易行为、选择性披露</strong></p>
+<p><strong>其中最值钱的是第 2 个：重大性。</strong> 因为它是这一课唯一一个需要你自己拿主意的地方 —— 未公开是客观事实（查一下公告就知道），交易行为是客观事实（查一下账户就知道），<strong>只有「这条信息重大到足以改变理性的人的买卖决定」需要判断。</strong> 而这个判断标准，恰恰是你判断任何一条小道消息时的通用工具。</p>
+<h3 id="一张口袋卡听到听说有内部消息过这-5-个问题">一张口袋卡：听到「听说有内部消息」，过这 5 个问题</h3>
+<table><thead><tr><th>问</th><th>它在拦什么</th></tr></thead><tbody><tr><td>这消息在法定的披露渠道公开了吗</td><td>把传闻当内幕，或把内幕当公开</td></tr><tr><td>它重大到会改变别人的买卖决定吗</td><td>拿鸡毛蒜皮的「内部消息」当筹码</td></tr><tr><td>它是怎么到我手上的</td><td>自己在饭局偷听来的，还是别人明说的</td></tr><tr><td>我打算用它做什么</td><td>只想听个乐，还是准备据此下单</td></tr><tr><td>我有没有告诉别人</td><td>「我只是听朋友说的」这类传话链条</td></tr></tbody></table>
+<p><strong>这五个问题里，没有一个问「它准不准」。</strong> 它们问的全是「这条信息在法律上处于什么状态、我要不要碰它」。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th></tr></thead><tbody><tr><td>1</td><td>奶茶店店长知道明天要进多少杯柠檬茶，这算内幕信息吗？为什么？</td></tr><tr><td>2</td><td>某人听到一条关于某公司的重大传闻，准确率很高，但两个月后被证伪。它构成内幕信息吗？</td></tr><tr><td>3</td><td>为什么「公司内部天天有未公开的重大信息流动」这件事本身不违法？</td></tr><tr><td>4</td><td>你听说某只股票被立案调查，接下来应该怎么对待这个信息？</td></tr><tr><td>5</td><td>一个人知道内幕消息、自己一笔没买、但告诉了朋友 —— 他可能踩到哪条线？</td></tr><tr><td>6</td><td>「等公司公告出来再行动就完全没问题」，这句话对吗？</td></tr></tbody></table>
+<p><strong>第 6 题答「不完全对」就算答对了</strong> —— 因为公告之前的时差，以及选择性披露，正是这一课真正的考点。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 4 第四课：大股东持股与限售股解禁。</strong></p>
+<p>今天我们讲清了「非内部人拿到消息」这条线。明天要讲的，是另一群天然握有信息、而且身份合法的人：<strong>大股东。</strong></p>
+<p>他们手里握着最多的股份，他们的一举一动 —— 买进或卖出股份、质押、解除限售 —— 都同时是<strong>一个合规动作</strong>和<strong>一条公开信息</strong>。同一个人、同一件事，两个身份。</p>
+<p>那么问题来了：<strong>当一个大股东在所有人都能看到的位置卖出自己的股票时，你怎么区分「他缺钱 / 他要退休 / 公司的股权结构本来就要调整」和「他知道了什么你不知道的事」？</strong></p>
+<p>这一课讲的是内幕，这下一课要讲的是：<strong>当一个「合法的信息优势者」在公开市场上做出动作时，普通人该从他的行为里读出什么，又不该读出什么。</strong> 明天见。</p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不涉及任何具体标的，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。</strong></p>
+<p><strong>  顺便说一句：昨天我们说「基金经理的信息优势是合法的」，今天把这句话拆成了三块 —— 信息重大吗、公开了吗、有没有被用来交易。今天讲的内幕信息，和你每天在各种群里看到的「听说」，其实是同一条线上的两个位置：一端是已经写进公告的公开信息，另一端是重大且未公开、并且被人拿去交易的信息。中间那段，就是这一课要你记住的那条线。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-21-insider-trading.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

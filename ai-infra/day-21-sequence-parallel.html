@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 21: 序列并行与上下文并行（Sequence &amp; Context Parallelism）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 21: 序列并行与上下文并行（Sequence &amp; Context Parallelism）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-21-序列并行与上下文并行sequence-context-parallelism">Day 21: 序列并行与上下文并行（Sequence &amp; Context Parallelism）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-账本与序列并行切激活就必须换通信原语">1. 账本与序列并行：切激活，就必须换通信原语</a>
+    <a class="lvl3" href="#2-上下文并行切-attention-的计算域">2. 上下文并行：切 attention 的计算域</a>
+    <a class="lvl3" href="#3-把三件事拼起来sp-cp-flashattention-各管哪一行">3. 把三件事拼起来：SP / CP / FlashAttention 各管哪一行</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-21-序列并行与上下文并行sequence-context-parallelism">Day 21: 序列并行与上下文并行（Sequence &amp; Context Parallelism）</h1>
+<blockquote><p>先看一张显存账单。你要训一个 7B 模型，序列长度 <code>T = 128K</code>，batch <code>B = 1</code>，<code>d = 4096</code>，<code>h = 32</code>，<code>L = 32</code> 层，bf16。</p>
+<p>光是<strong>每层 attention 里那个 <code>B×h×T×T</code> 的 score 矩阵</strong>：<code>1 × 32 × 131072² × 2 bytes</code> = <strong>1.00 TiB</strong>。单卡 HBM 是 80 GB。这不是&quot;紧张&quot;，这是<strong>差了四个数量级</strong>。</p>
+<p>就算换成 FlashAttention 把 <code>T×T</code> 消掉，<strong>剩下的 LayerNorm / Dropout 激活还是 <code>B×T×d</code> = 1 GB/层</strong>，32 层就是 32 GB——<strong>和模型权重一样重</strong>，而且每层 backward 都要留着。</p>
+<p>核心矛盾只有一句：<strong>长序列训练的瓶颈不在&quot;算不过来&quot;，而在&quot;这一串 token 的中间态装不下&quot;</strong>。今天讲两种切法——序列并行切<strong>激活的序列维</strong>，上下文并行切 <strong>attention 的计算域</strong>。它们解决的是账单上<strong>完全不同的两行</strong>，这是初学者最容易搞混的地方。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：长序列训练的<strong>激活显存账本</strong>和<strong>两种切法的取舍依据</strong>。序列并行（SP）解决 <code>B×T×d</code> 这一行——它切的是 LayerNorm/Dropout 的激活，因此<strong>必须和 TP 严格配对</strong>，通信原语从 all-reduce 换成 all-gather + reduce-scatter。上下文并行（CP）解决 <code>B×h×T×T</code> 那一行——它切的是 attention 的计算域，需要跨卡交换 K/V。读完这一课，你会拿到两把尺子：能算出&quot;我的显存瓶颈在账本的哪一行&quot;，也能判断&quot;该用 Ring 还是 Ulysses&quot;。</p>
+<p><strong>对应 JD 哪一条</strong>：序列并行不在 JD 的点名列表里，但它落在 D2 那条职责的<strong>核心动词</strong>上——&quot;accelerate data movement&quot;。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate data movement — focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>SP/CP 的本质是&quot;<strong>把激活从一个数变成一个分布</strong>&quot;。学会算 <code>B×T×d</code> 和 <code>B×h×T×T</code> 两行账，你就知道数据该往哪搬、搬多少、值不值</td></tr><tr><td><strong>B5</strong></td><td>...optimizations, like <strong>Prefill/Decode, data parallelism, Tensor parallelism, FDSP</strong> and others</td><td>SP 是 <strong>TP 的必然延伸</strong>：TP 切权重矩阵后，激活在序列维上是冗余的。JD 点名了 TP，那 SP 就是 TP 的必答题</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as NIXL, UCX, and GPUnetIO</td><td>Ring Attention 用<strong>环形 P2P</strong> 替代 all-to-all，Ulysses 用 all-to-all 替代环形 P2P——<strong>同一个语义，两种搬运拓扑</strong>。这正是通信库要暴露的抽象层</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 D2 是这一整条课程的主线，而序列并行是&quot;<strong>显存效率</strong>&quot;这个轴上最锋利的一把刀——它能把激活显存<strong>线性地</strong>除以卡数，这是 ZeRO/FSDP 完全做不到的（FSDP 只切模型状态）。面试里一个具体场景：「你要训一个 7B、128K 上下文的模型，32 张 H100，给你 5 分钟，说方案。」差的回答是「用 FSDP + gradient checkpointing」；好的回答是「先算账：<code>B×h×T×T</code> 那行是 1.00 TiB/层，FlashAttention 消掉它，但 <code>B×T×d</code> 那行还是 32 GiB——所以<strong>必须</strong>用 TP=8 + SP 把激活切到 4 GB，再叠 FSDP 切模型状态」。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>序列长度、token 数、注意力矩阵是 seq_len² 的关系</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能默写长序列训练的<strong>激活显存账本</strong>：<code>B×T×d</code>（线性项）和 <code>B×h×T×T</code>（平方项），说清<strong>平方项为什么必须靠 FlashAttention/CP 消灭，而线性项必须靠 SP 消灭</strong>。</li>
+<li>掌握 <strong>SP 与 TP 的严格对应关系</strong>：TP 切权重矩阵（列/行切），SP 切激活的序列维；<strong>两者必须配对</strong>——没有 TP 就没有 SP，单独开 SP 是无效配置。</li>
+<li>说清 <strong>SP 把通信从 all-reduce 换成 all-gather + reduce-scatter 的因果链</strong>，用 Day 16 的成本模型算出这笔交易的两面：<strong>通信量降到 <code>1/p</code>、collective 次数从 2 次变 4 次</strong>，换来 <code>p</code> 倍的激活显存——以及为什么<strong>短序列下会亏</strong>。</li>
+<li>区分 <strong>CP 的三种实现路线</strong>（Ring Attention / Ulysses / 组合方案），算清 Ulysses 的<strong>通信量恒定</strong>性质和<strong>头数约束</strong>（<code>h</code> 必须能被 CP 度整除）。</li>
+<li>识别出<strong>三个反直觉陷阱</strong>：SP 不是&quot;不用通信的&quot;、CP 和 SP 解决的是账本上不同的行、以及&quot;平方项在<strong>显存侧</strong>远比<strong>算力侧</strong>严重&quot;（128K 时差 1024 倍 vs 只占 12.5% FLOPs）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-账本与序列并行切激活就必须换通信原语">1. 账本与序列并行：切激活，就必须换通信原语</h3>
+<p><strong>原理推导。</strong> 一个 Transformer 层在 backward 时需要留住（或能重算）的激活分两类：</p>
+<p><strong>(a) 线性项 <code>B×T×d</code> —— 逐 token 的中间态。</strong> LayerNorm 的输出、Dropout 的 mask、GELU 的输入输出、attention 的 Q/K/V、attention 的输出（残差相加前）——<strong>都是 <code>B×T×d</code> 量级</strong>。每层至少要留 5-8 份这样的张量（论文 §4.3 的公式里是 <code>34sbh</code> 这个量级，<code>s</code> = 每 token 字节数）。<strong>关键性质：对 <code>T</code> 线性。</strong></p>
+<p><strong>(b) 平方项 <code>B×h×T×T</code> —— attention 的 score 矩阵。</strong> <code>softmax(QK^T/√d)</code> 的中间结果，形状 <code>(B, h, T, T)</code>。<strong>关键性质：它对 <code>T</code> 是平方的。</strong></p>
+<p>把数字填进去（7B，<code>d=4096</code>，<code>h=32</code>，<code>L=32</code>，bf16，<code>B=1</code>）：</p>
+<table><thead><tr><th>T</th><th>线性项 <code>B×T×d</code>（单层）</th><th>平方项 <code>B×h×T×T</code>（单层）</th><th>平方项 / 线性项</th></tr></thead><tbody><tr><td>8K</td><td>64 MiB</td><td>4.00 GiB</td><td>64×</td></tr><tr><td>32K</td><td>256 MiB</td><td>64.0 GiB</td><td>256×</td></tr><tr><td>128K</td><td>1.00 GiB</td><td><strong>1.00 TiB</strong></td><td><strong>1024×</strong></td></tr></tbody></table>
+<p><strong>平方项在 <code>T ≥ 8K</code> 时就已经支配显存账单</strong>：<code>T</code> 翻倍，平方项翻 4 倍，线性项只翻 2 倍——<strong>这个差距会一直放大下去</strong>。两项要用<strong>两种完全不同的手段</strong>消灭：</p>
+<ul>
+<li><strong>平方项 → FlashAttention（Day 13）</strong>：<strong>分块（tiling）+ 在线 softmax</strong>，在 SRAM 里维护 running max / running sum，<strong>从不把 <code>T×T</code> 写进 HBM</strong>。它消灭的是&quot;materialize&quot;不是&quot;计算量&quot;——<strong><code>O(T²)</code> 的 FLOPs 还在</strong>：128K 序列的 attention FLOPs 是 <code>2 × 2 × T² × d</code> 量级，即使不爆显存也依然是算力瓶颈。</li>
+<li><strong>线性项 → 序列并行（SP）</strong>：<code>B×T×d</code> 在序列维上<strong>天然可切</strong>（<code>T</code> 个 token 谁也不需要谁的数据，除了 attention 内部）。</li>
+</ul>
+<p><strong>SP 具体怎么切？</strong> 回忆 TP 的结构（Day 19）：列并行的 <code>W_q</code>/<code>W_k</code>/<code>W_v</code>/<code>W_1</code> 被切成 <code>p</code> 份，行并行的 <code>W_o</code>/<code>W_2</code> 被切成 <code>p</code> 份。<strong>但 TP 切了权重，没切激活</strong>——列并行 <code>Y = X W_1</code> 里 <code>X</code> 是<strong>完整</strong>的，行并行 <code>Y = X_1 W_2</code> 里 <code>X_1</code> 也是<strong>完整</strong>的，所以每个 rank 仍持有完整的 <code>B×T×d</code>；LayerNorm、Dropout 这些<strong>没有权重</strong>的算子，在 TP 下<strong>每个 rank 都在完整序列上算一遍</strong>——既是显存浪费，也是<strong>纯冗余计算</strong>。<strong>SP 的思路：既然它们逐 token 独立，就沿序列维切</strong>——切成 <code>p</code> 份后每张卡只算 <code>T/p</code> 个 token，激活显存除以 <code>p</code>。<strong>但立刻撞上一个硬问题</strong>（Megatron-LM 论文 §4.2.2）：<strong>切了激活，就不能只做 all-reduce 了。</strong></p>
+<p>论文原文（§4.2.2 的形式化描述）：</p>
+<blockquote><p><code>[Y_1^s, Y_2^s] = LayerNorm([X_1^s, X_2^s])</code>, <code>Y = g(Y_1^s, Y_2^s)</code>, <code>[W_1^s, W_2^s] = ḡ(W_1, W_2)</code></p></blockquote>
+<p><strong>通信方向反转了</strong>：TP（无 SP）时 <code>LayerNorm(X)</code> 的完整激活 <code>[B,T,d]</code> 在每张卡上，<code>Y = f(X)</code>（f 是行并行）每卡得部分和 → <strong>all-reduce（求和）</strong>；SP 时 <code>X</code> 被切成 <code>[X_1^s, X_2^s]</code>，各卡只算自己那段 LayerNorm，<code>Y = g(Y_1^s, Y_2^s)</code>（g 是列并行）→ <strong>all-gather（拼接）</strong>。<strong>区别正是&quot;归约&quot;和&quot;拼接&quot;</strong>——列并行要的是<strong>拼接</strong>（不同 rank 算的是不同输出通道，本来就不该相加），所以必须 all-gather。而 all-reduce 会<strong>把不同通道的结果错误地相加</strong>——这是<strong>数值错误，不是性能问题</strong>。</p>
+<p><strong>设计动机。</strong> 这个&quot;换成 all-gather&quot;的连锁反应会一路传染下去，是因为 <strong>SP 之后激活不再在每张卡上都是完整的</strong>，于是<strong>下一个需要完整激活的算子</strong>必须先把激活凑齐——这就是论文说的&quot;通信模式被替换成 all-gather / reduce-scatter&quot;。</p>
+<p><strong>通信量对比</strong>（Day 16 的公式；<code>S</code> = 完整激活字节数 = <code>B×T×d×2</code>，bf16）：</p>
+<table><thead><tr><th>方案</th><th>次数</th><th>每 rank 发出总量</th><th>激活显存</th></tr></thead><tbody><tr><td>TP only（fwd 行并行后 + bwd 列并行后各 1 次 all-reduce，每次 <code>2×(p-1)/p × S</code>）</td><td>2 × all-reduce</td><td><code>2 × 2(p-1)/p × S</code> = <code>≈4S</code></td><td><code>S</code>（完整）</td></tr><tr><td><strong>TP + SP</strong>（fwd: LN 后 AG、行并行后 AR；bwd: 行并行梯度 RS、列并行梯度 AG，每次 <code>S/p</code> 级）</td><td>2 × AG + 2 × RS</td><td><code>4 × (p-1)/p × S/p</code> = <code>≈4S/p</code></td><td><strong><code>S/p</code></strong></td></tr></tbody></table>
+<p><strong>这张表容易被误读，推导写清楚。</strong> 关键恒等式是 <strong>all-reduce = reduce-scatter + all-gather</strong>（Day 16）：<strong>TP only</strong> 的每次 all-reduce 展开成 RS(<code>S</code>) + AG(<code>S</code>)，每次共 <code>2(p-1)/p × S</code>，两次 = <code>4(p-1)/p × S</code>；<strong>TP + SP</strong> 的每次 AG(<code>S/p</code>)/RS(<code>S/p</code>) 展开后是 <code>(p-1)/p × S/p</code>，四次共 <code>4(p-1)/p × S/p</code>。</p>
+<p><strong>所以 SP 把&quot;每 rank 搬完整 S&quot;变成&quot;每 rank 只搬自己那段 S/p&quot;，通信总量降到 1/p，但 collective 次数从 2 次变成 4 次。</strong> 这和 Day 18 里 ZeRO 的&quot;同样通信量换显存&quot;是<strong>不同的交易</strong>——SP 是<strong>通信量和显存一起降</strong>：TP 的 all-reduce 在<strong>所有 rank 上传同一份完整数据</strong>（本质冗余），SP 变成<strong>每 rank 只传那段</strong>。</p>
+<p><strong>这正是序列并行最反直觉的地方，也是今天第二个陷阱：</strong></p>
+<blockquote><p><strong>陷阱：「SP 是免费的，因为省了显存不用多通信」</strong> —— 错，方向反了。SP 的真实代价是 <strong>collective 次数翻倍（2 → 4）</strong>，每次的<strong>延迟项</strong> <code>α</code> 完整地付两次。这是 Megatron-LM 官方文档的警告：</p>
+<p>&quot;Sequence parallelism introduces <strong>additional communication</strong> — all-gather and reduce-scatter operations — which can <strong>reduce the overall training throughput</strong> if the sequence length is short or the tensor-parallel group is large.&quot; (Megatron-LM / NeMo 文档，Sequence Parallelism 一节)</p></blockquote>
+<p><strong>用 Day 16 的 <code>t = α·步数 + β·字节数/带宽</code> 算这个账</strong>（8 卡，<code>α = 2 μs</code>，NVLink <code>β = 300 GB/s</code>，<code>S = B×T×d×2 = 1 GiB</code>）：</p>
+<table><thead><tr><th>方案</th><th>每次 collective 的字节数</th><th>延迟项</th><th>带宽项</th></tr></thead><tbody><tr><td>TP only</td><td><code>2×(7/8)×1GiB = 1.75 GiB</code></td><td><code>2 × 14 × 2μs = 56 μs</code></td><td><code>2 × 1.75 GiB / 300 GB/s = 12.5 ms</code></td></tr><tr><td>TP + SP</td><td><code>(7/8)×1GiB/8 = 0.109 GiB</code></td><td><code>4 × 7 × 2μs = 56 μs</code>（步数更少：AG/RS 是 n-1 步）</td><td><code>4 × 0.109 / 300 = 1.46 ms</code></td></tr></tbody></table>
+<p><strong>带宽项降到 1/8，延迟项几乎不变。</strong> 这就是 SP 在<strong>长序列</strong>下划算的数学原因：<strong><code>S</code> 越大，带宽项越主导；延迟项不变</strong>。反过来，<strong>短序列</strong>（<code>S</code> 小）时延迟项主导，SP 纯亏——和上面那句官方警告一致。</p>
+<p><strong>系统全局视角。</strong> SP 的代价清单：<strong>激活显存降到 <code>S/p</code>（线性下降）、通信量降到 <code>1/p</code>、LayerNorm/Dropout 不再重复算</strong>；代价是 collective 次数 2 → 4（多一次同步点），以及<strong>必须配 TP</strong>（<code>sequence_parallel=True</code> 时 <code>tensor_model_parallel_size</code> 必须 &gt; 1，否则报错）。all-gather 是纯拷贝。</p>
+<blockquote><p><strong>陷阱（第三个）</strong>：「SP 就是把 LayerNorm 沿序列切一刀」——<strong>太朴素了</strong>。真正的 SP 是<strong>通信模式在 TP 组内发生了连锁替换</strong>：列并行前面必须 all-gather 才能拿到完整输入，行并行后面必须 reduce-scatter 才能避免 all-reduce。<strong>只切 LayerNorm 而不改通信，会得到错误的数值</strong>（不是慢，是结果错）。好消息是<strong>不用重写模型代码里的 LayerNorm，但需要框架支持</strong>：Megatron-LM 让 TP 组内的 LayerNorm/Dropout 在 forward 时只对自己那段序列算，backward 时用 all-gather 还原输入——不是&quot;加了个 all-gather&quot;，而是<strong>改了 LayerNorm 的通信模式</strong>（TP-only 时&quot;每卡各算全序列&quot;，SP 时&quot;各算自己那段 + 需要时 gather&quot;）。</p></blockquote>
+<blockquote><p><strong>陷阱（第一个）</strong>：很多人以为&quot;长序列训练的瓶颈是显存&quot;。<strong>更准确的说法是：瓶颈是&quot;平方项&quot;，而平方项的困难有两副面孔——显存和算力，要分开治。</strong> 平方项 <code>B×h×T×T</code> = <strong>1.00 TiB/层</strong>，线性项 <code>B×T×d</code> = 1.00 GiB/层——<strong>显存上差 1024 倍</strong>；但算力侧 attention 只占总 FLOPs 的 <strong>12.5%</strong>，128K 上只要 <strong>0.71 秒</strong>（第 3 节算细账）。<strong>128K 长序列训练是&quot;显存瓶颈 + 算力温和上升&quot;的混合态</strong>：显存是硬墙，算力不是瓶颈。SP/CP 的价值是：<strong>① 让显存墙消失（必要条件）；② 让通信量小到能被计算盖住（充分条件）</strong>。</p></blockquote>
+<h3 id="2-上下文并行切-attention-的计算域">2. 上下文并行：切 attention 的计算域</h3>
+<p><strong>原理推导。</strong> FlashAttention 消灭了 <code>T×T</code> 的 <strong>materialize</strong>，但 <code>O(T²)</code> 的 <strong>FLOPs</strong> 还在，而且每张卡都在算<strong>全部 T 个 query 对全部 T 个 key</strong> 的注意力——<strong>8 张卡算的是同样的东西</strong>，这是纯计算冗余。<strong>CP 的思路：把 query 序列切块，每张卡只算自己那块的 query 对</strong>全部 key 的注意力：序列切分成 <code>Q = [Q_1, Q_2, ..., Q_p]</code>（每块 <code>T/p</code> 个 query），每张卡算 <code>out_i = Attention(Q_i, K_full, V_full)</code>——<strong>需要完整的 K, V！</strong></p>
+<table><thead><tr><th></th><th>SP</th><th>CP</th></tr></thead><tbody><tr><td>切什么</td><td><strong>激活的序列维</strong>（LayerNorm/Dropout 的中间态）</td><td><strong>attention 的计算域</strong>（query 分块）</td></tr><tr><td>省什么</td><td><code>B×T×d</code> 线性项</td><td>attention 的<strong>计算冗余</strong>（每卡不再算全量 attention）</td></tr><tr><td>交换什么</td><td><strong>不换 K/V</strong></td><td><strong>必须交换 K/V</strong></td></tr><tr><td>通信原语</td><td>all-gather + reduce-scatter（激活）</td><td>all-to-all 或环形 P2P（K/V）</td></tr><tr><td>与 TP 的关系</td><td><strong>必须配对</strong></td><td><strong>独立</strong>（可与 TP/DP 组合）</td></tr></tbody></table>
+<p><strong>设计动机。</strong> 两种交换 K/V 的方式，对应两种完全不同的拓扑。</p>
+<p><strong>(a) Ring Attention（Liu, Zaharia, Abbeel 2023）—— 环形传递 K/V 块。</strong> 论文摘要：</p>
+<blockquote><p>&quot;We present a novel approach, <strong>Ring Attention with Blockwise Transformers (Ring Attention)</strong>, which leverages blockwise computation of self-attention and feedforward to distribute long sequences across multiple devices while <strong>fully overlapping the communication of key-value blocks with the computation of blockwise attention</strong>.&quot; (arXiv:2310.01889)</p></blockquote>
+<p>机制：每张卡持有自己的 Q 块（<code>T/p</code> 个 token）和<strong>初始的</strong> K/V 块。步骤 <code>j</code>（<code>j = 0 .. p-1</code>）：GPU <code>i</code> 用收到的块算 <code>out_i += Attention(Q_i, K_(i-j), V_(i-j))</code>，同时 <strong>P2P send</strong> 自己的 <code>K_(i), V_(i)</code> 给 GPU <code>(i+1)</code>、<strong>P2P recv</strong> 上一张卡的 <code>K_(i-1), V_(i-1)</code>；转 <code>p-1</code> 步后每张卡算过全部 <code>p</code> 个 K/V 块，<strong>得到完整结果</strong>。</p>
+<p><strong>通信量</strong>：每步每卡发 <code>2 × (T/p) × d_head × h × bytes</code>（K 和 V），共 <code>p-1</code> 步 → <strong>每卡总发出 <code>2 × (p-1)/p × T × d_head × h × bytes</code></strong>。这<strong>和全量 K/V 的大小成正比</strong>——K/V 总量 = <code>2 × T × d_head × h × bytes</code>，所以 Ring 的通信量 ≈ <strong>一次完整的 K/V 广播</strong>。</p>
+<p><strong>Ring 的关键优势：通信可以完全被 attention 的计算重叠。</strong> 因为第 <code>j</code> 步的通信（拿 K/V 块）和计算是<strong>流水线</strong>的，而且 attention 的计算量随 <code>T</code> 增长（<code>T/p</code> 个 query × <code>T</code> 个 key），<strong>长序列下计算远大于单步通信</strong>——重叠条件天然满足。</p>
+<p><strong>(b) DeepSpeed-Ulysses（Jacobs et al. 2023）—— all-to-all 在头维上重分布。</strong> 论文核心论断（arXiv:2309.14509）：Ulysses <strong>沿序列维切分输入数据，用高效的 all-to-all 集体通信做 attention 计算</strong>；理论分析表明其他方法的通信开销会随序列长度增长，而 <strong>Ulysses 在序列长度和设备数同比增加时保持恒定的通信量</strong>。</p>
+<p>机制：每卡持有 <code>X_i</code>，形状 <code>[B, T/p, d]</code>（序列维切了 <code>p</code> 份）；一次 all-to-all 把它重排成 <code>[B, T, d/p]</code>（<strong>序列维恢复完整，头维切开</strong>）→ 每卡持有<strong>全部 T 个 token</strong>但只有 <strong>1/p 的头</strong> → <code>Attention(Q_full, K_full, V_full)</code> 在<strong>头维上互不重叠</strong>，不需要任何 K/V 交换！再换回来 → <code>[B, T/p, d]</code>。</p>
+<p><strong>Ulysses 的精髓：它让 attention 的头维成为&quot;不需要通信就能并行&quot;的维度。</strong> 因为不同 head 的 attention <strong>完全独立</strong>——head <code>i</code> 的 query 只看 head <code>i</code> 的 key/value，所以 head 维被切开时每张卡算自己那几个 head，<strong>天然正确</strong>。</p>
+<p><strong>通信量分析（论文的核心定理）</strong>：all-to-all 时每卡<strong>发出</strong> <code>B × (T/p) × d</code>、<strong>收到</strong>同样多——总量正比于 <code>T/p</code>。<strong>关键在于</strong>论文的结论是&quot;当序列长度和设备数<strong>同比增加</strong>（<code>T = p × T₀</code>）时，通信量保持恒定&quot;：<strong>每卡通信量 = <code>T₀ × d × B</code>，与 <code>T</code> 无关</strong>；而 Ring 的通信量 <code>2 × (p-1)/p × T × d_head × h × bytes</code> <strong>正比于 <code>T</code>，无上界</strong>——<strong>这是 Ulysses 相对 Ring 的核心优势。</strong></p>
+<p><strong>但 Ulysses 有一个硬约束：头数必须能被 CP 度整除。</strong> all-to-all 后每卡分到 <code>d/p</code>，必须保证每个 head 完整地落在某张卡上（否则 head 被劈成两半，就得再通信才能拼回来，优势全无）。<strong><code>h=32</code>，<code>p=8</code> → 每卡 4 个 head ✅；<code>p=64</code> → 0.5 个 head ❌ 不行。</strong></p>
+<p><strong>系统全局视角。</strong> 三条路线的取舍：</p>
+<p>三条路线：<strong>Ring Attention</strong>（环形 P2P，通信量随 <code>T</code> 线性增长，无头数约束，中等侵入性，<strong>天然可重叠</strong>）· <strong>DeepSpeed-Ulysses</strong>（all-to-all，通信量<strong>恒定</strong>，<strong><code>h</code> 必须能被 <code>p</code> 整除</strong>，高侵入性，不可重叠）· <strong>Megatron CP（组合）</strong>：<strong>先 Ulysses 重分布，序列太长再叠 Ring</strong>，通信量取两者较优，有头数约束（Ulysses 阶段），高侵入性，部分可重叠。</p>
+<p>Ulysses 需要<strong>侵入式修改模型</strong>（这正是论文标题里 &quot;<strong>DeepSpeed</strong>&quot; 的由来）；Megatron-LM 走的是另一条路——<strong>把 Ulysses 和 Ring 组合起来</strong>，形成 Megatron-Core 的 Context Parallelism。<strong>Ulysses 不可重叠这一点很关键</strong>：all-to-all 是<strong>同步屏障</strong>，要等所有 rank 都参与，它的通信<strong>暴露在关键路径上</strong>；Ring 的通信则可以被 attention 计算完全盖住。<strong>超长序列下 Ring 赢；中等序列 + 头数充足时 Ulysses 赢。</strong></p>
+<h3 id="3-把三件事拼起来sp-cp-flashattention-各管哪一行">3. 把三件事拼起来：SP / CP / FlashAttention 各管哪一行</h3>
+<p><strong>原理推导。</strong> 回到那张账单，三个技术的正交性一目了然：<strong>FlashAttention</strong> 消灭平方项的<strong>显存</strong>（不管它的 FLOPs），<strong>CP</strong> 消灭平方项的<strong>计算冗余</strong>（不管线性项），<strong>SP</strong> 消灭<strong>线性项的显存</strong>（不管平方项）。</p>
+<p><strong>这就是今天第四个、也是最重要的反直觉点：</strong></p>
+<blockquote><p><strong>陷阱：「CP 和 SP 是一回事，开了 CP 就等于开了 SP」</strong> —— <strong>完全错误</strong>。CP 切的是 attention 的 query 分块，<strong>不碰 LayerNorm/Dropout 的激活</strong>；SP 切的是 LayerNorm/Dropout 的激活，<strong>不碰 attention 的计算域</strong>。开了 CP，<code>B×T×d</code> 线性项<strong>一点都没变小</strong>——32 层 × 1 GiB 还是 32 GB。<strong>长序列训练要同时开 SP + CP（+ FlashAttention）。</strong></p></blockquote>
+<p><strong>设计动机。</strong> SP 和 CP 切的是同一个维度（序列维），但切的位置不同：<strong>SP 在&quot;层间&quot;切</strong>（把 <code>B×T×d</code> 的激活沿 <code>T</code> 切开，通信在 TP 组内，量小 <code>S/p</code>，可与层内计算重叠）；<strong>CP 在&quot;层内&quot;切</strong>（把 attention 的 query 沿 <code>T</code> 切开，通信在 attention 内部，量大但可用 Ring 重叠）。所以两者可以同时开（Megatron-LM 里 <code>sequence_parallel=True</code> 和 <code>context_parallel_size&gt;1</code> 可共存）。</p>
+<p><strong>系统全局视角。</strong> 一个完整的长序列训练配置（8 卡，128K 序列，7B）：<strong>TP = 8</strong>（切权重矩阵）· <strong>SP = on</strong>（切 LayerNorm/Dropout 激活 → 线性项降到 1/8）· <strong>CP = 8</strong>（切 attention 计算域，Ring 或 Ulysses）· <strong>FA = on</strong>（消灭 T×T materialize）· <strong>ZeRO/FSDP = 8</strong>（切模型状态，跨节点）。</p>
+<p><strong>配齐之后的账本</strong>：线性项 <code>B×T×d</code> 从 <code>1 GiB/层</code> × 32 层 = 32 GiB 降到 <code>1 GiB / 8 = 128 MiB/层</code> × 32 层 = <strong>4 GiB</strong>；平方项 <code>B×h×T×T</code> 从 <strong>1.00 TiB/层</strong> 变成 FlashAttention 下的 <code>O(T × d_head)</code> 级别（SRAM 里只有块），<strong>不随 T 增长</strong>。通信量 = TP+SP 的 <code>4 × (p-1)/p × S/p</code> + CP 的 K/V 交换 + FSDP 的 <code>3Ψ</code>。</p>
+<p><strong>算力侧的账要算清楚</strong>：128K 的 FLOPs 构成，attention（QK^T 和 AV 各一次）= <code>4 × B × h × T² × d_head</code> = <code>4 × 32 × 131072² × 128</code> ≈ <strong>2.8 × 10^14 FLOPs</strong>；其余部分（投影 + FFN）= <code>2 × 7.5e9 × 131072</code> ≈ <strong>2.0 × 10^15</strong>。<strong>attention 只占总 FLOPs 的 12.5%</strong>——比 FFN 少一个数量级；平方项要到 <strong>T ≈ 9.2 × 10^5</strong>（约 916K）才追平 FFN，128K 时仍只占 12.5%。<strong>所以&quot;attention 是 O(T²) 所以它支配一切&quot;是错误直觉：量级差异在显存那一侧（差 1024 倍），不在算力那一侧。</strong></p>
+<p><strong>所以答案是：128K 长序列训练是&quot;显存硬墙 + 通信要能被盖住&quot;的混合态，但算力本身不是主角。</strong> 1.00 TiB/层 的平方项是必须跨过的墙（FlashAttention + CP）；算力上 attention 每层 0.71 秒（H100 bf16 峰值 989 TFLOPS，MFU 40% ≈ 396 TFLOPS），加上其余 2.0e15 FLOPs（≈ 5 秒），<strong>一次 forward 大约 5.7 秒</strong>。通信能不能藏住，取决于<strong>通信量 <code>O(T)</code> 能不能被 attention 计算 <code>O(T²)</code> 盖住</strong>——Ring 一步的 P2P 传输（<code>2 × (T/p) × d_head × h × 2 bytes</code> = 0.22 GiB）只要 0.7 ms，<strong>重叠条件极其宽裕</strong>。<strong>省显存是手段，&quot;让通信能被计算盖住&quot;才是目的。</strong></p>
+<blockquote><p><strong>这直接连到明天（Day 22 通信与计算重叠）</strong>：Ring Attention 之所以有效，核心就是<strong>通信量（<code>O(T)</code>）远小于计算量（<code>O(T²)</code>）</strong>，所以 P2P 传 K/V 的时间能被 attention 的计算完全盖住（<strong>SP 的 <code>S/p</code> 级通信同理</strong>）。但 Ulysses 的 all-to-all 是同步屏障，<strong>盖不住</strong>——这就是 Megatron 做组合方案的原因：<strong>先用 Ulysses 的低通信量换掉大部分重叠需求，再用 Ring 兜住超长序列</strong>。</p></blockquote>
+<p><strong>顺带埋一个推理侧的钩子。</strong> CP 在推理时的对应物是 <strong>prefill 阶段的 KV cache 分片</strong>。Day 14 算过，Llama-3.1-8B 在 128K 上下文下 KV cache 是 <strong>16 GiB/条</strong>，B=8 就是 128 GiB——<strong>单卡装不下</strong>。CP 的思路直接搬过来：<strong>把序列切块，每卡只算自己那块的 attention，K/V 各自留在本地</strong>——这就是 vLLM/SGLang 的 <strong>prefill context parallel</strong>（Day 28）。<strong>训练时切激活，推理时切 KV cache。</strong></p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「CP 开了就等于 SP 也开了」</td><td><strong>两码事</strong></td><td>CP 切 attention 计算域，SP 切 LayerNorm/Dropout 激活；<strong>CP 不影响 <code>B×T×d</code> 线性项</strong></td></tr><tr><td>「长序列训练是显存瓶颈」</td><td><strong>是&quot;平方项&quot;瓶颈，显存侧远比算力侧严重</strong></td><td>128K：平方项显存是线性的 <strong>1024 倍</strong>（1.00 TiB vs 1 GiB/层），FLOPs 只占 12.5%</td></tr><tr><td>「SP 是免费的，只是省显存」</td><td>collective 次数 2 → 4，延迟项多付</td><td>官方警告：&quot;can reduce the overall training throughput&quot;</td></tr><tr><td>「FlashAttention 解决了长序列」</td><td>只消灭了 <code>T×T</code> 的 materialize</td><td><code>O(T²)</code> 的 FLOPs 和 <code>B×T×d</code> 的线性项都还在</td></tr><tr><td>「SP 可以单独开」</td><td><strong>必须配 TP</strong></td><td><code>tensor_model_parallel_size == 1</code> + <code>sequence_parallel=True</code> 直接报错</td></tr><tr><td>「只切 LayerNorm 就算 SP」</td><td>通信模式没换，结果是<strong>错的</strong></td><td>只切不改通信会得到数值错误，不是慢的问题</td></tr><tr><td>「Ulysses 比 Ring 好」</td><td>各有胜负</td><td>Ulysses 通信量恒定但<strong>不可重叠</strong>、要求 <code>h % p == 0</code>；Ring 通信随 T 增长但<strong>天然可重叠</strong></td></tr><tr><td>「SP 通信量比 TP 少，所以更快」</td><td>通信量确实降到 <code>1/p</code>，但<strong>多两次 collective 的同步点</strong></td><td>短序列时延迟项主导，SP 纯亏</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一段代码：算长序列的<strong>激活账单</strong>（平方项 vs 线性项）——这一课的锚点数字。Ulysses 的 all-to-all 重分布（序列维切开 <code>[B,T/p,d]</code> → 头维切开 <code>[B,T,d/p]</code> → 换回来）要求 <strong><code>h % p == 0</code></strong>：<strong><code>h=32</code>，<code>p=8</code> → 每卡 4 个 head ✅；<code>p=64</code> → 每卡 0.5 个 head ❌</strong>——把这个断言加上比在配置里手改参数安全得多。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 21: 序列并行 / 上下文并行 —— 激活显存账单（这一课的锚点数字）。
+运行: env -u PYTHONPATH python day-18-sequence-parallel.py
+&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">activation_budget</span>(B, T, d, h, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">2</span>):
+    <span class="tk-str">&quot;&quot;&quot;返回 (线性项每层字节, 平方项每层字节)。
+
+    线性项 = B*T*d      (LayerNorm/Dropout/FFN 的逐 token 中间态) —— 对 T 线性
+    平方项 = B*h*T*T    (attention score 矩阵)                  —— 对 T 平方
+    &quot;&quot;&quot;</span>
+    <span class="tk-fn">return</span> (B <span class="tk-op">*</span> T <span class="tk-op">*</span> d <span class="tk-op">*</span> bytes_per_elem,          <span class="tk-com"># 逐 token 激活</span>
+            B <span class="tk-op">*</span> h <span class="tk-op">*</span> T <span class="tk-op">*</span> T <span class="tk-op">*</span> bytes_per_elem)       <span class="tk-com"># attention score</span>
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 7B 模型的激活账单 (B=1, d=4096, h=32, L=32, bf16) ===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{&#x27;T&#x27;:&gt;8} | {&#x27;线性项/层&#x27;:&gt;12} | {&#x27;线性项×L层&#x27;:&gt;12} | &quot;</span>
+          f<span class="tk-str">&quot;{&#x27;平方项/层&#x27;:&gt;14} | {&#x27;平方/线性&#x27;:&gt;10}&quot;</span>)
+    <span class="tk-kw">for</span> T <span class="tk-kw">in</span> [<span class="tk-num">8</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>, <span class="tk-num">32</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>, <span class="tk-num">128</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>]:
+        lin, sq <span class="tk-op">=</span> <span class="tk-fn">activation_budget</span>(<span class="tk-num">1</span>, T, <span class="tk-num">4096</span>, <span class="tk-num">32</span>)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{T:&gt;8} | {lin/2**20:&gt;9.0f} MiB | {lin*32/2**30:&gt;9.1f} GiB | &quot;</span>
+              f<span class="tk-str">&quot;{sq/2**30:&gt;11.1f} GiB | {sq/lin:&gt;9.0f}x&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;→ 平方项在 T&gt;=8K 就完全支配；SP 只能切线性项，FlashAttention 消平方项的 materialize&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;→ Ulysses 的 all-to-all 重分布（序列维切开 [B,T/p,d] → 头维切开 [B,T,d/p] → 换回来）&quot;</span>
+          <span class="tk-str">&quot;要求 h % p == 0：h=32,p=8 → 每卡 4 个 head ✅；p=64 → 0.5 个 head ❌&quot;</span>)</code></pre>
+<p><strong>设计注释（为什么这么写）：</strong> <strong>账单只算不模拟</strong>——账本的正确性就是公式的正确性，<strong>平方项/线性项的比值（128K 时是 1024×）是这一课的锚点数字</strong>；<strong>不做&quot;性能模拟&quot;</strong>（Day 16 已建立成本模型，性能判断靠公式）。<strong>SP 的数值正确性判据是逐位一致</strong>（all-gather 是纯拷贝，LayerNorm 逐 token 独立，所以 SP 切分后的结果必须和完整计算逐位相同）；若 <code>max|diff| ≠ 0</code>，说明通信原语用错了——该用 all-gather 的地方用了 all-reduce，<strong>这是数值错误，不是性能问题</strong>。写 <code>dist.all_gather</code> 时输入输出列表<strong>必须预先分配好</strong>（<code>torch.empty_like</code>），且<strong>所有 rank 的 <code>count</code> 和 <code>dtype</code> 必须完全一致</strong>——不一致就是挂死。</p>
+<h2 id="自测">自测</h2>
+<ol>
+<li>7B 模型，<code>B=1, T=128K, d=4096, h=32, L=32</code>，bf16。① 每层的线性项和平方项各是多少字节？② 只开 FlashAttention 不开 SP，激活显存还剩多少？③ 只开 SP 不开 FlashAttention 呢？（提示：这两个答案能直接解释&quot;为什么 FlashAttention 和 SP 缺一不可&quot;。）</li>
+</ol>
+<ol>
+<li>有人说「SP 让 TP 的通信从 all-reduce 变成了 all-gather + reduce-scatter，所以通信量变小了，SP 是纯赚」。哪里对、哪里错？<code>T</code> 从 8K 降到 1K，结论会反转吗？</li>
+</ol>
+<ol>
+<li>DeepSpeed-Ulysses 要求 <code>h</code> 能被 CP 度整除。如果模型是 <code>h=40</code>（不是 2 的幂），<code>p=8</code> 会发生什么？论文说它的&quot;通信量在序列长度和设备数同比增加时保持恒定&quot;——这个&quot;恒定&quot;指什么量？和 Ring 的通信量公式对比。</li>
+</ol>
+<ol>
+<li>有人说「长序列训练的瓶颈是显存，所以要上 SP 和 CP」。请用 128K、7B 的数字<strong>修正</strong>这个判断：算 attention 的 FLOPs 占比、以及平方项显存相对线性项的倍数，说明&quot;平方项&quot;在<strong>显存侧</strong>和<strong>算力侧</strong>的严重性差了多少倍。这个结论对 <strong>Ring</strong> 和 <strong>Ulysses</strong> 的选择有什么影响？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>线性项 <code>B×T×d×2</code> = <code>1×131072×4096×2</code> = <strong>1.00 GiB/层</strong>；平方项 <code>B×h×T²×2</code> = <code>1×32×131072²×2</code> = <strong>1.00 TiB/层</strong>。只开 FlashAttention → 平方项 materialize 消失但线性项还在，<strong>32 层 × 1 GiB = 32 GiB</strong>；只开 SP（<code>p=8</code>）→ 线性项降到 <strong>4 GiB</strong>，但平方项 <strong>1.00 TiB/层还在</strong> → 直接 OOM。<strong>两者针对不同的行，缺一不可。</strong></li>
+</ol>
+<ol>
+<li><strong>对的部分</strong>：通信量确实降到 <code>1/p</code>（all-gather 把&quot;每卡传完整 S&quot;变成&quot;每卡传 S/p&quot;）。<strong>错的部分</strong>：collective 次数从 2 次变 4 次，<strong>延迟项多付</strong>——官方原话 &quot;additional communication [...] can reduce the overall training throughput&quot;。<strong>会反转</strong>：<code>T=1K</code> 时带宽项可忽略，<code>4 × 7 × 2μs = 56μs</code> 的延迟项暴露出来，省下的带宽只有零点几毫秒——<strong>短序列下 SP 纯亏</strong>。</li>
+</ol>
+<ol>
+<li><strong><code>h=40, p=8</code> 会失败</strong>：<code>40/8 = 5</code> 不是整数，all-to-all 后 <strong>head 会被劈开</strong>，Ulysses 的零 K/V 交换优势立刻消失；做法是把 CP 度降到能整除 head 数的值（<code>p=4</code>、<code>p=2</code>…），或用 <strong>Megatron 的组合方案</strong>。<strong>&quot;恒定&quot;指</strong>：all-to-all 每 rank 通信量 <code>B × (T/p) × d</code>，当 <code>T = p × T₀</code> 时恒为 <code>B × T₀ × d</code>，<strong>与 <code>T</code> 无关</strong>；Ring 的通信量 <code>2 × (p-1)/p × T × d_head × h × bytes</code> <strong>正比于 <code>T</code></strong>。</li>
+</ol>
+<ol>
+<li><strong>这个判断需要精确化，不是简单推翻。</strong> attention FLOPs = <code>4 × 32 × 131072² × 128</code> ≈ <strong>2.8 × 10^14</strong>，其余 ≈ <strong>2.0 × 10^15</strong> → <strong>attention 只占 12.5%</strong>，算力侧不支配（H100 MFU 40% 下每层 0.71 秒）；显存侧平方项 <strong>1.00 TiB/层</strong> vs 线性项 1.00 GiB/层，<strong>差 1024 倍</strong>。<strong>准确说法：瓶颈是&quot;平方项&quot;，且它在显存侧远比算力侧严重</strong>——算力侧只需 ~5.7 秒/forward，不构成硬约束。<strong>对方案选择</strong>：Ring 的 P2P（每步 0.22 GiB ≈ 0.7 ms）天然能被 0.71 秒的 attention 计算盖住，<strong>超长序列下是正解</strong>；Ulysses 的 all-to-all 是<strong>同步屏障、盖不住</strong>，但通信量恒定、不受 <code>T</code> 限制——<strong>序列极长时它是正解</strong>。</li>
+</ol>
+<blockquote><p><strong>深度推导见阅读任务</strong>：第 2 题的 all-reduce = RS + AG 展开式、第 3 题 Ulysses 恒定性的前提，请回到正文第 1、2 节的公式逐行推一遍。</p></blockquote>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>Megatron-LM 论文 <em>Reducing Activation Recomputation in Large Transformer Models</strong></em>（arXiv:2205.05198，Korthikanti et al. 2022），<strong>§4.2.2 &quot;Sequence Parallelism&quot; 和 §4.3 &quot;Total Activations Memory&quot;</strong>，记 3 条：</p>
+<ol>
+<li><strong>§4.2.2 的形式化</strong>：<code>[Y_1^s, Y_2^s] = LayerNorm([X_1^s, X_2^s])</code>、<code>Y = g(Y_1^s, Y_2^s)</code>、<code>[W_1^s, W_2^s] = ḡ(W_1, W_2)</code> 这三行分别对应 <strong>LayerNorm 前/后</strong>的哪个通信？为什么 <code>ḡ</code>（带横线）是 all-gather 而不是 all-reduce？</li>
+<li><strong>§4.3 的 Equation 5</strong>：<code>34sbh</code> 这个激活总量公式里，<code>34</code> 是怎么来的（数一数每层要留几份 <code>B×T×d</code> 量级的张量）？论文说 &quot;for a model with 22B parameters, these extra terms account for less than 0.01%&quot;——被忽略的是哪几项？</li>
+<li><strong>§6 的 Table 2</strong>：SP 单独、选择性重计算单独、两者组合，分别把激活显存降到 Equation 2 的百分之几？<strong>&quot;5x reduction&quot; 是哪两个因素相乘得来的</strong>？</li>
+</ol>
+<p><strong>再可选（读 CP 的话）</strong>：Ring Attention（arXiv:2310.01889）§3.2 和 Ulysses（arXiv:2309.14509）§3.3——后者的通信量推导值得逐字读：它的&quot;恒定&quot;结论依赖哪个假设（提示：和 <code>T</code> 与 <code>p</code> 的<strong>同比增长</strong>有关）。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天反复出现一个模式：<strong>SP 和 CP 的通信之所以能藏住，是因为通信量是 <code>O(T)</code> 而计算量是 <code>O(T²)</code></strong>。这个&quot;藏&quot;字——通信在 GPU 上跑的时候，SM 同时在算什么——才是明天的主角。</p>
+<p>Day 22 讲<strong>通信与计算重叠</strong>：为什么 FSDP2 要用独立 CUDA stream（Day 18 埋的坑：共用同一个 NCCL communicator 时它们在线上仍串行）、<code>async_op=True</code> 到底异步了什么（Day 16 的坑）、CUDA stream 优先级和 <code>recordStream</code> 的显存陷阱，以及<strong>哪些通信根本没法重叠</strong>（all-to-all 这种同步屏障为什么是死穴）。今天学的 Ring Attention 是&quot;能重叠&quot;的样板，Ulysses 是&quot;不能重叠&quot;的样板——<strong>明天拆开看。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-21-sequence-parallel.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

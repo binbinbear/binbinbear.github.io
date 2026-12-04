@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 13: FlashAttention 原理 —— 把 T×T 从显存账本里划掉</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 13: FlashAttention 原理 —— 把 T×T 从显存账本里划掉</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-13-flashattention-原理-把-tt-从显存账本里划掉">Day 13: FlashAttention 原理 —— 把 T×T 从显存账本里划掉</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-病根朴素-attention-的-io-账单">1. 病根：朴素 attention 的 IO 账单</a>
+    <a class="lvl3" href="#2-三件套之一online-softmax分块-softmax-的合并律">2. 三件套之一：Online Softmax（分块 softmax 的合并律）</a>
+    <a class="lvl3" href="#3-三件套之二tiling把-sram-变成工作台-三件套之三重计算">3. 三件套之二：Tiling（把 SRAM 变成工作台）+ 三件套之三：重计算</a>
+    <a class="lvl3" href="#4-fa2-与-fa3改的不是算法是并行方式和硬件">4. FA2 与 FA3：改的不是算法，是并行方式和硬件</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#实际怎么用三个层级与各自的边界">实际怎么用：三个层级与各自的边界</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-13-flashattention-原理-把-tt-从显存账本里划掉">Day 13: FlashAttention 原理 —— 把 T×T 从显存账本里划掉</h1>
+<blockquote><p>先看一个数：你要训一个 32 层、32 头、序列长 8192 的模型，batch 是 4。attention 的 score 矩阵 <code>B×h×T×T</code> 一层就有 <code>4×32×8192×8192×2 bytes = 16 GiB</code>。<strong>32 层就是 512 GiB。</strong> 而你手里大概只有 4 张 80 GB 卡（320 GB）。</p>
+<p>今天讲的东西，作用就是让这个 512 GiB 变成 <strong>2 GiB</strong>——不是通过更省的数学，而是通过<strong>更少的搬运</strong>。而且它还更快。</p>
+<p>反直觉的事实先说清楚：<strong>FlashAttention 砍掉的不是&quot;计算量&quot;，而是&quot;HBM 往返次数&quot;</strong>。它的 FLOPs 比朴素实现<strong>更多</strong>（反向要重算一遍），它却更快、更省显存。这背后是同一个母题——<strong>GPU 上的时间几乎从来不是花在算上，而是花在搬上</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：FlashAttention 原理 —— 从朴素 attention 的 IO 账单出发，讲清 Online Softmax、Tiling、重计算这三件套为什么必须一起用，以及 FA2 到 FA3 改的是并行方式而不是算法。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中职责第 2 条</strong>，而且是「数据搬运优化」最纯粹的案例。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design and prototype features and optimizations that accelerate <strong>data movement</strong></td><td>FlashAttention 是「重新组织数据访问，让 IO 账单变小」的教科书案例。NVIDIA 推理栈（NIXL/GPUnetIO）解决的正是同一类问题：<strong>怎么让数据少走一趟</strong></td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>FA3 的变化（warp specialization、异步 TMA）就是「用好硬件特性」—— JD 原文的 &quot;defining and using hardware features&quot; 说的就是这个</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and Training workloads and optimizations</td><td>Attention 是训练和推理共同的热点</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：这是 NVIDIA 最著名的技术品牌之一。JD 里没直接点名它，但「用好硬件特性 + 优化数据搬运」这两条要求，FlashAttention 就是标准答案。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>Q/K/V 三个矩阵的形状与含义</li>
+<li>注意力矩阵 softmax(QK^T/√d)V 的完整计算</li>
+<li>朴素 attention 要读写多大的中间矩阵</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能解释<strong>为什么 attention 是 memory-bound 而不是 compute-bound</strong>，并用 HBM 访问次数（而不是 FLOPs）解释它为什么更快——说清&quot;FLOPs 更多但时间更短&quot;这个反直觉结论。</li>
+<li>说清三件套（<strong>tiling / online softmax / 重计算</strong>）各自解决什么问题，并能解释<strong>为什么循环顺序（外层遍历 K/V 块）决定了 IO 复杂度</strong>。</li>
+<li>能判断一个模型该不该开 FlashAttention：知道 <strong>head_dim 上限、mask 语义、变长序列、fp32</strong> 这些边界条件，以及&quot;什么时候它反而更慢&quot;。</li>
+<li>能区分 <strong>FA1 / FA2 / FA3</strong> 各自改了什么（算法 / 并行划分 / 硬件异步），并说清 <strong>FA3 是 Hopper 专属</strong>这条使用约束。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-病根朴素-attention-的-io-账单">1. 病根：朴素 attention 的 IO 账单</h3>
+<p><strong>原理推导。</strong> 先把朴素实现写成三行，这是&quot;memory bound&quot;诊断在 attention 上的具体投影：</p>
+<pre><code>S = Q @ K.T          # [B, h, T, T]   ← 写 T² 个元素到 HBM
+P = softmax(S)       # [B, h, T, T]   ← 读 T²、写 T²
+O = P @ V            # [B, h, T, T]   ← 读 T²</code></pre>
+<p><strong>关键观察</strong>：<code>S</code> 和 <code>P</code> 各是 <code>T×T</code>，而 <code>Q</code>/<code>K</code>/<code>V</code>/<code>O</code> 各是 <code>T×d</code>。当 <code>T ≫ d</code>（典型：<code>T=8192</code>, <code>d=64</code>，比值 128:1），那两个 <code>T×T</code> 矩阵就是<strong>全部中间数据的主体</strong>。算一下具体字节数（<code>B=4, h=32, T=2048, L=32</code>，fp16）：</p>
+<pre><code>一层一个 S 矩阵           : 4 × 32 × 2048 × 2048 × 2 B = 1.00 GiB
+32 层 forward 只存 S      : 32.00 GiB
+backward 还要 P（S + P）  : 64.00 GiB     ← 显存账单里那个&quot;平方项&quot;</code></pre>
+<p><strong>64 GiB 光这一项就能吃掉一张 80 GB 卡。</strong> 而且 <code>T</code> 从 2048 翻到 8192（4 倍）时，MLP 项涨 4 倍，<strong>score 项涨 16 倍</strong>——这是长上下文训练显存爆炸的主因。</p>
+<p>论文把这件事写成 IO 复杂度（Dao et al. 2022, §3.2, Theorem 2）：</p>
+<pre><code>朴素 attention        : Θ(Nd + N²)      次 HBM 访问
+FlashAttention        : Θ(N² d² M⁻¹)   次 HBM 访问     (M = SRAM 容量)</code></pre>
+<p><code>Θ(N²)</code> 那项的来源很直白：<code>S</code> 写一次读一次、<code>P</code> 写一次读一次，<strong>四个 <code>T²</code> 级别的往返</strong>。代入 <code>d=64</code>、fp16、A100 可用 SRAM ≈ 164 KB：</p>
+<table><thead><tr><th>序列长度 N</th><th>朴素 HBM 流量</th><th>FlashAttention</th><th>削减倍数</th></tr></thead><tbody><tr><td>2,048</td><td>0.017 GiB</td><td>0.001 GiB</td><td><strong>12.2×</strong></td></tr><tr><td>8,192</td><td>0.254 GiB</td><td>0.010 GiB</td><td><strong>25.4×</strong></td></tr><tr><td>32,768</td><td>4.016 GiB</td><td>0.113 GiB</td><td><strong>35.5×</strong></td></tr></tbody></table>
+<p>削减倍数随 <code>N</code> 增长，但<strong>收敛到 <code>M/d²</code> 这个上限</strong>（<code>d=64</code>、164KB SRAM 下是 20.5×）——因为 <code>Θ(Nd)</code> 那一项（Q/K/V/O 本身）在 <code>N</code> 小时不可忽略。这就是论文 Proposition 3 的意思：<strong>在给定 SRAM 大小 <code>M</code> 下，没有任何精确 attention 算法能渐近地做得更好。这不是工程 trick，是下界。</strong></p>
+<p><strong>设计动机。</strong> 为什么不能&quot;分块算 softmax 但仍写回 <code>S</code>&quot;？那样只把 IO 从&quot;4 次 <code>T²</code>&quot;降到&quot;2 次&quot;，常数因子好看了，<strong>但 <code>Θ(N²)</code> 的量级没变</strong>——序列再长一点，账单照样爆。真正的解法必须让<strong>访问次数本身不再是 <code>Θ(N²)</code></strong>。这就是 &quot;IO-aware&quot; 这个词的全部含义：<strong>把&quot;读多少字节&quot;当成一等公民来设计算法，而不是先写好数学公式再想怎么落地。</strong></p>
+<p><strong>系统全局视角。</strong> FlashAttention 省的是<strong>激活值</strong>，不是<strong>模型状态</strong>——参数、梯度、optimizer state 那一格一点没动。所以对 7B 模型做短序列微调它帮不上多少忙，对 64K 长上下文预训练它是<strong>必需品</strong>。<strong>先算账，再选刀。</strong></p>
+<blockquote><p><strong>误区</strong>：「FlashAttention 让 attention 变便宜了」 —— 错。<strong>FLOPs 一点没少</strong>，甚至反向多了 1/3。它省的是&quot;把中间结果搬进搬出 HBM&quot;。</p></blockquote>
+<h3 id="2-三件套之一online-softmax分块-softmax-的合并律">2. 三件套之一：Online Softmax（分块 softmax 的合并律）</h3>
+<p><strong>原理推导。</strong> 朴素 softmax 需要<strong>两遍</strong>（先扫一遍求 max，再扫一遍求 exp 和 sum），而且 max 和 sum 都是<strong>全局</strong>量。但如果我们想把 <code>K</code> 按列切成块逐块处理，就需要知道<strong>怎么把两个局部 softmax 合并成一个全局 softmax</strong>。</p>
+<p>先把 softmax 写成数值稳定的形式（论文 §3.1）：</p>
+<pre><code>m(x) := max_i x_i                      ← 运行的 max
+f(x) := [ e^(x₁-m(x)), ..., e^(x_B-m(x)) ]
+ℓ(x) := Σ_i f(x)_i                     ← 运行的指数和（分母）
+softmax(x) := f(x) / ℓ(x)</code></pre>
+<p>合并律（论文称为 <strong>algebraic aggregation</strong>，引自 Milakov &amp; Gimelshein 2018）：</p>
+<pre><code>m(x)      = max(m(x⁽¹⁾), m(x⁽²⁾))
+f(x)      = [ e^(m(x⁽¹⁾)-m(x))·f(x⁽¹⁾) , e^(m(x⁽²⁾)-m(x))·f(x⁽²⁾) ]
+ℓ(x)      = e^(m(x⁽¹⁾)-m(x))·ℓ(x⁽¹⁾) + e^(m(x⁽²⁾)-m(x))·ℓ(x⁽²⁾)</code></pre>
+<p><strong>三个标量 <code>m</code>、<code>ℓ</code> 加一个向量 <code>f</code>，就是全部秘密。</strong> 写成 attention 的在线递推（<code>m</code> = 已处理部分的最大 logit，<code>ℓ</code> = 已处理部分的指数和，<code>O</code> = 未归一化输出累加器）：</p>
+<pre><code>新块到来，块内局部 max = m̃，块内 exp-sum = ℓ̃，块内贡献 = P̃V_j：
+
+m_new = max(m, m̃)
+α     = e^(m - m_new)              ← 修正因子：把旧累加器缩放到新 max 的尺度
+ℓ_new = α·ℓ + e^(m̃-m_new)·ℓ̃
+O_new = α·O + e^(m̃-m_new)·P̃ @ V_j</code></pre>
+<p><strong>整个合并只需要一次乘加。</strong> 注意 <code>α ∈ (0,1]</code>——因为 <code>m_new ≥ m_old</code>，这个因子<strong>只会缩小、不会溢出</strong>，数值稳定性自动获得。</p>
+<p><strong>设计动机。</strong> 为什么这个修正因子是关键？因为它让&quot;改变主意&quot;变得廉价：当新块里出现了比之前所有 logit 都大的值时，<code>m</code> 跳升，<strong>之前累加过的 <code>ℓ</code> 和 <code>O</code> 都处于旧的指数尺度上</strong>，必须整体缩放 <code>e^(m_old - m_new)</code> 才是同一尺度。朴素 softmax 之所以要&quot;两遍扫描&quot;，本质是它必须<strong>先知道全局 max</strong>才能开始算 exp。online softmax 通过<strong>延迟归一化</strong>打破了这个依赖：分母 <code>ℓ</code> 不再是常数，而是<strong>一个同样在累加的量</strong>；真正的除法 <code>O/ℓ</code> <strong>只在最后做一次</strong>。</p>
+<p><strong>系统全局视角。</strong> 这里有一个更值得记住的洞察：<strong>当一个归一化操作的分母是全局量时，它就把计算切块的能力夺走了</strong>。softmax 是 attention 里唯一的&quot;全局耦合&quot;来源，而它恰好能分解成 <code>(max, sum, 值)</code> 三元组——<strong>所以 attention 可以分块，别的不能</strong>。这就是为什么 FlashAttention 只解决了 attention，LayerNorm 和 GELU 的中间量还得靠算子融合来治。</p>
+<h3 id="3-三件套之二tiling把-sram-变成工作台-三件套之三重计算">3. 三件套之二：Tiling（把 SRAM 变成工作台）+ 三件套之三：重计算</h3>
+<p><strong>原理推导。</strong> 有了 online softmax，剩下的技术问题是：<strong>每块的中间结果 <code>S̃</code>（<code>B_r × B_c</code>）放哪？</strong> 放 HBM 就是回到原点。答案是放进 <strong>SRAM（shared memory）</strong>。论文 Algorithm 1 的分块大小：</p>
+<pre><code>B_c = ⌈ M / (4d) ⌉              （列块大小，K/V 的块）
+B_r = min( ⌈ M / (4d) ⌉ , d )    （行块大小，Q 的块）</code></pre>
+<p><code>4</code> 是工程系数（Q、O、K、V 四个张量要同时驻留 SRAM）。核心循环（简化）：</p>
+<pre><code>for j = 1..T_c:                          # 外层：遍历 K/V 的列块
+    把 K_j, V_j 从 HBM 加载到 SRAM
+    for i = 1..T_r:                      # 内层：遍历 Q 的行块
+        把 Q_i, O_i, ℓ_i, m_i 从 HBM 加载到 SRAM
+        S_ij = Q_i @ K_j.T                        # SRAM 内，B_r × B_c
+        m̃_ij = rowmax(S_ij); P̃_ij = exp(S_ij - m̃_ij); ℓ̃_ij = rowsum(P̃_ij)
+        m_i_new = max(m_i, m̃_ij)
+        ℓ_i_new = e^(m_i-m_i_new)·ℓ_i + e^(m̃_ij-m_i_new)·ℓ̃_ij
+        O_i     = ℓ_i_new⁻¹ · ( e^(m_i-m_i_new)·ℓ_i·O_i + e^(m̃_ij-m_i_new)·P̃_ij @ V_j )
+        把 O_i, ℓ_i, m_i 写回 HBM</code></pre>
+<p><strong>设计动机。</strong> 为什么这个循环顺序是关键？因为它决定了<strong>哪个张量被复用</strong>：<code>K_j, V_j</code> 在外层循环里<strong>只加载一次</strong>，被所有 <code>T_r</code> 个 Q 块复用 → K/V 的每个元素只读 <strong>1 次</strong>；而 <code>Q_i, O_i</code> 在内层被读 <code>T_c</code> 次 → Q/O 被扫描 <code>T_c</code> 遍。于是总 HBM 访问 = <code>T_c</code> 次完整的 <code>(N·d)</code> 扫描 = <code>Θ(N²d²/M)</code>。</p>
+<p><strong>顺序反过来（外层 <code>i</code>、内层 <code>j</code>）会把复杂度退化成 <code>Θ(N²)</code></strong>——同样的块大小，完全不同的 IO 复杂度。这是整个算法里最反直觉、也最值钱的一个决定。</p>
+<p><strong>系统全局视角。</strong> 这里有一个必须亲眼算一遍才能理解的硬约束：<strong>SRAM 装不下大块</strong>。以 <code>d=64</code>、fp16、A100（164 KB 可用 SRAM）为例：</p>
+<table><thead><tr><th>行块 <code>B_r</code></th><th>列块 <code>B_c</code></th><th>Q+O</th><th>K+V</th><th>S+P</th><th>合计</th><th>A100 装得下吗</th></tr></thead><tbody><tr><td>64</td><td>64</td><td>16.0 KB</td><td>16.0 KB</td><td>16.0 KB</td><td><strong>48.0 KB</strong></td><td>装得下（tile 小，效率低）</td></tr><tr><td>128</td><td>64</td><td>32.0 KB</td><td>16.0 KB</td><td>32.0 KB</td><td><strong>80.0 KB</strong></td><td>装得下（FA2 常用配置）</td></tr><tr><td>256</td><td>64</td><td>64.0 KB</td><td>16.0 KB</td><td>64.0 KB</td><td><strong>144.0 KB</strong></td><td>勉强装下（寄存器压力大）</td></tr></tbody></table>
+<p>这张表解释了两个实践中一定会遇到的约束：<strong>块大小是被 SRAM 容量卡死的</strong>——<code>head_dim</code> 越大，能用的 <code>B_r</code>/<code>B_c</code> 越小，这就是 <code>head_dim=256</code> 比 <code>head_dim=64</code> 慢得多的<strong>物理原因</strong>；以及 FA2 论文那句&quot;增大块大小会减少 shared memory 读写，但增加寄存器压力；超过某个点会发生 register spilling，kernel 根本跑不起来&quot;——讲的就是这张表的上边界。</p>
+<p><strong>三件套之三：重计算（反向传播怎么不存 <code>S</code> 和 <code>P</code>）。</strong> 反向传播需要 <code>S</code> 和 <code>P</code>。朴素实现把它们留在 HBM 里（<code>Θ(N²)</code> 额外显存）。但 <code>P = softmax(S)</code> 是<strong>可重算的</strong>——只要 <code>Q</code>、<code>K</code> 还在。所以做法是：</p>
+<p><strong>Forward 结束时只保存 <code>O</code>（输出）、<code>m</code>（每行 max）、<code>ℓ</code>（每行分母）。Backward 时从 <code>Q</code>、<code>K</code> 的块重新算出 <code>S_ij</code> 和 <code>P_ij</code>，就地用掉。</strong> 论文称之为 <strong>selective gradient checkpointing</strong>。</p>
+<p>为什么反向需要 <code>m</code> 和 <code>ℓ</code>？因为重算 <code>P_ij</code> 时 <code>exp</code> 的尺度必须和 forward 一致，否则梯度是错的。有了保存的 <code>m</code>、<code>ℓ</code>，重算出来的 <code>P̃_ij</code> 的尺度就完全确定：</p>
+<pre><code>P_ij = exp(S_ij - m_i) / ℓ_i     ← 用保存的 m_i, ℓ_i 精确还原
+
+反向的梯度公式:
+dP_ij = dO_i · V_j.T
+dS_ij = P_ij ⊙ (dP_ij - rowsum(dP_ij ⊙ P_ij))    (softmax 的 Jacobian)
+dQ_i += dS_ij @ K_j ;  dK_j += dS_ij.T @ Q_i ;  dV_j += P_ij.T @ dO_i</code></pre>
+<p>所以 <strong><code>O</code>、<code>m</code>、<code>ℓ</code> 就是 FlashAttention 全部的&quot;保存状态&quot;</strong>：<code>O</code> 是 <code>N×d</code>（和输入同阶），<code>m</code>、<code>ℓ</code> 各是 <code>N</code> 个标量 → 总共 <strong><code>O(N)</code> 额外显存</strong>。论文 Theorem 1：<em>&quot;Algorithm 1 returns <code>O = softmax(QKᵀ)V</code> with <code>O(N²d)</code> FLOPs and requires <strong><code>O(N)</code> additional memory</strong>.&quot;</em></p>
+<p><strong>设计动机。</strong> 重算 <code>S</code> 和 <code>P</code> 意味着 backward 要多做一遍 <code>QK^T</code> 和 <code>exp</code>，<strong>FLOPs 增加了</strong>（大致多 1/3 的 attention FLOPs）。论文原话：</p>
+<blockquote><p>&quot;In contrast, <strong>even with more FLOPs</strong>, our recomputation speeds up the backward pass due to reduced HBM accesses.&quot;</p></blockquote>
+<p><strong>&quot;even with more FLOPs&quot;——这句话是本节的灵魂。</strong> 省下的 HBM 访问远多于多出的 FLOPs，总时间反而更短。这和梯度检查点的直觉<strong>相反</strong>：普通 checkpointing 是&quot;用算力换显存&quot;，只有在显存是瓶颈时才划算；FA 的重算是&quot;<strong>用算力换带宽</strong>&quot;——被释放的不是&quot;显存&quot;，而是&quot;HBM 往返次数&quot;这个<strong>时间维度的稀缺资源</strong>。</p>
+<p><strong>系统全局视角。</strong> 这就把显存账单彻底改写了：</p>
+<pre><code>朴素：32 层 × (S + P) = 64.00 GiB     ← 平方项
+FA  ：32 层 × (O + ℓ + m) = 1.06 GiB
+节省：约 60×</code></pre>
+<p><strong>而且这 60× 是&quot;免费&quot;的</strong>：代价只是 backward 多算一遍，换回来的是显存降 60 倍 <strong>加上</strong> 时间降 2-4 倍（论文报的 wall-clock 加速：GPT-2 上 3×，long-range arena 上 2.4×）。</p>
+<p><strong>这里是整个课程第一次出现&quot;三方共赢&quot;</strong>：显存降、速度升、精度不变。论文标题里的 &quot;<strong>Exact</strong>&quot; 就在强调这点——它和 Linformer / Performer / BigBird 那一派<strong>近似注意力</strong>是两条完全不同的路线。<strong>近似注意力砍的是计算量（FLOPs），FlashAttention 砍的是访存量（HBM 访问）。前者改变模型，后者不改变模型。</strong></p>
+<h3 id="4-fa2-与-fa3改的不是算法是并行方式和硬件">4. FA2 与 FA3：改的不是算法，是并行方式和硬件</h3>
+<p><strong>原理推导。</strong> FA2（Dao 2023）的出发点是一个刺眼的数字：</p>
+<blockquote><p>&quot;FlashAttention is still not nearly as fast as optimized matrix-multiply (GEMM) operations, reaching only <strong>25-40% of the theoretical maximum FLOPs/s</strong>.&quot;</p></blockquote>
+<p><strong>算法没变，速度差 2-3 倍。</strong> 所以差距一定在&quot;怎么把算法映射到硬件&quot;上。FA2 的诊断是：<em>&quot;the inefficiency is due to <strong>suboptimal work partitioning between different thread blocks and warps</strong>&quot;</em>。三个改进：</p>
+<p><strong>(1) 减少非 matmul 的 FLOPs。</strong> 论文脚注：<em>&quot;the matmul throughput can be up to <strong>16× higher</strong> than non-matmul throughput&quot;</em>。做法是<strong>把 <code>1/√d</code> 的缩放因子提前乘到 <code>Q</code> 上</strong>，消掉 <code>P̃</code> 那一步的逐元素乘法。</p>
+<p><strong>(2) 沿序列长度维额外并行。</strong> FA1 用 <strong>1 个 thread block 处理 1 个 attention head</strong>，所以 thread block 总数 = <code>batch_size × num_heads</code>。论文原文：<em>&quot;This scheduling is efficient when this number is large (say ≥ 80) […] <strong>In the case of long sequences (which usually means small batch sizes or small number of heads), to make better use of the multiprocessors on the GPU, we now additionally parallelize over the sequence length dimension.</strong>&quot;</em></p>
+<p>A100 有 108 个 SM。算一下 FA1 的 thread block 数（<code>batch × heads</code>）：<code>batch=1, heads=32</code> → 32 个（<strong>只有 30% 的 SM 有活干</strong>）；<code>batch=1, heads=8</code> → 8 个（<strong>7%，极度欠占用</strong>）；要到 <code>batch=4</code> 才够用。<strong>长上下文训练恰恰就是&quot;batch 小 + 序列长&quot;的场景</strong>——所以 FA1 在它最该发力的地方反而最弱。</p>
+<p><strong>(3) 干掉 split-K。</strong> FA1 把 <code>K</code>、<code>V</code> 切给 4 个 warp、<code>Q</code> 共享，每个 warp 算出一片 <code>QK^T</code> 后必须<strong>写进 shared memory、同步、再归约加起来</strong>。FA2 反过来：<strong>把 <code>Q</code> 切给 4 个 warp、<code>K</code>、<code>V</code> 共享</strong>——每个 warp 算出自己的片、乘上共享的 <code>V</code>、直接得到自己那份输出，<strong>warp 之间完全不需要通信</strong>。</p>
+<p><strong>设计动机。</strong> 这三个改进的共同点值得体会：<strong>它们都不改变数学结果，一个 FLOP 都没多算或少算</strong>，全部收益来自&quot;让 GPU 流水线满负荷运转&quot;。FA2 把 A100 上的利用率从 25-40% 推到 <strong>50-73%</strong>，端到端训练达到 <strong>225 TFLOPs/s per A100</strong>。</p>
+<p><strong>FA3（Dao 2024）</strong> 的出发点又是一个刺眼的数字：<em>&quot;with FlashAttention-2 achieving only <strong>35% utilization on the H100 GPU</strong>&quot;</em>。<strong>为什么换到更强的 H100 反而更差？</strong> 因为硬件升级<strong>加剧了</strong>原来的瓶颈：</p>
+<pre><code>H100 SXM5:  FP16 matmul        989 TFLOPS
+            special function(exp)  3.9 TFLOPS    ← 差 254 倍</code></pre>
+<p>论文的账：<em>&quot;For head dimension 128, there are <strong>512×</strong> more matmul FLOPS compared to exponential operations, but the exponential has <strong>256× lower throughput, so </strong>exponential can take 50% of the cycle<strong> compared to matmul.&quot;</em> ——</strong>GPU 的大半个周期在做 <code>exp</code>，Tensor Core 在等它。**</p>
+<p>Hopper 提供了两件武器：<strong>WGMMA</strong>（warpgroup 级异步矩阵乘）和 <strong>TMA</strong>（专用异步批量搬运单元，释放寄存器）。FA3 的三条技术：</p>
+<table><thead><tr><th>技术</th><th>做法</th><th>效果（官方博客）</th></tr></thead><tbody><tr><td><strong>Warp specialization</strong></td><td>warp 分成&quot;只搬数据&quot;（producer，走 TMA）和&quot;只算&quot;（consumer，走 WGMMA）两类，搬第 <code>j+1</code> 块和算第 <code>j</code> 块同时进行</td><td>与流水重叠合起来：570 → <strong>661 TFLOPS</strong></td></tr><tr><td><strong>GEMM-softmax 流水重叠</strong></td><td>softmax 在 CUDA core、matmul 在 Tensor Core，是两条独立流水线；2-stage 流水线让 warpgroup 1 做 softmax 时 warpgroup 2 做下一块的 WGMMA</td><td>ping-pong：<strong>570 → 620</strong>；warpgroup 内软流水：<strong>→ 640-660</strong></td></tr><tr><td><strong>FP8 + incoherent processing</strong></td><td>FP8 让 Tensor Core 吞吐翻倍但精度有损失；用<strong>随机 Hadamard 变换</strong>打散 outlier（<code>O(d log d)</code>，可与 rotary embedding 融合）</td><td>量化误差比 baseline FP8 <strong>低 2.6×</strong></td></tr></tbody></table>
+<p><strong>系统全局视角。</strong> 三代演进其实是在<strong>追着硬件的瓶颈走</strong>：</p>
+<pre><code>FA1 (2022)：瓶颈是 HBM 往返        → 答案：tiling + online softmax
+FA2 (2023)：瓶颈是 GPU 利用率不足  → 答案：更好的并行划分
+FA3 (2024)：瓶颈是非 matmul 操作    → 答案：warp specialization + 流水重叠</code></pre>
+<p>每一代都在回答同一个问题：<strong>&quot;现在的瓶颈是什么？&quot;</strong> 而 profiler 正是回答这个问题的工具。所以你应该能预判：<strong>在 Blackwell（FP4 时代）瓶颈会再次转移，kernel 优化没有终点，只有瓶颈的转移。</strong></p>
+<p><strong>一个必须记住的结论</strong>：FA3 是 <strong>Hopper 专属</strong>。在 A100 或更老的卡上，<code>flash-attn</code> 包会<strong>自动回落到 FA2 的 kernel</strong>。所以&quot;我装了 flash-attention 所以我用的是 FA3&quot;是错的——<strong>取决于你的卡</strong>。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「FlashAttention 让 attention 变便宜了」</td><td><strong>FLOPs 一点没少</strong>，反向还多 1/3</td><td>它省的是 HBM 往返次数，不是计算量</td></tr><tr><td>「用了 <code>scaled_dot_product_attention</code> 就用了 FlashAttention」</td><td>CPU 后端走完整 PyTorch 实现，<strong>照样 materialize T×T</strong></td><td>官方文档明说 &quot;For all other backends, the PyTorch implementation will be used&quot;</td></tr><tr><td>「我装了 flash-attention 所以用的是 FA3」</td><td>A100 上会自动<strong>回落到 FA2</strong></td><td>FA3 是 Hopper 专属，依赖 WGMMA / TMA</td></tr><tr><td>「想看注意力权重矩阵」</td><td><strong>用不了 FlashAttention</strong></td><td>它就是不存那个矩阵；一用显存账单立刻回到平方项</td></tr><tr><td>「mask 语义在 SDPA 和 MultiheadAttention 里一样」</td><td><strong>相反</strong> —— SDPA 的 bool mask 里 <code>True</code> 表示&quot;参与&quot;，<code>key_padding_mask</code> 里 <code>True</code> 表示&quot;被 mask 掉&quot;</td><td>迁移时必须取反 <code>~mask</code></td></tr><tr><td>「FlashAttention 是近似算法」</td><td><strong>它是精确的</strong>（标题里的 &quot;Exact&quot;）</td><td>近似注意力（Linformer/Performer）砍 FLOPs，FA 砍访存，路线完全不同</td></tr></tbody></table>
+<h2 id="实际怎么用三个层级与各自的边界">实际怎么用：三个层级与各自的边界</h2>
+<p><strong>原理推导。</strong> &quot;用 FlashAttention&quot;在实践中其实是三个层级的选择，选错层级是常见的性能损失来源。</p>
+<p><strong>层级一：PyTorch 内置的 <code>F.scaled_dot_product_attention</code>（SDPA）。</strong> 默认路径，<strong>几乎总是应该先用它</strong>。官方文档列了三个实现：FlashAttention-2 / Memory-Efficient Attention (xformers) / 一个纯 PyTorch 版本。<strong>但明说了</strong>：&quot;The function may call optimized kernels for improved performance when using the CUDA backend. <strong>For all other backends, the PyTorch implementation will be used.</strong>&quot;</p>
+<p><strong>这句 &quot;For all other backends&quot; 是个大坑</strong>：CPU 上跑 SDPA 照样 materialize <code>B×h×T×T</code>。</p>
+<p><strong>层级二：<code>flash-attn</code> 包（Dao-AILab）。</strong> 提供 SDPA 没有的能力：</p>
+<ul>
+<li><strong>变长序列（varlen）</strong>：<code>flash_attn_varlen_func</code> + <code>cu_seqlens</code>（SDPA 的 GQA 明确不支持 Nested tensors）</li>
+<li><strong>滑窗（sliding window）</strong>：<code>window_size=(left, right)</code>，等价于局部注意力但不物化 mask</li>
+<li><strong>ALiBi 偏置</strong>、<strong>FP8</strong>、<strong>softcap</strong>、以及更新的 FA3 路径</li>
+</ul>
+<p><strong>层级三：直接用 <code>flash_attn</code> 仓库的 Triton 实现。</strong> 优点是<strong>不需要编译 CUDA 扩展</strong>（<code>pip install flash-attn</code> 要编译，耗时可达几十分钟），适合快速验证。缺点是性能不及官方 CUDA kernel。</p>
+<p><strong>设计动机（约束清单）。</strong> 每一层都有明确的适用边界，选错就会<strong>静默回落到慢路径</strong>：</p>
+<table><thead><tr><th>约束</th><th>说明</th></tr></thead><tbody><tr><td><strong>head_dim ≤ 256</strong></td><td>官方文档：&quot;All head dimensions up to 256. <strong>Head dim &gt; 192 backward requires A100/A800 or H100/H800.</strong>&quot;</td></tr><tr><td><strong>fp16 / bf16</strong></td><td>bf16 需要 Ampere / Ada / Hopper。<strong>fp32 走不了 FlashAttention 后端</strong></td></tr><tr><td><strong>mask 语义相反</strong></td><td>SDPA 的 <code>attn_mask</code> 为 bool 时 <code>True</code> = 参与；<code>MultiheadAttention</code> 的 <code>key_padding_mask</code> <code>True</code> = 被 mask。迁移要取反</td></tr><tr><td><strong><code>attn_mask</code> 与 <code>is_causal</code> 互斥</strong></td><td>官方：&quot;An error is thrown if both <code>attn_mask</code> and <code>is_causal</code> are set.&quot;</td></tr><tr><td><strong>dropout 永远生效</strong></td><td>官方 Warning：eval 时要显式传 <code>dropout_p=0.0</code></td></tr><tr><td><strong>GQA 是实验特性</strong></td><td>官方：&quot;GQA is an <strong>experimental feature</strong> […] <strong>GQA does not support Nested tensors.</strong>&quot;</td></tr></tbody></table>
+<p><strong>系统全局视角。</strong> 整理成一张&quot;该不该用 FlashAttention&quot;的决策表：</p>
+<table><thead><tr><th>场景</th><th>建议</th></tr></thead><tbody><tr><td>CUDA + fp16/bf16 + <code>head_dim</code> ≤ 128 + 无自定义 mask</td><td><strong>直接用 SDPA</strong>，什么都不用改。这是 95% 的情况</td></tr><tr><td>CUDA + fp16/bf16 + <code>head_dim</code> 256</td><td>用 SDPA，但要<strong>用 profiler 验证 backward 真走到了 fast kernel</strong></td></tr><tr><td>需要变长 / 滑窗 / ALiBi</td><td><code>flash-attn</code> 包的 <code>flash_attn_varlen_func</code> / <code>window_size</code> / <code>alibi_slopes</code></td></tr><tr><td>fp32 训练</td><td>SDPA 的 math 或 mem-efficient 后端。注意官方说 math 后端&quot;<strong>all intermediates are kept in torch.float</strong>&quot;——<strong>bf16 输入下显存照样爆</strong></td></tr><tr><td>CPU 上</td><td><strong>无 FlashAttention</strong>。要省显存得自己写 block-wise 实现</td></tr><tr><td>需要 attention 权重矩阵本身</td><td><strong>用不了</strong>——只能用 math 后端，然后接受 <code>O(T²)</code> 的代价</td></tr></tbody></table>
+<p>最后一行值得强调：<strong>&quot;想看注意力权重&quot;这个需求会让你的显存账单瞬间回到平方项水平</strong>。这是真实存在的工程陷阱——很多人在做完可视化脚本后就忘了删掉它。</p>
+<p><strong>版本时效提醒</strong>：PyTorch 官方的 <code>scaled_dot_product_attention</code> 文档顶部仍写着 <strong>&quot;This function is beta and subject to change.&quot;</strong> API 签名（<code>enable_gqa</code> 参数、<code>sdpa_kernel</code> 的 <code>set_priority</code>）都在演进中，<strong>读文档时注意看你用的那个版本的 stable 页面</strong>。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>两块：先看 online softmax 的最小实现（算法内核），再给生产写法（怎么保证真走到了 flash kernel）。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">online_softmax_attention</span>(q, k, v, block<span class="tk-op">=</span><span class="tk-num">128</span>):
+    <span class="tk-str">&quot;&quot;&quot;分块 attention，演示 online softmax 的核心：不物化 T×T 矩阵。
+
+    q, k, v: [B, H, T, D]
+    返回: [B, H, T, D]
+    &quot;&quot;&quot;</span>
+    B, H, T, D <span class="tk-op">=</span> q.<span class="tk-attr">shape</span>
+    scale <span class="tk-op">=</span> D <span class="tk-op">**</span> <span class="tk-op">-</span><span class="tk-num">0.5</span>
+    out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros_like</span>(q)
+    <span class="tk-kw">for</span> h <span class="tk-kw">in</span> <span class="tk-fn">range</span>(H):
+        <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">0</span>, T, block):              <span class="tk-com"># Q 的行块</span>
+            qi <span class="tk-op">=</span> q[:, h, i:i <span class="tk-op">+</span> block]              <span class="tk-com"># [B, b, D]</span>
+            m <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">full</span>((B, qi.<span class="tk-attr">shape</span>[<span class="tk-num">1</span>]), <span class="tk-op">-</span><span class="tk-fn">float</span>(<span class="tk-str">&quot;inf&quot;</span>), device<span class="tk-op">=</span>q.<span class="tk-attr">device</span>)
+            l <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros_like</span>(m)               <span class="tk-com"># 指数和</span>
+            o <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">zeros_like</span>(qi)              <span class="tk-com"># 未归一化输出</span>
+            <span class="tk-kw">for</span> j <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">0</span>, T, block):          <span class="tk-com"># K/V 的列块</span>
+                kj, vj <span class="tk-op">=</span> k[:, h, j:j <span class="tk-op">+</span> block], v[:, h, j:j <span class="tk-op">+</span> block]
+                s <span class="tk-op">=</span> (qi <span class="tk-op">@</span> kj.<span class="tk-attr">transpose</span>(<span class="tk-op">-</span><span class="tk-num">2</span>, <span class="tk-op">-</span><span class="tk-num">1</span>)) <span class="tk-op">*</span> scale   <span class="tk-com"># [B, b, b]</span>
+                m_new <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">maximum</span>(m, s.<span class="tk-attr">max</span>(dim<span class="tk-op">=-</span><span class="tk-num">1</span>).<span class="tk-attr">values</span>)
+                p <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">exp</span>(s <span class="tk-op">-</span> m_new.<span class="tk-attr">unsqueeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>))
+                alpha <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">exp</span>(m <span class="tk-op">-</span> m_new)               <span class="tk-com"># 修正因子</span>
+                l <span class="tk-op">=</span> alpha <span class="tk-op">*</span> l <span class="tk-op">+</span> p.<span class="tk-attr">sum</span>(dim<span class="tk-op">=-</span><span class="tk-num">1</span>)
+                o <span class="tk-op">=</span> alpha.<span class="tk-attr">unsqueeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>) <span class="tk-op">*</span> o <span class="tk-op">+</span> p <span class="tk-op">@</span> vj
+                m <span class="tk-op">=</span> m_new
+            out[:, h, i:i <span class="tk-op">+</span> block] <span class="tk-op">=</span> o <span class="tk-op">/</span> l.<span class="tk-attr">unsqueeze</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)
+    <span class="tk-kw">return</span> out</code></pre>
+<p><strong>生产写法（PyTorch 官方推荐）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span> <span class="tk-kw">as</span> <span class="tk-typ">F</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">attention</span> <span class="tk-kw">import</span> SDPBackend, sdpa_kernel
+
+q, k, v <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1</span>, <span class="tk-num">32</span>, <span class="tk-num">8192</span>, <span class="tk-num">64</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>)
+
+<span class="tk-com"># 默认自动选后端：满足条件就用 FlashAttention，否则回落 mem-efficient / math</span>
+out <span class="tk-op">=</span> <span class="tk-typ">F</span>.<span class="tk-attr">scaled_dot_product_attention</span>(q, k, v)
+
+<span class="tk-com"># 显式指定后端（诊断用：确认到底走了哪条 kernel）</span>
+<span class="tk-kw">with</span> <span class="tk-fn">sdpa_kernel</span>(SDPBackend.<span class="tk-attr">FLASH_ATTENTION</span>):
+    out <span class="tk-op">=</span> <span class="tk-typ">F</span>.<span class="tk-attr">scaled_dot_product_attention</span>(q, k, v)
+
+<span class="tk-com"># 变长序列（ragged batch）：SDPA 不支持，要用 flash_attn 包</span>
+<span class="tk-com"># from flash_attn import flash_attn_varlen_func</span>
+<span class="tk-com"># out = flash_attn_varlen_func(q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k)</span></code></pre>
+<blockquote><p><strong>两个必记的坑</strong>： ① <code>sdpa_kernel</code> 是<strong>上下文管理器</strong>且<strong>必须包住调用</strong>——出了 with 块就失效了。 ② PyTorch 2.0-2.1 用旧 API <code>torch.backends.cuda.sdp_kernel(...)</code>，2.2+ 才是 <code>torch.nn.attention.sdpa_kernel</code>。 ③ <strong>静默回落</strong>：不指定后端时，条件不满足会悄悄走慢路径。用 <code>with sdpa_kernel(SDPBackend.FLASH_ATTENTION)</code> 显式指定，不满足条件会<strong>报错</strong>而不是回落——这是诊断问题的正确姿势。</p></blockquote>
+<h2 id="自测">自测</h2>
+<ol>
+<li>为什么 FlashAttention 的 FLOPs 比朴素实现<strong>更多</strong>，但实测<strong>更快</strong>？请从「省的是什么」的角度回答，不要只说&quot;IO aware&quot;。</li>
+<li>一个模型 <code>head_dim=256</code>、<code>seq_len=4096</code>，用 FlashAttention 反而比 <code>head_dim=64</code> 慢得多。<strong>物理原因</strong>是什么？</li>
+<li>你在 CPU 上调用 <code>F.scaled_dot_product_attention</code>，发现显存照样爆了。为什么？</li>
+<li>一个推理服务需要输出 attention 权重矩阵做可视化。你会怎么选方案？代价是什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>它省的是 <strong>HBM 往返次数</strong>（访存量），不是 FLOPs。反向要重算 <code>S</code>/<code>P</code>，FLOPs 多约 1/3；但省下的访存远多于多出的计算，总时间更短。论文原话就是 &quot;even with more FLOPs&quot;。</li>
+<li><strong>块大小被 SRAM 容量卡死</strong>。<code>B_c = ⌈M/(4d)⌉</code>，<code>d</code> 越大块越小 → HBM 访问次数 <code>Θ(N²d²/M)</code> 随 <code>d²</code> 涨；而且 <code>d=256</code> 的 backward 在官方实现里对变长输入有额外限制。</li>
+<li>官方文档明说 <strong>&quot;For all other backends, the PyTorch implementation will be used&quot;</strong> —— CPU 后端走完整实现，<strong>照样 materialize <code>B×h×T×T</code></strong>。用了 SDPA ≠ 用了 FlashAttention。</li>
+<li><strong>用不了 FlashAttention</strong>——它就是不存那个矩阵。只能用 math 后端，接受 <code>O(T²)</code> 的显存代价。<strong>注意</strong>：这个代价在可视化脚本删掉之前一直存在，是常见的工程陷阱。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 FlashAttention 论文（arXiv:2205.14135），记 3 条 ≤30 字：</p>
+<ol>
+<li><strong>§3.1</strong> 里的 <code>m</code>/<code>f</code>/<code>ℓ</code> 三个量分别对应 softmax 的哪部分？为什么 <code>ℓ</code> 要用运行中的 max 归一化？</li>
+<li><strong>§3.2 Theorem 2</strong> 的 IO 复杂度里，<code>M</code> 是什么？为什么&quot;在给定 M 下没有渐进更优的精确算法&quot;（Proposition 3）是个重要结论？</li>
+<li><strong>§4.2</strong> 那个 <code>B_c = ⌈M/(4d)⌉</code> 里的系数 4 从哪来？改成 2 会怎样？</li>
+</ol>
+<p><strong>可选</strong>：FlashAttention-2 论文（arXiv:2307.08691）§2.1 讲并行划分改进的那段；以及官方仓库的 README 里的约束表（head_dim / dtype / mask 语义）。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把 <code>T×T</code> 从显存账本里划掉了，但 attention 之外还有另一个访存大户：<strong>KV cache</strong>。它随序列长度线性增长，在长上下文推理时可能比权重还大。</p>
+<p>明天讲 KV Cache：为什么 batch=1 解码是纯 memory-bound，KV cache 怎么占显存，GQA/MQA 怎么把它砍掉。</p>
+<p><strong>预告一个反直觉的对照</strong>：今天说&quot;FlashAttention 砍的是访存量，精确无损&quot;，但明天的 KV cache 优化里，<strong>近似方法（滑窗、KV 驱逐、量化）反而成了主流</strong>——因为 KV cache 的约束和 attention 矩阵不一样。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-13-flash-attention.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

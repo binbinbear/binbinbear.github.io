@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 32: NCCL 与集合通信实现</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 32: NCCL 与集合通信实现</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-32-nccl-与集合通信实现">Day 32: NCCL 与集合通信实现</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-nccl-是什么一只套在-torchdistributed-下面的手">1. NCCL 是什么：一只套在 torch.distributed 下面的手</a>
+    <a class="lvl3" href="#2-拓扑感知ring-到底是怎么绕的">2. 拓扑感知：ring 到底是怎么绕的</a>
+    <a class="lvl3" href="#3-算法选择channel-与传输层">3. 算法选择、channel 与传输层</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-32-nccl-与集合通信实现">Day 32: NCCL 与集合通信实现</h1>
+<blockquote><p>你的 8 卡 H100 集群跑 70B 训练，通信占 step 时间的 28%。你打开 <code>NCCL_DEBUG=INFO</code>，在 4000 行日志里翻到一行：<code>[0] NCCL INFO Channel 00/0 : 2[0] -&gt; 3[0] via P2P/IPC</code> —— 明明这 8 张卡挂在同一台 NVSwitch 上，NVLink 有 450 GB/s，<strong>这条 all-reduce 却有一部分走了 PCIe，25 GB/s</strong>。</p>
+<p>同一个集群，换了个 <code>NCCL_ALGO</code> 之后这个比例从 28% 掉到 6%。</p>
+<p>这 22 个百分点不是调参玄学。<strong>NCCL 在初始化时读拓扑、画出图、决定 ring 怎么绕、每条边用哪条链路、切成几个 channel</strong> —— 今天进到库里面，看这一整套决策是怎么做的。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：Day 16 给了你一把<strong>量通信开销的尺子</strong>（语义 + 成本模型），今天进到<strong>尺子背后的实现</strong>：NCCL 是什么、PyTorch 的 <code>torch.distributed</code> 和它是什么关系、NCCL 怎么在初始化时读拓扑决定 ring 怎么走、ring 和 tree 什么时候自动切换、channel 是什么、GPUDirect RDMA 和 PXN 在干什么、以及哪些环境变量是真正的调优旋钮。学完你拿到的是<strong>诊断能力</strong>：给定一个通信慢的现象，能在 10 分钟内从日志和 <code>nccl-tests</code> 里定位到「是哪条边走了慢链路 / 是哪个算法选错了 / 是 channel 数不够」。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中 <strong>B4</strong>（JD 原文点名 NCCL），并同时命中 D1 / D4 / D5 三条职责。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B4</strong></td><td>Knowledge in ... AI communication libraries (<strong>NCCL, UCX, MPI</strong>) and equivalents</td><td><strong>NCCL 是 JD 里唯一被点名的库</strong>。今天把它从「<code>dist.all_reduce</code> 那一行」还原成一个有拓扑感知、算法选择、通道调度、多传输后端的系统。理解它 = 具备 B4 要求的「knowledge」而不是「heard of」</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>「增强通信库」的前提是知道 NCCL 现在<strong>哪里不够</strong>。今天暴露的三个限制（NCCL 只做 collective 不做任意数据搬运、跨拓扑 fallback 笨拙、调优靠环境变量而非 API）正是 NIXL / UCX 的存在理由 —— <strong>这是你入职后第一个技术方案的立项依据</strong></td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to runtime systems, <strong>communication libraries</strong></td><td>通信库的「innovative features」发生在<strong>算法选择层和传输层</strong>。今天讲的 ring/tree/NVLS/CollNet 之争、LL/LL128/Simple 协议、channel 划分，就是这些 feature 的落点</td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of <strong>performance profiling and optimization</strong> techniques</td><td><code>NCCL_DEBUG=INFO</code> + <code>nccl-tests</code> 是通信侧的 profiler。<strong>能读懂 NCCL 日志里的 <code>via P2P/IPC</code> / <code>via NET/IB</code> / <code>Channel 03/16</code></strong>，就是 R5 的具体形态</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：D5 那句 &quot;Develop and evaluate <strong>enhancements</strong>&quot; —— 不是使用，是改造。而 NCCL 是 NVIDIA 自己的库，<strong>它的一举一动你都能在 GitHub 上读到</strong>（<code>src/transport/ring.cc</code>、<code>src/graph/tuning.cc</code>）。面试官问「你了解 NCCL 吗」，差的回答是「它是集合通信库，PyTorch 底层用的就是它」；好的回答是：<strong>「NCCL 在 init 时根据拓扑构建 ring，ring 的边按链路带宽分层，channel 数由链路数和 CTA 配额共同决定；它在消息大小超过阈值时从 tree 切到 ring，因为它比较的是延迟项和带宽项；跨 NVLink/IB 边界它会拆 ring 或走 PXN 中转 —— 这些都能在 <code>NCCL_DEBUG=INFO</code> 的日志里逐条验证。」</strong></p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来； 标「Day N」的条目在更前面的课程里，回翻对应那一课。</p>
+<ul>
+<li><strong>集合通信的语义</strong>（all-reduce / all-gather / reduce-scatter 的成本模型）—— 见 Day 16</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能说清 <strong>NCCL 和 <code>torch.distributed</code> 的关系</strong>：<code>backend=&quot;nccl&quot;</code> 时后者只是壳，底下是 <code>libnccl.so</code>；而 NCCL 只提供<strong>集合通信</strong>，不提供任意点对点数据搬运 —— 这个边界正是 NIXL 存在的理由。</li>
+<li>理解 <strong>NCCL 的拓扑感知</strong>：init 阶段读取 <code>/sys</code> 下的 PCIe / NVLink 信息（可用 <code>NCCL_TOPO_FILE</code> 注入）构建拓扑图，<strong>决定 ring 的绕行顺序</strong>，以及<strong>哪条边走 NVLink、哪条边退化成 PCIe/IB</strong>。</li>
+<li>掌握 <strong>channel 机制</strong>：一个 ring 内可以有多个 channel（各自独立的 CUDA 流 + buffer），channel 数由「链路数」和「每 GPU 的 CTA/SM 配额」共同决定 —— 这解释了为什么它不是越多越好。</li>
+<li>解释 <strong>ring ↔ tree 的自动切换</strong>：NCCL 用 <code>t = α·steps + β·bytes/BW</code> 模型比较候选算法，<strong>小消息走 tree（延迟项主导）、大消息走 ring（带宽项主导）</strong>，阈值由 <code>n</code>、链路带宽、消息大小共同决定，而不是一个固定常数。</li>
+<li>掌握 <strong>调优旋钮与它们的正确用法</strong>：<code>NCCL_ALGO</code> / <code>NCCL_PROTO</code> / <code>NCCL_DEBUG=INFO</code> / <code>NCCL_PXN_DISABLE</code> / <code>NCCL_P2P_LEVEL</code> / <code>NCCL_TOPO_FILE</code>，知道<strong>哪些用于诊断、哪些可以进生产</strong>（几乎只有前者）。</li>
+<li>会用 <strong><code>nccl-tests</code> 量化带宽上限</strong>，并能把实测值和理论值对比，判断「是 NCCL 没调好还是硬件就没这个能力」。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-nccl-是什么一只套在-torchdistributed-下面的手">1. NCCL 是什么：一只套在 <code>torch.distributed</code> 下面的手</h3>
+<p><strong>原理推导。</strong> 先把层次摆清楚。<code>torch.distributed</code> 是 PyTorch 的<strong>分发层</strong>，它提供 <code>init_process_group</code>、<code>all_reduce</code>、<code>all_gather</code> 这些 API，以及 DDP / FSDP 这类高级封装。<strong>它自己不搬运任何字节</strong> —— backend 决定实际干活的是谁：</p>
+<table><thead><tr><th>Backend</th><th>底层实现</th><th>传输介质</th></tr></thead><tbody><tr><td><code>nccl</code></td><td><code>libnccl.so</code>（NVIDIA 闭源 CUDA 库）</td><td>NVLink / PCIe / IB / RoCE</td></tr><tr><td><code>gloo</code></td><td><code>libgloo</code>（CPU）</td><td>TCP / shared memory</td></tr><tr><td><code>mpi</code></td><td>MPI 实现</td><td>取决于 MPI 插件</td></tr><tr><td><code>ucc</code></td><td>UCX</td><td>UCX 的所有后端</td></tr></tbody></table>
+<p><code>backend=&quot;nccl&quot;</code> 时，调用栈是：</p>
+<pre><code>dist.all_reduce(t)  →  ProcessGroupNCCL::allreduce()
+                     →  ncclAllReduce()  (libnccl.so)
+                     →  NCCL 内部：拓扑图 → 选算法 → 切 channel → 起 CUDA kernel</code></pre>
+<p>所以 <code>torch.distributed</code> 是<strong>壳</strong>，<code>NCCL</code> 是<strong>手</strong>。你在 PyTorch 层做的所有选择（分桶、<code>async_op</code>）都只是在<strong>决定什么时候敲这只手</strong>；敲完之后走哪条路、几步、几层协议，<strong>NCCL 自己说了算</strong>。</p>
+<p><strong>NCCL 提供哪些原语？</strong> 官方文档的 Collective Operations 页列了 9 个：<code>AllReduce</code>、<code>Broadcast</code>、<code>Reduce</code>、<code>AllGather</code>、<code>ReduceScatter</code>、<code>AlltoAll</code>、<code>Gather</code>、<code>Scatter</code>，加上 <code>Reduce</code> + <code>Broadcast</code> 的组合语义。官方原句：</p>
+<blockquote><p>&quot;Note that executing <strong>ReduceScatter, followed by AllGather, is equivalent to the AllReduce operation.</strong>&quot; —— NCCL 2.32.3 官方文档，Collective Operations</p></blockquote>
+<p>这句和 Day 16 的 <code>all-reduce = reduce-scatter + all-gather</code> 是同一件事，但<strong>视角不同</strong>：Day 16 说「这是数学上的恒等式，所以通信量下不来」；NCCL 文档说「这是 API 层面的等价，所以你可以自己把一个 all-reduce 拆成两次调用来换语义」。<strong>Day 16 是从库外面看，NCCL 文档是从库接口看。</strong></p>
+<p><strong>设计动机。</strong> 为什么要有这层间接？因为 NCCL 要解决的不是「怎么把 A 变成 B」，而是「<strong>在 1024 张卡、跨 8 个 IB 交换机、每个 GPU 有 4 条 NVLink 的机器上，怎么在 50 μs 内完成一次 8 卡的 all-reduce</strong>」。这个问题的答案<strong>不可能由 PyTorch 层决定</strong>，因为答案取决于拓扑。</p>
+<p>也正因为如此，<strong>PyTorch 层拿不到 NCCL 的内部状态</strong>。<code>ProcessGroupNCCL</code> 不暴露「选了哪个算法、几个 channel、每条边的路径」—— 这些信息只出现在 <code>NCCL_DEBUG</code> 日志和 NCCL 自己的 profiler 插件里。<strong>这个「不可观测性缺口」正是本课存在的理由</strong>：今天学会读那些日志，你就比只会调 <code>dist.all_reduce</code> 的人多了一层。</p>
+<p><strong>这里有一条必须记住的边界线</strong>：<strong>NCCL 只做 collective（所有 rank 参与的集合操作），不做任意点对点数据搬运。</strong> 你不能拿它传 KV cache、传模型权重、传一个稀疏张量给某个特定 rank。<strong>「任意 buffer 到任意 buffer 的搬运」是 NIXL / UCX 的活。</strong> 这是 Phase 2 的核心分水岭，也是你投的这个团队真正在做的事。</p>
+<p><strong>系统全局视角。</strong> 记住这张图：</p>
+<pre><code>PyTorch (dist / DDP / FSDP)
+      ↓ 语义
+NCCL (collective only)  ──── 拓扑感知 · 算法选择 · channel 调度
+      ↓ 传输
+NVLink / PCIe / IB / RoCE      ← 物理层
+      ↓
+NIXL / UCX (任意 buffer 搬运)  ← 平行的一条路，服务 Dynamo / 推理 KV cache 迁移</code></pre>
+<p><strong>NCCL 和 NIXL/UCX 不是竞争关系，是互补关系。</strong> 前者是「训练期的同步骨架」，后者是「推理期的数据搬运总线」。</p>
+<h3 id="2-拓扑感知ring-到底是怎么绕的">2. 拓扑感知：ring 到底是怎么绕的</h3>
+<p><strong>原理推导。</strong> 这是 NCCL 最核心也最被误解的地方。</p>
+<p><strong>误解版本</strong>：「NCCL 让 0 号卡把数据发给 1 号卡，1 号发给 2 号，……，7 号发给 0 号，形成一个环。」</p>
+<p><strong>真实版本</strong>：NCCL 在 <code>ncclCommInitRank</code> 阶段做一件在 PyTorch 层完全不可见的事 —— <strong>建拓扑图</strong>。它读 <code>/sys/devices/system/node/</code>、<code>/sys/bus/pci/devices/*/</code> 下的 PCIe 拓扑、NVLink 的连接关系（通过 <code>nvidia-smi topo -m</code> 或 NVML）、NIC 与 GPU 的 NUMA 亲和性、IB 交换机的 rail 布局，然后构建一张<strong>带权图</strong>。图上每条边标注了它的<strong>可达带宽等级</strong>：</p>
+<table><thead><tr><th>路径类型</th><th>典型带宽（每 GPU 方向）</th><th>判定依据</th></tr></thead><tbody><tr><td>NVLink (NVSwitch)</td><td>450 GB/s (H100 SXM)</td><td>NVML 报告的 active NVLink 条数</td></tr><tr><td>PCIe P2P (同一 switch)</td><td>25 GB/s (PCIe 4.0 x16)</td><td>同一 PCI bridge / 同一 root complex</td></tr><tr><td>PCIe 跨 NUMA</td><td>12 GB/s 且延迟跳增</td><td>跨 root complex / 跨 socket</td></tr><tr><td>IB / RoCE</td><td>25 GB/s (200Gb) – 50 GB/s (400Gb)</td><td>HCA + rail 信息</td></tr></tbody></table>
+<p><strong>然后它在这张图上求一个 ring。</strong> 这是今天的第一个关键点：<strong>ring 的绕行顺序不是编号顺序，而是「带宽代价最小的哈密顿环」</strong>。算法大致是：先按带宽分层（NVLink 边优先），在层内用贪心 / 度数限制构造近似最优环，把慢边留给<strong>最少的那一条</strong>。</p>
+<p><strong>这直接回答了引子里那个问题</strong>：为什么 8 卡 NVSwitch 机器上会看到 <code>via P2P/IPC</code>？因为拓扑探测发现某些 GPU 对之间没有可用的 P2P 通路（容器里 <code>nvidia-peermem</code> 没加载、PCIe ACS 隔离、<code>NCCL_P2P_LEVEL</code> 被设成了 <code>PHB</code> 以下），于是那条边退化成走主机内存的 IPC 拷贝。<strong>带宽从 450 掉到 25 —— 18 倍。</strong> 这就是那 22 个百分点。</p>
+<p><strong>设计动机。</strong> 为什么不能简单地按编号成环？因为编号是<strong>运维分配的顺序</strong>，不是<strong>物理连通的顺序</strong>。在 8 机 × 8 卡的集群里，编号 0 和编号 1 很可能在<strong>不同的机架</strong>，它们之间要穿 IB 交换机；而编号 0 和 32 才在同一台机器的 NVSwitch 域里。<strong>按编号成环 = 让 ring 频繁跨机架 = 带宽被最慢的那条边拖死。</strong></p>
+<p>NCCL 的做法是让 ring 尽量在<strong>同一个 NVLink 域内闭合</strong>，跨域的那一条边用网络（IB/RoCE）。所以你会看到 64 卡的 ring 长这样：<code>0→1→2→...→7</code>（节点 0，NVLink 450 GB/s），<code>7→8</code>（跨节点，IB 25-50 GB/s），<code>8→9→...→15</code>（节点 1，NVLink）……<strong>只有 8 条慢边，其余 56 条都是快边。</strong></p>
+<p><strong>这里有个反直觉的结论</strong>：<strong>ring 的整体带宽受最慢那条边限制</strong>（因为数据必须流过所有边）。所以 64 卡 ring 的理论上限不是 450 GB/s，而是 <code>min over edges = 25 GB/s</code>（IB 那条）。<strong>NCCL 正是靠&quot;只在少数边上用慢链路&quot;来把损失控制在 1/8。</strong> 如果按编号成环，64 条边里可能有一半是跨机的，损失就是 1/2 —— <strong>差了 4 倍</strong>。</p>
+<p><strong>系统全局视角。</strong> 拓扑探测的输出可以直接 dump 出来看：</p>
+<pre><span class="lang">bash</span><code>nvidia-smi topo -m          # NV18 / PIX / SYS —— 系统视角
+export NCCL_TOPO_DUMP_FILE=/tmp/nccl-topo.xml   # NCCL 自己的拓扑图
+export NCCL_TOPO_FILE=/tmp/my-topo.xml          # 注入自定义拓扑（调试用）</code></pre>
+<p><code>NCCL_TOPO_FILE</code> 是<strong>把 NCCL 的决策过程变成可复现对象</strong>的能力：你可以把官方探测的 XML 改一下（改一条边的带宽、删一条边），再喂回去，看 NCCL 怎么重新选 ring。<strong>这是把 NCCL 当成白盒研究的方法</strong>，也是 Phase 2 读源码时的实验手段。</p>
+<h3 id="3-算法选择channel-与传输层">3. 算法选择、channel 与传输层</h3>
+<p><strong>原理推导。</strong> 拓扑定了之后，还剩两个决策：<strong>用哪个算法</strong>，以及<strong>每个算法用几条并行的 channel</strong>。</p>
+<p><strong>算法选择。</strong> NCCL 的候选集合（NCCL 2.32 实际支持）：<code>Ring</code>、<code>Tree</code>、<code>NVLSTree</code>、<code>CollNetDirect</code>、<code>CollNetChain</code>、<code>NVLS</code>、<code>PAT</code>。每个算法有<strong>自己的适用区间</strong>，NCCL 在 <code>src/graph/tuning.cc</code> 里用代价模型打分：</p>
+<pre><code>score(algo) = α · steps(algo) + β · bytes / bandwidth(algo)</code></pre>
+<p><code>steps</code> 就是 Day 16 讲的那个步数：Ring 是 <code>2(n-1)</code>，Tree 是 <code>2·log₂n</code>。<code>bandwidth</code> 来自拓扑图。<strong>所以「什么时候切算法」不是硬编码阈值，而是这个式子的解。</strong></p>
+<p><strong>用 Day 16 的数来算一遍</strong>（8 卡 NVLink，α ≈ 2 μs，B = 450 GB/s）：</p>
+<pre><code>延迟差 = (2(n-1) - 2·log₂n) · α = (14 - 6) × 2 μs = 16 μs
+带宽差 = (log₂n - 2(n-1)/n) / B = (3.0 - 1.75) / 450 GB/s = 2.78 ns/GB
+
+S* = 16 μs / 2.78 ns/GB ≈ 5.76 MB</code></pre>
+<p><strong>读法：8 卡 NVLink（450 GB/s）下，消息小于 ~5.8 MB 时 tree 的延迟优势压过带宽劣势，大于它则 ring 更快。</strong> 对比 Day 16 用 300 GB/s 算出的 3.84 MB —— <strong>带宽从 300 提到 450，拐点从 3.84 MB 推到 5.76 MB</strong>。 <strong>这说明「tree vs ring 的阈值」不是一个集群常数，而是每次部署、每种拓扑都要重算的量。</strong> 这是本课最反直觉的一点。</p>
+<p>（顺带注意 NCCL 的代价模型 <code>score(algo) = α·steps + β·bytes/bandwidth</code> 里，<strong><code>bandwidth(algo)</code> 是按算法取的</strong> —— tree 的可用带宽天然低于 ring，因为它要在 <code>log₂n</code> 层之间转发、且根节点要承担 <code>n</code> 份汇聚流量。这就是公式里那个 <code>log₂n</code> 系数的来源。）</p>
+<p>放到真实场景：</p>
+<ul>
+<li>训练时的梯度 all-reduce（70B bf16 = 140 GB）→ <strong>远超阈值，ring</strong>。</li>
+<li>推理解码期的 TP all-reduce（每层 4-64 MB，每层一次）→ <strong>多数在阈值附近或之上</strong>， <strong>这时 tree 和 ring 差距很小，真正起作用的是频率</strong> —— tree 少的那 8 步延迟（16 μs）在每秒几百次调用上累积起来。</li>
+</ul>
+<p><strong>注意这和 Day 19 的 TP 结论对上了</strong>：TP 每层 4 次 all-reduce、消息小、频率高、不能重叠 —— 这正是 tree 算法的目标区间。而 TP 之所以必须钉在 NVLink 域内，正是因为<strong>即使算法选对了，跨 IB 的 tree 根节点也扛不住汇聚流量</strong>。</p>
+<p><strong>设计动机。</strong> 为什么不干脆固定成一个算法？因为<strong>没有任何单一算法在所有 (n, 消息大小, 拓扑) 组合下都最优</strong>。固定 ring 会在小消息上白白多付 <code>2(n-1)</code> 步延迟；固定 tree 会在大消息上被根节点的汇聚带宽卡住。<strong>自适应选择的价值，恰好等于「你在不同作业间切换时的性能方差」。</strong> 这就是官方文档说 &quot;The default is unset, which causes NCCL to automatically choose the available algorithms based on the node topology and architecture&quot; 的原因 —— <strong>默认不设，让库自己做拓扑相关的决策</strong>，这正是通信库相对于「业务侧手工配置」的架构优势。</p>
+<p>也正因为代价模型里全是拓扑参数，<strong>切换阈值是每次部署都要重算的量</strong>，而不是一个可以写进文档的常数。这一点在下面这段数字里最清楚。</p>
+<p><strong>channel 机制。</strong> 一个 ring 不等于一条物理链路上的一个流。<strong>NCCL 把 ring 的数据切成若干个 chunk，每个 channel 负责一段，用独立的 CUDA stream + 独立的 buffer 传输。</strong> 多个 channel 并行跑，才能打满 NVLink —— 单条 stream 在一个方向上无法把 450 GB/s 的双向链路吃满。</p>
+<p><strong>channel 数的两个约束：</strong></p>
+<ol>
+<li><strong>链路约束</strong>：NVLink 的单向带宽被拆成多条 lane（如 H100 SXM 是 18 条 NVLink 4.0 lane）。<strong>channel 数不会超过可用 lane 数</strong>，否则多个 channel 抢同一条 lane，反而因为调度开销下降速。</li>
+<li><strong>资源约束</strong>：每个 channel 需要占用 CUDA stream、buffer、<strong>CTA（compute thread array）</strong>。而 CTA 直接抢 SM —— NCCL 的通信 kernel 和你的计算 kernel 抢同一批 SM。<strong>这就是为什么 <code>NCCL_MAX_CTAS</code> 存在，也为什么 2.28 把 Blackwell 上限从 32 降到 16</strong>（官方 release note：&quot;SM overhead is decreased by 50% with this improvement&quot;，代价是可能掉一点性能）。</li>
+</ol>
+<p><strong>这两个约束是矛盾的</strong>：想打满带宽要更多 channel，但更多 channel 要更多 SM，而 SM 要留给计算。<strong>NCCL 的解法不是固定 channel 数，而是按消息大小动态调整</strong> —— 小消息少开 channel（少占 SM），大消息多开。<strong>这又是一个「没有普适最优值」的判断题。</strong></p>
+<p><strong>传输层：P2P 与 GPUDirect RDMA。</strong></p>
+<ul>
+<li><strong>P2P 直通</strong>：两张 GPU 之间通过 NVLink/PCIe 直接 DMA，不经过 CPU 显存。</li>
+<li><strong>GPUDirect RDMA (GDR)</strong>：跨节点时，NIC 直接从 GPU 显存读写（DMA），<strong>绕过 CPU 内存的一次拷贝</strong>。需要 <code>nvidia_peermem</code> 内核模块。</li>
+<li><strong>proxy thread</strong>：NCCL 为每个 GPU 起一个 <strong>CPU 侧 proxy 线程</strong>，负责驱动 NIC 的 doorbell、轮询 completion、维护 FIFO。<strong>数据不走 proxy thread，但控制信号走。</strong> 所以 proxy thread 被打满（CPU 亲和性差、被 cgroup 限制）会导致通信变慢 —— 这是个常见的「硬件没问题但通信慢」的根因。</li>
+<li><strong>PXN（PCIe SHaring NVLink）</strong>：当 ring 的某条边在 PCIe 上很慢，但<strong>可以借道 NVLink</strong> 时，PXN 让数据先经 NVLink 到中间 GPU，再由中间 GPU 通过 PCIe 转发。<strong>NCCL 官方文档对 <code>NCCL_PXN_DISABLE</code> 的定义是</strong>：&quot;Disable inter-node communication using a non-local NIC, using NVLink and an intermediate GPU.&quot;（NCCL 2.32.3 官方文档，Environment Variables）—— <strong>一句话说清了 PXN 的全部机制</strong>。</li>
+</ul>
+<p><strong>系统全局视角。</strong> 调优的正确顺序（<strong>先看，再猜，最后才动环境变量</strong>）：</p>
+<table><thead><tr><th>步骤</th><th>动作</th><th>读什么</th></tr></thead><tbody><tr><td>1</td><td><code>nvidia-smi topo -m</code></td><td>物理拓扑对不对？NVLink 在不在？</td></tr><tr><td>2</td><td><code>NCCL_DEBUG=INFO</code> + <code>NCCL_DEBUG_SUBSYS=INIT,GRAPH,TUNING</code></td><td>NCCL 选的什么算法、几个 channel、哪些边走的什么路径</td></tr><tr><td>3</td><td><code>nccl-tests</code> 跑 <code>all_reduce_perf</code></td><td>实测 busbw vs 理论上限，差多少</td></tr><tr><td>4</td><td>只有前 3 步定位到具体原因，才动环境变量</td><td>变量是<strong>验证假设</strong>，不是<strong>寻找答案</strong></td></tr></tbody></table>
+<p><strong>关键的官方警告</strong>：<code>NCCL_ALGO</code> 和 <code>NCCL_PROTO</code> 官方文档都明确写了 <strong>&quot;Users are discouraged from setting this variable&quot;</strong>（<code>NCCL_PROTO</code> 尤其，官方警告在不支持 LL128 的平台上启用会<strong>导致数据损坏</strong>）。<strong>这和 Day 16 结尾那句「环境变量不该进生产脚本」是同一件事，今天有了官方背书。</strong> 硬编码 <code>NCCL_ALGO=Ring</code> 到生产 launcher 里，等于把一个随拓扑/版本/消息大小变化的自适应决策钉死 —— <strong>这是最常见的 NCCL 反模式</strong>。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一段综合代码：把 NCCL 的关键决策做成<strong>可观测、可对照</strong>的东西。三个部分：(1) 从 PyTorch 层确认底层真的是 NCCL 并读出它的调优状态；(2) 用 <code>nccl-tests</code> 的公式把实测带宽换算成 NCCL 内部算法（ring/tree）的预期步数，算出「理论上限」并和实测对照；(3) 一份<strong>诊断用</strong>的环境变量矩阵。</p>
+<p><strong>运行环境</strong>：实测于 <strong>PyTorch 2.14.1</strong> + <strong>Python 3.12.16</strong>（<code>~/Documents/curriculum/.venv</code>，见 <code>ENVIRONMENT.md</code>）。 跑法：<code>cd ~/Documents/curriculum &amp;&amp; env -u PYTHONPATH ./.venv/bin/python3 &lt;本文件&gt;</code> <strong>注意</strong>：本课的 <code>inspect_nccl()</code> 需要真实的多卡 NCCL 运行环境（单卡可跑到 <code>init_process_group</code> 但 <code>world_size=1</code>）； 纯公式部分（<code>expected_busbw</code> / <code>parse_nccl_tests</code>）与 GPU 无关，<strong>在任意 Python 3.12 环境可直接跑</strong>。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> os
+<span class="tk-kw">import</span> re
+
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">inspect_nccl</span>() <span class="tk-op">-&gt;</span> <span class="tk-typ">dict</span>:
+    <span class="tk-str">&quot;&quot;&quot;确认底层真的是 NCCL,并读出它的关键环境决策。
+
+    PyTorch 不暴露 NCCL 内部状态(算法/channel/路径),只能读环境变量。
+    这正是「NCCL 是黑盒」的第一个证据 —— Phase 2 要靠 NCCL_DEBUG 日志补上。
+    &quot;&quot;&quot;</span>
+    <span class="tk-kw">if</span> <span class="tk-kw">not</span> dist.<span class="tk-attr">is_initialized</span>():
+        dist.<span class="tk-attr">init_process_group</span>(backend<span class="tk-op">=</span><span class="tk-str">&quot;nccl&quot;</span>)
+    env <span class="tk-op">=</span> os.<span class="tk-attr">environ</span>.<span class="tk-attr">get</span>
+    <span class="tk-kw">return</span> {
+        <span class="tk-str">&quot;backend&quot;</span>: dist.<span class="tk-attr">get_backend</span>(),                  <span class="tk-com"># 应当是 &quot;nccl&quot;</span>
+        <span class="tk-str">&quot;nccl_version&quot;</span>: <span class="tk-fn">str</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">nccl</span>.<span class="tk-attr">version</span>()), <span class="tk-com"># 库版本,决定可用算法</span>
+        <span class="tk-str">&quot;algo&quot;</span>: <span class="tk-fn">env</span>(<span class="tk-str">&quot;NCCL_ALGO&quot;</span>, <span class="tk-str">&quot;&lt;unset: NCCL 自动选&gt;&quot;</span>),
+        <span class="tk-str">&quot;proto&quot;</span>: <span class="tk-fn">env</span>(<span class="tk-str">&quot;NCCL_PROTO&quot;</span>, <span class="tk-str">&quot;&lt;unset: NCCL 自动选&gt;&quot;</span>),
+        <span class="tk-str">&quot;p2p&quot;</span>: <span class="tk-fn">env</span>(<span class="tk-str">&quot;NCCL_P2P_LEVEL&quot;</span>, <span class="tk-str">&quot;&lt;unset: 自动探测&gt;&quot;</span>),
+        <span class="tk-str">&quot;pxn_off&quot;</span>: <span class="tk-fn">env</span>(<span class="tk-str">&quot;NCCL_PXN_DISABLE&quot;</span>, <span class="tk-str">&quot;0&quot;</span>) <span class="tk-op">==</span> <span class="tk-str">&quot;1&quot;</span>,
+        <span class="tk-str">&quot;world_size&quot;</span>: dist.<span class="tk-attr">get_world_size</span>(),
+    }
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">expected_busbw</span>(algbw_gbs: <span class="tk-typ">float</span>, count_bytes: <span class="tk-typ">int</span>, world_size: <span class="tk-typ">int</span>) <span class="tk-op">-&gt;</span> <span class="tk-typ">float</span>:
+    <span class="tk-str">&quot;&quot;&quot;nccl-tests 的 busbw: ring 的 all-reduce 每 rank 发出 2(n-1)/n * count。&quot;&quot;&quot;</span>
+    traffic <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (world_size <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> world_size <span class="tk-op">*</span> count_bytes
+    <span class="tk-kw">return</span> traffic <span class="tk-op">/</span> (algbw_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>)  <span class="tk-com"># 秒</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">parse_nccl_tests</span>(out: <span class="tk-typ">str</span>) <span class="tk-op">-&gt;</span> <span class="tk-typ">dict</span>:
+    <span class="tk-str">&quot;&quot;&quot;从 nccl-tests 输出抓 timeus / algbw / busbw,用于和理论值对照。&quot;&quot;&quot;</span>
+    <span class="tk-kw">for</span> line <span class="tk-kw">in</span> <span class="tk-fn">reversed</span>(out.<span class="tk-attr">strip</span>().<span class="tk-attr">splitlines</span>()):
+        <span class="tk-kw">if</span> line.<span class="tk-attr">startswith</span>(<span class="tk-str">&quot;# out&quot;</span>):
+            nums <span class="tk-op">=</span> re.<span class="tk-attr">findall</span>(r<span class="tk-str">&quot;[\d.]+&quot;</span>, line)
+            <span class="tk-kw">if</span> <span class="tk-fn">len</span>(nums) <span class="tk-op">&gt;=</span> <span class="tk-num">7</span>:
+                <span class="tk-kw">return</span> {<span class="tk-str">&quot;timeus&quot;</span>: <span class="tk-fn">float</span>(nums[<span class="tk-num">4</span>]), <span class="tk-str">&quot;algbw&quot;</span>: <span class="tk-fn">float</span>(nums[<span class="tk-num">5</span>]),
+                        <span class="tk-str">&quot;busbw&quot;</span>: <span class="tk-fn">float</span>(nums[<span class="tk-num">6</span>])}
+    <span class="tk-kw">return</span> {}
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">diagnose</span>(info: <span class="tk-typ">dict</span>) <span class="tk-op">-&gt;</span> <span class="tk-typ">list</span>:
+    <span class="tk-str">&quot;&quot;&quot;把 NCCL 的决策和硬件现实放一起看,列出可疑点。&quot;&quot;&quot;</span>
+    bad <span class="tk-op">=</span> []
+    <span class="tk-kw">if</span> info[<span class="tk-str">&quot;p2p&quot;</span>].<span class="tk-attr">upper</span>() <span class="tk-fn">in</span> (<span class="tk-str">&quot;PHB&quot;</span>, <span class="tk-str">&quot;SYS&quot;</span>):
+        bad.<span class="tk-attr">append</span>(f<span class="tk-str">&quot;NCCL_P2P_LEVEL={info[&#x27;p2p&#x27;]} 让数据经 CPU 中转,绕过 NVLink P2P&quot;</span>)
+    <span class="tk-kw">if</span> info[<span class="tk-str">&quot;pxn_off&quot;</span>]:
+        bad.<span class="tk-attr">append</span>(<span class="tk-str">&quot;PXN 已禁用: 跨节点退化为直连 NIC,失去 NVLink 中转优化&quot;</span>)
+    <span class="tk-kw">if</span> info[<span class="tk-str">&quot;algo&quot;</span>] <span class="tk-op">!=</span> <span class="tk-str">&quot;&lt;unset: NCCL 自动选&gt;&quot;</span>:
+        bad.<span class="tk-attr">append</span>(f<span class="tk-str">&quot;NCCL_ALGO={info[&#x27;algo&#x27;]} 硬编码了算法 —— 生产环境慎用&quot;</span>)
+    <span class="tk-kw">if</span> info[<span class="tk-str">&quot;world_size&quot;</span>] <span class="tk-op">&gt;</span> <span class="tk-num">8</span> <span class="tk-kw">and</span> <span class="tk-kw">not</span> os.<span class="tk-attr">environ</span>.<span class="tk-attr">get</span>(<span class="tk-str">&quot;NCCL_IB_HCA&quot;</span>):
+        bad.<span class="tk-attr">append</span>(<span class="tk-str">&quot;多机但未指定 NCCL_IB_HCA: NIC 可能落到非最优 rail&quot;</span>)
+    <span class="tk-kw">return</span> bad</code></pre>
+<p><strong>对应的 shell 诊断流程</strong>（这是实际排障时真正会敲的命令，三步顺序不能乱）：</p>
+<pre><span class="lang">bash</span><code># 1) 先看物理拓扑 —— 数字里的 NV18 表示 18 条 NVLink lane,不是第 18 代
+nvidia-smi topo -m
+
+# 2) 再看 NCCL 自己的决策:算法、channel 数、每条边走的什么路径
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,GRAPH,TUNING,NET
+mpirun -np 8 python train.py 2&gt;&amp;1 | tee nccl.log
+grep -E &quot;via (P2P|NET|SHM)|Channel [0-9]+/[0-9]+|Using [A-Za-z]+ algorithm&quot; nccl.log
+
+# 3) 最后用 nccl-tests 量出实际带宽上限,和理论值对照
+mpirun -np 8 ./all_reduce_perf -b 8 -e 1G -f 2 -g 1
+# 关注 busbw(GB/s):  NVLink 域内应接近 300-450,跨 IB 应接近 25-50</code></pre>
+<p><strong>这三步的顺序不能乱</strong>：先 <code>topo -m</code> 确认<strong>物理层</strong>没配错，再看 NCCL 日志确认<strong>决策层</strong>选了什么，最后用 <code>nccl-tests</code> 确认<strong>实际能力</strong>。反过来的话，你会在还不知道物理拓扑的情况下开始瞎调环境变量 —— <strong>这是 NCCL 排障最常见的浪费</strong>。</p>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一台 8 卡 H100 机器，<code>nvidia-smi topo -m</code> 显示 GPU0↔GPU1 是 <code>NV18</code>，GPU4↔GPU5 是 <code>SYS</code>。现在有个 8 卡 all-reduce。NCCL 会怎么绕这个环？为什么不是简单按 0→1→2→…→7？</li>
+</ol>
+<ol>
+<li>你在 64 卡集群上看到 all-reduce 带宽只有 60 GB/s，而节点内 NVLink 是 450 GB/s、节点间 IB 是 50 GB/s。数字本身合理吗？瓶颈大概率在哪条边？怎么用 NCCL 日志确认？</li>
+</ol>
+<ol>
+<li><code>NCCL_DEBUG=INFO</code> 的日志里出现 <code>Channel 03/16</code> 和 <code>Channel 04/16</code>。这两个数字分别是什么？看到 <code>via NET/IB</code> 出现在 channel 00 意味着什么？</li>
+</ol>
+<ol>
+<li>有人说「把 <code>NCCL_ALGO=Ring</code> 写进启动脚本能保证性能稳定」。这个说法在什么条件下成立、在什么条件下有害？为什么 NCCL 官方文档不建议这么设？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>NCCL 会<strong>避开 <code>SYS</code> 那条边</strong>，把 ring 编排成让慢边尽量少被用到的顺序（如把 4/5 放在跨节点的那一跳或绕开）。因为 <strong>ring 的总带宽受最慢边限制</strong>，按编号成环会让慢边被频繁使用。按编号成环等于让数据频繁穿 IB/PCIe 慢路径。</li>
+<li>60 GB/s <strong>本身是合理的</strong> —— 64 卡 ring 里必然有跨节点的那几条边，整体上限被最慢的 IB 边（50 GB/s 量级）钳住。瓶颈大概率在<strong>跨节点的那几条 IB 边</strong>。确认方法：开 <code>NCCL_DEBUG=INFO</code>，看 <code>via NET/IB</code> 的 channel 有几个、落在 ring 的哪一跳。</li>
+<li><code>03</code> 是 <strong>channel 编号</strong>，<code>16</code> 是<strong>该 ring 的总 channel 数</strong>。channel 16 说明 NCCL 把数据切成 16 份并行传输（受链路 lane 数和 SM/CTA 配额约束）。<code>via NET/IB</code> 出现在 channel 00 意味着<strong>这个 channel 的这一条边走的是 IB 网络</strong>，而不是 NVLink —— 若本该在同节点内，那就是拓扑探测或 P2P 被禁用的信号。</li>
+<li>在<strong>拓扑单一、消息大小固定、跨版本行为稳定</strong>的场景下，钉死算法能省掉自适应开销、结果可复现。<strong>有害的情形</strong>：不同作业的消息大小/拓扑不同（同一个 launcher 跑训练和推理），或 NCCL 升级后算法行为变了 —— 你把自适应决策钉死成过一个只对某场景最优的值。官方文档明确写了 &quot;Users are discouraged from setting this variable&quot;，且 <code>NCCL_PROTO</code> 误设（尤其在不支持 LL128 的平台开 LL128）<strong>会导致数据损坏</strong>。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>精读 NCCL 2.32.3 官方文档「Environment Variables」页</strong>（https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html），记 3 条 ≤30 字：</p>
+<ol>
+<li><code>NCCL_ALGO</code> 的取值语法在 2.24 之后变成了什么格式（分号分隔的「函数名:算法列表」对）？<strong>为什么这次格式变更本身就是个值得注意的兼容性信号？</strong></li>
+<li><code>NCCL_NVLS_ENABLE</code> 的 <code>0 / 1 / 2</code> 三个值分别对应什么行为？官方 release note 里提到 2.27/2.28 曾&quot;silently fall back&quot;、2.29 又回退了这个行为 —— <strong>为什么&quot;静默降级&quot;是个危险的设计？</strong></li>
+<li>文档里对 <code>NCCL_PROTO</code> 的警告原文是什么？<strong>一个&quot;官方明确不建议&quot;的旋钮，为什么在生产事故复盘里却经常被第一个翻出来改？</strong></li>
+</ol>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把 NCCL 这个黑盒撬开了一条缝 —— 拓扑、算法、channel、传输层，四层都有。明天是 <strong>Phase 1 的收尾</strong>：把 32 天的东西收成<strong>一张五层栈图</strong>（从预备课的深度学习概念地基一路到网络与搬运），并把 Phase 1 故意留下的三个缺口摆开 —— C++/CUDA 系统编程、NIXL/UCX 的数据搬运、还有虚拟化与存储。</p>
+<p>今天看到的那个边界会直接成为明天的引子：<strong>NCCL 只做 collective，不做任意 buffer 搬运。</strong> 而 Dynamo / NIXL / UCX / GPUnetIO 做的正是后者 —— <strong>Phase 2 会从那里进去，一路走到 CUDA C++ 实战。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-32-nccl.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

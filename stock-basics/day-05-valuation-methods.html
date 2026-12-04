@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 05：怎么给一家公司估值（2）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 05：怎么给一家公司估值（2）</h1>
+  <span class="meta">Day 5 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-5怎么给一家公司估值2">Day 5：怎么给一家公司估值（2）</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-4">本课依赖的前课（Day 4）</a>
+    <a class="lvl3" href="#主线车库里那辆二手车">主线：车库里那辆二手车</a>
+    <a class="lvl3" href="#类比-1这三种报价各自漏掉了什么">类比 1：这三种报价，各自漏掉了什么</a>
+    <a class="lvl3" href="#类比-2便宜的参照系-一瓶水和一块表">类比 2：便宜的参照系 —— 一瓶水和一块表</a>
+    <a class="lvl3" href="#类比-3毛坯商铺-成长股为什么可以很贵">类比 3：毛坯商铺 —— 成长股为什么可以很贵</a>
+    <a class="lvl3" href="#类比-4西瓜地-周期股为什么越便宜越危险">类比 4：西瓜地 —— 周期股为什么越便宜越危险</a>
+    <a class="lvl3" href="#类比-5自动售货机-dcf-到底在做什么">类比 5：自动售货机 —— DCF 到底在做什么</a>
+    <a class="lvl3" href="#类比-6三种尺子怎么配合用">类比 6：三种尺子怎么配合用</a>
+    <a class="lvl3" href="#收一下今天这一节">收一下今天这一节</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-10-个词">必须记住的 10 个词</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-可比这件事比想象中难">3.1 「可比」这件事，比想象中难</a>
+    <a class="lvl3" href="#32-成长股的倍数高得有道理也有前提">3.2 成长股的倍数，高得有道理，也有前提</a>
+    <a class="lvl3" href="#33-周期股为什么低-pe-是个坏消息">3.3 周期股：为什么低 P/E 是个坏消息</a>
+    <a class="lvl3" href="#34-dcf公式不是难点假设才是">3.4 DCF：公式不是难点，假设才是</a>
+    <a class="lvl3" href="#35-三种方法怎么配合">3.5 三种方法怎么配合</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1pe-20-倍就是便宜40-倍就是贵">误解 1：「P/E 20 倍就是便宜，40 倍就是贵」</a>
+    <a class="lvl3" href="#误解-2高-pe-迟早会回到平均值">误解 2：「高 P/E 迟早会回到平均值」</a>
+    <a class="lvl3" href="#误解-3周期股-pe-低等它的-pe-变高就安全了">误解 3：「周期股 P/E 低，等它的 P/E 变高就安全了」</a>
+    <a class="lvl3" href="#误解-4dcf-比-pe-更科学所以应该用-dcf">误解 4：「DCF 比 P/E 更科学，所以应该用 DCF」</a>
+    <a class="lvl3" href="#误解-5算得越细估得越准">误解 5：「算得越细，估得越准」</a>
+    <a class="lvl3" href="#误解-6公司自己讲的前景好dcf-算出来自然高">误解 6：「公司自己讲的前景好，DCF 算出来自然高」</a>
+    <a class="lvl3" href="#误解-7成长股和周期股正好是两个极端看一个就够">误解 7：「成长股和周期股，正好是两个极端，看一个就够」</a>
+    <a class="lvl3" href="#误解-8估值方法之间可以互相替代">误解 8：「估值方法之间可以互相替代」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-5怎么给一家公司估值2">Day 5：怎么给一家公司估值（2）</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 「市盈率多少算便宜」没有标准答案 —— 你得先问三句：这是什么行业？它还在不在长大？它是不是一家周期股？同一个数字，落在三家公司身上，意思可以完全相反。</strong> <strong>2. 高市盈率不一定贵，低市盈率不一定便宜 —— 成长股的高倍数，是「未来利润的折现」；而周期股在利润最高的那一年，市盈率恰恰看起来最低，那通常是最危险的时刻。</strong> <strong>3. 现金流折现（DCF）说的就是一句话：「把未来能收到的钱，折算成今天值多少」—— 三种估值方法都有各自的适用边界，没有哪一个是万能的。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-4">本课依赖的前课（Day 4）</h3>
+<table><thead><tr><th>Day 4 建立的</th><th>今天的用途</th></tr></thead><tbody><tr><td><strong>估值 = 把「能赚多少」换算成一个价格</strong></td><td><strong>今天处理「换算」最容易出错的三种情况</strong></td></tr><tr><td><strong>倍数只是尺子，要跟同类比</strong></td><td><strong>今天回答「跟谁比、什么情况下不能比」</strong></td></tr><tr><td><strong>利润 ≠ 现金流；账面资产 ≠ 现值</strong></td><td><strong>今天把这两个坑放进「成长股」和「周期股」的具体场景里</strong></td></tr><tr><td><strong>DCF：把未来现金流折到今天</strong></td><td><strong>今天只讲它的思路，   不展开公式</strong></td></tr></tbody></table>
+<p>Day 4 结尾留了个话头：「倍数只是尺子，<strong>要跟同类比。」</strong>今天就正式处理「怎么比」这件事。</p>
+<p><strong>一句话预告今天的结构：</strong>同一辆车，可以有三种报价；<strong> 而这三种报价，各自有各自的适用场景，也各自有各自的盲区。</strong></p>
+<h3 id="主线车库里那辆二手车">主线：车库里那辆二手车</h3>
+<p>假设你在二手车市场看中一辆车 ——<strong>2019 款、跑了 6 万公里、里程正常。</strong></p>
+<p><strong>三个人给了你三个价：</strong></p>
+<table><thead><tr><th>谁在报价</th><th>他怎么算的</th><th>得出什么数</th></tr></thead><tbody><tr><td><strong>修车厂老板</strong></td><td>「这车当年新车 30 万，现在跑了 6 万公里，机械部分打 6 折，再扣掉要修的地方」</td><td><strong>18 万</strong></td></tr><tr><td><strong>二手车平台</strong></td><td>「同款同年份的车，最近成交的一共 30 辆，平均卖 22 万」</td><td><strong>22 万</strong></td></tr><tr><td><strong>你自己算账</strong></td><td>「我打算开 5 年，一年跑 2 万公里，一年能省下的油钱和保养钱大概 1.5 万」</td><td><strong>≈ 7.5 万（5 年省下的钱）」</strong></td></tr></tbody></table>
+<p><strong>三个数：18 万、22 万、7.5 万。   差了将近三倍。</strong></p>
+<p><strong> 它们谁对？  都不算错 ——    它们回答的根本不是同一个问题。</strong></p>
+<p><strong> 修车厂老板在回答「这堆零件值多少钱」；</strong>二手车平台在回答「市场现在愿意给多少」；<strong>而你在回答「这东西对我来说值多少钱」。</strong></p>
+<p><strong> 这三个「值多少钱」，就是估值的三种角度。   放到公司身上，就是三把尺子。</strong></p>
+<p><strong>   昨天的 P/E 和 P/B，是前两把尺子；</strong>今天的重头戏，是第三把 ——<strong>「未来现金流折现」。</strong></p>
+<h3 id="类比-1这三种报价各自漏掉了什么">类比 1：这三种报价，各自漏掉了什么</h3>
+<p><strong> 修车厂老板那套算法，会犯一个错：  他只数「零件」，数不到「这车开起来的手感、这车的口碑、这车在这个城市好不好出手」。</strong></p>
+<p><strong>  二手车平台那套算法，会犯另一个错：</strong>它报的是「市场此刻的成交价」，而市场此刻愿意出多少，取决于此刻有多少人想买 ——<strong>跟这车好不好，关系没那么直接。</strong></p>
+<p><strong> 而你自己算的那套，会犯第三个错：   「我一年能省 1.5 万」这个假设，   建立在「我一定会开满 5 年、一定会只遇到路况好的时候」之上。</strong></p>
+<p><strong>  三种算法，三种盲区 ——   这就是「没有哪把尺子能量一切」的由来。</strong></p>
+<h3 id="类比-2便宜的参照系-一瓶水和一块表">类比 2：便宜的参照系 —— 一瓶水和一块表</h3>
+<p>你说「这瓶水 2 块，太贵了」——<strong>贵不贵？</strong></p>
+<p><strong>它得跟什么比？  比另一个 2 块的水瓶，它不贵；  比一箱 24 瓶的整箱价，它贵；  比 5 块钱一瓶的矿泉水，它便宜。</strong></p>
+<p><strong> 更极端的例子：一块表 2000 块，一支笔 2 块。   谁更贵？  这句话本身没有意义 ——    因为它们不是同一样东西，不在同一个货架上比较。</strong></p>
+<p><strong>  这个「不在同一个货架上」的感觉，就是「不能跨行业比 P/E」的全部理由。</strong></p>
+<p><strong> 翻译成股票：</strong>一家面馆 5 倍 P/E，一家芯片厂 80 倍 P/E ——    你不能拿这两个数比谁更便宜，   因为它们根本不是同一样东西。</p>
+<p><strong>  那正确的比法是什么？   三个问题，缺一不可：</strong></p>
+<table><thead><tr><th>要问的问题</th><th>为什么</th></tr></thead><tbody><tr><td><strong>① 它是什么行业？</strong></td><td><strong>不同行业的赚钱模式不同，倍数天生不在一个量级上。</strong></td></tr><tr><td><strong>② 它还在不在长大？</strong></td><td><strong>利润在长的公司和利润不长的公司，同样一个倍数含义完全不同。</strong></td></tr><tr><td><strong>③ 它是不是一家周期股？</strong></td><td><strong>周期股的倍数会骗人， 而且骗的方向跟成长股正好相反。</strong></td></tr></tbody></table>
+<p><strong>  这三个问题，就是今天这节课的骨架。</strong></p>
+<h3 id="类比-3毛坯商铺-成长股为什么可以很贵">类比 3：毛坯商铺 —— 成长股为什么可以很贵</h3>
+<p><strong> （以下所有数字都是虚构的假设例子，不对应任何真实公司。）</strong></p>
+<p>你看中一间<strong>还没装修完的毛坯商铺</strong>，位置不错。</p>
+<p><strong> 现在的状况：这间铺子一年租金收入是 0 —— 因为它在装修。</strong></p>
+<p>你算了一下：<strong>明年装完开始出租，之后 30 年每年收 30 万租金。</strong></p>
+<p><strong> 有人劝你：「它现在年收入 0，收益率 0，等于白送。」</strong></p>
+<p><strong> 这话错在哪？  错在他把「这间铺子现在的产出」当成了「这间铺子的产出」。</strong></p>
+<p><strong> 毛坯铺的价值，在于「明年开始的 30 年租金，折到今天值多少」。而这个「折到今天的总租金」除以「今天要付的买价」，得到的数通常比一个已经装修好、正在收租的铺子高得多。</strong></p>
+<p><strong>   这就是「成长股的高 P/E 是未来利润的折现」这句话的全部意思。</strong></p>
+<p><strong> 翻译成公司：</strong>一家公司今年净利 1 亿，市值 100 亿，P/E 100 倍。<strong>如果它明年净利 10 亿，P/E 立刻变成 10 倍。</strong></p>
+<p><strong>  在这两年的中间，那个 100 倍描述的是「现在的利润相对于现在的价格很小」——    它不是在说「价格不合理」。</strong></p>
+<p><strong>   但请注意，这句话有一半是保险、一半是风险：</strong></p>
+<p><strong> 成长股的高倍数，只有在三件事同时成立时才站得住：</strong></p>
+<ol>
+<li><strong>利润确实在长</strong>（不是靠一次性收益撑起来的）</li>
+<li><strong>能长很多年</strong>（不是只涨一年）</li>
+<li><strong>赚的钱能留下来</strong>（不是赚到了账上又还回去）</li>
+</ol>
+<p><strong>  三件事有一条不成立，高倍数就会自己塌下来。</strong></p>
+<h3 id="类比-4西瓜地-周期股为什么越便宜越危险">类比 4：西瓜地 —— 周期股为什么越便宜越危险</h3>
+<p><strong>  （以下所有数字都是虚构的假设例子，不对应任何真实公司。）</strong></p>
+<p>村东头有块地，种西瓜。</p>
+<p><strong> 去年西瓜卖 2 块一斤，地里全是烂瓜，瓜农亏得把地都租出去了。</strong></p>
+<p><strong> 今年天气好，西瓜卖 7 块一斤，瓜农赚了。  你去看那块地，发现大家都想包下来，地价翻了三倍。</strong></p>
+<p><strong>   你算了一下：「瓜农今年每亩赚 5000 块，地价才 3 万，P/E 才 6 倍 ——    便宜！  」</strong></p>
+<p><strong>   危险就在这里。</strong></p>
+<p><strong> 今年西瓜为什么卖 7 块？</strong>因为大家都在抢地、抢苗、抢肥料，<strong>明年全村都种西瓜，供给一上来，价格会落到什么程度？</strong></p>
+<p><strong>   利润最高的那一年，恰恰是「这个生意最好做」的一年，也是「所有人都觉得它好、都来抢着做」的一年。</strong></p>
+<p><strong>  周期股的 P/E 陷阱，   就在这个反转上：</strong></p>
+<table><thead><tr><th>在周期顶点（利润最高）</th><th>在周期底部（利润最低）</th></tr></thead><tbody><tr><td>利润：最高</td><td>利润：最低，甚至亏损</td></tr><tr><td><strong>P/E：看起来最低</strong></td><td>P/E：看起来极高，甚至没有意义</td></tr><tr><td><strong>现实：生意最好，也最容易招来新产能</strong></td><td><strong>现实：生意最差，也最少有人愿意进来</strong></td></tr></tbody></table>
+<p><strong>   「P/E 最低的时候，往往最危险」——    说的就是左边这一列。</strong></p>
+<p><strong> 那周期股该怎么看得更准一点？三个动作：</strong></p>
+<ol>
+<li><strong>别看最近一年的利润</strong> ——<strong>看过去一整个周期（比如 7 到 10 年）的平均利润，用它当分母。</strong></li>
+<li><strong>看这个生意是价格说了算，还是产能说了算</strong> ——<strong>价格由供需决定的（钢铁、化工、航运、部分农产品），</strong>周期属性就强；<strong>价格由品牌和转换成本决定的（多数消费服务、软件），</strong>周期属性就弱。</li>
+<li><strong>看资本开支的方向</strong> ——<strong> 整个行业都在疯狂盖新厂、新矿、新船，</strong>那是在给下一轮供给放量做准备，<strong>而对利润是利空。</strong></li>
+</ol>
+<h3 id="类比-5自动售货机-dcf-到底在做什么">类比 5：自动售货机 —— DCF 到底在做什么</h3>
+<p><strong> （以下所有数字都是虚构的假设例子，不对应任何真实公司。）</strong></p>
+<p>路边有一台自动售货机，位置不错，厂家整体打包卖给你，<strong>5 万块</strong>。</p>
+<p>机器每天卖出 20 瓶水，每瓶净赚 2 块 ——<strong>一年净赚约 1.46 万。</strong></p>
+<p><strong> 有人跟你说：「1.46 万 ÷ 5 万 ≈ 3.4 年回本，   买吧，   这买卖太划算了。」</strong></p>
+<p><strong> 这句话有三处偷懒：</strong></p>
+<ol>
+<li><strong>没算维护</strong>：机器会坏，电费要付，位置可能被城管挪走。</li>
+<li><strong>没算竞争</strong>：对面明年也摆一台。</li>
+<li><strong>  没算「等待」：   你这 5 万块如果不买机器，放着或者投别的地方，也能生钱。</strong></li>
+</ol>
+<p><strong>   而「DCF」这个方法，本质上就是把上面第 3 条认真算一遍：</strong></p>
+<p><strong> 「这台机器未来几年每天能给我赚多少钱，</strong>一笔一笔折算成今天值多少，加起来，<strong>比我今天要付的钱多还是少」。</strong></p>
+<p><strong> 那「折算」是怎么折的？</strong>只记一句话：   今天的钱，比以后的钱更值钱，<strong>所以未来的每一笔钱，都要先打个折，再加到今天。</strong></p>
+<p><strong>  为什么未来的钱要打折？  因为今天的 5 万可以拿去做别的，   5 年后的 5 万你还得干等 5 年才能用。</strong></p>
+<p><strong>   那个「打折」的力度，就是</strong>折现率<strong>。   它开得越狠，算出来的价值越低。</strong></p>
+<p><strong>    这里只讲思路，不展开公式 ——    因为公式一点都不难，难的是公式里那几个数从哪来。</strong></p>
+<p><strong>   而且那几个数，几乎全都是</strong>预测<strong>。   未来每年赚多少、增长能撑几年、折现率取多少、以后还能不能继续赚。</strong></p>
+<p><strong>  记这个结论就够了：DCF 的公式不重要，DCF 的假设才重要。</strong></p>
+<h3 id="类比-6三种尺子怎么配合用">类比 6：三种尺子怎么配合用</h3>
+<p><strong> 回到那辆二手车：18 万、22 万、7.5 万。</strong></p>
+<p><strong>   正确的用法不是「挑一个我信的」，   而是「三个都算，然后看它们差在哪」。</strong></p>
+<p>如果三个数很接近，<strong>说明这辆车没有争议 ——你在任何一种问法下得到的答案都差不多。</strong></p>
+<p>如果差得远，<strong> 说明「什么假设最关键」这件事被凸显出来了。这比直接得到一个数字有用得多。</strong></p>
+<p><strong>  放到公司上也一样：</strong>P/E 算出来 30 倍，同行都在 25 到 35 倍，<strong>那这只尺子给出的答案是「这行市场共识大概给 30 倍」——</strong>你现在有了一把可以拿去量别家公司的现成尺子。</p>
+<h3 id="收一下今天这一节">收一下今天这一节</h3>
+<p><strong>   三句话把今天的第一节收掉：</strong></p>
+<ol>
+<li><strong>没有「P/E 多少算便宜」这个标准答案</strong> ——<strong>先问行业、再问成长性、最后问是不是周期股。</strong></li>
+<li><strong>成长股的高 P/E，是未来利润的折现</strong> ——<strong>毛坯铺子现在不出租，但它明年开始收 30 年租。</strong></li>
+<li><strong>周期股的低 P/E，是利润顶点的错觉</strong> ——<strong>瓜农赚钱最多的一年，也是全村抢着种瓜的一年。</strong></li>
+</ol>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-10-个词">必须记住的 10 个词</h3>
+<p><strong>① 相对估值（Relative Valuation）</strong> 一句话：<strong>不自己算未来，而是找同行已经量好的尺子，拿自己的公司去比。</strong> 它的全部力量来自「可比」——<strong>可比对象选错了，倍数就是错的。</strong></p>
+<p><strong>② 可比公司（Comparable Company）</strong> 一句话：<strong>业务模式和赚钱方式跟你像、所以倍数可以放在一张桌子上比的公司。</strong> 不是「同行」就等于「可比」——<strong>名字听起来像不算，业务像才算。</strong></p>
+<p><strong>③ 成长股（Growth Stock）</strong> 一句话：<strong>利润还在快速增长、所以现在这个倍数看起来很高的公司。</strong> <strong>它的高 P/E 不一定是贵，</strong>但它是一张「必须兑现」的欠条 ——<strong>兑现不了，倍数会自己塌。</strong></p>
+<p><strong>④ 周期股（Cyclical Stock）</strong> 一句话：<strong>利润跟着商品价格大起大落、赚一年亏一年的公司。</strong> <strong>最要命的一点：它在利润最高的时候，P/E 看起来最低。</strong></p>
+<p><strong>⑤ 周期顶点利润（Peak Earnings）</strong> 一句话：<strong>一个周期里利润最丰厚那一年的利润。</strong> <strong>拿它当 P/E 的分母，你会得到这个生意一生中「最便宜」的倍数。</strong></p>
+<p><strong>⑥ 绝对估值（Intrinsic Value / DCF）</strong> 一句话：<strong>自己算出「这家公司值多少钱」，而不是去问市场现在给多少。</strong> <strong>它更接近「真相」，</strong>但它更依赖假设 ——<strong>假设对不对，比用哪个公式重要得多。</strong></p>
+<p><strong>⑦ 内在价值（Intrinsic Value）</strong> 一句话：<strong>这家生意「自己值多少」——</strong>由它未来的赚钱能力决定，<strong>和股价现在多少是两回事。</strong> <strong>它是一个区间，不是一个数；而且它永远不能告诉你「什么时候」。</strong></p>
+<p><strong>⑧ 折现（Discounting）</strong> 一句话：<strong>把「以后才能拿到的一笔钱」，换算成「今天值多少」。</strong> <strong>未来的钱比今天的钱少 ——这个「少」的比例，就是折现率。</strong></p>
+<p><strong>⑨ 终值（Terminal Value）</strong> 一句话：<strong>DCF 里「最后那一年以后，这门生意还能值多少」的估计。</strong> <strong>它是 DCF 里最重的一块，也是争议最大的一块。</strong></p>
+<p><strong>⑩ 情景分析（Scenario Analysis）</strong> 一句话：<strong>不只算一个假设，而是分别按「乐观、中性、悲观」三套假设各算一遍。</strong> <strong>它的作用不是算准，</strong>而是让你看清：<strong>你的结论对哪个假设最敏感。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节是给「想再往下一层」的你。 读不懂可以先跳过，<strong>不影响你把本课用起来</strong>。</p>
+<h3 id="31-可比这件事比想象中难">3.1 「可比」这件事，比想象中难</h3>
+<p>相对估值看起来最省事，但它把全部赌注押在了一个词上：<strong>可比</strong>。</p>
+<p><strong> 表面上可比性有三档，   实际上一档比一档弱：</strong></p>
+<ol>
+<li><strong>业务像</strong>（同行）——<strong>必备条件，但不充分。</strong></li>
+<li><strong>盈利驱动像</strong>（<strong>靠什么赚钱的那件事是同一种</strong>）——<strong>这一档才真正管用。</strong></li>
+<li><strong>资本结构和周期位置像</strong> ——<strong>这一档最常被忽略。</strong></li>
+</ol>
+<p><strong> 举个能立刻用上的判断：同属「食品饮料」不算可比。</strong></p>
+<p><strong> 一家靠早餐店卖包子的，和一家靠高端白酒的品牌，</strong>利润率的驱动完全不同 ——    一个是「门店密度 × 单店效率」，   一个是「提价能力 × 品牌溢价」。<strong>拿同一个 P/E 去比，   就像拿菜市场的摊位费去比理发店的剪发价。</strong></p>
+<p><strong> 而且周期性会从第三档漏进来：</strong>如果你拿来当参照的那些公司，<strong>正好处在周期的同一个位置，</strong>那它们的倍数是「周期位置的读数」，不是「生意质量的读数」。</p>
+<p><strong>     结论：</strong>当你说「这家公司值 X 倍」的时候，<strong>真正要说清楚的是「这个 X 是从谁那儿来的、那个人当时处在什么位置」。</strong></p>
+<h3 id="32-成长股的倍数高得有道理也有前提">3.2 成长股的倍数，高得有道理，也有前提</h3>
+<p><strong> 回到毛坯铺那个例子：</strong>「折到今天的 30 年租金」除以「今天的买价」，<strong>这个数为什么会高于一个正在收租的铺子？</strong></p>
+<p><strong> 因为分子变大了：</strong>铺子从「每年 0」变成「每年 30 万，连续 30 年」。<strong>同样的买价，分母（利润）从 0 变成了 30 万。</strong></p>
+<p><strong> 这也解释了成长股最容易被误读的地方：那些 P/E 特别高（比如 100 倍）的公司，</strong></p>
+<p><strong>  它们的分母不是「一个小数字」造成的，</strong>而是「一个即将从 1 变成 10 的数字」造成的。<strong>倍数高，等于在宣称「明年那个数会变十倍」。</strong></p>
+<p><strong>  所以判断成长股的正确问法不是「倍数高不高」，而是这四个问题：</strong></p>
+<table><thead><tr><th>问题</th><th>问的是什么</th></tr></thead><tbody><tr><td><strong>① 利润是怎么长出来的？</strong></td><td><strong>是卖出更多、单价更高、还是靠并购和一次性收益？</strong></td></tr><tr><td><strong>② 还能长几年？</strong></td><td><strong>行业还剩多少空间，还是已经快到天花板了？</strong></td></tr><tr><td><strong>③ 增长要花多少钱？</strong></td><td><strong>为了多赚这点钱，要先把利润先投进去（建厂、买人、投广告）？</strong></td></tr><tr><td><strong>④ 凭什么相信预测？</strong></td><td><strong>这家公司过去说要做的事，做出来了吗？</strong></td></tr></tbody></table>
+<p><strong>  特别注意第 ③ 条：</strong>「增长」本身是要花钱的。<strong>一家公司为了把利润从 1 亿做到 10 亿，可能要先花掉 5 亿去建产能 ——</strong>那这 5 亿在现金流上是流出，<strong>在利润上却暂时看不见。</strong></p>
+<p><strong>  这也是为什么「利润在长」和「现金在长」在成长股身上经常分开 ——而判断这件事，要到 Phase 2（Day 7-12）看三张报表才讲得透。</strong></p>
+<p><strong>   最后提一句名词，不展开：</strong>有些分析师会用「增长率」去调整市盈率，得到一个叫<strong>PEG</strong> 的数。<strong>今天只要记住这名字，</strong>知道它是在试图解决「不同增速的倍数怎么放一起比」这个问题就够了。</p>
+<h3 id="33-周期股为什么低-pe-是个坏消息">3.3 周期股：为什么低 P/E 是个坏消息</h3>
+<p><strong> 周期股在顶点时的 P/E，用算术说明最清楚：</strong></p>
+<p><strong>  假设一家造船公司，三年的净利润分别是：景气年 20 亿、平年 5 亿、萧条年亏 3 亿。</strong></p>
+<table><thead><tr><th>年份</th><th>净利润</th><th>假设股价对应的市值</th><th>算出来的 P/E</th></tr></thead><tbody><tr><td><strong>景气年（顶点）</strong></td><td>20 亿</td><td>200 亿</td><td><strong>10 倍</strong></td></tr><tr><td><strong>平年</strong></td><td>5 亿</td><td>200 亿</td><td><strong>40 倍</strong></td></tr><tr><td><strong>萧条年</strong></td><td><strong>−3 亿</strong></td><td>200 亿</td><td><strong>负数，没意义</strong></td></tr></tbody></table>
+<p><strong>  同一个价格、同一家公司，</strong>P/E 在 10 倍和 40 倍之间来回跳，<strong>而股价一分没动。</strong></p>
+<p><strong>  所以周期股正确的分母，</strong>不是「去年赚多少」，<strong>而是「一个完整周期下来，平均赚多少」。</strong></p>
+<p><strong>     而这个「平均利润」，</strong>只能靠回看很多年的历史数据来估。<strong>这带来一个现实约束：</strong>你得先经历过一个周期，才敢说自己是周期股。</p>
+<p><strong>   推论：</strong>「周期股在底部」这句话，<strong>对已经走过一轮的人有用，</strong>对刚入行的人几乎没法用。<strong>而这恰恰是最容易出事的时候。</strong></p>
+<h3 id="34-dcf公式不是难点假设才是">3.4 DCF：公式不是难点，假设才是</h3>
+<p><strong> 一个 DCF 计算，实际上就是在回答四个问题：</strong></p>
+<ol>
+<li><strong>未来几年，每年能自由支配多少现金？</strong></li>
+<li><strong>这个增长能持续几年？</strong></li>
+<li><strong>之后（终值）这家公司还值多少？</strong></li>
+<li><strong>折现率取多少？</strong></li>
+</ol>
+<p><strong> 而这四个数，每一个都是猜的。关键在于：猜出来的数，会以平方的力度影响结果。</strong></p>
+<p><strong>  举个例子，说明「敏感」是什么意思（ 全部为假设数字 ）：</strong>同样一家公司，同一套现金流预测，<strong>只把折现率从 8% 改成 10%，</strong>算出来的估值可能就差掉两三成。</p>
+<p><strong>  折现率这个数，</strong>一边含着「你要求的回报率」，<strong>一边含着「你觉得这生意有多不确定」。</strong></p>
+<p><strong>  这就是为什么分析师之间算出来的数能差很远：</strong>他们可能对同一家公司、同样的现金流，<strong>只是折现率不一样。</strong></p>
+<p><strong>   而对付这种「不确定」，标准做法不是硬算一个数，</strong>而是<strong>做情景</strong>：<strong>乐观、中性、悲观各算一遍，</strong>然后诚实地给出一个区间 + 一组关键假设。</p>
+<p><strong>     这句话值得单独记住：</strong>DCF 的价值不在于给出一个数，<strong>在于告诉你「我的结论最怕哪个假设」。</strong></p>
+<h3 id="35-三种方法怎么配合">3.5 三种方法怎么配合</h3>
+<p><strong> 三种方法的强项和软肋，摆成一张表：</strong></p>
+<table><thead><tr><th>方法</th><th>强项</th><th>软肋</th></tr></thead><tbody><tr><td><strong>相对估值（P/E、P/B）</strong></td><td><strong>省事，有现成的尺子</strong></td><td><strong>全押在「可比对象选得对不对」上</strong></td></tr><tr><td><strong>绝对估值（DCF）</strong></td><td><strong>最接近「这生意本身值多少」</strong></td><td><strong>全押在「假设」上</strong></td></tr><tr><td><strong>交叉验证</strong></td><td><strong>两种方法的结论打架时， 差异本身就是信息</strong></td><td><strong>需要两种都做，工作量最大</strong></td></tr></tbody></table>
+<p><strong>  第三行值得展开：</strong>当相对估值说「同行给 30 倍」，<strong>而你的 DCF 算出来值 20 倍，</strong>这个 10 倍的差距，可不是噪音。</p>
+<p><strong>  它至少有三种来源，而且你得逐个去查：</strong></p>
+<ol>
+<li><strong>市场比你乐观</strong>（<strong>市场认为现金流会比你估的更好</strong>）——<strong> 这时候要问的是：</strong>凭什么？</li>
+<li><strong>你的假设太保守</strong>（<strong>你把增长率或折现率设得太保守</strong>）——<strong> 要问的是：</strong>这是谨慎，还是懒得想？</li>
+<li><strong>  市场定价里含着别的东西  （</strong>比如对未来某个新业务、或者某项资产、<strong>或者「控制权溢价」的期待）——</strong> 这是最难查的一种。</li>
+</ol>
+<p><strong>      而最省力的查法，其实就是回到那张二手车的表：</strong>三个价差得远的时候，<strong>差异大的那一项，就是这家公司最关键、最值得你去想的那个假设。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1pe-20-倍就是便宜40-倍就是贵">误解 1：「P/E 20 倍就是便宜，40 倍就是贵」</h3>
+<p><strong>为什么错： 你在拿一个没有参照系的数做判断。</strong></p>
+<p>同样是 20 倍，<strong>一家利润每年翻倍的公司和一家利润原地踏步的公司，这个 20 倍代表的东西完全不是一回事。</strong></p>
+<p><strong> 正确做法永远不是「倍数落在某个区间就便宜」，</strong>而是「这个倍数，跟我找的参照对象比，<strong>和它自己的过去比，</strong>和整个市场比，是高了还是低了」。</p>
+<h3 id="误解-2高-pe-迟早会回到平均值">误解 2：「高 P/E 迟早会回到平均值」</h3>
+<p><strong>为什么错： 就算有「平均值」这回事，你也不知道它在什么时候、以什么方式回去。</strong></p>
+<p>而且更关键的是：<strong>如果成长确实兑现了，那个「平均」本身就会往上移。</strong></p>
+<p><strong> 「均值回归」是一个关于过去的统计描述，</strong>不是一个关于未来的保证。<strong>用它做判断，等于拿一个「历史习惯」当「未来剧本」。</strong></p>
+<h3 id="误解-3周期股-pe-低等它的-pe-变高就安全了">误解 3：「周期股 P/E 低，等它的 P/E 变高就安全了」</h3>
+<p><strong>为什么错： 周期股的 P/E 之所以低，正是因为分母（当年利润）被推到了顶点。</strong></p>
+<p><strong> 而分母迟早会回落 ——</strong>回落的时候，P/E 不是「变高」，<strong>而是分子（股价）和分母（利润）一起往下走。</strong></p>
+<p><strong>   而且这个回落的时间点，</strong>恰恰是你最不愿意它发生的时候：<strong>因为那时候所有人都刚被一轮上涨说服了。</strong></p>
+<h3 id="误解-4dcf-比-pe-更科学所以应该用-dcf">误解 4：「DCF 比 P/E 更科学，所以应该用 DCF」</h3>
+<p><strong>为什么错： 方法的科学程度，取决于输入的质量，而不取决于方法的复杂度。</strong></p>
+<p>一个用了四个猜的数、每个数都带 ±30% 不确定性的 DCF，<strong>和一个用了同行共识倍数的 P/E，谁的结论更可靠，完全取决于具体情况。</strong></p>
+<p><strong>  「更复杂的方法」最容易制造一种错觉：看起来精确的数字，让人忘了它底下全是假设。</strong></p>
+<h3 id="误解-5算得越细估得越准">误解 5：「算得越细，估得越准」</h3>
+<p><strong>为什么错： 精确度和准确度是两回事。</strong></p>
+<p>把折现率算到小数点后四位，<strong>不会让它离真相更近一步。</strong></p>
+<p><strong> 一个把所有假设都摊开、给出一个区间和一组关键假设的估值，比一个孤零零的精确数字有用得多，也诚实得多。</strong></p>
+<h3 id="误解-6公司自己讲的前景好dcf-算出来自然高">误解 6：「公司自己讲的前景好，DCF 算出来自然高」</h3>
+<p><strong>为什么错： DCF 里最关键的几个数，通常来自公司自己的指引或路演材料。</strong></p>
+<p><strong> 而「公司对未来利润的预测」，</strong>和「管理层拿股权激励时的业绩承诺」，<strong>是同一种东西的两副面孔 ——</strong>它天然是乐观的。</p>
+<p><strong>   所以看 DCF 结果时，</strong>一定要顺着假设往回翻：<strong>未来每年的钱，</strong>是从谁的嘴里来的？<strong>是公司自己说的，还是从同行数据反推的？</strong></p>
+<h3 id="误解-7成长股和周期股正好是两个极端看一个就够">误解 7：「成长股和周期股，正好是两个极端，看一个就够」</h3>
+<p><strong>为什么错： 你在用「两类极端」代替「一个连续谱」。</strong></p>
+<p><strong> 很多公司处在中间：利润在涨，但涨得不快；有的行业还没到周期顶点，但已经在顶部待了一段时间。</strong></p>
+<p><strong>   而且这两件事可以同时发生在一家公司上：</strong>一家周期股在低谷、同时在扩产 —— 它的 P/E 看着高，<strong>但那不是因为市场看好它的成长，</strong>而是因为分母掉到了地板上。</p>
+<p><strong>   正确的顺序永远是：</strong>先问「这个利润数，处在周期的哪个位置」，<strong>再问「这个倍数，跟谁比出来的」。</strong></p>
+<h3 id="误解-8估值方法之间可以互相替代">误解 8：「估值方法之间可以互相替代」</h3>
+<p><strong>为什么错： 它们回答的不是同一个问题。</strong></p>
+<p><strong>P/E 回答「市场现在怎么给这一类生意定价」；</strong>DCF 回答「这门生意自己值多少」；<strong>而 P/B 回答「你为它的家底付了多少钱」。</strong></p>
+<p><strong>   它们的结论不一致时，</strong>不是「挑一个你信的」，<strong>而是「去查清楚它们为什么不一致」——</strong>因为差异本身，就是这门生意最值得研究的地方。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 「P/E 多少算便宜」没有标准答案 ——    先看行业、再看成长性、最后看是不是周期股；</strong> <strong> 而成长股的高倍数和周期股的低倍数，是两个方向相反的错觉；</strong> <strong> 三种估值方法都有各自的适用边界，没有哪个是万能的。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这课，你应该能对不懂股票的人讲清楚下面六件事：</p>
+<ol>
+<li><strong>为什么不能说「P/E 20 倍就是便宜」</strong>  → 因为倍数没有参照系， 要先问行业、成长性、周期属性</li>
+<li><strong>为什么成长股可以合理地很贵</strong>  → 高倍数是「未来利润的折现」， 而兑现不了它就会自己塌</li>
+<li><strong> 为什么周期股低 P/E 反而是危险信号</strong> →<strong>因为那是顶点利润，</strong>而顶点正是所有人抢着进场的时候</li>
+<li><strong>DCF 到底在做什么</strong>  → 把未来能收到的钱，一笔一笔折算成今天值多少，加起来跟今天的价格比</li>
+<li><strong>为什么 DCF 的难点不在公式</strong>  → 难点在四个假设， 而假设的误差会成倍放大</li>
+<li><strong>为什么三种方法结论不一样的时候不能随便挑一个</strong>  → 差异本身是信息， 要去查清楚差异来自哪个假设</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 相对估值 ② 成长股 ③ 周期股 ④ DCF（现金流折现）⑤ 折现</strong></p>
+<p><strong> 其中最值钱的是第 3 个：</strong> <strong> 「周期股」——    它是唯一一个「看起来便宜的时候最危险」的类别。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Day 6：阶段小结 —— 第一批必须记住的词。</strong></p>
+<p>今天我们把估值的三个角度讲完了。<strong>但到目前为止你手里其实还散落着一堆词：</strong>股票、股东、市值、IPO、稀释、成交量、预期差、股息率、净利润、现金流、P/E、P/B……</p>
+<p><strong>明天这一课不教任何新东西，</strong>只做一件事：<strong>把这五天教过的词集中列一遍，</strong>每个配一句大白话和一个类比回扣，</p>
+<p><strong> 让你能自己检查一句：  「这 20 个词，   我能不能用自己的话讲出来？」</strong></p>
+<p><strong>顺便说一句：</strong>这 20 个词不是并列的清单，<strong>它们其实串成一条线 ——</strong>钱怎么进来 → 股价怎么动 → 这门生意值多少。<strong>明天你会看到这条线。</strong></p>
+<p><strong>继续之前，  建议回头看一眼今天的 3 句话，  试着不看正文复述一遍。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>  顺便提醒一句：   下一课是阶段小结，   那一课出现的所有具体公司 ——    包括我们一直用的那家虚构面馆 ——都只是教学示例，不构成任何投资建议。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-05-valuation-methods.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

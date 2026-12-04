@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 27：风险与仓位：   唯一真正的护城河</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 27：风险与仓位：   唯一真正的护城河</h1>
+  <span class="meta">Day 27 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-27风险与仓位唯一真正的护城河">Day 27：风险与仓位：唯一真正的护城河</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-26">本课依赖的前课（Day 26）</a>
+    <a class="lvl3" href="#类比-1跳伞的伞-仓位是保护伞不是胆量">类比 1：跳伞的伞 —— 仓位是保护伞，不是胆量</a>
+    <a class="lvl3" href="#类比-2农夫的留种-现金的真正用途是选择权">类比 2：农夫的留种 —— 现金的真正用途是选择权</a>
+    <a class="lvl3" href="#类比-3一套房和十套房-分散和仓位是两个不同的旋钮">类比 3：一套房和十套房 —— 分散和仓位是两个不同的旋钮</a>
+    <a class="lvl3" href="#类比-4牌桌上留筹码-为什么不能把资金全押在一个方向上">类比 4：牌桌上留筹码 —— 为什么不能把资金全押在一个方向上</a>
+    <a class="lvl3" href="#类比-5贷款买房子-杠杆怎么放大一切">类比 5：贷款买房子 —— 杠杆怎么放大一切</a>
+    <a class="lvl3" href="#类比-6下山-回撤到底在考验什么">类比 6：下山 —— 回撤到底在考验什么</a>
+    <a class="lvl3" href="#小结一下这一节">小结一下这一节</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-回撤的不对称为什么跌-50-比涨-50-更难处理">3.1 回撤的不对称：为什么跌 50% 比涨 50% 更难处理</a>
+    <a class="lvl3" href="#32-波动不等于风险波动是输入风险是输出">3.2 波动不等于风险：波动是「输入」，风险是「输出」</a>
+    <a class="lvl3" href="#33-一个能直接用的自检框架">3.3 一个能直接用的自检框架</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1我研究得那么透仓位自然要重">误解 1：「我研究得那么透，仓位自然要重」</a>
+    <a class="lvl3" href="#误解-2分散就是多买几只股票越多越安全">误解 2：「分散就是多买几只股票，越多越安全」</a>
+    <a class="lvl3" href="#误解-3既然看好就该拿住跌了就别动">误解 3：「既然看好，就该拿住，跌了就别动」</a>
+    <a class="lvl3" href="#误解-4等跌下来我再买更便宜">误解 4：「等跌下来我再买，更便宜」</a>
+    <a class="lvl3" href="#误解-5行情不好先空仓躲一躲等稳了再回来">误解 5：「行情不好，先空仓躲一躲，等稳了再回来」</a>
+    <a class="lvl3" href="#误解-6只要我能亏得起仓位大小不算什么">误解 6：「只要我能亏得起，仓位大小不算什么」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-27风险与仓位唯一真正的护城河">Day 27：风险与仓位：唯一真正的护城河</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 仓位决定的是「你犯错的代价」，不是「你的收益上限」。判断对了十次，只要有一次把本金打光，前面九次就等于白干。</strong> <strong>2. 亏和赚不对称：跌 50% 要涨 100% 才回本，跌 90% 要涨 900%。所以「先别出局」比「多赚一点」重要得多。</strong> <strong>3. 真正的风险不是「价格会波动」，而是「你会在最不该做决定的时候被迫做决定」。仓位、现金、杠杆这三样东西，管的都是这一件事。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-26">本课依赖的前课（Day 26）</h3>
+<p>昨天讲的是<strong>工具</strong>：公告在哪、怎么搜、怎么读财报、怎么把一个说法追到原始出处。那套工具解决的是「我能不能看懂一家公司」。</p>
+<p>今天往前一步走。<strong>看懂之后，把多少身家押上去，是完全另一道题。</strong> 昨天那套查证能力再强，也不会告诉你「这次该押多少」——因为「该押多少」不是事实问题，是概率问题。事实问题有答案，概率问题只有取舍。</p>
+<p>顺手回指几个更早的点：<strong>Day 16</strong> 讲过分散和相关性，多个东西放在一起，波动会被摊平；<strong>Day 23</strong> 讲过危机里会发生什么，价格会崩、流动性会枯竭；<strong>Day 25</strong> 讲过怎么判断一个说法可不可信。今天要把这几块拼成一个具体的东西：<strong>你最多能亏多少，以及亏的时候你还剩多少选择。</strong></p>
+<h3 id="类比-1跳伞的伞-仓位是保护伞不是胆量">类比 1：跳伞的伞 —— 仓位是保护伞，不是胆量</h3>
+<p>跳伞有两种玩法。一种人伞包小、跳得高、动作干脆；另一种人伞包大、跳得稳、动作普通。</p>
+<p><strong>跳得再准，伞包不对，出事那一次就没有第二次机会。</strong> 伞包大小不是胆量问题，是纯粹的物理问题：它能承受多大的冲击，能不能在你落地之前完全张开，能不能在侧风里把你拉回垂直。</p>
+<p>仓位在投资里扮演的就是伞包这个角色。<strong>它不负责让这一跳跳得更远，它负责让你这一跳出事的时候还剩下点什么。</strong></p>
+<p>这里有一个特别常见的错位：很多人把「判断准不准」当成伞包。判断准不准是<strong>动作质量</strong>，仓位是<strong>装备规格</strong>。一个动作质量极高、但装备规格不对的人，落地那一刻的结果和一个普通人没有区别。</p>
+<h3 id="类比-2农夫的留种-现金的真正用途是选择权">类比 2：农夫的留种 —— 现金的真正用途是选择权</h3>
+<p>种地的人都知道，收成不是全卖掉换钱。<strong>留一部分种子在手里，明年才有得种。</strong> 卖掉的那部分是今年的收入，留下的那部分是明年的开始。</p>
+<p>很多人把现金理解成「没收益的东西」，所以总觉得手里攥着钱是浪费。这个理解是反的。<strong>现金的价值不在收益率，在于它保留了你「什么都不做」这个选项。</strong></p>
+<p>留种的另一个作用更微妙：<strong>它让你等得起。</strong> 种子在地里的时候，这块地不能马上改种别的；种子握在手里，你随时能换个方向。人手里如果没有留出余钱，那就等于把自己的每一块地、每一个身份都锁死在一个方向上——<strong>一旦那个方向出了事，你连「等一等」的资格都没有。</strong></p>
+<p>现金在投资里的作用，跟留种是同一个机制：<strong>它不是收益，是选择权加等待的能力。</strong></p>
+<h3 id="类比-3一套房和十套房-分散和仓位是两个不同的旋钮">类比 3：一套房和十套房 —— 分散和仓位是两个不同的旋钮</h3>
+<p>回扣 Day 16。有个人靠装修房子赚钱，手艺很好，每套都装得好。现在给他一个选择：拿全部积蓄装一套大房子，还是分成十份装十套小房子。</p>
+<p><strong>手艺一样好，结果完全不一样。</strong> 装一套大房子，一旦砸了，本金归零，要重新攒。装十套小房子，砸了一套还有九套，<strong>你的手艺还能继续用下去</strong>。</p>
+<p>这个类比里有两个独立的旋钮：<strong>装几套</strong>是分散，<strong>每套投多少</strong>是仓位。很多人只盯着第一个旋钮（「我是不是买得太集中」），忽略了第二个。真正决定你能不能活到下一个阶段的，是第二个。</p>
+<p>还有一个细节：<strong>十套房也不是「越多越好」。</strong> 装到八十套，你一个人管不过来，第七十套开始手艺就打折了；而且你会被迫接受自己其实更擅长的那几单，去凑数。这就是为什么「全押在一个人身上」和「撒到一百只完全不懂的股票上」都不成立——<strong>两个极端都是把同一个错误反过来犯。</strong></p>
+<h3 id="类比-4牌桌上留筹码-为什么不能把资金全押在一个方向上">类比 4：牌桌上留筹码 —— 为什么不能把资金全押在一个方向上</h3>
+<p>打牌有个铁规矩：<strong>手里永远要留一部分筹码。</strong> 不是因为留着一定赢，而是因为<strong>一张牌就能让你出局</strong>。你可以赢很多把，只要有一把押上全部而输掉，后面赢的筹码都跟你没关系。</p>
+<p>这就是「别把资金全押上去」的全部理由，跟你是不是很有信心无关。<strong>你再有信心，也改变不了「一次失误就出局」这个结构。</strong></p>
+<p>类比回扣 Day 16 讲过的分散。那一课讲的是「别把所有钱放在同一家公司」，今天补的是另一半：<strong>分散了，但每一份都押得极重，跟不分散没有本质区别。</strong> 一套房和十套房的差别不在数量，在每套房上花多少。</p>
+<h3 id="类比-5贷款买房子-杠杆怎么放大一切">类比 5：贷款买房子 —— 杠杆怎么放大一切</h3>
+<p>同样一笔钱，付全款和贷款买，差别不只是「少付了首付」。<strong>贷款把同一份结果放大了一倍多。</strong> 房价涨 20%，全款赚 20%，贷款赚的可能接近 40%；房价跌 20%，全款亏 20%，<strong>贷款亏的可能超过 30%，而且你还欠着一笔债。</strong></p>
+<p>关键在于，<strong>贷款不会让你只承担放大的那一半，它把损失也一起放大了</strong>。而且它还有个额外的坏处：<strong>你还失去了「重新开始」这个选项。</strong> 负债的时候，你没法说「这个方向错了，我撤出来重新开始」，因为你的钱已经变成别人的了。</p>
+<p>杠杆在股票里更极端，因为股票的价格波动比房子大得多。<strong>杠杆把「本来只是账面上的浮亏」变成「必须马上处理的现金缺口」。</strong> 这是杠杆最核心的危害，不是收益放大，是<strong>它剥夺了你的时间</strong>。</p>
+<h3 id="类比-6下山-回撤到底在考验什么">类比 6：下山 —— 回撤到底在考验什么</h3>
+<p>爬过山的人知道，上山和下山是两回事。上山只要有体力就行，下山要控制速度、护住膝盖，因为<strong>下山的速度比你上山快得多，而且你没有停下来休息的地方。</strong></p>
+<p>投资里的「回撤」就是下山。<strong>你从最高点往回走的那段路，比你往上走的那段路更消耗人。</strong> 更麻烦的是，<strong>下山的时候你看不到山顶的情况了</strong>——你在谷底，怎么也看不清自己刚才离山顶还有多远。</p>
+<p>人在这段路上会做两件很自然、但代价很大的事：</p>
+<p><strong>第一是想抄近路。</strong> 眼看着离山顶还有一半路程，脚下一软，就想「不如赌一把，直接走直线上去」。于是把仓位一下子加到很大，赌一个反弹。<strong>结果是下山变成跳崖。</strong></p>
+<p><strong>第二是想原地等。</strong> 但「等」这个动作在下跌里不是中性的。你一边等一边难受，然后往往在<strong>最底部、也是消息最悲观、所有人都最想跑的时候</strong>做决定。</p>
+<p>类比回扣 Day 23 讲过的危机：<strong>危机里价格大幅下跌、流动性会枯竭。</strong> 这两件事加在一起，意味着「等不到你想等的那个信号」是很常见的结局，而不是意外。</p>
+<p><strong>回撤真正考验的，不是你能不能承受账面数字变小，是你能不能在数字变小的时候不做傻决定。</strong></p>
+<h3 id="小结一下这一节">小结一下这一节</h3>
+<p>仓位这件事可以先记三句大白话：</p>
+<p><strong>第一，仓位不是「看好程度」的翻译，是「犯错的代价」。</strong> 你有多看好一家公司，和你该放多少资金进去，是两个独立的问题。</p>
+<p><strong>第二，现金和分散是给你的「选择权」，不是收益。</strong> 它们看起来不产生回报，但它们让你在最差的时候还能做选择。</p>
+<p><strong>第三，回撤真正的杀伤力不在数字，在决策质量。</strong> 跌 30% 的时候你还清醒，数字本身并不致命；跌 30% 的时候你做出一个不可逆的决定，那才是致命的。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面这 9 个词，是这一课结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 仓位</strong></p>
+<p>一句话：<strong>你投在某一个方向上的钱，占你可投资总资金的比例。</strong></p>
+<p>类比回扣：跳伞的<strong>伞包规格</strong>。它是装备参数，不是信心参数。<strong>「我特别看好所以给得多」这句话，把两件完全不同的事混成了一件。</strong></p>
+<p><strong>② 集中度</strong></p>
+<p>一句话：<strong>你的钱有多少压在同一个风险来源上——可能是同一家公司、同一个行业、同一类资产，甚至同一个国家。</strong></p>
+<p>类比回扣：一套房和十套房里的<strong>「装几套」那个旋钮</strong>。它跟「每套投多少」是两个独立的东西，Day 16 讲的是这个。</p>
+<p><strong>③ 杠杆</strong></p>
+<p>一句话：<strong>用借来的钱或者放大工具，把你的资金敞口放大到你实际拥有的资金之上。</strong></p>
+<p>类比回扣：<strong>贷款买房子</strong>。它放大收益也放大损失，而真正的代价是<strong>它剥夺了「撤出来重新开始」这个选项</strong>——你的钱已经变成别人的钱了。</p>
+<p><strong>④ 回撤</strong></p>
+<p>一句话：<strong>你的账户净值从某个高点掉到后面某个低点的幅度，通常用百分比表示，比如「回撤 30%」。</strong></p>
+<p>类比回扣：下山。它有一个容易被忽略的性质：<strong>从 -30% 回到原点，需要涨 43%；从 -50% 回到原点，需要涨 100%。</strong> 跌得越多，回来的门槛越高，这是不对称的。</p>
+<p><strong>⑤ 最大回撤</strong></p>
+<p>一句话：<strong>历史上你的账户从最高点掉到最低点的那一次幅度，代表你「最难受的时候有多难受」。</strong></p>
+<p>类比回扣：这是你经历过的<strong>最长、最陡的一段下山路</strong>。它的意义不是预测未来，而是<strong>让你知道自己能不能扛住</strong>——如果历史上扛过 40%，未来再遇到 30% 时你的状态是可预期的；如果你从来没扛过，就别假设自己扛得住。</p>
+<p><strong>⑥ 风险承受力</strong></p>
+<p>一句话：<strong>一个抽象的东西，指你在不改变生活、不影响睡眠、不做出蠢决定的前提下，能够接受的最大亏损幅度。</strong></p>
+<p>类比回扣：伞包规格。<strong>这个数字必须来自「除了这笔钱我还有多少」和「亏了这笔钱我会不会睡不着」，而不是来自「我看好这家公司」。</strong> 它的正确算法是从「生活需要多少钱」倒推出来的，不是从「我有多想要」正推出来的。</p>
+<p><strong>⑦ 现金比例</strong></p>
+<p>一句话：<strong>你手上没有投出去、可以随时变成行动力的那部分钱占总资金的比例。</strong></p>
+<p>类比回扣：农夫的<strong>留种</strong>。它的回报不是收益率，是<strong>「我还可以选择」这件事本身</strong>。这也是为什么现金比例低的人，<strong>在下跌中做的决定质量最差</strong>——他已经没有「等一等」的余地了。</p>
+<p><strong>⑧ 分散</strong></p>
+<p>一句话：<strong>把钱放在彼此不同时出问题时的东西上，这样一个出问题不会拖垮整体。</strong></p>
+<p>类比回扣：十套房。但要记住它的<strong>前提是「不同时出问题」</strong>。如果十套房都依赖同一条地铁线、同一片区的就业、同一家的装修材料供应商，那它们还是一间。</p>
+<p><strong>⑨ 风险预算</strong></p>
+<p>一句话：<strong>你事先决定「最多允许自己亏掉多少」，并且让每一个仓位都不得超过这条线。</strong></p>
+<p>类比回扣：牌桌上<strong>留多少筹码</strong>。注意关键区别：<strong>风险预算是先定好上限、再往里填，而不是先填满了、发现超了再想办法。</strong> 顺序反了，这条线就不存在。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是大白话。这一节补三块骨架：<strong>回撤为什么是不对称的</strong>、<strong>为什么波动本身不等于风险</strong>、以及<strong>一个能直接用的自检框架</strong>。</p>
+<h3 id="31-回撤的不对称为什么跌-50-比涨-50-更难处理">3.1 回撤的不对称：为什么跌 50% 比涨 50% 更难处理</h3>
+<p>先看一个纯数学的事实。假设你的账户跌了 30%，要回到原来的数字，需要涨多少？</p>
+<ul>
+<li>跌 10%，需要涨 11.1%</li>
+<li>跌 30%，需要涨 42.9%</li>
+<li>跌 50%，需要涨 100%</li>
+<li>跌 80%，需要涨 400%</li>
+<li>跌 90%，需要涨 900%</li>
+</ul>
+<p><strong>这个表是纯算术，不含任何预测。</strong> 它解释的是为什么「等它涨回来」不是一个随意的想法，而是一个门槛越来越高的过程：<strong>跌得越深，爬起来需要的能量越大，而且这个能量是超线性的。</strong></p>
+<p>机制在哪？<strong>百分比是相对于当前值算的。</strong> 跌 50% 之后，你的基数只剩一半，此时涨 100% 才回到原点——你需要的不是「涨回 50%」，而是「在更小的基数上翻一倍」。类比回扣爬山：你在山腰，水壶里的水只剩一半了，但你回到山顶的路没有变短。</p>
+<p>还有一个<strong>时间维度</strong>，比数字本身更狠：跌 50% 之后，即使你判断完全正确、也真的赚到了年化 20% 的收益，<strong>回到原点也需要大约三到四年</strong>。这三年里，你的钱被锁住了，而机会成本是真实存在的。<strong>回撤的代价不只是数字，是数字加上时间。</strong></p>
+<h3 id="32-波动不等于风险波动是输入风险是输出">3.2 波动不等于风险：波动是「输入」，风险是「输出」</h3>
+<p>这是这一节最值得记住的一个区分。</p>
+<p><strong>波动是价格上下摆动的幅度，它本身不是风险。</strong> 一个价格上蹿下跳、但长期向上的资产，对一个能长期持有的人来说，波动只是噪音。</p>
+<p><strong>风险是「在最不该做的那个时刻，你被迫做出不可逆的决定」这个概率。</strong></p>
+<p>两者为什么会分开？看三个机制：</p>
+<p><strong>第一，同样的波动，对不同仓位的人意义完全不同。</strong> 同样跌 20%，仓位小的人只是数字难看，仓位大的人可能已经触及了某条线、被迫卖掉、或者在心态上崩掉。<strong>波动之所以变成风险，是因为它撞上了你的仓位。</strong></p>
+<p><strong>第二，同样的波动，在不同的流动性环境里意义完全不同。</strong> 平时你想卖随时能卖，跌 20% 也就跌 20%；危机里大家同时想卖，没人接盘，价格跌得更快，你反而更想卖——<strong>这个循环本身就是危机的一部分</strong>（Day 23 讲过）。</p>
+<p><strong>第三，同样的波动，对不同时间尺度的人意义完全不同。</strong> 明天就要用钱的人，和十年后用钱的人，面对同一个下跌，处境完全不一样。</p>
+<p><strong>所以「这个东西波动大所以风险高」这句话，严格说是错的。</strong> 正确的说法是：「这个东西波动大，<strong>如果我的仓位或期限跟它不匹配</strong>，它对我的风险就高。」<strong>风险不在资产里，在资产和你的关系里。</strong></p>
+<h3 id="33-一个能直接用的自检框架">3.3 一个能直接用的自检框架</h3>
+<p>前面讲的都是道理，这一节给一个能动手用的清单。<strong>它不给任何具体数字，因为具体数字只能由你自己的生活状况决定。</strong></p>
+<p><strong>第一步：算清楚你的「不能亏的部分」。</strong> 从你的总资金里，先划走三块——未来一两年生活要用的钱、已经确定要付的钱（学费、房租房贷、保险）、以及应急的钱。<strong>剩下的才是可以投出去的部分。</strong> 这一步的结果，比任何市场分析都更能决定你的风险承受力。</p>
+<p><strong>第二步：给这笔钱设一个「最大亏损」的数字，并且写下来。</strong> 写下来的作用在于<strong>它变成了一条客观线，而不是一个随情绪浮动的念头</strong>。数字本身是多少不重要，<strong>「事先定好」这件事才重要</strong>。</p>
+<p><strong>第三步：把每一笔仓位都放在这条线以下。</strong> 这一步是纪律的执行点，也是最难的一点。<strong>注意「每一笔」不是「总共」</strong>——总共没超线，不代表单个方向没超线。</p>
+<p><strong>第四步：写下你的「如果跌了会怎么做」。</strong> 分三种情况：跌到某个幅度你会怎么做、再跌一档你怎么做、跌到某个程度你会承认判断错了全撤。<strong>这三个答案必须在你情绪平稳的时候写。</strong> 等到真跌了再想，你写出来的一定是你希望自己会做的那个，而不是你真正会做的那个。</p>
+<p><strong>第五步：定期检查这套东西本身有没有过期。</strong> 生活变了（换工作、结婚、生孩子、买房子），风险承受力就变了。<strong>一套五年前定下的框架，用在今天的生活上，是错的。</strong></p>
+<p>这个框架本身没有高深之处。<strong>它的价值不在于算得多准，在于它把决策从「此刻的情绪」挪到了「事先的规则」。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1我研究得那么透仓位自然要重">误解 1：「我研究得那么透，仓位自然要重」</h3>
+<p><strong>为什么错</strong>：因为<strong>研究的深度和判断的正确率是两件事</strong>，而后者才是仓位该看的。</p>
+<p>研究做得深，能提高胜率——但提高多少？从 50% 到 60% 是可能的，从 60% 到 90% 是极其困难的，而且往往做不到。<strong>问题在于，仓位不是按「我能猜多准」定的，是按「我猜错了会怎样」定的。</strong> 一个能猜对 80% 的人和一个能猜对 60% 的人，正确的仓位可能相差不大——因为<strong>两者的容错空间差不多，而两者的下行风险差不多</strong>。</p>
+<p>类比回扣：跳伞。<strong>跳伞前做再多训练，改变的是「落点准不准」，不是「伞包能不能承受侧风」。</strong> 你不会因为跳伞课考了 95 分就换一个小伞包。</p>
+<p>顺带说一句这里常见的偷换：<strong>「我看好」和「我能承受」被当成了一件事。</strong> 它们不是。「看好」是对未来的判断，「能承受」是对自己现状的盘点，<strong>一个靠研究，一个靠算账</strong>。</p>
+<h3 id="误解-2分散就是多买几只股票越多越安全">误解 2：「分散就是多买几只股票，越多越安全」</h3>
+<p><strong>为什么错</strong>：因为<strong>分散防的是「某一个东西出事」，不是「一起出事」</strong>。</p>
+<p>如果十只股票都属于同一个行业、同一个政策环境、同一条产业链，它们在下跌的时候是一起走的。<strong>你买了十只，只是把同一个风险买了十遍。</strong> Day 16 讲过相关性，这里补一个关键点：<strong>相关性在平时不高，在危机里会明显升高</strong>——因为大家同时往同一个方向跑。</p>
+<p>还有第二个错：<strong>数量增加了，管理成本和判断成本同步上去了。</strong> 十个仓位意味着你要跟踪十份信息、复核十次逻辑。<strong>你很可能在第五个的时候就放松了标准——因为实在顾不过来。</strong> 这时候你以为自己在分散，其实是在用零散的仓位买自己没时间研究的东西。</p>
+<p>类比回扣：十套房。<strong>十套房都盖在同一个片区、卖给同一批买家，这不叫分散，这叫放大十倍同一个赌注。</strong></p>
+<h3 id="误解-3既然看好就该拿住跌了就别动">误解 3：「既然看好，就该拿住，跌了就别动」</h3>
+<p><strong>为什么错</strong>：因为<strong>这句话把「不因为短期波动做决定」和「不因为长期判断失效做决定」混成了一件事</strong>。</p>
+<p><strong>不因为波动乱动</strong>是对的，这是纪律。但<strong>判断本身会失效</strong>——公司换了管理层、生意模式变了、原本赖以赚钱的逻辑不成立了。Day 26 讲过怎么查证这些东西，那是用来发现「我的假设变了」的。</p>
+<p>问题的根源在于：<strong>「跌了就别动」这句话听上去是纪律，实际上是放弃判断。</strong> 它把「等信号」变成了「等回本」——而这两件事完全不同。回本是一个<strong>价格水平</strong>，信号是一个<strong>事实变化</strong>。<strong>等价格回到某个数字，等的是一个市场愿意给你的东西；等事实发生变化，等的是你能自己确认的东西。</strong></p>
+<p>类比回扣：下山。<strong>下坡的时候该做的是控制速度，不是闭着眼睛一直往下冲。</strong> 但「闭眼冲」和「按计划下山」是两回事——后者需要你在出发前就定好路线。</p>
+<h3 id="误解-4等跌下来我再买更便宜">误解 4：「等跌下来我再买，更便宜」</h3>
+<p><strong>为什么错</strong>：因为<strong>它假设了「更便宜」和「我买得起、敢于买」是同一件事</strong>。</p>
+<p>跌了 20% 之后，价格确实更低了。但同时发生的是：<strong>你的信心在跌，你的仓位里的其他东西可能在跌，你的现金比例在下降，你的心理状态在变差，你周围的声音在变响。</strong> 这几件事一起发生的结果是——<strong>很多人在价格更低的时候，反而更不敢买、也买不起。</strong></p>
+<p>更要命的是第五节那个不对称：<strong>跌 30% 之后要涨 43% 才回本。</strong> 你等的那个「更便宜的价格」，可能需要等很久才能等到，而这期间你的判断可能早就失效了。</p>
+<p><strong>这个误解的真正问题不是时机判断，是它把「决策」推到了一个你状态最差的时间点。</strong> 正确的做法不是「等跌了买」，是<strong>先定好规则，让自己在任何价格下的动作都是事先写好的</strong>。</p>
+<h3 id="误解-5行情不好先空仓躲一躲等稳了再回来">误解 5：「行情不好，先空仓躲一躲，等稳了再回来」</h3>
+<p><strong>为什么错</strong>：因为<strong>它同时要你做两个高难度判断——什么时候躲、什么时候回来</strong>，而这两件事<strong>一个比一个难</strong>。</p>
+<p>「什么时候躲」已经很难了。「什么时候回来」更难，因为你回来的时候，价格通常已经涨了一截——<strong>你必须在一个自己已经错过、并且正在后悔的位置上重新做一个决定。</strong> 而且这两个判断<strong>都是事后才知道对错的</strong>：躲对了你庆幸，躲错了你错过；回来早了又被套，回来晚了又后悔。</p>
+<p>更结构性的问题是：<strong>空仓期间你完全不赚钱，而回来时市场情绪往往最热、估值最贵。</strong> 这等于系统性地把你的买点和卖点的位置弄反了。</p>
+<p>类比回扣：农夫的留种。<strong>留种的意义不是「等价格好了再种」，是「不管价格如何，我明年还有得种」。</strong> 一旦你把规则定成「跌就躲、涨就回」，你就把自己变成一个必须连续做对两次的博弈者——而你的胜率并没有因此提高。</p>
+<h3 id="误解-6只要我能亏得起仓位大小不算什么">误解 6：「只要我能亏得起，仓位大小不算什么」</h3>
+<p><strong>为什么错</strong>：因为<strong>「亏得起」不是一个静态事实，它是一个会变的东西</strong>。</p>
+<p>三年里你的工作稳定、房贷少、现金充裕——你确实亏得起。两年后你换了工作、家里多了开支、或者遇到了一个周期性的坏行情，<strong>你的「亏得起」悄悄变小了，但你的仓位还是原来那个</strong>。这就是为什么第五节那个框架需要<strong>定期检查</strong>：不是因为规则错了，是因为<strong>规则要匹配的那个现实变了</strong>。</p>
+<p>还有一个更隐蔽的问题：<strong>「亏得起」是理性判断，而「亏的时候还能不能保持理性」是另一回事。</strong> 这两件事在你还没亏过的时候无法验证。<strong>你的风险承受力，应该按「亏了之后我的生活、我的睡眠、我的判断力会受多大影响」来估，而不是按「这笔钱亏了我不心疼」来估。</strong> 后者是账面判断，前者才是真实约束。</p>
+<p>类比回扣：伞包。<strong>你以为自己能承受 5 米落差，是因为你没真正从 5 米摔过。</strong> 伞包规格要按最坏情况定，不是按你感觉能承受的程度定。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>仓位决定的是你犯错的代价，不是你的收益上限。真正的护城河不是「我看得准」，是「我看错的时候，我还活着，还能继续看」。</strong> <strong>现金和分散不产生收益，它们买的是选择权；回撤真正的杀伤力不在数字变小，在你被逼着在最差的时刻做决定。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：仓位、现金比例、回撤、风险承受力、风险预算。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（这些是<strong>机制和方法</strong>，不是任何操作建议）：</p>
+<p><strong>第一，你能讲清「看好」和「仓位该多大」是两件不同的事。</strong> 前者是对未来的判断，后者是对自己现状的盘点。<strong>你能说出这句话：研究深度提高的是胜率，仓位定的是犯错的代价，两者不能互相替代。</strong></p>
+<p><strong>第二，你能解释为什么回撤是不对称的，并且能算出具体数字。</strong> 跌 30% 需要涨 42.9% 回来，跌 50% 需要涨 100%。<strong>你能说出这个不对称的机制是百分比基于当前基数，而且它还附带时间成本。</strong></p>
+<p><strong>第三，你能区分「波动」和「风险」。</strong> 波动是价格的摆动幅度，风险是「在最不该做决定的时刻被迫做不可逆决定」的概率。<strong>你能说出三条让波动变成风险的机制：撞上了你的仓位、撞上了流动性、撞上了你的用钱期限。</strong></p>
+<p><strong>第四，你能说出「分散」防的是什么、不防什么。</strong> 它防「某一个东西出事」，不防「一起出事」。<strong>你能指出相关性的陷阱：危机里相关性会升高，而且仓位越多，管理成本越高、质量越容易下降。</strong></p>
+<p><strong>第五，你能解释「等跌下来再买」为什么是个陷阱。</strong> 不只是时机问题，而是<strong>它把决策推到了你状态最差的那个时点</strong>，而且忽略了回本的不对称门槛。</p>
+<p><strong>第六，你能讲出一个完整的三步自检框架，并解释为什么顺序不能反。</strong> 先划出「不能亏的部分」，再定最大亏损线，再让每一笔都不超过这条线。<strong>你能指出关键不是数字准，是「事先定好」——它把决策从情绪挪到了规则。</strong></p>
+<p><strong>第七，你能说出为什么这套东西要定期检查。</strong> 因为「亏得起」是个会变的东西，而规则要匹配的是那个会变的东西。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>有人跟你说「我特别看好这家公司，所以重仓」。他混淆了哪两件事？</li>
+<li>一个账户跌了 50%，需要涨多少才能回到原点？为什么这个数字让「等它回来」不是一个轻松的想法？</li>
+<li>同样是波动很大的一个东西，为什么对不同的人风险完全不同？请至少说出两个原因。</li>
+<li>你买了十只股票，都属于同一个行业。这算分散吗？为什么？</li>
+<li>一个人说「我等跌到某个位置再买」。除了时机，他忽略了什么更根本的问题？</li>
+</ol>
+<p><strong>第 1 题</strong>：混淆了「看好程度」和「犯错代价」。看好是对未来的判断，属于研究；仓位该多大是对自己现状的盘点，属于算账。<strong>两件事各自有各自的算法，不能互相推导。</strong> 第 2 题：需要涨 100%。机制是百分比基于当前值算的，跌 50% 之后基数只剩一半，需要在更小的基数上翻一倍。<strong>而且这不是纯数字问题——即使之后年化 20%，回到原点也要三到四年，这段时间是锁定的，机会成本是真实的。</strong> 第 3 题：至少两条——<strong>一是波动撞上了仓位大小，仓位大的人会被逼着做决定；二是波动撞上了流动性，危机里大家同时卖，价格跌得更快、你更想卖，这个循环本身在放大风险；还可以补第三条，撞上了你的用钱期限，明天要用钱的人和十年后用钱的人处境完全不同。</strong> 第 4 题<strong>：不算。</strong>分散防的是「某一个东西出事」，不是「一起出事」。<strong> 十只同行业股票在下跌时是一起走的，相关性在危机里还会升高。</strong>而且十个仓位意味着十份信息和十次复核，你很可能在第五个的时候就放松了标准。<strong> 第 5 题</strong>：更根本的问题是<strong>决策被推到了状态最差的时点</strong>——信心在跌、现金比例在下降、周围的声音在变响，很多人在更低的价格反而更不敢买；再加上回撤的不对称门槛，跌 30% 之后要涨 43% 才回来，你等的那个价格可能要等很久。<strong>正确的做法不是「等跌了买」，是事先把规则写好，让自己在任何价格下的动作都是提前决定的。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Day 28：<strong>费用与摩擦——看不见的成本</strong>。</p>
+<p>今天你学会了控制「亏多少」。但还有一类成本，<strong>它不体现在你的盈亏数字上，却每天都在扣你的钱</strong>：交易佣金、买卖之间的差价、各类基金和管理产品收的费用、税务上的摩擦。它们小到你从来不会单独注意到它们。</p>
+<p>于是就有一个很反直觉的问题：<strong>为什么很多人花在「选哪只股票」上的精力，是花在「这些费用」上的十倍，而后者对长期结果的影响可能更大？</strong></p>
+<p>给你一个悬念问题，它比「费用有多高」重要得多：</p>
+<blockquote><p><strong>假设有个办法，能让你的每一笔交易成本从 0.1% 降到 0.05%，听起来微不足道。</strong> <strong>但同时，有个办法能让你的判断准确率从 50% 提高到 55%。</strong> <strong>你会选哪个？</strong></p></blockquote>
+<p>提示：先把这两个数字放进第 3 节那个回撤表里跑一遍。<strong>你可能会发现，一个「听起来微不足道」的东西和一个「听起来很重要」的东西，量级完全不一样。</strong> 再想一层：如果这两个改进都拿不到，第三条路是什么？</p>
+<p>明天就讲：<strong>那些每年重复发生、从不体现在你眼前的扣款，为什么是长期结果里最被低估的一项</strong>，以及怎么用最简单的方式把它算清楚。</p>
+<p><strong>再往后预告两课</strong>：Day 29 讲<strong>常见投资流派地图</strong>，把价值、成长、指数、长期持有这些说法各自背后的假设摊开摆，看它们分别赌的是什么；Day 30 是<strong>终极课</strong>，把 30 天的核心词和原则收成一张清单，变成你自己的行动清单。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-27-risk-and-position.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 5: autograd 自动求导</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 5: autograd 自动求导</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-5-autograd-自动求导">Day 5: autograd 自动求导</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#背景tape-是什么-先有录像机才有不录像">背景：tape 是什么 —— 先有「录像机」，才有「不录像」</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-计算图computation-graph">1. 计算图（Computation Graph）</a>
+    <a class="lvl3" href="#2-requires_grad-与-leaf-tensor">2. requires_grad 与 leaf tensor</a>
+    <a class="lvl3" href="#3-backward-与反向模式">3. backward() 与反向模式</a>
+    <a class="lvl3" href="#4-梯度累积gradient-accumulation">4. 梯度累积（gradient accumulation）</a>
+    <a class="lvl3" href="#5-no_grad-detach-inference_mode">5. no_grad / detach / inference_mode</a>
+    <a class="lvl3" href="#6-zero_grad-与-set_to_none伏笔联到-day-6">6. zero_grad 与 set_to_none（伏笔，联到 Day 6）</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测问题">自测问题</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-5-autograd-自动求导">Day 5: autograd 自动求导</h1>
+<blockquote><p>Day 4 我们把 tensor 当成&quot;带 device 和 autograd 标记的数据原子&quot;，今天补上这枚标记的完整机制。深度学习的梯度本质上是对同一张计算图跑第二遍反向遍历，PyTorch 把这件事做成了语言级的一等公民——不需要 tape，不需要编译，不写一行导数公式。今天的六个概念串起来就是一句话：正着走建图，反着走求导，梯度落在叶子上。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：把 autograd 的机制讲透 —— 计算图怎么建、<code>requires_grad</code> 到底控制什么、<code>backward()</code> 为什么是反向模式、梯度累积在什么时候是错的。这一课表面是 PyTorch 教程，实际是<strong>理解框架如何生成 kernel 启动</strong>的基础。</p>
+<p><strong>对应 JD 哪一条</strong>：间接命中 JD 硬性要求第 3 条（system programming / operating systems），并为职责第 4 条（runtime systems）铺垫。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>system programming</strong>, computer architecture and operating systems</td><td>autograd 是 PyTorch 的运行时内核之一。理解「反向模式怎么调度」才知道编译器和 runtime 能在哪些地方插手（Day 12 的 TorchDynamo 就是例子）</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong></td><td>「什么时候图会断」这个概念，后面直接决定 torch.compile 能不能优化你的模型</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：不是问 autograd API。是想知道你<strong>能不能自己实现一个运行时</strong>——而所有运行时都要先解决「怎么组织反向计算」这个问题。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>前向传播：输入经层层变换得到输出</li>
+<li>反向传播：从 loss 出发倒推每个权重的梯度</li>
+<li>链式法则：复合函数的导数怎么拆</li>
+<li>梯度 = 「最陡上升方向」，学习率 = 步长</li>
+<li>Day 2 里手写的 backward 就是 PyTorch autograd 的手工版</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ul>
+<li>建立&quot;计算图&quot;这个心智模型：forward 建图、backward 按链式法则回放，理解动态图为何是 PyTorch 的根本选择</li>
+<li>说清 <code>requires_grad</code> 与 leaf tensor 的分工——为什么 autograd 只跟踪叶子，以及 optimizer 为什么只认叶子</li>
+<li>掌握 <code>backward()</code> 的反向模式本质：为什么 PyTorch 只允许标量起步，以及 Jacobian 与 VJP 的取舍</li>
+<li>会用梯度累积模拟大 batch，并解释它为什么是 DDP / FSDP / 混合精度的公共地基</li>
+<li>区分 <code>no_grad</code> / <code>detach()</code> / <code>inference_mode</code> 三种&quot;停止跟踪&quot;的机制差异与各自适用场景</li>
+<li>为 Day 6 的训练循环铺路：理解 <code>zero_grad()</code> 在 PyTorch 1.7+ 默认置 <code>None</code> 的含义</li>
+</ul>
+<h2 id="背景tape-是什么-先有录像机才有不录像">背景：tape 是什么 —— 先有「录像机」，才有「不录像」</h2>
+<p><strong>导语里说「不需要 tape」——tape 是什么？</strong></p>
+<p><strong>tape = 磁带</strong>（老式计算机的顺序读写介质）。在自动求导里，它的比喻是<strong>录像带</strong>： <strong>边算边把计算过程录下来，反向传播时倒着看录像。</strong></p>
+<p><strong>要自动求导，就必须知道「你是怎么算出这个结果的」。</strong> 历史上两条路：</p>
+<p><strong>① 符号求导（symbolic）</strong>——事先把导数公式推导出来。 <code>x → x²</code> 的导数是 <code>2x</code>，可以手推。但表达式一复杂就爆炸，而且处理不了「依赖数据的分支」： <code>if x.sum() &gt; 0</code> 该走哪条路？符号推导在编译期根本不知道 <code>x.sum()</code> 是多少。</p>
+<p><strong>② tape-based（动态记录）</strong>——算的时候<strong>写一条 tape</strong>，记录「x 在哪、乘了什么、结果在哪」。 反向传播时<strong>倒着读一遍</strong> tape，就知道每个中间量的导数。</p>
+<p><strong>TensorFlow 2.x 的 <code>GradientTape</code> 是 tape 的典型</strong>，代码长这样：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> tf.<span class="tk-attr">GradientTape</span>() <span class="tk-kw">as</span> tape:      <span class="tk-com"># ← tape 就是那个「录像带对象」</span>
+    y <span class="tk-op">=</span> <span class="tk-fn">model</span>(x)
+grad <span class="tk-op">=</span> tape.<span class="tk-attr">gradient</span>(y, [x])          <span class="tk-com"># ← 倒带, 算梯度</span></code></pre>
+<p><strong>PyTorch 走的是另一条路：tracing（追踪）</strong>——<strong>不额外写 tape</strong>：</p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>, requires_grad<span class="tk-op">=</span><span class="tk-kw">True</span>)
+y <span class="tk-op">=</span> (x <span class="tk-op">**</span> <span class="tk-num">2</span>).<span class="tk-attr">sum</span>()      <span class="tk-com"># ← 执行时, PyTorch 顺手建了计算图节点</span>
+y.<span class="tk-attr">backward</span>()            <span class="tk-com"># ← 反着走这张图</span></code></pre>
+<p><strong>两者的差别</strong>：</p>
+<table><thead><tr><th></th><th>TF 2.x（tape-based）</th><th>PyTorch（tracing）</th></tr></thead><tbody><tr><td>建图时机</td><td>显式开 tape 作用域</td><td><strong>自动</strong>，每个算子调用时</td></tr><tr><td>额外内存</td><td>tape 要单独存一份</td><td><strong>不存独立 tape</strong></td></tr><tr><td>控制流</td><td>tape 内 <code>if</code> 只能走一条分支</td><td>每次执行都重新追踪</td></tr><tr><td>写法</td><td>得包一层 <code>with</code></td><td><strong>正常写就行</strong></td></tr></tbody></table>
+<p><strong>准确地说：「不需要 tape」= 不需要显式管理 tape 的生命周期。</strong> PyTorch 内部当然还是要记图——<strong>但那份「图」本身就是 tape</strong>， 只是它由 autograd 引擎在每个算子上自动维护，你既看不到也管不着。</p>
+<p><strong>顺带厘清一段历史（很容易记混）：</strong></p>
+<p><strong>TF 1.x 其实没有 tape</strong>——它用的是 <code>tf.gradients(y, x)</code>，<strong>静态图</strong>路线：</p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> tf.<span class="tk-attr">compat</span>.<span class="tk-attr">v1</span>.<span class="tk-attr">placeholder</span>(tf.<span class="tk-attr">float32</span>)
+y <span class="tk-op">=</span> x <span class="tk-op">*</span> x <span class="tk-op">+</span> <span class="tk-num">3.0</span> <span class="tk-op">*</span> x
+grad <span class="tk-op">=</span> tf.<span class="tk-attr">gradients</span>(y, x)[<span class="tk-num">0</span>]      <span class="tk-com"># ← 这是个「符号张量」, 不是数值</span>
+<span class="tk-kw">with</span> tf.<span class="tk-attr">compat</span>.<span class="tk-attr">v1</span>.<span class="tk-attr">Session</span>() <span class="tk-kw">as</span> sess:
+    <span class="tk-fn">print</span>(sess.<span class="tk-attr">run</span>(grad, feed_dict<span class="tk-op">=</span>{x: <span class="tk-num">2.0</span>}))   <span class="tk-com"># 7.0 —— 要 session 跑才有数</span></code></pre>
+<p><strong>TF 2.x 转向 eager，<code>GradientTape</code> 才是为了适配 eager 才引入的</strong>—— 因为 eager 下没有预先建好的图可以回溯，只能边算边录。 <strong>所以 TF 的演进方向是「静态图 → tape」，PyTorch 是「tracing → 静态图（torch.compile）」， 两者正好相反。</strong> 这也是为什么 TF 2.x 和 PyTorch 在写法上像，但在编译路线上分道扬镳。</p>
+<p><strong>为什么 tracing 这条路更好用？</strong> 因为 PyTorch 是 <strong>define-by-run（每次执行都重建）</strong>：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">if</span> x.<span class="tk-attr">sum</span>() <span class="tk-op">&gt;</span> <span class="tk-num">0</span>:
+    y <span class="tk-op">=</span> x <span class="tk-op">*</span> <span class="tk-num">2</span>
+<span class="tk-kw">else</span>:
+    y <span class="tk-op">=</span> x <span class="tk-op">*</span> <span class="tk-num">3</span>
+<span class="tk-com"># 每次 forward 按实际走的那条分支建图 —— 不用管&quot;图里三条分支都在&quot;</span></code></pre>
+<p>TF 1.x 是 define-and-run：先建图再跑图，batch size 不同就要写两遍， 控制流得用 <code>tf.cond</code> 这类专用算子。</p>
+<p><strong>这个对照是理解后面所有内容的前提</strong>： 第 1 节讲的「计算图」，就是 PyTorch 版本的 tape； 第 6 节讲的「图用完即弃」，是 define-by-run 的直接后果； Day 12 的 <code>torch.compile</code> 则会把这份动态图<strong>重新 trace 成静态图</strong>—— <strong>动态是编写端，静态是运行端，这在 PyTorch 里已经不对立。</strong></p>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-计算图computation-graph">1. 计算图（Computation Graph）</h3>
+<p><strong>原理推导。</strong> 每一次 tensor 运算都在内存里追加一条记录：输出 tensor 上挂一个 <code>grad_fn</code>，指向这次运算的输入和算子类型。<code>y = x * 2</code> 执行完，<code>y.grad_fn</code> 就是指向 <code>MulBackward</code> 节点的引用，<code>x</code> 是它的输入边。这条链一环扣一环，<code>loss.grad_fn</code> 一路回溯到所有叶子 tensor——这就是计算图，概念上是一张 DAG，节点是 tensor，边是运算。forward 只是正向填充节点，backward 按图的逆序遍历，每条边调用对应算子自己的反向实现。整张图的生命周期只存在于一次 forward 到 backward 之间，用完即弃——除非显式 <code>retain_graph=True</code> 留下来。</p>
+<p><strong>设计动机。</strong> 为什么选动态图？因为 Python 的原生控制流——<code>if</code>、<code>for</code>、异常、列表推导——可以直接在图里分叉。TF 1.x 的静态图要求先建图再跑图，一个 batch size 不同的分支就得写两遍，控制流要用 <code>tf.cond</code> 这类专用算子表达，调试时看到的是符号化的抽象结构。PyTorch 让 eager mode 成为一等公民：代码怎么写，图就怎么长，一个 <code>if loss.item() &gt; threshold</code> 直接生效。这不是为了方便牺牲性能——今天讲的动态图，最终都会被 <code>torch.compile</code> 的 dynamo 重新 trace 成静态图。<strong>调试友好是动态图的当前收益，图捕获加编译是它的最终形态。</strong></p>
+<p><strong>系统全局视角。</strong> 计算图是 AI Infra 一切中间表示的原型。ONNX 是把动态图序列化成静态图的交换格式，TensorRT engine 是把图编译成硬件特定 kernel 的产物，<code>torch.compile</code> 的 inductor 后端是捕获一次动态图、编译出融合 kernel、之后按同一张图复用。PyTorch 2.x 的 torch.export / Dynamo 做的是&quot;第一次调用时把 Python 执行 trace 成 FX Graph，再交给编译器&quot;——<strong>动态是编写端，静态是运行端，这在 PyTorch 里已不是对立的</strong>。理解这一点，你看任何 AI Infra 编译优化文章时都能定位到它在哪一层动了图：捕获、图优化、kernel 生成，还是运行时调度。</p>
+<h3 id="2-requires_grad-与-leaf-tensor">2. requires_grad 与 leaf tensor</h3>
+<p><strong>原理推导。</strong> tensor 有一个 <code>requires_grad</code> 布尔属性。你手动 <code>torch.randn(3, requires_grad=True)</code> 建出来的 tensor 叫 <strong>leaf tensor</strong>（叶子）——它不是任何运算的结果，而是&quot;我要求导的原始输入&quot;。autograd 只对这批叶子建梯度槽（<code>.grad</code>）。而 <code>y = x * 2</code> 得到的 <code>y</code> 是 non-leaf：它从叶子派生而来，<code>requires_grad</code> 自动继承为 <code>True</code>，但 PyTorch <strong>默认不给它存 <code>.grad</code></strong>。反向传播时，梯度沿着图往回走，途经所有 non-leaf 节点，最终只在叶子上落地。所以 <code>x.grad</code> 有值、<code>y.grad</code> 是 <code>None</code>。</p>
+<p><strong>设计动机。</strong> 为什么只给叶子存梯度？因为优化器只更新叶子。中间 tensor 的梯度是&quot;派生量&quot;——算出来只是为了继续往回传，本身没人要更新它。给每个中间节点都分配 <code>.grad</code> 存储，等于在图的每个节点都预留一份与前向激活同样大小的显存，一个 7B 模型会瞬间多出几十 GB。<strong>标叶子 = 让 PyTorch 知道&quot;谁需要梯度&quot;，也划定了梯度的终点。</strong> 更精确地说，<code>requires_grad=True</code> 的语义是&quot;我参与反向传播&quot;（non-leaf 也是），而 <code>is_leaf=True</code> 的语义是&quot;我是反向传播的终点，梯度存在我这里&quot;——两者正交，一个叶子可以 <code>requires_grad=False</code>（那它就彻底不参与图）。</p>
+<p><strong>系统全局视角。</strong> &quot;参数 / 梯度 / 优化器状态&quot;这三大类内存，是所有分布式训练框架的第一性问题。ZeRO-1 只切优化器状态、ZeRO-2 加切梯度、ZeRO-3 连参数一起切，每一级省下的显存都正比于这三类的体量。leaf tensor 概念就是这三分法的<strong>前置定义</strong>：optimizer 初始化时收到的 <code>model.parameters()</code> 返回的正是一批 <code>requires_grad=True</code> 的叶子，<code>optimizer.step()</code> 也只动这些叶子上的 <code>.grad</code>。FSDP 的 all-gather / reduce-scatter 通信量估算，优化器状态的分桶策略，全部建立在&quot;哪些 tensor 是叶子&quot;这个判定之上。Day 6 讲的 <code>nn.Parameter</code>（默认 <code>requires_grad=True</code> 的 Tensor 子类）与 <code>register_buffer</code>（状态但 <code>requires_grad=False</code>），就是这条线在模型侧的落地。</p>
+<h3 id="3-backward-与反向模式">3. backward() 与反向模式</h3>
+<p><strong>先厘清一件事：<code>loss</code> 和 <code>y = f(x)</code> 里的 <code>y</code> 有什么区别？</strong></p>
+<p><strong>没有区别 —— <code>loss</code> 就是一个 <code>y</code>。</strong> 唯一的约束是：<strong><code>loss</code> 必须是标量</strong>，而 <code>y</code> 可以是任意形状。</p>
+<p><strong>为什么必须是标量？</strong> 回想反向模式的数学：梯度从起点注入，而<strong>起点梯度恒为 1</strong>（因为 loss 是个标量，PyTorch 直接塞一个 <code>1.0</code>）。</p>
+<p><strong>如果 <code>y</code> 是向量呢？</strong> 比如 <code>y = model(x)</code> 输出 <code>(B, 32000)</code> 的 logits。 那么「loss 对每个 logit 的权重是什么」——<strong>未定义</strong>。你得先告诉框架每个分量对 loss 贡献多少。</p>
+<p><strong>loss 存在的意义就是把「向量的每个分量」压成「一个数」</strong>，从而让「1 这个起点梯度」有明确含义：</p>
+<pre><code>x  (B, d)
+  ↓  model(x)
+logits  (B, V)          ← 这就是 y = f(x), 向量
+  ↓  cross_entropy(logits, labels)
+loss    ()              ← 标量, 一个数
+  ↓  backward()
+梯度流向 x</code></pre>
+<p><strong>那个「未定义的权重」其实存在，只是被写死了。</strong> 数学上，标量 loss 的反向等价于</p>
+<pre><span class="lang">python</span><code>loss <span class="tk-op">=</span> (weights <span class="tk-op">*</span> y).<span class="tk-attr">sum</span>()      <span class="tk-com"># 权重全为 1</span></code></pre>
+<p><strong>但真实的交叉熵不是这样</strong>——它的真实梯度是</p>
+<pre><code>∂L/∂logits[b,v] = softmax(logits[b])[v] - one_hot(labels[b])[v]</code></pre>
+<p><strong>这个权重就是 softmax 概率</strong>，它是 loss 函数<strong>内部</strong>算出来的，不是你手写的。 换句话说：<strong>损失函数既把向量压成标量，也顺手决定了那个&quot;1&quot;该怎么分配。</strong></p>
+<p><strong>所以为什么 PyTorch 不肯直接对向量 backward？</strong> 因为默认选哪个值都会改变语义：</p>
+<table><thead><tr><th><code>grad_outputs</code></th><th>含义</th></tr></thead><tbody><tr><td><code>ones</code></td><td>「每个分量对 loss 贡献一样」—— 通常不是你想要的</td></tr><tr><td>softmax 概率</td><td>交叉熵的真实梯度</td></tr><tr><td>任意权重 v</td><td>「加权求和」这个假设的 loss</td></tr></tbody></table>
+<p><strong>框架没法替你猜，所以它逼你显式写出来</strong>：</p>
+<pre><span class="lang">python</span><code>y.<span class="tk-attr">backward</span>()                          <span class="tk-com"># ❌ RuntimeError:</span>
+                                      <span class="tk-com">#   grad can be implicitly created only for scalar outputs</span>
+y.<span class="tk-attr">backward</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">ones_like</span>(y))        <span class="tk-com"># ✅ 权重全是 1, 显式给出</span></code></pre>
+<p>（&quot;implicitly&quot; 这几个字是关键：<strong>允许</strong>，但必须显式给 <code>grad_outputs</code>。 那才是 VJP 公式里 <code>v^T · J</code> 的 <code>v</code>。）</p>
+<p><strong>顺带一个对称的知识点</strong>：前向模式（JVP）的起点<strong>可以是任意向量</strong>——它从输入的切空间方向出发：</p>
+<pre><span class="lang">python</span><code><span class="tk-typ">torch</span>.<span class="tk-attr">func</span>.<span class="tk-attr">jvp</span>(f, (x,), (v,))     <span class="tk-com"># v 是方向向量</span></code></pre>
+<p><strong>反向模式起点是标量（loss），前向模式起点是向量（方向）—— 代价分别正比于输出维度和输入维度。</strong> 下面这段就是解释这个不对称。</p>
+<p><strong>原理推导。</strong> <code>loss.backward()</code> 从 <code>loss</code> 出发，反向遍历整张图，把 1 这个标量梯度（起点梯度恒为 1，因为 loss 是个标量）灌进 <code>loss.grad_fn</code>，由它按链式法则分配给各输入——乘法节点按另一输入的值分配，softmax 节点调用自己封装的 VJP 实现。每条边的反向计算是一段 C++ 代码，注册在算子身上。前向模式我们记录的是 <code>grad_fn</code>，反向模式我们调用的是这些 <code>grad_fn</code> 里的反向方法，整条链的调用顺序由图的拓扑逆序决定。</p>
+<p><strong>设计动机。</strong> 为什么 PyTorch 限制 <code>backward()</code> 只能从标量起步？数学上，<code>y = f(x)</code> 的导数是 Jacobian 矩阵 <code>∂y/∂x</code>。显式求出整个 Jacobian，代价与 y 的维度乘以 x 的维度成正比——对 <code>y</code> 是 10000 维分类 logits、<code>x</code> 是 768 维特征的情况，这个矩阵根本存不下。但梯度下降真正需要的是什么？是给定上游梯度 <code>v</code>，求 <code>∂L/∂x = v^T · J</code>——这个 VJP（vector-Jacobian product）的代价与 v 的维度成正比，与 J 的元素总数无关。反向模式的全部价值就在这里：<strong>它自动给你算 VJP，而不是 J。</strong> 你在 PyTorch 里写的 <code>loss.backward()</code>，本质就是让框架替你算了 <code>1 × J</code>。这也是为什么 <code>autograd.grad(outputs, inputs, grad_outputs=...)</code> 这个底层 API 要把 <code>grad_outputs</code> 单独暴露出来——那才是 VJP 的 v 向量。</p>
+<p><strong>系统全局视角。</strong> 反向模式（reverse-mode）是 PyTorch 和 JAX 的默认，代价约等于&quot;计算图规模的常数倍&quot;。前向模式（JVP）反之，代价约等于&quot;输入维度的常数倍&quot;，所以当<strong>输入维度远小于输出维度</strong>时前向模式更划算——典型的场景是 ODE 求解器、以及单输入多输出的物理仿真。反向模式的显存账单则集中在&quot;必须保留前向激活，直到 backward 用完&quot;，这也是 activation checkpointing 的出发点：宁可前向时重算一遍激活换显存，也不把激活全程留着。所有相关的论文热点——FlashAttention 的分块重计算、rematerialization 的最优划分、乃至 Day 22 的 CPU offload——本质都在问同一个问题：<strong>反向传播必须的那些中间量，能不能用更少的显存、更高的重算代价换出来。</strong></p>
+<h3 id="4-梯度累积gradient-accumulation">4. 梯度累积（gradient accumulation）</h3>
+<p><strong>原理推导。</strong> <code>.backward()</code> 的默认行为是<strong>累加</strong>到 <code>.grad</code>，不是覆盖。所以循环里只有 forward + backward、跳过 <code>optimizer.step()</code>，四次之后 <code>.grad</code> 里存的就是四个 batch 梯度的和。再调一次 <code>step()</code>，等于用&quot;等效 batch = 4 × batch_size&quot;的梯度做了一次更新。关键在于：前向的激活显存只按单次 batch 算，而 <code>.grad</code> 的规模只跟参数数量有关、跟累加次数无关——<strong>累加不增加显存，但增加了梯度的有效样本量。</strong></p>
+<p><strong>设计动机。</strong> 为什么需要这个技巧？因为 batch size 常常不是随便定的：它受显存上限硬约束，而它同时又决定梯度估计的方差——batch 太小，梯度噪声大，学习率必须调小，收敛反而慢。梯度累积让你在&quot;单卡装不下大 batch&quot;的前提下仍然用上大 batch 的统计性质：4 张卡每卡 batch 8，可以改成单卡跑 4 次每次 batch 8，梯度先加总再更新，数学上等价于 batch 32（前提是优化器动作为线性、且归一化处理得当）。这是一个<strong>用时间换显存</strong>的经典交换，而训练本来就常有 GPU 空转的窗口期，时间往往不是瓶颈。</p>
+<p><strong>系统全局视角。</strong> 梯度累积是大模型训练里最标准的一块基础设施。DDP（Day 18）多卡数据并行天然就是&quot;各卡算局部梯度 + all-reduce 求和&quot;，这个求和语义与累加完全一致；FSDP（Day 22）在此之上还要处理分片梯度的 reduce-scatter；DeepSpeed 的 micro-batch 机制本质就是梯度累积的框架化实现。<strong>混合精度训练（Day 8）是它的搭档</strong>：AMP 要在 backward 后 unscale 再裁剪梯度，累积场景下 scale 因子必须在整个累积窗口内保持不变、只能在 unscale 时除一次，否则等于反复缩放梯度。梯度累积 + 混合精度 + 数据并行，这三件事在真实 LLM 训练脚本里几乎总是一起出现，共同决定 effective batch size。</p>
+<h3 id="5-no_grad-detach-inference_mode">5. no_grad / detach / inference_mode</h3>
+<p><strong>原理推导。</strong> 三者都让 autograd 停止跟踪，但走的路径不同。<code>torch.no_grad()</code> 是一个上下文管理器，进入后所有运算不产生 <code>grad_fn</code>，输出 tensor 的 <code>requires_grad</code> 是 <code>False</code>——但它作用的是<strong>作用域内新产生的 tensor</strong>，已经存在的叶子不受影响。<code>detach()</code> 作用在单个 tensor 上，返回一个共享同一块 storage、但 <code>requires_grad=False</code>、且没有任何 <code>grad_fn</code> 的新 tensor：数据是同一份，梯度链被切断。<code>torch.inference_mode()</code>（PyTorch 1.9+）更彻底，它连 view 关系都不追踪、产出的 tensor 被标记为 inference tensor，且这个标记会<strong>永久传染</strong>——从 inference tensor 上做的一切运算结果都仍是 inference tensor，事后不能拿它做 autograd。</p>
+<p><strong>设计动机。</strong> 为什么是三个而不是一个？因为三者的作用域语义不同。<code>no_grad</code> 是<strong>临时开关</strong>：一段逻辑要关梯度、出来还要继续追踪，它最合适——验证循环、冻结某几层前向、GAN 的判别器更新。<code>detach()</code> 是<strong>永久切割单点</strong>：这个中间量本身就是一个语义边界，不属于任何计算图，但数据要继续流下去——GAN 训练里判别器输出必须 detach 后才能送进生成器的损失。<code>inference_mode</code> 是<strong>整段推理的性能档位</strong>：它放弃了 view tracking 这项元数据，换来更低的追踪开销和更紧的内存复用，代价是这个区间的 tensor 从此不能参与训练。如果只留一个开关，三种场景都得将就。</p>
+<p><strong>系统全局视角。</strong> 推理部署栈（vLLM / TensorRT-LLM / llama.cpp）的第一行代码就是 <code>model.eval()</code> 配合 <code>torch.inference_mode()</code> 或 <code>no_grad()</code>，这不是习惯而是收益：不建图意味着所有激活无需保留、不产生 <code>grad_fn</code> 引用链、不触发任何反向相关的内存分配。对一个 70B 模型，前向激活从&quot;必须留着等 backward&quot;降到&quot;用完即弃&quot;，推理显存能降数倍。<strong>Day 6 会强调 <code>model.eval()</code> 和 <code>no_grad</code> 是正交的两件事</strong>——前者关掉 BN / Dropout 的训练分支，后者关掉计算图，两者同时开才是纯推理。只开其一时，语义都是半截的。</p>
+<h3 id="6-zero_grad-与-set_to_none伏笔联到-day-6">6. zero_grad 与 set_to_none（伏笔，联到 Day 6）</h3>
+<p><strong>原理推导。</strong> <code>optimizer.zero_grad()</code> 有两种实现。<code>set_to_none=False</code>：把 <code>.grad</code> 张量逐元素写成 0，内存还在、类型还在；<code>set_to_none=True</code>（<strong>PyTorch 1.7+ 起的默认值</strong>）：直接把 <code>param.grad</code> 指向 <code>None</code>，下一次 backward 到来时才重新分配。两种写法都能让累加从干净状态开始，但对下游算子行为影响不同：很多自定义优化器和梯度裁剪逻辑会做 <code>if p.grad is not None</code> 的判断，遇到 <code>None</code> 直接跳过。</p>
+<p><strong>设计动机。</strong> 为什么默认改成置 <code>None</code>？因为省显存。置零需要把整个 <code>.grad</code> 张量完整写一遍——这是真实的带宽开销，模型有几十亿参数时，每 step 多出的就是几十 GB 的内存写流量。置 <code>None</code> 是 O(1) 的指针操作，真正的内存释放交给 caching allocator，而且 Adam 这类自适应优化器看到 <code>None</code> 会直接跳过、连遍历都省了。默认值从&quot;清零&quot;改成&quot;置空&quot;，本身就是一次<strong>用 API 默认值换全局性能</strong>的典型案例。</p>
+<p><strong>系统全局视角。</strong> 默认行为的静默变更是框架演进里最需要警惕的一类信号：API 名字没变、语义基本等价，但下游读代码的人还停留在旧假设上。梯度累积场景尤其敏感——在 1.7 之前的时代，很多实现显式写 <code>zero_grad(set_to_none=False)</code> 是为了让梯度裁剪代码稳定工作，新版本里这个参数可以省了。另一层含义是：<strong><code>None</code> 是一种隐式信号</strong>——&quot;这个参数这一步没有梯度&quot;，自适应优化器把它理解为&quot;本次不更新这个参数&quot;，这正好是参数冻结、分组学习率、稀疏梯度等场景想要的语义。Day 6 的训练循环里 <code>zero_grad()</code> 就一行，但它踩在哪个位置、默认走哪条实现，直接决定 <code>.grad</code> 是累加还是重置。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>不拆解、不解释——只用来对应上面 6 个概念的真实调用形态。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+w <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">4</span>, requires_grad<span class="tk-op">=</span><span class="tk-kw">True</span>)
+f <span class="tk-op">=</span> <span class="tk-kw">lambda</span> t: (t <span class="tk-op">*</span> <span class="tk-num">2</span>).<span class="tk-attr">sum</span>()
+
+<span class="tk-com"># 1) 第一次 backward: grad 从 None 变成实值</span>
+<span class="tk-fn">f</span>(w).<span class="tk-attr">backward</span>()
+g1 <span class="tk-op">=</span> w.<span class="tk-attr">grad</span>.<span class="tk-attr">clone</span>()
+<span class="tk-kw">assert</span> <span class="tk-typ">torch</span>.<span class="tk-attr">allclose</span>(g1, <span class="tk-typ">torch</span>.<span class="tk-attr">full_like</span>(g1, <span class="tk-num">2.0</span>))   <span class="tk-com"># 梯度是 2 (因为 f = (t*2).sum)</span>
+
+<span class="tk-com"># 2) 再次 backward 而不置 None: 梯度**累加**</span>
+<span class="tk-fn">f</span>(w).<span class="tk-attr">backward</span>()
+<span class="tk-kw">assert</span> <span class="tk-typ">torch</span>.<span class="tk-attr">allclose</span>(w.<span class="tk-attr">grad</span>, g1 <span class="tk-op">*</span> <span class="tk-num">2</span>)                  <span class="tk-com"># 2 -&gt; 4</span>
+
+<span class="tk-com"># 3) 置 None 再 backward: 梯度**重置**, 不是累加</span>
+w.<span class="tk-attr">grad</span> <span class="tk-op">=</span> <span class="tk-kw">None</span>
+<span class="tk-fn">f</span>(w).<span class="tk-attr">backward</span>()
+<span class="tk-kw">assert</span> <span class="tk-typ">torch</span>.<span class="tk-attr">allclose</span>(w.<span class="tk-attr">grad</span>, g1)                      <span class="tk-com"># 回到 2, 不是 4</span>
+<span class="tk-com"># ↑ 这一行是本课最容易踩的坑: 梯度累加的前提是 grad 不为 None。</span>
+<span class="tk-com">#   置 None 之后 backward 会重新赋值, 而不是加上去。</span>
+
+<span class="tk-com"># 4) no_grad / detach: 不建图</span>
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">no_grad</span>():
+    y <span class="tk-op">=</span> w <span class="tk-op">*</span> <span class="tk-num">2</span>
+<span class="tk-kw">assert</span> <span class="tk-kw">not</span> y.<span class="tk-attr">requires_grad</span>
+z <span class="tk-op">=</span> (w <span class="tk-op">*</span> <span class="tk-num">2</span>).<span class="tk-attr">detach</span>()
+<span class="tk-kw">assert</span> <span class="tk-kw">not</span> z.<span class="tk-attr">requires_grad</span></code></pre>
+<h2 id="自测问题">自测问题</h2>
+<ol>
+<li><strong>leaf vs non-leaf。</strong> <code>x = torch.ones(2, requires_grad=True); y = x * 2; z = y.sum()</code>。<code>y.requires_grad</code> 和 <code>y.is_leaf</code> 各是什么？<code>z.backward()</code> 之后 <code>x.grad</code> 是多少？ 答：<code>y.requires_grad=True</code>（从 <code>x</code> 派生，追踪标记自动继承）；<code>y.is_leaf=False</code>（它有 <code>grad_fn</code>，不是图的反向终点）；<code>x.grad = [2, 2]</code>（<code>sum</code> 把 1 分给 <code>y</code>，<code>mul</code> 把另一个操作数 2 分给 <code>x</code>）。<code>y.grad</code> 是 <code>None</code>——non-leaf 默认不存梯度。</li>
+</ol>
+<ol>
+<li><strong>梯度累积与 zero_grad 位置。</strong> 循环里只有 <code>loss = forward(); loss.backward()</code>、不调 <code>step()</code> 和 <code>zero_grad()</code>，四次之后 <code>.grad</code> 是单 batch 的 4 倍还是 1 倍？ 答：4 倍，且是<strong>加法累积</strong>不是平均。<code>.backward()</code> 的语义就是往 <code>.grad</code> 上加，这是 PyTorch 用来支持梯度累积的机制本身。一次 <code>step()</code> 消费的是这个和，等效 batch 变成 4 倍。注意这与 <code>zero_grad()</code> 的位置有关：必须在 <code>step()</code> 之后清，清早了就把刚累加的梯度一起抹掉。</li>
+</ol>
+<ol>
+<li><strong>no_grad 之后 backward 报错。</strong> 在 <code>with torch.no_grad():</code> 里跑模型、把输出传给 loss，出了这个作用域再 <code>loss.backward()</code>，报 &quot;element 0 of tensors does not require grad&quot;。为什么？ 答：<code>no_grad</code> 作用域内产生的 output 没有 <code>grad_fn</code>、也不带梯度边——计算图从 output 出发就断了，没有节点记录它跟哪个输入有关。<code>backward()</code> 沿着 <code>grad_fn</code> 找梯度链，链的起点就不存在，所以报&quot;这个 tensor 不需要梯度&quot;。修法：让 forward 发生在 <code>enable_grad()</code> 作用域内；确实需要把推理输出当作后续训练输入时，用 <code>.detach()</code> 明确标出这是条断链，而不是靠上下文管理器的边界去猜。</li>
+</ol>
+<ol>
+<li><strong>detach 的内存共享。</strong> <code>a = torch.tensor([1., 2.], requires_grad=True); b = a.detach(); b += 1</code>，此时 <code>a</code> 变了吗？ 答：变了，<code>a</code> 变成 <code>[2., 3.]</code>。<code>detach()</code> 返回的是<strong>共享 storage 的 view</strong>，不分配新内存、不复制数据——它只是把张量从计算图里摘出来，指向的底层地址没变。原地改 <code>b</code> 就是原地改 <code>a</code>。这与 Day 4 的 view / copy 区分是同一条规则：<code>detach</code> 在&quot;梯度维度&quot;上切断，在&quot;内存维度&quot;上完全不动。工程上想要真副本，得显式 <code>detach().clone()</code>。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑 1 个主题到 PyTorch 官方文档对应章节精读，记 3 条 ≤ 30 字的要点。例如：</p>
+<ul>
+<li><em>主题 1（计算图）</em>：读 https://pytorch.org/docs/stable/autograd.html ，记 3 条关于 <code>retain_graph=True</code> 与 <code>create_graph=True</code> 各自适用的场景（多次 backward / 对梯度再求导）</li>
+<li><em>主题 3（反向模式）</em>：读 https://pytorch.org/docs/stable/generated/torch.Tensor.backward.html ，记 3 条关于 <code>grad_tensors</code> 参数保留语义、<code>inputs</code> 参数的求导子集语义、以及标量 loss 的隐式 1 起点</li>
+<li><em>主题 5（三种上下文）</em>：读 https://pytorch.org/docs/stable/generated/torch.inference_mode.html ，记 3 条 inference tensor 与普通 tensor 混用时的限制条件</li>
+</ul>
+<blockquote><p>Day 6 之前不需要额外跑代码。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 6 进入 nn.Module 与训练循环，重点是 <code>__init__</code> / <code>forward</code> 约定的设计意图（为何不覆盖 <code>__call__</code>）、<code>nn.Parameter</code> vs <code>register_buffer</code> 的分桶，以及最小训练循环（zero_grad → forward → loss → backward → step）与 <code>model.train()</code> / <code>eval()</code> 切换——今天种下的 leaf tensor，正好是明天 <code>model.parameters()</code> 返回的东西。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-05-autograd.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

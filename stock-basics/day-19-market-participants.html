@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 19：谁在买：市场的参与者</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 19：谁在买：市场的参与者</h1>
+  <span class="meta">Day 19 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-19谁在买市场的参与者">Day 19：谁在买：市场的参与者</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-18">本课依赖的前课（Day 18）</a>
+    <a class="lvl3" href="#类比-1菜市场的鱼摊-同一个价不同的理由">类比 1：菜市场的鱼摊 —— 同一个价，不同的理由</a>
+    <a class="lvl3" href="#类比-2地铁早高峰-机构的钱按日程走">类比 2：地铁早高峰 —— 机构的钱按日程走</a>
+    <a class="lvl3" href="#类比-3奶茶加盟商去拿原料厂的份额-产业资本买的不是分红">类比 3：奶茶加盟商去拿原料厂的份额 —— 产业资本买的不是分红</a>
+    <a class="lvl3" href="#类比-4球场上那个不让人得分的角色-政策性资金的目标是稳">类比 4：球场上那个「不让人得分」的角色 —— 政策性资金的目标是稳</a>
+    <a class="lvl3" href="#类比-5拼单群里凑够人数才发货-etf-的买卖是规则产生的">类比 5：拼单群里「凑够人数才发货」 —— ETF 的买卖是规则产生的</a>
+    <a class="lvl3" href="#类比-6自动售货机的补货逻辑-量化执行的是规则不是观点">类比 6：自动售货机的补货逻辑 —— 量化执行的是规则，不是观点</a>
+    <a class="lvl3" href="#类比-7图书馆的借书证到期必须还-钱也有期限">类比 7：图书馆的借书证到期必须还 —— 钱也有期限</a>
+    <a class="lvl3" href="#类比-8早市的摊位与谁在收摊-流动性是参与者决定的">类比 8：早市的摊位与「谁在收摊」 —— 流动性是参与者决定的</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#把这-10-个词排成一张地图">把这 10 个词排成一张地图</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-一笔成交永远有两个人净买入是统计口径不是物理事实">3.1 一笔成交永远有两个人：净买入是统计口径，不是物理事实</a>
+    <a class="lvl3" href="#32-把机制装进一个假设的例子">3.2 把机制装进一个假设的例子</a>
+    <a class="lvl3" href="#33-期限错配同一个价位在两个人眼里是两个世界">3.3 期限错配：同一个价位，在两个人眼里是两个世界</a>
+    <a class="lvl3" href="#34-冲击成本大资金下单的那一刻你的成本就在变">3.4 冲击成本：大资金下单的那一刻，你的成本就在变</a>
+    <a class="lvl3" href="#35-信息是分层的但优势不等于能动手">3.5 信息是分层的，但优势不等于能动手</a>
+    <a class="lvl3" href="#36-一张参与者地图六类人六种卖出">3.6 一张参与者地图：六类人，六种「卖出」</a>
+    <a class="lvl3" href="#37-三个可以立刻用的问题">3.7 三个可以立刻用的问题</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1机构在买说明它看好这家公司">误解 1：「机构在买，说明它看好这家公司」</a>
+    <a class="lvl3" href="#误解-2资金净流入说明钱在往这只票里流">误解 2：「资金净流入说明钱在往这只票里流」</a>
+    <a class="lvl3" href="#误解-3成交量放大说明有人在抢这只票">误解 3：「成交量放大，说明有人在抢这只票」</a>
+    <a class="lvl3" href="#误解-4国家队进场说明底部到了">误解 4：「国家队进场，说明底部到了」</a>
+    <a class="lvl3" href="#误解-5etf-买的是指数里面没有人做判断所以它最聪明">误解 5：「ETF 买的是指数，里面没有人做判断，所以它最聪明」</a>
+    <a class="lvl3" href="#误解-6跟着主力走总能跟上那一段行情">误解 6：「跟着主力走总能跟上那一段行情」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡听到谁在买过这-6-个问题">一张口袋卡：听到「谁在买」，过这 6 个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-19谁在买市场的参与者">Day 19：谁在买：市场的参与者</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 市场里没有一个统一的「市场」，只有一群动机完全不同的人在成交；同一只股票的上涨，可能来自公司利润真的变好，也可能只来自某类资金必须执行的规则 —— 而这两件事在走势图上长得一模一样。</strong> <strong>2. 每一类参与者都能用一句话说清它为什么买、为什么卖：机构看考核和排名，产业资本看产业链上的位置，ETF 按指数权重被动地买和卖，量化按模型信号执行，政策性资金按政策目标出手 —— 知道对面是谁，才知道这笔成交该怎么读。</strong> <strong>3. 以后听到任何「资金流向」「主力动向」的说法，追问三句就能拆掉大半故事：谁在买、他被什么约束着、他这笔单子相对这家公司有多大。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-18">本课依赖的前课（Day 18）</h3>
+<p>Day 18 是 Phase 3 的收尾：把利率、经济周期、指数与 ETF、分散、市场陷阱这五课，收成 5 条原则，外加一张跟常识打架的反直觉清单。</p>
+<p>那一课的落点是：<strong>知道不够，执行知道的人够不够稳，才决定结果。</strong> 本课往下再走一层 ——<strong>执行的不只是人，还有规则。</strong></p>
+<p>打个比方：Day 18 告诉你「开车的人会疲劳、会分心、会被路况带着走」；本课要讲的是，<strong>这趟路上不只有司机，还有自动挡、导航、限行规定和调度中心。</strong> 有些成交根本不需要任何人先形成一个看法，它只是规则到点了。</p>
+<table><thead><tr><th>Day 18 留下的工具</th><th>本课拿它做什么</th></tr></thead><tbody><tr><td>5 条原则</td><td>当筛选器：一个说法站不站得住，先看它是谁说的、他图什么</td></tr><tr><td>反直觉清单</td><td>本课再补几条，第一条就是「机构在买」不等于「机构看好」</td></tr><tr><td>执行知识的是人</td><td>升级成：执行知识的是一群约束完全不同的人</td></tr></tbody></table>
+<h3 id="类比-1菜市场的鱼摊-同一个价不同的理由">类比 1：菜市场的鱼摊 —— 同一个价，不同的理由</h3>
+<p>早市的鱼摊前，一条三十块的鱼，一上午能被买走好几次。买的人不一样：有回家自己做的，有开小饭馆的，有给单位食堂供货的，还有替别人跑腿的。</p>
+<p>他们都在同一个价格上成交，但成交之后，鱼去了完全不同的地方。</p>
+<p><strong>这就是「谁在买」这件事的基本形状：价格把所有人压成了同一个数字，但数字背后站着的意图是分开的。</strong></p>
+<p>你只看到「有人买了」，等于什么都没看到。<strong>要看的是这笔成交之后，这笔钱要去干什么。</strong></p>
+<h3 id="类比-2地铁早高峰-机构的钱按日程走">类比 2：地铁早高峰 —— 机构的钱按日程走</h3>
+<p>早上七点四十五分的那趟地铁，车厢挤不挤，不取决于那一刻有多少人突然想坐地铁，而取决于这是一天里最挤的那一趟。</p>
+<p>机构的调仓也有自己的时刻表：<strong>季度末和年末的考核时点、指数成分调整生效日前后、产品的开放日与到期日、税务与结算的截止日。</strong></p>
+<p>这些时点上出现的成交通常有两个特点：<strong>方向集中</strong>（同一类机构在同一周做同一件事）、<strong>规模可观</strong>（机构的单子是散户的成百上千倍）。</p>
+<p><strong>而它们跟「这家公司的利润下季度会怎么样」往往没有关系。</strong> 它是日历触发的，不是判断触发的。</p>
+<h3 id="类比-3奶茶加盟商去拿原料厂的份额-产业资本买的不是分红">类比 3：奶茶加盟商去拿原料厂的份额 —— 产业资本买的不是分红</h3>
+<p>一个做奶茶的加盟商，如果生意稳了，他可能会去把上游原料厂的一部分份额买下来。</p>
+<p>动机不是「这家厂每年给我分点红」，而是<strong>把议价权、排产优先级、配方稳定性抓在自己手里</strong>。</p>
+<p><strong>产业资本 —— 做实业的公司、公司的控股股东、上下游合作伙伴 —— 持有的股票，多数情况下是经营决策的副产品，不是理财决策的结果。</strong></p>
+<p>这带来两个推论：</p>
+<ul>
+<li>它可能<strong>很久都不动</strong> —— 因为它的目的不在价差，你等它的「操作」是等不到的。</li>
+<li>它一旦动，<strong>含义比二级市场里任何一单都重</strong> —— 因为那是整个公司的战略在调整，不是某个投资人的情绪在调整。</li>
+</ul>
+<h3 id="类比-4球场上那个不让人得分的角色-政策性资金的目标是稳">类比 4：球场上那个「不让人得分」的角色 —— 政策性资金的目标是稳</h3>
+<p>一支球队如果只想赢，不需要每一球都争。但如果场上还有一个角色，它的任务是「别让比分失控、别让比赛难看」，它就会优先干一件事：<strong>把对方最顺的那个点按住。</strong></p>
+<p>市场上也有这样的角色。通常被叫做「国家队」「汇金」「政策性资金」，或者干脆被叫做「护盘资金」。</p>
+<p>它的目标函数和普通投资者不一样：<strong>不是收益最大化，而是别失序。</strong> 极端下跌时它进场，买的是<strong>恐慌</strong>，不是「便宜」—— 因为触发它的，通常就是坏消息。</p>
+<p><strong>所以看到这类资金进场，直接读成「底部到了」是错的。</strong> 更准确的读法是：<strong>它现在在对抗什么风险。</strong> 风险缓过来之后，它的角色可能就变了。</p>
+<h3 id="类比-5拼单群里凑够人数才发货-etf-的买卖是规则产生的">类比 5：拼单群里「凑够人数才发货」 —— ETF 的买卖是规则产生的</h3>
+<p>团购的逻辑是：<strong>凑够人数，才发单。</strong></p>
+<p>指数基金就是这样的拼单群。规模在涨，基金公司就必须按指数权重去买成分股；规模在缩，就必须卖。<strong>中间不需要任何人看好或看空。</strong></p>
+<p>于是你会看到两类与基本面无关的成交：</p>
+<ul>
+<li>指数成分调整日：某只票被调入或调出，会有一批资金<strong>机械地跟随</strong>。</li>
+<li>大额申赎发生时：有人申购一大笔，基金就得<strong>按比例把一篮子全买一遍</strong>。</li>
+</ul>
+<p>媒体常把这些钱叫「聪明钱」，其实它大部分是<strong>规则在跑</strong>，不是判断在跑。</p>
+<h3 id="类比-6自动售货机的补货逻辑-量化执行的是规则不是观点">类比 6：自动售货机的补货逻辑 —— 量化执行的是规则，不是观点</h3>
+<p>自动售货机不会判断「今天天气好不好，要不要多进点饮料」。它只看传感器：<strong>某格少了就补，某格多了就停。</strong></p>
+<p>量化投资 —— 用数据和模型生成交易信号、由程序执行 —— 做的就是这个角色：<strong>模型里某个因子暴露越界了，就调；波动率超过目标，就把风险预算降下来；预算用完了，就停止动作。</strong></p>
+<p>所以「量化在买这只票」这句话，信息量比听起来低得多。<strong>你要知道的是：在这只票的仓位上，量化模型把它当成什么</strong> —— 收益来源、对冲用的腿，还是纯粹的流动性工具。</p>
+<p>更要紧的一层：<strong>当很多量化用的是相似的模型时，它们的行为会高度同向。</strong> 同向的意思是，同一个触发条件一出现，买和卖会同时涌出来。这是「闪崩」这类现象在人群里的版本。</p>
+<h3 id="类比-7图书馆的借书证到期必须还-钱也有期限">类比 7：图书馆的借书证到期必须还 —— 钱也有期限</h3>
+<p>从图书馆借的书，到期就得还，哪怕你还没读完。</p>
+<p><strong>大部分机构资金也不是「想拿多久拿多久」：</strong> 排名考核按季度和年度算，产品有封闭期，负债端有申购赎回的压力，对冲工具有展期。<strong>到期那一刻，不管多看好，都得卖。</strong></p>
+<p>所以「机构在卖」和「机构看空」是两件事。它可能只是在<strong>结束一段被迫的持有</strong>。</p>
+<p>但反过来也成立：<strong>它有时确实就是看空。</strong> 区分这两者，只能靠它有没有同时给出<strong>关于未来的表述</strong> —— 比如投资经理在公开场合解释自己为什么调仓。<strong>行为本身不告诉你动机。</strong></p>
+<h3 id="类比-8早市的摊位与谁在收摊-流动性是参与者决定的">类比 8：早市的摊位与「谁在收摊」 —— 流动性是参与者决定的</h3>
+<p>同一个早市，人多的时候你想卖就能卖掉；人少的时候，你可能得等半天，还得压价。</p>
+<p><strong>一只股票的流动性，也是由「谁在里面」构成的：</strong></p>
+<ul>
+<li>日常成交主要来自短线资金和散户 —— 活跃，但<strong>没有深度</strong>，一单就能推动价格。</li>
+<li>有稳定的机构底仓在 —— 成交不热闹，但价格通常<strong>更稳</strong>。</li>
+</ul>
+<p>所以「成交额大」不能直接当成「这只票好」。它更多是在说：<strong>现在站在你对面的那个人是谁，他的单子有多急。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>这八个类比指向同一件事：市场上不存在「共识」这种东西，只有很多种不同理由在同一时刻成交。</strong></p>
+<p>价格是这些理由加总之后的结果。<strong>所以想看懂一个价格，光看价格不够 —— 得先问这单是谁在做、他被什么约束着。</strong> 这就是下一节要一个个拆的词。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p>下面 10 个词，是这一课真正会出现在你手上的。每个词给一句大白话定义，再回扣上面的类比。</p>
+<p><strong>① 散户（个人投资者）</strong></p>
+<p>一句话：<strong>用自己的钱、自己的账户做决定的人 —— 没有规模门槛，没有内部流程，买卖时点最自由，也最容易被自己的情绪推着走。</strong></p>
+<p>类比回扣：菜场里买鱼回家自己吃的那个人。<strong>想买就买，想放多久放多久，代价是没人替你做研究。</strong></p>
+<p><strong>② 机构投资者</strong></p>
+<p>一句话：<strong>替别人管钱的专业机构 —— 保险、社保、年金、银行理财、公募、私募都算。它们的共同点是：决策有流程、有考核、有上限。</strong></p>
+<p>类比回扣：地铁早高峰。<strong>钱不是按「想不想」流动的，是按时刻表流动的。</strong></p>
+<p><strong>③ 公募基金</strong></p>
+<p>一句话：<strong>公开向所有人募集资金、按基金合同投资、定期披露持仓的基金。</strong> 它受合同和监管的双重约束，仓位和投向都不是基金经理一个人说了算。</p>
+<p><strong>④ 私募基金</strong></p>
+<p>一句话：<strong>向特定合格投资者募集的基金。</strong> 策略更灵活，门槛更高，通常有锁定期，赎回也更受限 —— 所以它的钱「更硬」，但也更不透明。</p>
+<p>这两类的差别，Day 20 会专门拆。这里你先记住一句：<strong>「公」和「私」的区别，主要不在聪明程度，在约束。</strong></p>
+<p><strong>⑤ 产业资本</strong></p>
+<p>一句话：<strong>做实业的公司、公司的控股股东、上下游合作伙伴 —— 持股是它们经营动作的一部分。</strong></p>
+<p>类比回扣：奶茶加盟商去拿原料厂的份额。<strong>它买的是位置，不是收益。</strong></p>
+<p><strong>⑥ 国家队（政策性资金）</strong></p>
+<p>一句话：<strong>由政策目标驱动、以维护市场稳定为职责的资金。</strong> 它进场的时机、规模和退出条件，都不按投资收益来算。</p>
+<p>类比回扣：球场上那个「不让人得分」的角色。<strong>它的成功标准是别失控，不是赢多少。</strong></p>
+<p><strong>⑦ ETF（交易所交易基金）</strong></p>
+<p>一句话：<strong>像股票一样在场内买卖，同时持有一篮子股票、按指数规则做调整的基金。</strong></p>
+<p>类比回扣：拼单凑人数。<strong>它的买卖由规则机械产生，不需要观点。</strong></p>
+<p><strong>⑧ 被动投资</strong></p>
+<p>一句话：<strong>不选股，按规则持有一篮子资产的策略。</strong> 目标不是跑赢指数，而是把跟指数的差距（跟踪误差）做小。</p>
+<p><strong>⑨ 量化投资</strong></p>
+<p>一句话：<strong>用数据和模型生成交易信号、由程序执行的策略。</strong> 它执行的是规则，不是观点。</p>
+<p>类比回扣：自动售货机。<strong>它补货是因为格子空了，不是因为「看好这个口味」。</strong></p>
+<p><strong>⑩ 流动性</strong></p>
+<p>一句话：<strong>当你想成交的时候，市场能不能用接近你看到的价格把交易量接住。</strong> 它由参与者的构成和单子的大小共同决定。</p>
+<p>类比回扣：早市的人流。<strong>人少的时候，卖是卖得掉，但要压价。</strong></p>
+<h3 id="把这-10-个词排成一张地图">把这 10 个词排成一张地图</h3>
+<table><thead><tr><th>参与者</th><th>钱从哪来</th><th>真正的目标</th><th>它卖出通常意味着</th></tr></thead><tbody><tr><td>散户</td><td>自己的钱</td><td>自己的判断</td><td>判断变了，或者要用钱了</td></tr><tr><td>公募 / 私募</td><td>投资人的钱</td><td>排名、规模、合同要求</td><td>考核、赎回、到期</td></tr><tr><td>产业资本</td><td>经营所得</td><td>产业链上的位置</td><td>战略调整，或者资金安排</td></tr><tr><td>国家队</td><td>政策性安排</td><td>别失序</td><td>风险缓过来了</td></tr><tr><td>ETF</td><td>持有人的申购</td><td>跟踪指数</td><td>规则（申赎、权重调整）</td></tr><tr><td>量化</td><td>投资人的钱</td><td>模型的信号与风险预算</td><td>信号变了、暴露越界了</td></tr></tbody></table>
+<p><strong>这张表最重要的一列是「它卖出通常意味着」。</strong> 同样一个卖出动作，在六类参与者身上是六种完全不同的意思。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>这一节讲机制，不讲预测。<strong>下面所有数字都是假设的，只用来看结构，不对应任何真实公司或真实产品。</strong></p>
+<h3 id="31-一笔成交永远有两个人净买入是统计口径不是物理事实">3.1 一笔成交永远有两个人：净买入是统计口径，不是物理事实</h3>
+<p>任何一笔成交，都必须有一个买方和一个卖方。<strong>钱和股票只是换了个手，没有「流进来」或「流出去」。</strong></p>
+<p>那媒体上天天说的「资金净流入」是什么？</p>
+<p>它是数据商的一个分类口径：<strong>把成交分成「主动买」和「主动卖」</strong> —— 主动挂高价去吃卖单的是主动买，主动挂低价去砸买单的是主动卖。两者一减，就成了「净流入」。</p>
+<p><strong>所以这个数字真正反映的是：在刚才那一刻，谁更急。</strong></p>
+<p>它不是「钱流向了哪里」，因为钱一直都在场子里。<strong>它只是一个关于急躁程度的统计。</strong></p>
+<h3 id="32-把机制装进一个假设的例子">3.2 把机制装进一个假设的例子</h3>
+<p>假设有一只股票，前一天收盘 10.00。今天一共成交 120 万股，收盘 10.20。拆开看：</p>
+<table><thead><tr><th>假设的成交构成</th><th>数量</th><th>谁在急</th></tr></thead><tbody><tr><td>散户之间换手</td><td>60 万股</td><td>互不相让</td></tr><tr><td>某机构季末调仓</td><td>40 万股</td><td>卖方急（要卖）</td></tr><tr><td>某量化策略卖出</td><td>20 万股</td><td>卖方急（要卖）</td></tr></tbody></table>
+<p>价格从 10.00 走到 10.20，说明<strong>主动买的一方总体上更急</strong>，或者买的量更大。</p>
+<p><strong>但如果你不知道那 40 万股是季末考核逼出来的，你很可能把这次上涨读成「机构在买」—— 结论正好反过来。</strong></p>
+<p>同一个数字，换一套前提，意思就翻了个面。<strong>这就是「谁在买」这个问题值钱的原因。</strong></p>
+<h3 id="33-期限错配同一个价位在两个人眼里是两个世界">3.3 期限错配：同一个价位，在两个人眼里是两个世界</h3>
+<p>短线资金看的是未来几分钟到几天，产业资本看的是未来三到五年。</p>
+<p><strong>同一个 10.20，对前者可能是「贵了」，对后者可能是「还便宜」。</strong> 双方都没算错，他们只是不在同一个时间尺度上。</p>
+<p>推论：<strong>「这只票贵不贵」这个问题，本身是没有答案的。</strong> 它必须补两个限定词 ——<strong>相对谁、相对多长的周期。</strong></p>
+<h3 id="34-冲击成本大资金下单的那一刻你的成本就在变">3.4 冲击成本：大资金下单的那一刻，你的成本就在变</h3>
+<p>一笔占该股日成交量两成的买单，不可能一口气吃完。<strong>它必须分几天、分很多价位慢慢买。</strong> 这个过程本身就会把价格推上去。</p>
+<p>于是出现一个有点反直觉的事实：<strong>当你和一笔大资金同时想买同一只票，你支付的一部分成本，就是它的存在。</strong></p>
+<p>再推一步：媒体上常见的「大资金流向」数据，<strong>在小盘股上要大打折扣</strong>。因为大单会被拆成上千个小单执行，数据商按「大单」阈值做的分类，本来就有误差。<strong>你看到的是它想让你看到的颗粒度。</strong></p>
+<h3 id="35-信息是分层的但优势不等于能动手">3.5 信息是分层的，但优势不等于能动手</h3>
+<p>参与者不同，能拿到的信息真的不同：</p>
+<ul>
+<li>产业资本和管理层坐在同一张桌子上；</li>
+<li>机构有一整条研究链、路演渠道和专家网络；</li>
+<li>散户基本只有公开披露。</li>
+</ul>
+<p><strong>但「信息优势」和「能据此行动」之间，还隔着一层规则：</strong> 窗口期、内幕交易的边界、锁定期。<strong>一家公司的高管即使最早知道坏消息，也未必能立刻卖。</strong></p>
+<p>所以信息不对称是真实存在的，<strong>但它被规则管着，而且是分层的。</strong> 这一层细节，Day 21 会专门讲。</p>
+<h3 id="36-一张参与者地图六类人六种卖出">3.6 一张参与者地图：六类人，六种「卖出」</h3>
+<table><thead><tr><th>参与者</th><th>典型期限</th><th>买卖的主要驱动</th><th>它进场时价格通常怎么走</th></tr></thead><tbody><tr><td>散户</td><td>几分钟到几年，很分散</td><td>自己的判断、情绪、资金需求</td><td>提供流动性，不决定方向</td></tr><tr><td>公募 / 私募</td><td>数月到数年</td><td>排名、规模、合同、赎回</td><td>时点集中，容易形成同向</td></tr><tr><td>产业资本</td><td>数年</td><td>战略与经营安排</td><td>单笔大，但通常走协议或大宗</td></tr><tr><td>国家队</td><td>视任务而定</td><td>政策目标</td><td>改变下跌的斜率，不给出价格</td></tr><tr><td>ETF / 被动</td><td>与指数同寿命</td><td>权重与申赎</td><td>规则触发，方向可预期</td></tr><tr><td>量化</td><td>秒到数周</td><td>模型信号、风险预算</td><td>同向时放大波动</td></tr></tbody></table>
+<p><strong>这张表最右边一列，就是本课真正想让你带走的东西：不同钱进场，对价格的意义完全不同。</strong></p>
+<h3 id="37-三个可以立刻用的问题">3.7 三个可以立刻用的问题</h3>
+<p>拿到任何一个「谁在买」的说法，按顺序问这三句：</p>
+<ol>
+<li>先问身份：<strong>谁在买？</strong> —— 把对手方归到上面六类里的哪一类。</li>
+<li>再问动机：<strong>他被什么约束着？</strong> —— 日历？合同？考核？风险预算？模型信号？政策任务？</li>
+<li>最后问尺度：<strong>这笔单子相对这家公司有多大？</strong> —— 占日成交量 2% 的买单，和占 0.02% 的买单，是两件事。</li>
+</ol>
+<p><strong>三句里，第一句给你身份，第二句给你动机，第三句给你尺度。</strong> 三句都答不上来，这个说法就还不值得讨论。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1机构在买说明它看好这家公司">误解 1：「机构在买，说明它看好这家公司」</h3>
+<p><strong>为什么错：</strong>「买」这个动作只说明它此刻有一个必须完成的单子 —— 可能是季末考核排名、可能是产品到期要兑付、可能是合同里写明的跟踪误差约束、可能是模型算出某个暴露超了要减。</p>
+<p>而「看好」是一个关于<strong>未来</strong>的判断，它必须通过<strong>表述</strong>才能被验证 —— 比如基金经理在公开场合解释自己为什么买进更多。<strong>光看成交，看不到动机。</strong></p>
+<p>补一句更狠的：<strong>如果机构的买入全都被当成利好，那么它每一笔被迫卖出也会被当成利空，而这两笔成交在数据里长得一模一样。</strong></p>
+<h3 id="误解-2资金净流入说明钱在往这只票里流">误解 2：「资金净流入说明钱在往这只票里流」</h3>
+<p><strong>为什么错：</strong> 每一笔成交都同时有买有卖，成交额再大也是零和的换手。<strong>「净流入」是数据商按主动成交方向做的分类统计，衡量的是急躁程度，不是钱的流向。</strong></p>
+<p>而且这个分类口径本身有个系统性偏差：<strong>在下跌的市况里，挂在价上的卖单往往更容易被打掉，主动买会显得更强</strong> —— 于是「净流入」和价格的方向天然相关，看起来像是有因果，其实只是同一件事的两个侧面。</p>
+<h3 id="误解-3成交量放大说明有人在抢这只票">误解 3：「成交量放大，说明有人在抢这只票」</h3>
+<p><strong>为什么错：</strong> 成交量放大只说明<strong>换手变频繁了</strong>，它同时对应买和卖两件事。<strong>真正的问题不是「谁在买」，而是「谁更急」</strong> —— 是买方更急，还是卖方更急。</p>
+<p>在恐慌里放量，往往是<strong>卖方更急</strong>；在狂热里放量，往往是<strong>买方更急</strong>。这两种放量的价格含义正好相反，而「成交额放大」这五个字本身不告诉你任何一种。</p>
+<h3 id="误解-4国家队进场说明底部到了">误解 4：「国家队进场，说明底部到了」</h3>
+<p><strong>为什么错：</strong> 政策性资金的目标函数是<strong>别失序</strong>，不是<strong>给出价格</strong>。它进场买的是恐慌，触发它的通常是坏消息本身 —— 而不是它认为价格已经便宜。</p>
+<p><strong>它的成功标准是「跌得不要那么难看」，不是「之后方向会如何」。</strong> 用它进场来推断后面的方向，等于把一个稳定工具当成了方向判断。</p>
+<h3 id="误解-5etf-买的是指数里面没有人做判断所以它最聪明">误解 5：「ETF 买的是指数，里面没有人做判断，所以它最聪明」</h3>
+<p><strong>为什么错：</strong> 这是两个不同的命题被混成了一个。</p>
+<p>「它按规则买，不做主观判断」—— 对，这是它的<strong>机制</strong>。 「所以它比做判断的人聪明」—— 不成立，它不比谁聪明，它只是<strong>不犯错</strong>。</p>
+<p>更关键的是：<strong>ETF 的买卖有时会在指数成分调整日集中发生</strong>，那天的成交跟这家公司本身的价值毫无关系。<strong>你如果把这类成交读成「市场认可这家公司」，读的就不是价格，是日历。</strong></p>
+<h3 id="误解-6跟着主力走总能跟上那一段行情">误解 6：「跟着主力走总能跟上那一段行情」</h3>
+<p><strong>为什么错：</strong> 「主力」不是一个主体，是很多类参与者被数据商归并出来的一个模糊标签。<strong>同一个标签背后可能是按规则被动跟随的资金，也可能是被迫到期的资金，还可能是真的在做判断的资金。</strong></p>
+<p>更现实的问题是<strong>规模</strong>：你看到的是「这批钱一共买了多少」，你要做的是「我这一笔在其中占多少、我的单子会不会成为价格本身的一部分」。<strong>这跟「主力存不存在」是两个层面的问题。</strong></p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这一课的六条误解，本质上都是同一个错误：把「行为」当成「动机」，再把「动机」当成「方向」。</strong></p>
+<p><strong>而这三者的关系是断裂的 —— 行为可以验证，动机只能靠表述推断，方向根本不在行为里。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 市场上不存在「共识」，只有很多种不同理由在同一时刻成交 —— 所以每看到一笔成交，先问「谁在做、被什么约束着、这笔单子有多大」，这三问答不上来，任何「主力在做什么」的说法都只是故事。</strong> <strong> 记住这五个词就够了：约束、期限、规则、动机、尺度。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面 10 件事：</p>
+<ol>
+<li>为什么一笔成交永远有买有卖，「资金净流入」不是钱在流动 →<strong>它是按主动成交方向做的分类统计，反映的是谁更急</strong></li>
+<li>为什么「机构在买」不能直接读成「机构看好」 →<strong>机构的行为常常由考核、合同、期限触发，动机只能靠公开表述来推断</strong></li>
+<li>为什么同一个「卖出」动作，在六类参与者身上是六种意思 →<strong>散户是判断变了，机构是考核到期，产业资本是战略调整，政策性资金是风险缓了，ETF 是规则触发，量化是信号变了</strong></li>
+<li>为什么产业资本的持股是经营动作的副产品 →<strong>它要的是产业链上的位置，不是价差，所以它可能长期不动，一动就重</strong></li>
+<li>为什么 ETF 的成交可能和这家公司毫无关系 →<strong>规模涨跌和指数权重调整都会产生机械买卖</strong></li>
+<li>为什么量化同向会造成额外的波动 →<strong>相似的模型遇到相同的触发条件，买和卖会同时涌出来</strong></li>
+<li>为什么「贵不贵」这个问题本身没有答案 →<strong>必须补上「相对谁」和「相对多长的周期」两个限定</strong></li>
+<li>为什么大资金下单本身会改变你的成本 →<strong>它要分几天、分价位吃单，这个过程就在推价格</strong></li>
+<li>为什么「成交量放大」不等于「有人抢」 →<strong>放量只说明换手频繁，不告诉你哪边更急</strong></li>
+<li>为什么「国家队进场 = 底部到了」是错的 →<strong>它的目标是别失序，不是给出价格，它买的是恐慌</strong></li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 约束 ② 期限 ③ 规则 ④ 动机 ⑤ 尺度</strong></p>
+<p><strong>其中最值钱的是第 5 个：尺度。</strong> 因为它有个立刻能用的测试 ——<strong>听到「大资金进场」，先算一下这单占日成交量百分之几。</strong> 同一个标签，占 2% 和占 0.02%，是两种完全不同的事。</p>
+<h3 id="一张口袋卡听到谁在买过这-6-个问题">一张口袋卡：听到「谁在买」，过这 6 个问题</h3>
+<table><thead><tr><th>问</th><th>它在拦什么</th></tr></thead><tbody><tr><td>这笔成交的对手方属于哪一类参与者</td><td>把所有人当成「主力」</td></tr><tr><td>他此刻是被什么约束着的</td><td>把日历触发读成观点</td></tr><tr><td>他的时间尺度是几天还是几年</td><td>把不同期限的判断放在一起比</td></tr><tr><td>这笔单子占日成交量多少</td><td>忽略冲击成本</td></tr><tr><td>这是主动买还是主动卖更急</td><td>把「净流入」当成钱的流向</td></tr><tr><td>他有没有公开说过他对未来的看法</td><td>用行为替动机作证</td></tr></tbody></table>
+<p><strong>这六个问题里，没有一个问「该买还是该卖」。</strong> 它们问的全是「这个说法是怎么来的」。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>为什么说「资金净流入 5 亿」不等于「有 5 亿资金流进来」？</strong></td><td>本课</td></tr><tr><td>2</td><td><strong>一家机构在季末集中卖出，最可能的解释有哪两种？</strong></td><td>本课</td></tr><tr><td>3</td><td><strong>产业资本长期不出手，说明它怎么看这家公司？</strong></td><td>本课</td></tr><tr><td>4</td><td><strong>ETF 规模突然缩水 20%，会发生什么机械性的买卖？</strong></td><td>本课</td></tr><tr><td>5</td><td><strong>同样一只票，为什么短线资金觉得贵、产业资本觉得便宜？</strong></td><td>本课</td></tr><tr><td>6</td><td><strong>要判断一笔成交是不是「被迫的」，你至少还需要什么信息？</strong></td><td>本课</td></tr></tbody></table>
+<p><strong>第 6 题答不出来也没关系 —— 它本来就是留给 Day 20 的引子。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 4 第二课：基金与公募私募 —— 主动 vs 被动、费用、基金经理人设。</strong></p>
+<p>今天我们把市场的参与者按「动机」分了六类。但有一个问题今天没解决：<strong>当参与者本身就是一家公司、并且要收你钱的时候，它的动机就多了一层 —— 它得把自己的生意做好。</strong></p>
+<p>所以下一课要拆公募和私募这两个最常见的容器：</p>
+<ul>
+<li>约束差在哪：谁能买、买多少、什么时候能赎回 ——<strong>这些条款决定了你交出去的钱有多被动</strong>。</li>
+<li>费用差在哪：管理费、申购赎回费、业绩报酬 ——<strong>每一项都是从你的收益里扣的，而且扣在看不见的地方</strong>。</li>
+<li>人设是什么：基金经理是一个替你决策的人，还是一个替你执行规则的人 ——<strong>这两者的业绩差异，长期看不是来自运气</strong>。</li>
+</ul>
+<p><strong>留一个可以自己想一想的问题：</strong></p>
+<p><strong>假设有两只产品，一只过去十年年年跑赢指数，另一只过去十年有两年跑输、八年小幅跑赢。</strong> 第一个问题很好回答：选第一个。</p>
+<p><strong>但如果告诉你，第一个的规模是第二个的十倍，第二个刚刚换了新基金经理，而且过去三年持续净流出 —— 你会改选第二个吗？</strong></p>
+<p><strong>注意这里面藏着一个反直觉的点：规模是业绩的结果，而业绩是规模的敌人。</strong> 这个矛盾不解决，你就只是在挑过去表现最好的那个 —— 那正是 Day 17 讲过的「拿结果当原因」。</p>
+<p><strong>下一课我们拆开基金这个容器，答案藏在「约束」和「费用」里。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。</strong></p>
+<p><strong>  顺便说一句：Day 18 讲「执行知识的是人」，Day 19 讲「执行知识的是一群动机不同、各有约束的人」。接下来 Day 20，我们把镜头推近一层 —— 看那些替你管钱的公司，到底是怎么把自己和你的利益绑在一起的。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-19-market-participants.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

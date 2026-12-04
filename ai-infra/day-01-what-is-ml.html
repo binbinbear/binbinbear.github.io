@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 1：机器学习与深度学习是什么</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 1：机器学习与深度学习是什么</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-1机器学习与深度学习是什么">Day 1：机器学习与深度学习是什么</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-从猜数字到调参数机器学习到底是什么">1. 从「猜数字」到「调参数」——机器学习到底是什么</a>
+    <a class="lvl3" href="#2-损失函数把预测好坏变成一个数字">2. 损失函数：把「预测好坏」变成一个数字</a>
+    <a class="lvl3" href="#3-梯度与梯度下降用小球下山">3. 梯度与梯度下降：用小球下山</a>
+    <a class="lvl3" href="#4-epoch-batch-迭代把一次训练拆成可数的单位">4. epoch / batch / 迭代：把「一次训练」拆成可数的单位</a>
+    <a class="lvl3" href="#5-训练-vs-推理-vs-过拟合">5. 训练 vs 推理 vs 过拟合</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-1机器学习与深度学习是什么">Day 1：机器学习与深度学习是什么</h1>
+<blockquote><p>这 30 多课里你会读到 <code>epoch</code>、<code>batch</code>、<code>learning rate</code>、<code>gradient</code>、<code>inference</code>、<code>activation</code>、<code>overfitting</code> 这些词上千次。每一课都只解释一次，剩下的都当你早就知道。<strong>这一课补上那一次性解释。</strong> 读完它，后面的课不需要查字典；不读它，后面的课都读不懂。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：从零建立「训练一个模型」的完整词汇体系。你没训练过模型，所以这里不假设你会 <code>model.fit()</code>，也不假设你知道 epoch 和 batch 的区别。</p>
+<p><strong>这一课的特殊性</strong>：它是<strong>预备课第一课</strong>，是整个课程唯一的「概念地基」。后面 32 课都会默认你掌握了本课定义的每一个词。JD 里的「AI/GPU Networking」听起来硬核，但一个连「训练循环里哪一步在等 IO」都说不清的人，没法判断一个 kernel 是被算力卡住还是被数据管线卡住。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>「一次迭代」跑了几次前向、几次反向、搬了多少字节。没有这个心智模型，就无法把 GPU 时间拆成 compute / memory / communication 三段</td></tr><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong></td><td>训练与推理是两套完全不同的运行时路径（一个建图一个不建图）。这是 Day 6 <code>model.eval()</code>、Day 23 推理引擎的基础</td></tr><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, system programming, <strong>computer architecture</strong> and operating systems</td><td>「batch size 变大」不只是「GPU 更忙」，它同时改变显存占用、通信量、梯度噪声大小 —— 这三条正是并行策略的输入参数</td></tr></tbody></table>
+<p><strong>对应 JD 哪一条</strong>：R3（system programming / computer architecture）、 D2（throughput / latency / memory efficiency）、D4（runtime systems）—— 但这一课的落点不是「学会这些」，而是<strong>建立后续 32 课默认使用的词汇</strong>。</p>
+<p><strong>为什么面试会问到这里</strong>：本课的每个词在后续课程里都会以「参数」的形式出现在公式里。Day 16 讲 all-reduce 的通信量写的是 <code>4/3 × N × P × B</code>（N=参数量，P=并行度，B=每步 batch 样本数），Day 9 讲显存账单写的是 <code>P × (2 + 4 + 12) bytes</code>。<strong>这些式子里的每个符号，本课都给它一个定义和一个具体数字。</strong></p>
+<p><strong>本课与后续课程的关系</strong>：本课只讲线性回归这一种最简单的模型，为的是让每个抽象概念都能落到一个能手算的最小例子上。真正的模型在 Day 2、Day 3 讲；本课建立的词汇在那些课里原样复用。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>无。这是预备课第一课。</strong></p>
+<ul>
+<li>最低前提：<strong>会写 Python</strong>，知道变量、循环、函数、列表就行。</li>
+<li>不需要：线性代数、概率统计、微积分、高等数学、PyTorch、CUDA、任何深度学习背景。</li>
+<li>微积分里唯一用到的两个概念（导数、梯度），本课从「小球下山」这个具体场景现场建立，不要求你学过求导。</li>
+<li>线性代数里唯一用到的两个概念（矩阵乘、点积），本课用二维坐标系直接画出来。</li>
+<li>概率统计只在交叉熵那节用到「概率」一个词，现场定义：某事件发生的可能性，取值 0 到 1。</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ul>
+<li>说清「模型」是什么：一族函数 + 一组可调的数字（参数），并能用一个具体的线性模型讲完整。</li>
+<li>理解「训练」如何把「预测得好不好」变成「最小化一个数」；分清损失函数、梯度、学习率三者各自的职责。</li>
+<li>手算一个二维梯度下降的完整轨迹，理解梯度是「最陡上升方向」、学习率是「步长」，并能说出学习率过大/过小的具体症状。</li>
+<li>用具体数字走一遍 epoch / batch / iteration / batch size 的关系，并能一眼判断「一次训练总共要做多少次前向传播」。</li>
+<li>区分训练、推理、过拟合三件事，各自给出可观测症状和数字。</li>
+</ul>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-从猜数字到调参数机器学习到底是什么">1. 从「猜数字」到「调参数」——机器学习到底是什么</h3>
+<p><strong>原理推导。</strong></p>
+<p>给你两个数字 <code>x</code> 和 <code>y</code>，你不知道它们什么关系。给你一组这样的数对，能不能写出一个公式，算出下一个 <code>x</code> 对应的 <code>y</code>？</p>
+<p>传统做法叫<strong>写规则</strong>：看数据，人脑总结出「大概 y = 3x - 2」。这条规则的三个数字是<strong>你从数据里读出来的</strong>，读完之后就固定了。</p>
+<p>机器学习做同一件事，但<strong>把「读出这三个数字」这一步交给算法</strong>：</p>
+<pre><code>场景 A（写规则）：
+  看 200 个数据点 → 心里想 &quot;斜率大概 3，截距大概 -2&quot;
+  → 写下 y = 3x - 2 → 这条规则从此不变 → 用它预测
+
+场景 B（机器学习）：
+  看 200 个数据点 → 心里想 &quot;斜率大概 3，截距大概 -2&quot;
+  → 但不把 3 和 -2 写死，把它们变成两个「旋钮」
+  → 算法自己转旋钮，转到「预测和真实最接近」为止</code></pre>
+<p>两个场景的<strong>数学内容完全一样</strong>。区别是：<strong>在场景 B 里，那两个数字是变量，不是常量。</strong> 它们是模型的<strong>参数（parameter）</strong>——可以调整它们，调整的过程就叫<strong>训练（training）</strong>。</p>
+<p><strong>参数 vs 超参数 vs 普通变量</strong>，现在钉死：</p>
+<table><thead><tr><th>词</th><th>是什么</th><th>在 <code>y = wx + b</code> 里</th><th>谁来定</th></tr></thead><tbody><tr><td><strong>参数（parameter）</strong></td><td>模型内部、靠数据学出来的数字</td><td><code>w</code> 和 <code>b</code></td><td><strong>算法</strong>（梯度下降）自动转</td></tr><tr><td><strong>超参数（hyperparameter）</strong></td><td>训练算法的设置，不从数据里学</td><td>学习率 <code>0.02</code>、batch size <code>20</code>、训练几轮</td><td><strong>你</strong></td></tr><tr><td>普通变量</td><td>一次计算里的临时量</td><td><code>loss</code>、中间的 <code>pred</code></td><td>代码</td></tr></tbody></table>
+<p><strong>用一句话记</strong>：<strong>参数是模型的内容，超参数是模型的使用说明。</strong> 同一个结构（同样的 <code>w</code>/<code>b</code> 个数）配不同超参数，能训出不同的结果 —— 超参数影响「怎么学」，参数是「学到了什么」。</p>
+<p>现在把「模型」精确化。<strong>模型（model）= 一族函数 + 一组确定这族函数具体取值的数字。</strong></p>
+<pre><code>模型（w=3.0, b=-2.0）  →  ŷ = 3.0x - 2.0    一个确定的函数
+模型（w=0.0, b=0.0）   →  ŷ = 0.0x + 0.0     另一个确定的函数
+模型（w=1.5, b=0.7）   →  ŷ = 1.5x + 0.7     第三个</code></pre>
+<table><thead><tr><th>术语</th><th>含义</th><th>数量关系</th></tr></thead><tbody><tr><td><strong>模型结构（architecture）</strong></td><td><code>y = wx + b</code> 这个式子的形状</td><td>1 个结构</td></tr><tr><td><strong>参数（parameter）</strong></td><td>决定这个结构具体行为的数字 <code>w</code>、<code>b</code></td><td>1 组参数</td></tr><tr><td><strong>训练好的模型</strong></td><td>结构 + 参数的一组具体取值</td><td>参数不同就是不同的模型</td></tr></tbody></table>
+<p><strong>关键推论</strong>：那 200 个数据点<strong>不是模型的一部分</strong>，它们是<strong>训练材料</strong>。训练完的模型（<code>w=3.02, b=-1.99</code>）里只剩两个数字 —— 这个「模型很小」是后面所有系统优化的起点：</p>
+<ul>
+<li>一个 7B 参数的 LLM，训练完就是 <strong>7 billion 个数字</strong>（fp16 下 14 GB），加上 tokenizer 词表（约 15 万个 token 的映射表）。</li>
+<li>这个「模型」在硬盘上、在显存里，就是<strong>一大块连续的数字</strong>，没有隐藏的魔法。</li>
+<li>所以量化（Day 15）能把 14 GB 压到 7 GB、<code>llama.cpp</code> 能把它塞进 MacBook 的统一内存 —— 因为它本来就只是一块数字数组。</li>
+</ul>
+<p>再补三个必须现在就有的词：</p>
+<ul>
+<li><strong>样本（sample）/ 样本集（dataset）</strong>：一条样本 = 一次「给输入、拿答案」的事情，含<strong>输入部分</strong>和<strong>答案部分</strong>。10000 条样本的集合叫<strong>数据集（dataset）</strong>。</li>
+<li><strong>特征（feature）</strong>：样本<strong>输入部分</strong>里可用于预测的具体数字或维度。<code>x = 3.7</code> 时 <code>x</code> 是 1 个特征；<code>x = [房间数, 面积, 楼层]</code> 时是 3 个。</li>
+<li><strong>标签（label）</strong>：样本的<strong>答案部分</strong>。回归任务里是一个数字（<code>y = 9.1</code>），分类任务里是类别（<code>y = &quot;猫&quot;</code>）。</li>
+</ul>
+<p>串起来：</p>
+<pre><code>数据（dataset）= 一堆样本，每个样本 = (特征 feature, 标签 label)
+模型 = 一族函数（结构）；参数 = 这族函数里待定的数字
+训练 = 用数据 + 损失函数 + 优化算法，把参数调到让预测最准的值
+推理 = 参数固定后，用模型对新样本做预测</code></pre>
+<p><strong>设计动机。</strong></p>
+<p><strong>① 规则写不出来。</strong> 预测「这张图里有没有猫」，规则是「如果……如果……」写不完的。预测「这段文本的下一个词」，有人试过写规则表（接在「今天天气很」后面，「好」40%、「冷」15%……），写了几万条还不如一个训练出来的模型。</p>
+<p><strong>② 规则要人写，模型自己找。</strong> 上面那张表是<strong>从语料里统计出来的</strong>，没人手写。N-gram 语言模型（1990 年代）就是这么做的：从语料数每个词跟每个词的搭配次数，存成一张巨大的计数表。<strong>这张计数表就是参数，训练就是数数，推理就是查表加概率。</strong> 这已经是机器学习的形状了 —— 只是没有神经网络。</p>
+<p><strong>③ 有了统一的评价标准，才能自动优化。</strong> 这是最被低估的一点：「预测得准不准」如果不能写成一个<strong>可优化的数</strong>，就没法用算法去最小化它。所以机器学习的真正技术核心是<strong>损失函数（loss function）</strong> —— 把主观的「准不准」翻译成一个数。下一节就是干这个的。</p>
+<p><strong>系统全局视角。</strong></p>
+<p>把「参数是一堆数字」在系统层面展开，就拿到了后面所有优化技术的立足点：</p>
+<table><thead><tr><th>层面</th><th>参数对应什么</th><th>后面讲它的课</th></tr></thead><tbody><tr><td><strong>显存</strong></td><td>权重 W 占 P×2 字节（fp16）；梯度占 P×4（fp32）；Adam 状态占 P×8（fp32 的 m 和 v）</td><td>Day 9 显存管理</td></tr><tr><td><strong>通信</strong></td><td>DDP 每步 all-reduce 全部梯度 = P×4 字节 × 参数量 ÷ 带宽</td><td>Day 16、17</td></tr><tr><td><strong>计算</strong></td><td>一次前向 ≈ 2×参数量 FLOPs（每参数一乘一加）；训练还要乘 3</td><td>Day 13 FlashAttention</td></tr><tr><td><strong>磁盘</strong></td><td>模型文件就是参数数组 + 配置 JSON</td><td>Day 25 推理引擎</td></tr></tbody></table>
+<p><strong>「训练每一步要搬多少字节」这个账，是从本课的「参数」三个字上长出来的。</strong> 7B 模型、fp16 权重、Adam：权重 14 GB + 梯度 28 GB（fp32）+ Adam 状态 56 GB（fp32×2）= <strong>98 GB</strong>，再加前向激活 —— 这就是 Day 9 要解决的 OOM，每个数字都能追溯到本课的「参数」。</p>
+<p>还有一个更实际的推论：<strong>推理之所以比训练便宜一个数量级，不是因为「推理更简单」，而是因为推理阶段参数是只读的</strong> —— 不需要梯度、不需要优化器状态、不需要保留激活。所以推理显存只有权重的 1 倍，训练是权重的 7 倍（2+4+8=14 字节/参数 ÷ 2 = 7）。Day 25 讲 continuous batching、Day 27 讲投机采样，全都在「参数只读」这个前提下省 KV cache 的显存。</p>
+<h3 id="2-损失函数把预测好坏变成一个数字">2. 损失函数：把「预测好坏」变成一个数字</h3>
+<p><strong>原理推导。</strong></p>
+<p>损失函数（loss function，也叫 objective function）的作用只有一个：<strong>把模型在一批样本上的表现压缩成一个数，这个数越小越好。</strong></p>
+<p>为什么必须压缩成一个数？三个层次：<strong>① 数学上</strong> —— 要「最小化」，最小化的对象必须是标量，10000 个样本各有误差，你没法对一个向量说「更小」。<strong>② 算法上</strong> —— 梯度下降需要「在当前位置往哪走能让这个数变小」，这个信息是<strong>导数</strong>，而导数只能对标量函数定义。<strong>③ 工程上</strong> —— 训练日志里那个 <code>loss: 2.31</code> 是唯一能跨实验比较的指标，不加损失函数就没法回答「这次训练比上次好吗」。</p>
+<p>损失函数长这样：吃两组数（预测值 ŷ 和标签 y），吐出一个数。</p>
+<pre><code>loss(ŷ, y) = 一个数</code></pre>
+<h4 id="均方误差mse-用于预测一个数字">均方误差（MSE）—— 用于「预测一个数字」</h4>
+<pre><code>MSE = (1/N) × Σ (ŷᵢ - yᵢ)²</code></pre>
+<p>三个动作拆开看：</p>
+<ol>
+<li><strong>相减</strong>：得到每个样本的误差 <code>eᵢ = ŷᵢ - yᵢ</code>。</li>
+<li><strong>平方</strong>：<code>eᵢ²</code>。两个作用 —— ① 让正负误差不互相抵消（直接求和的话，预测高了和预测低了互相抵消，算出来接近 0，明明错得离谱）；② <strong>放大大的误差</strong>。误差 1.0 贡献 1.0，误差 2.0 贡献 4.0 —— <strong>2 倍的误差产生 4 倍的惩罚</strong>。</li>
+<li><strong>取平均</strong>：<code>1/N</code> 让 loss 量级不随数据集大小变化。否则 10000 个样本的 loss 天生比 100 个样本大 100 倍，没法用同一个学习率。</li>
+</ol>
+<p><strong>数字例子。</strong> 真实值 <code>[1.0, 6.0]</code>：</p>
+<pre><code>预测 [2.0, 4.0]:  误差 [+1.0, -2.0] → 平方 [1.0, 4.0] → MSE = 2.5
+预测 [2.0, 8.0]:  误差 [+1.0, +2.0] → 平方 [1.0, 4.0] → MSE = 2.5
+预测 [0.0, 6.0]:  误差 [-1.0,  0.0] → 平方 [1.0, 0.0] → MSE = 0.5</code></pre>
+<p>第二个例子的<strong>误差大小是第三个的 2 倍，MSE 是 4 倍</strong>（因为平方）；而第一个和第三个的<strong>误差绝对值相同（1.0 和 1.0），MSE 却差 5 倍</strong>（因为第一个是「错 1 加错 2」，平方后 1+4=5，第三个只有 1）。<strong>这就是平方带来的「放大」：MSE 对大错误是超线性惩罚。</strong></p>
+<p><strong>这是优点也是缺点</strong>：优点是训练早期会强力纠正大错；缺点是<strong>对离群点（outlier）极度敏感</strong> —— 一个标错的样本能让整个 loss 被它主导。</p>
+<h4 id="交叉熵cross-entropy-用于从一个类别集合里选一个">交叉熵（Cross-Entropy）—— 用于「从一个类别集合里选一个」</h4>
+<p>分类任务里模型输出的不是「一个数字」，而是「每个类别的概率」。3 分类的例子：</p>
+<pre><code>模型输出（概率）:  猫 0.9 | 狗 0.08 | 鸟 0.02
+真实标签:          猫</code></pre>
+<p>直觉是：<strong>如果真实类别的概率是 p，「错得有多惨」就应该是 -ln(p)。</strong> 也就是 <strong>损失 = 「真实答案的概率」取负对数</strong>。</p>
+<table><thead><tr><th>情况</th><th>真实类别概率 p</th><th>损失 = -ln(p)</th><th>含义</th></tr></thead><tbody><tr><td>非常自信且正确</td><td>0.9</td><td><strong>0.105</strong></td><td>几乎不罚</td></tr><tr><td>自信但错误</td><td>0.1</td><td><strong>2.303</strong></td><td><strong>重罚（比上一行大 22 倍）</strong></td></tr><tr><td>三分类瞎猜</td><td>0.333</td><td><strong>1.099</strong>（= ln 3）</td><td>中等惩罚</td></tr></tbody></table>
+<p><strong><code>p</code> 从 0.9 掉到 0.1（模型从「基本确定」变成「完全搞反」），损失从 0.105 涨到 2.303 —— 涨了 22 倍。</strong></p>
+<p><strong>但 MSE 为什么不行？</strong> 看一个致命的例子。1000 个类别的分类任务，模型给每个类别都打 0.001 的概率：</p>
+<pre><code>真实标签那一类的概率也是 0.001 → 误差 = 0.001 → MSE = 0.001
+   → 看起来几乎完美！其实这是灾难：1000 选 1 的题只给 0.1% 概率
+
+交叉熵：-ln(0.001) = 6.9  → 正确反映了灾难</code></pre>
+<p><strong>MSE 惩罚的是「预测值和标签的距离」，交叉熵惩罚的是「概率分配的错误程度」。</strong> 分类任务里前者完全抓不到重点。</p>
+<p><strong>还有一条：交叉熵对「自信的错误」惩罚是指数级的。</strong> 同一个错误幅度（概率差 0.8）：</p>
+<pre><code>模型说 p(true)=0.5    → 损失 0.693
+模型说 p(true)=0.01   → 损失 4.605   ← 模型越自信错得越离谱，罚得越狠</code></pre>
+<p><strong>设计动机：为什么不能统一用一个损失函数？</strong></p>
+<table><thead><tr><th></th><th>MSE</th><th>交叉熵</th></tr></thead><tbody><tr><td><strong>任务类型</strong></td><td>回归（预测连续值：房价、股价）</td><td>分类（选一个类别）</td></tr><tr><td><strong>模型输出</strong></td><td>一个实数</td><td>每类一个概率（softmax 后和为 1）</td></tr><tr><td><strong>直觉</strong></td><td>「离得近不近」</td><td>「给正确答案的概率够不够高」</td></tr><tr><td><strong>对离群点</strong></td><td>极度敏感</td><td>相对温和（概率被限制在 0-1）</td></tr><tr><td><strong>梯度友好度</strong></td><td>好（线性区）</td><td>极好（与 softmax 组合后梯度就是 <code>p - onehot</code>，形式极简）</td></tr></tbody></table>
+<p><strong>选 MSE 还是交叉熵，取决于标签是什么类型，不是取决于「哪个更先进」。</strong> 选错（比如分类任务用 MSE）不会报错，只会收敛慢、效果差 —— 这类错误实践中极常见，因为「不报错」。</p>
+<p><strong>一个必须记住的工程细节</strong>：交叉熵在实际代码里接收 <strong>logits</strong>（未归一化的原始分数），不是概率。因为 softmax 和 -log 合起来叫 <strong>log-sum-exp</strong>，它有数值稳定的实现；而先算 softmax 再取 log，<code>p</code> 接近 0 时 <code>log(0)</code> 得到 <code>-inf</code>，直接 NaN。PyTorch 的 <code>nn.CrossEntropyLoss()</code> 内部就是「logits + softmax + NLL」三合一。</p>
+<p><strong>系统全局视角。</strong></p>
+<p><strong>① 交叉熵和 softmax 是同一个 kernel 的两半。</strong> 分类头的完整计算是：logits <code>(B, V)</code> → softmax → 取 label 对应项 → 求负对数 → 求平均。这是<strong>访存密集</strong>的：<code>B=8192, V=32000</code> 的 logits 是 8192×32000×2 bytes = <strong>524 MB</strong>，softmax 要完整读一遍再写一遍。Day 13 讲 FlashAttention 时会看到同样模式：<strong>logits 计算量不大，但搬运量巨大。</strong> vLLM 的一个重要优化就是<strong>把 logits 的计算推迟到最后一层、只算需要的 token 的 logits</strong>，而不是给每个 token 都算完整词表。</p>
+<p><strong>② 损失函数决定「每一步要保留多少激活」。</strong> 反向传播要一路回传到第一层，所以<strong>所有中间激活必须在 backward 之前一直留着</strong>。损失函数在计算图最末端（loss → logits → 隐藏层 → 输入）：</p>
+<pre><code>一次训练 step 的显存峰值 ≈ 激活值总量 + 梯度 + 优化器状态 + 参数</code></pre>
+<p>Day 11 讲梯度检查点（gradient checkpointing）的全部动机就是这一行 —— <strong>激活值总量通常是最大的那一项</strong>，而它存在的原因就是「反向传播需要它」。层数越深、序列越长，激活显存越大，省显存的办法是丢弃中间激活、回头重算。</p>
+<p><strong>③ 分布式训练里，损失函数的「归约方式」决定了通信。</strong> 标准 DDP 里每个 GPU 算自己的局部 loss，然后 all-reduce <strong>梯度</strong>（不是 loss）。但如果用某种「先全局算 loss 再回传」的特殊损失（某些对比学习、某些 RLHF 的 KL 惩罚需要跨卡对齐），就必须在 loss 这一步引入全局同步 —— <strong>一次额外的 all-reduce，而且它在计算图最末端，会形成一条硬串行依赖。</strong> 这是分布式训练里最容易被忽略的通信陷阱。</p>
+<p><strong>④ 数值稳定性直接决定训练会不会崩。</strong> fp16 训练时 loss 容易溢出成 <code>inf</code>，于是 AMP（Day 8）的 <code>GradScaler</code> 会在 loss 这一层乘一个缩放因子。为什么乘 loss 而不是乘梯度？因为<strong>梯度是 loss 的导数，缩放 loss 会自动把梯度也缩放同样的倍数</strong> —— 一次乘法解决两件事。这个设计就建立在「损失函数是一个标量」这个前提上。</p>
+<h3 id="3-梯度与梯度下降用小球下山">3. 梯度与梯度下降：用小球下山</h3>
+<p><strong>原理推导。</strong></p>
+<p>现在模型有了（两个参数 <code>w</code>、<code>b</code>）、数据有了、损失有了（MSE）。要找 <code>(w, b)</code> 使 MSE 最小。</p>
+<p>想象一个具体场景：<strong>你站在山坡上，目标是山谷底，每一步只能感知「脚下的地面往哪个方向最陡」，然后朝那个方向走一小步。</strong></p>
+<table><thead><tr><th>山谷场景</th><th>数学对应</th></tr></thead><tbody><tr><td>当前位置 <code>(w, b)</code></td><td>参数当前值</td></tr><tr><td>海拔高度</td><td>损失值（越低越好）</td></tr><tr><td><strong>脚下的坡度方向</strong></td><td><strong>梯度（gradient）</strong></td></tr><tr><td><strong>每步迈多远</strong></td><td><strong>学习率（learning rate）</strong></td></tr><tr><td>山谷底</td><td>参数的最优值</td></tr></tbody></table>
+<p><strong>梯度（gradient）</strong>：在多变量函数 <code>f(w, b)</code> 上，梯度是一个向量，每个分量是偏导数的组合：</p>
+<pre><code>∇f(w, b) = ( ∂f/∂w , ∂f/∂b )</code></pre>
+<p>两个性质：<strong>① 它指向函数上升最快的方向</strong> —— 沿梯度方向走一小步 ε，f 增加约 <code>ε × |∇f|</code>；沿<strong>反</strong>梯度方向走，f 减少约同样多。<strong>② 它的长度告诉你「有多陡」</strong> —— |∇f| 越大说明当前位置斜率越陡，这是「步子迈大点还是小点」的依据。</p>
+<p><strong>梯度下降（gradient descent）</strong> 的更新公式：</p>
+<pre><code>参数 ← 参数 - 学习率 × 梯度
+w ← w - lr × (∂L/∂w)
+b ← b - lr × (∂L/∂b)</code></pre>
+<p><strong>注意那个减号</strong>：梯度指向最陡<strong>上升</strong>方向，我们要往<strong>下</strong>走，所以要减。</p>
+<p><strong>现在手算一个完整的二维例子。</strong> 用一个比 MSE 更干净但完全同构的目标函数：</p>
+<pre><code>f(x, y) = x² + 2y²</code></pre>
+<p>最小值在 <code>(0, 0)</code>，f(0,0) = 0。从 <code>(3, 2)</code> 出发走三步。</p>
+<p><strong>第一步：算梯度。</strong></p>
+<pre><code>∂f/∂x = 2x      ← 对 x 求偏导，y 当常数
+∂f/∂y = 4y      ← 对 y 求偏导（2y² 的导数是 4y），x 当常数</code></pre>
+<p>在 <code>(3, 2)</code> 处：<code>∇f(3, 2) = (2×3, 4×2) = (6, 8)</code></p>
+<p><strong>验证这个方向确实是「最陡上升」</strong>：走一小步 <code>ε = 0.01</code> 沿 <code>(6, 8)</code>，走到 <code>(3.06, 2.08)</code>：</p>
+<pre><code>f(3.06, 2.08) = 9.3636 + 8.6528 = 18.0164
+f(3, 2)       = 9 + 8        = 17.0     ← 上升了 0.0164（确实变大了）</code></pre>
+<p>如果走 <code>(8, 6)</code>（把两个分量对调 —— 一个常见直觉错误：「x 的系数是 2，所以 x 该走 2 倍快」）：</p>
+<pre><code>走到 (3.08, 2.06): f = 9.4864 + 8.4872 = 17.9736   ← 也上升了，但升得更少</code></pre>
+<p><strong><code>(6, 8)</code> 比 <code>(8, 6)</code> 更陡。</strong> 方向对了，步子大小就对了。</p>
+<p><strong>第二步：选学习率并更新。</strong> 取 <code>lr = 0.1</code>：</p>
+<pre><code>x ← 3 - 0.1×6 = 2.4
+y ← 2 - 0.1×8 = 1.2</code></pre>
+<p><strong>第三步：再算一次梯度，更新。</strong> 在 <code>(2.4, 1.2)</code>：<code>∇f = (4.8, 4.8)</code></p>
+<pre><code>x ← 2.4 - 0.1×4.8 = 1.92
+y ← 1.2 - 0.1×4.8 = 0.72</code></pre>
+<p><strong>第四步：在 <code>(1.92, 0.72)</code>：</strong> <code>∇f = (3.84, 2.88)</code></p>
+<pre><code>x ← 1.92 - 0.1×3.84 = 1.536
+y ← 0.72 - 0.1×2.88 = 0.432</code></pre>
+<p><strong>完整轨迹表：</strong></p>
+<table><thead><tr><th>步</th><th>位置 (x, y)</th><th>梯度 (∂f/∂x, ∂f/∂y)</th><th>f 值</th><th>f 的变化</th></tr></thead><tbody><tr><td>0</td><td>(3.0, 2.0)</td><td>(6.0, 8.0)</td><td><strong>17.0000</strong></td><td>—</td></tr><tr><td>1</td><td>(2.4, 1.2)</td><td>(4.8, 4.8)</td><td><strong>8.6400</strong></td><td>-8.36</td></tr><tr><td>2</td><td>(1.92, 0.72)</td><td>(3.84, 2.88)</td><td><strong>4.7232</strong></td><td>-3.92</td></tr><tr><td>3</td><td>(1.536, 0.432)</td><td>(3.07, 1.73)</td><td><strong>2.7325</strong></td><td>-1.99</td></tr></tbody></table>
+<p><strong>轨迹的三个特征：</strong></p>
+<ol>
+<li><strong>每一步损失都下降。</strong> 17 → 8.64 → 4.72 → 2.73。这就是<strong>损失下降（loss decreasing）</strong>的物理含义 —— 不是「参数变好了」这种模糊说法，而是「每次更新后重新计算，loss 的数值确实变小了」。</li>
+</ol>
+<ol>
+<li><strong>步子越走越小。</strong> 因为梯度本身在变小（离谷底越近坡越平）。这是梯度下降的<strong>自然减速</strong>机制 —— 不需要你手动写「到某个阶段就调小学习率」。</li>
+</ol>
+<ol>
+<li><strong>x 和 y 的收敛速度不同。</strong> x 走了 3 → 1.536（1.464），y 走了 2 → 0.432（1.568）。但 <strong>y 的梯度分量是 x 的两倍</strong>（<code>4y</code> vs <code>2x</code>），所以每次更新 y 移动更多。<strong>这暴露一个重要事实：梯度下降是「按各方向的陡峭程度分配步幅」的，不是「按坐标轴均匀收缩」的。</strong> 这里 <code>f = x² + 2y²</code> 的谷底是一条<strong>斜的谷</strong>，梯度下降会沿着垂直于谷的方向走<strong>之字形（zig-zag）</strong>，而不是直奔谷底。这就是真实训练里要用 <strong>Adam</strong>（它给每个坐标轴维护独立自适应步长，把「之字形」压平）而不是纯 SGD 的原因。Day 2 展开。</li>
+</ol>
+<p><strong>学习率（learning rate, lr）就是「步长」</strong>，它的影响是三向的：</p>
+<p><strong>学习率太小</strong>：能到最优但极慢，且容易困在平坦区域（梯度接近 0，参数几乎不动）。</p>
+<p><strong>学习率太大</strong>：<strong>越过</strong>谷底，在两侧来回跳。数字例子，<code>f(x) = x²</code> 从 <code>x = 10</code> 出发：</p>
+<pre><code>lr = 0.1（合适）：10 → 8.0 → 6.4 → 5.12 → 4.096 → 3.28 → ... → 0.69   （11 步后接近 0）
+lr = 1.0（太大）：10 → -10 → 10 → -10 → ...    （在 +10 和 -10 之间永久震荡，永远到不了 0）</code></pre>
+<p><strong><code>lr = 1.0</code> 那条震荡轨迹是本课最值得记住的画面之一</strong>：loss 不降反升，训练看起来像「卡住了」，实际是在两个点之间来回弹。原因直接：<code>|lr × 梯度| &gt; 谷底到当前位置的距离</code>，步子直接跨过谷底到了对面。</p>
+<p><strong>学习率太大在真实训练里的症状</strong>：loss 突然变 <code>NaN</code> 或 <code>inf</code>；loss 曲线前几步下降然后剧烈反弹；训练完全不收敛。</p>
+<p><strong>设计动机。</strong></p>
+<p><strong>① 为什么梯度下降，而不是「解析求解」？</strong> 很多损失函数能解析求最优（一元二次有闭式解，MSE 对线性模型有正规方程解）。但深度学习的损失函数是<strong>高维、非凸</strong>的（参数几百万到几十亿维，损失面上有无数个局部极小点），没有闭式解。梯度下降是唯一实用的通用方法：<strong>每步只看局部斜率，不需要知道全局形状。</strong></p>
+<p>代价是它有个致命弱点：<strong>只利用一阶信息。</strong> 在陡峭方向上步子会自动变大，可能「冲出谷底」。解法是引入<strong>动量（momentum）</strong>（沿历史梯度方向加权平均，等效于给小球加惯性）和 <strong>Adam</strong>（每个坐标轴独立维护步长）。Day 2 手写这些。</p>
+<p><strong>② 为什么学习率要「调度」（schedule）而不是固定？</strong> 梯度下降有天然的减速机制，但那个机制依赖损失面形状，在高维非凸面上并不可靠。实践中用<strong>学习率预热（warmup）+ 余弦退火（cosine decay）</strong>：前期大学习率快速探索，后期小学习率精细收敛。</p>
+<p><strong>③ 为什么 batch size 和学习率必须一起调？</strong> 这是 AI Infra 里最重要的耦合之一：梯度是<strong>平均</strong>而不是<strong>和</strong>（这正是 MSE 里 <code>1/N</code> 的作用），所以 <strong>batch 变大 10 倍，梯度数值大小不变，但噪声变小 10 倍。</strong> 梯度噪声变小意味着可以走更大的步子。经验规则：<strong>学习率随 batch size 线性放大</strong>（batch ×8，lr ×8）。这条规则在 Day 17 讲 DDP 时会直接用到 —— DDP 把 batch 切到多张卡，每张卡的局部 batch 变小，但<strong>有效 batch 不变</strong>，学习率就不用改。</p>
+<p><strong>系统全局视角。</strong></p>
+<p>把梯度下降翻译成系统语言，它是一次<strong>「前向 → 求梯度 → 更新」的三段流水线</strong>：</p>
+<pre><code>┌─────────────┐   ┌─────────────┐   ┌─────────────┐
+│  前向传播     │→ │  计算梯度     │→ │  更新参数     │
+│ (forward)   │   │ (backward)  │   │  (step)     │
+└─────────────┘   └─────────────┘   └─────────────┘
+     ↑ 读参数         ↑ 读激活值        ↑ 读写参数
+     ↓ 写激活值       ↓ 写梯度          ↓</code></pre>
+<p><strong>① 计算量：前向 ≈ 2×P FLOPs，反向 ≈ 4×P FLOPs</strong>（P = 参数量）。推导：矩阵乘 <code>Y = XW</code> 需要 <code>2 × 输入元素数 × 输出元素数</code> FLOPs，对权重矩阵 W（P 个元素）前向约 2P FLOPs；反向要算两个梯度，各约 2P。<strong>所以一次训练 step ≈ 6P FLOPs，一次推理 step ≈ 2P FLOPs —— 训练比推理贵 3 倍。</strong> 这个 3 倍关系是后面所有优化技术（FlashAttention 省的是反向的一半、activation checkpointing 用重算换显存）的算账基准。</p>
+<p><strong>② 访存量：反向是显存带宽的主战场。</strong> 前向读参数、读输入、写激活；反向读激活、写梯度。而 <strong>backward 的算术强度只有 forward 的一半左右</strong>（FLOPs 更多，多读了一倍数据）—— 这就是为什么现代 GPU 上 backward 常比 forward 慢，尽管 FLOPs 更多。Day 10 用 profiler 具体验证。</p>
+<p><strong>③ 梯度下降是「一条指令流」，不并行。</strong> 每一步严格依赖上一步（梯度依赖当前参数，当前参数依赖上一步的参数）。<strong>单个 GPU 上的训练 step 内部无法跨 step 并行</strong> —— 你能并行的只有 batch 维度（这就是数据并行的全部动机，Day 17）。<strong>理解「为什么需要数据并行」比理解 DDP 的 API 重要得多。</strong></p>
+<p>还有一个藏在梯度里的工程细节（Day 2 展开）：<strong>梯度是一个和参数同形状的数组。</strong> 7B 模型的梯度是 7B 个 fp32 数 = 28 GB，<strong>比参数本身还大</strong>（fp32 vs fp16）。所以「优化器状态」（Adam 的 m 和 v）是显存账单里的大头。ZeRO-1（只切优化器状态）能省多少显存，答案就来自「梯度是个和参数同形状的数组」这个事实。</p>
+<h3 id="4-epoch-batch-迭代把一次训练拆成可数的单位">4. epoch / batch / 迭代：把「一次训练」拆成可数的单位</h3>
+<p><strong>原理推导。</strong></p>
+<p>「前向 → 求梯度 → 更新」这三步循环叫一次<strong>迭代（iteration，也叫 step）</strong>。但一次迭代不能用全部数据 —— 10000 个样本全算一遍梯度，一次要跑 10000 个样本的前向，显存和单步时间都不可接受。</p>
+<p>所以引入<strong>批（batch）</strong>：把数据集切成若干小组，每组叫一个 batch。</p>
+<pre><code>数据集：10000 个样本，batch size = 100  →  切成 100 个 batch（10000 / 100）</code></pre>
+<p><strong>一个 epoch（轮）= 把整个数据集过一遍 = 100 次迭代（每个 batch 一次迭代）。</strong></p>
+<p><strong>用具体数字走一遍，这是本节的核心要求：</strong></p>
+<pre><code>数据集规模 N        = 10000 个样本
+batch size (BS)    = 100
+epoch 数 (E)       = 5</code></pre>
+<table><thead><tr><th>问题</th><th>答案</th><th>推导</th></tr></thead><tbody><tr><td>一个 epoch 有几个 batch？</td><td><strong>100 个</strong></td><td>10000 / 100 = 100</td></tr><tr><td>一个 epoch 有几次迭代？</td><td><strong>100 次</strong></td><td>每个 batch 一次迭代</td></tr><tr><td>5 个 epoch 一共几次迭代？</td><td><strong>500 次</strong></td><td>100 × 5</td></tr><tr><td>每个样本被看了几次？</td><td><strong>5 次</strong></td><td>每个 epoch 全过一遍，5 个 epoch 就是 5 遍</td></tr><tr><td>总共处理了多少条样本？</td><td><strong>50000 条</strong></td><td>10000 × 5（样本-次数）</td></tr></tbody></table>
+<p><strong>注意「500 次迭代」和「50000 条样本」是两个不同的数</strong> —— 混淆这两个数是本节最常见的错误。</p>
+<pre><code>一次迭代 = 处理 100 条样本（一个 batch）
+500 次迭代 × 100 条样本 = 50000 条样本-次数（对上了）
+
+但注意：训练前向的**总计算量**是 50000 条样本的前向，
+而**参数更新次数**只有 500 次。</code></pre>
+<p><strong>「每个样本被看了 5 次」这句话很重要</strong>，因为它引出了<strong>随机打乱（shuffle）</strong>的必要性：如果每次 epoch 都按同样顺序读数据（比如按时间排序），第 1 个 batch 永远是第 1-100 个样本。模型可能在第 1 个 batch 上形成偏好，到第 2 个 batch 才发现完全不同类型的数据，梯度就会震荡。<strong>所以每个 epoch 开始前要打乱顺序</strong>（<code>rng.permutation(N)</code> 那种操作），让每个 batch 都是数据的随机混合。</p>
+<p>打乱的副产品：每个 epoch 的每个 batch 里的样本<strong>组合都不一样</strong>，所以梯度每步都略有不同 —— 这既提供正则化效果，也解释了后面「每个 batch 的 loss 会抖」的现象。</p>
+<p><strong>epoch / batch / 迭代 / batch size 四个词的职责一次说清：</strong></p>
+<table><thead><tr><th>词</th><th>是什么</th><th>谁决定</th><th>变大会怎样</th></tr></thead><tbody><tr><td><strong>样本（sample）</strong></td><td>一条数据（特征 + 标签）</td><td>数据集本身</td><td>—</td></tr><tr><td><strong>batch</strong></td><td>一小组样本，一次迭代处理它们</td><td><code>batch_size</code> 决定</td><td>—</td></tr><tr><td><strong>batch size</strong></td><td>每个 batch 里有多少条样本</td><td><strong>超参数，你来定</strong></td><td>单步显存↑、单步时间↑、梯度噪声↓</td></tr><tr><td><strong>迭代 / step</strong></td><td>一次「前向 + 反向 + 更新」</td><td>自动 = 样本总数 / batch size</td><td>—</td></tr><tr><td><strong>epoch</strong></td><td>整个数据集过一遍</td><td><strong>超参数，你来定</strong></td><td>总训练量↑</td></tr></tbody></table>
+<p><strong>batch size 是超参数，不是参数</strong>（回到第 1 节的区分）—— 它不参与训练过程的自动调整，是你写死在脚本里的数字。</p>
+<p><strong>batch size 的三向权衡，这是 AI Infra 里最经典的 trade-off：</strong></p>
+<table><thead><tr><th></th><th>小（如 8）</th><th>大（如 1024）</th></tr></thead><tbody><tr><td><strong>单步显存</strong></td><td>小（激活值少）</td><td>大（激活值多，可能 OOM）</td></tr><tr><td><strong>单步时间</strong></td><td>短</td><td>长</td></tr><tr><td><strong>梯度噪声</strong></td><td>大</td><td>小（梯度更接近真实方向）</td></tr><tr><td><strong>单步学习率上限</strong></td><td>小</td><td>大（噪声小，可走更大步）</td></tr><tr><td><strong>数据加载压力</strong></td><td>小</td><td><strong>大（要供更多数据）</strong></td></tr><tr><td><strong>分布式通信</strong></td><td>小（每卡 batch 小）</td><td>大（但被切到多卡，每卡可能不变）</td></tr></tbody></table>
+<p><strong>「数据加载压力」这一行是纯 AI Infra 问题</strong>：batch size 4096、每条样本 4096 token 序列时，<strong>每 step 要读入 4096×4096 token ≈ 33 MB</strong>（fp16）。数据管线供不上，GPU 会「饿着」—— profiler 里表现为大量 GPU 空闲时间，而不是 kernel 慢。Day 7 讲 DataLoader 时正面处理这件事。</p>
+<p><strong>设计动机。</strong></p>
+<p><strong>① 为什么要有 epoch 这个概念？</strong> 因为「训练多少量」需要一个人为的、可读的刻度。可能的刻度有三种：迭代数（step 100000）、看过的样本数（token 数）、epoch 数。<strong>epoch 是唯一跟「数据集」绑定、与「模型大小」无关的刻度</strong> —— 换个大模型，同一份数据，epoch 数不变、step 数不变，但每个 step 更贵了。</p>
+<p><strong>② 但在 LLM 预训练里 epoch 不太用得上。</strong> 原因很实在：训练语料是 1 万亿 token，训一轮要几周，<strong>没人会把同一批数据看两遍</strong>（那是浪费），所以大模型预训练用「看过的 token 总数」而不是 epoch 作为刻度。epoch 这个概念在<strong>小数据集场景</strong>（医疗影像、法律文书、垂直微调）才是主刻度。</p>
+<p><strong>③ 为什么 batch 不等于「全部样本」？</strong> 除了显存，还有统计原因：全量梯度算一次再更新，方向最准但每步之间没有随机性，容易早早收敛到某个局部极小点。随机小批量引入的噪声反而帮模型跳出平坦区域。<strong>这是 SGD 名字的来源 —— Stochastic Gradient Descent，随机梯度下降。</strong></p>
+<p><strong>系统全局视角。</strong></p>
+<p><strong>① 「一次 epoch = 多少次迭代」这个除法，是分布式训练里 effective batch size 的全部来源。</strong></p>
+<pre><code>effective batch size = (每卡 batch size) × (GPU 数) × (梯度累积步数)
+总迭代数 = (数据集规模 / effective batch size) × epoch 数</code></pre>
+<p>举例：10000 条数据、8 张卡、每卡 batch 16、累积 4 步：</p>
+<pre><code>effective batch = 16 × 8 × 4 = 512
+每 epoch 的迭代数 = 10000 / 512 = 19.5 → 19 次（最后一批不满，丢弃）</code></pre>
+<p><strong>这就是「DDP 把 batch 切到多张卡上时，学习率为什么不用改」的完整推理链</strong>：梯度是平均值不是求和，所以 8 张卡各自的局部 batch 16 平均出来的梯度，等价于一个大 batch 128 的梯度 —— <strong>噪声水平不变，学习率就不变。</strong> 但一旦加了梯度累积（4 步），有效 batch 变成 512，噪声又小了一个量级，<strong>这时就该按经验规则放大学习率了</strong>。</p>
+<p><strong>② batch size 直接决定分布式训练的三笔账。</strong></p>
+<pre><code>每步计算量  ∝ batch_size × 序列长度 × 参数量
+每步通信量  ∝ 参数量（与 batch_size 无关！）
+每步显存    ∝ batch_size × 序列长度 × hidden_size（激活值）</code></pre>
+<p><strong>「每步通信量与 batch_size 无关」必须想明白</strong>，因为它决定训练能不能把 GPU 吃满：</p>
+<ul>
+<li><strong>数据并行（DDP）</strong>：每步 all-reduce 全部梯度，通信量 = <code>4/3 × P × 参数量</code> 字节（Ring All-Reduce：reduce-scatter + all-gather 各占一半）。<strong>与 batch_size 完全无关。</strong></li>
+<li>于是：<strong>batch 越大，每步计算越多、通信不变 → 通信被摊薄 → 通信占比越低 → GPU 利用率越高。</strong></li>
+</ul>
+<p><strong>具体数字</strong>：7B 模型、8 卡 DDP、梯度按 fp32 通信：</p>
+<pre><code>每步 all-reduce 通信量 = 4/3 × 7e9 × 4 bytes ≈ 37 GB
+NVLink 带宽（8 卡 A100 + NVSwitch）≈ 600 GB/s  →  纯通信 ≈ 62 ms
+每步计算量 = 6 × 7e9 × batch_size FLOPs
+  batch=16:    6.7e11 FLOPs = 672 GFLOP → A100 fp16 312 TFLOPS → 2.2 ms
+     → 通信是计算的 28 倍！GPU 92% 时间在等
+  batch=1024:  4.3e13 FLOPs = 43 TFLOP  → 138 ms
+     → 通信/计算 = 0.45，通信被摊薄到可接受</code></pre>
+<p><strong>这就是「batch size 不只是显存问题，也是集群效率问题」的数字版本。</strong> 更激进的解法是梯度累积的反向 —— <strong>用「更多次小步」换「更少次大步」</strong>，因为 DDP 的通信是<strong>每步一次</strong>的。但<strong>梯度累积不减少通信总量</strong>（累积 4 步意味着 4 次 all-reduce），它减少的是每步的计算粒度；真正减少通信总量的是 ZeRO（Day 18）。</p>
+<p><strong>③ 最后一个系统推论：epoch 这个刻度直接决定「训练一个 epoch 要多久」，也就是发布周期。</strong> 垂直领域微调常常是「每次来新数据就训 1 个 epoch」，这时 epoch 的绝对时长就是产品迭代周期。</p>
+<h3 id="5-训练-vs-推理-vs-过拟合">5. 训练 vs 推理 vs 过拟合</h3>
+<p><strong>原理推导。</strong></p>
+<p>这三个词经常被混着说，但它们描述<strong>三件完全不同的事</strong>。</p>
+<p><strong>训练（training）</strong>：用带标签的数据调整模型参数的过程。反复执行「前向 → 算损失 → 反向求梯度 → 更新参数」。关键性质：参数<strong>每一步都在变</strong>；需要<strong>标签</strong>；需要<strong>反向传播</strong>，所以必须保留前向的中间激活；消耗显存：参数 + 梯度 + 优化器状态 + 激活值。</p>
+<p><strong>推理（inference，也叫 evaluation / prediction）</strong>：参数固定之后，用模型对<strong>新样本</strong>做预测。关键性质：参数<strong>全程不变</strong>；训练时不需要的东西全都不要了 —— 不需要标签、不需要梯度、不需要优化器状态、<strong>不需要保留激活</strong>；<strong>不建计算图</strong>（这就是 Day 5 会讲的 <code>torch.no_grad()</code> / <code>torch.inference_mode()</code>）。</p>
+<p><strong>训练和推理的显存账单对比（7B 模型，fp16）：</strong></p>
+<table><thead><tr><th></th><th>训练</th><th>推理</th></tr></thead><tbody><tr><td>权重</td><td>14 GB</td><td><strong>14 GB</strong></td></tr><tr><td>梯度</td><td>28 GB（fp32）</td><td><strong>0</strong></td></tr><tr><td>优化器状态（Adam m+v）</td><td>56 GB（fp32×2）</td><td><strong>0</strong></td></tr><tr><td>激活值</td><td>需保留，量随 batch × seq 增长</td><td><strong>用完即弃</strong>（或只留 KV cache）</td></tr><tr><td><strong>静态部分小计</strong></td><td><strong>98 GB</strong></td><td><strong>14 GB</strong></td></tr></tbody></table>
+<p><strong>训练比推理贵 7 倍（98 GB vs 14 GB），主要是静态部分。</strong> 这个 7 倍来自：每参数 fp16 权重 2 字节 + fp32 梯度 4 字节 + fp32 Adam 状态 8 字节 = 14 字节/参数 ÷ 2 = 7 倍。<strong>这个比值决定了：推理服务可以用更小的机器跑，而训练集群必须配 A100/H100 80GB 起步。</strong></p>
+<p><strong>过拟合（overfitting）</strong>：模型在<strong>训练数据</strong>上表现很好，但在<strong>没见过的数据</strong>上表现很差。原因是参数越多、训练越久，模型就越有能力<strong>记住具体的样本</strong>而不是学到规律，极端情况是模型直接背下了训练集的每个答案。</p>
+<p><strong>怎么发现</strong>：必须有一份<strong>模型没见过的数据</strong>做验证。这就是<strong>训练集 / 验证集 / 测试集</strong>三分的原因：</p>
+<pre><code>训练集 (train)      → 用来调参数（模型能看见）
+验证集 (validation) → 用来调超参数、决定何时停（模型训练时看不见，但你在用它做决策）
+测试集 (test)       → 最终报告用，只能用一次（否则你的测试集也被污染了）</code></pre>
+<p><strong>过拟合的数字症状。</strong> 20 个带噪声的数据点（真值 <code>y = 3x + 1</code>，加标准差 0.3 的噪声），用多项式拟合，在 500 个新点上看效果：</p>
+<table><thead><tr><th>多项式阶数</th><th>参数量</th><th>训练集 MSE</th><th>测试集 MSE</th><th>最大系数绝对值</th></tr></thead><tbody><tr><td>1（直线）</td><td>2</td><td>0.0566</td><td><strong>0.1151</strong></td><td>3.3</td></tr><tr><td>3</td><td>4</td><td>0.0447</td><td>0.1329</td><td>6.8</td></tr><tr><td>5</td><td>6</td><td>0.0429</td><td>0.1465</td><td>67.4</td></tr><tr><td>8</td><td>9</td><td>0.0313</td><td><strong>0.1518</strong></td><td>37,668</td></tr><tr><td>12</td><td>13</td><td>0.0234</td><td><strong>5707.5</strong></td><td>591,095,675</td></tr></tbody></table>
+<p><strong>读这张表的四个结论：</strong></p>
+<ol>
+<li><strong>训练集 MSE 一路下降</strong>（0.0566 → 0.0234）—— 模型确实在「学」。</li>
+<li><strong>测试集 MSE 从第 1 行就开始上升</strong>（0.1151 → 0.1518 → 5707）—— 模型在「背」。</li>
+<li><strong>「最大系数绝对值」那一列才是真正的告警信号</strong>：从 3.3 一路涨到 5.9 亿。<strong>一个系数是 5.9 亿的模型是什么？它是一堆互相抵消的巨型数字 —— 在 20 个样本上能精确拟合，但样本之间插值出来的结果完全无意义。</strong> 过拟合的本质就是「模型为了记住噪声，把参数推到了极端」。</li>
+<li><strong>训练损失下降、验证损失上升的交叉点，就是「该停了」的时刻。</strong> 这是早停（early stopping）的判据，也是最实用的过拟合检测信号。</li>
+</ol>
+<p>（最后一行的 5707 是数值拟合的病态行为，不是深度学习里的典型量级 —— 但<strong>趋势是一样的</strong>。）</p>
+<p><strong>最直接的过拟合症状清单：</strong></p>
+<table><thead><tr><th>症状</th><th>数值表现</th></tr></thead><tbody><tr><td>训练 loss 继续降</td><td>0.5 → 0.2 → 0.05 → 0.001</td></tr><tr><td>验证 loss 反而升</td><td>0.5 → 0.55 → 0.7 → 1.4</td></tr><tr><td>两者差值扩大</td><td>差 0.0 → 0.35 → 1.399</td></tr><tr><td>泛化指标（accuracy/F1）在降</td><td>train acc 99.5%，val acc 61%</td></tr></tbody></table>
+<p><strong>在深度学习里，「模型容量」和「数据量」的平衡是过拟合的核心。</strong> 一个参数量 P 的模型，在 N 条样本上训练：</p>
+<pre><code>过拟合的倾向 ∝ P / N</code></pre>
+<p>7B 参数的模型用 100 万条样本训练，<code>P/N = 7000</code>，必然严重过拟合 —— 所以 LLM 预训练用<strong>万亿 token</strong>，让 <code>P/N</code> 降到 0.007。而 LoRA 这类参数高效微调之所以有效，正是因为它<strong>把可训练参数量 P 降到原来的 1%</strong>，直接压低了 <code>P/N</code>。</p>
+<p><strong>设计动机。</strong></p>
+<p><strong>① 为什么训练和推理必须是两套代码路径？</strong> 因为它们需要的东西根本不同：训练需要反向传播（要保留激活、要建计算图、要存梯度），推理不需要（要尽早释放激活、不建图、不存梯度）。<strong>同一份代码用 <code>model.train()</code> / <code>model.eval()</code> 切换，本质是切换「要不要保留中间状态」。</strong> Day 6 会具体讲：<code>model.eval()</code> 关的是 Dropout / BatchNorm 的训练分支，<code>torch.no_grad()</code> 关的是计算图追踪，<strong>两者正交，必须同时开才是纯推理。</strong></p>
+<p><strong>② 为什么要有验证集，不能直接看训练 loss 判断过拟合？</strong> 因为训练 loss 下降<strong>总能</strong>做到 —— 只要参数够多，模型能背下所有训练样本，<strong>训练 loss 完全没有泛化信息</strong>。你需要一个「模型没见过的」数据来当诚实的天平。<strong>这个逻辑和训练/推理的区分是同一个逻辑</strong>：推理的前提就是参数已经定下来了。</p>
+<p><strong>③ 为什么「早停」不是万能的？</strong> 因为早停依赖验证集，而验证集和测试集如果同源，模型就间接地把验证集信息学进去了（通过超参数选择）。<strong>在数据量小的场景（医疗、法律），验证集本身的噪声就可能主导早停决策</strong>，所以更可靠的是交叉验证，或者干脆加大正则化强度而不是靠早停。</p>
+<p><strong>系统全局视角。</strong></p>
+<p><strong>① 过拟合直接决定「推理服务的显存要留多少」。</strong> 一个过拟合的模型会把训练集的细节也编码进权重，模型文件更大、KV cache 里存的信息更噪 —— 而 KV cache 的显存是推理服务的核心瓶颈（Day 24 讲 PagedAttention 就是为了这个）。<strong>过拟合在推理侧的代价是显存和延迟，不只是准确率。</strong></p>
+<p><strong>② 「训练/推理两套路径」在系统上的分界线是计算图。</strong> 训练需要 autograd 记录算子链，推理不需要。这个分界线决定了推理引擎（vLLM、TensorRT-LLM、Day 25）<strong>根本不需要引入 PyTorch 的 autograd 引擎</strong> —— 它们自己实现一套前向 kernel，直接把图丢掉。这也是为什么推理引擎比 PyTorch eager 模式快好几倍：<strong>省掉的不是算子，是图的构建、内存分配器的 bookkeeping、和中间结果的保存。</strong></p>
+<p><strong>③ 一次推理请求里的两个阶段，性质完全不同（Day 26 展开）。</strong> 推理不是「一次前向」，而是两个阶段：</p>
+<table><thead><tr><th></th><th>Prefill（预填充）</th><th>Decode（解码）</th></tr></thead><tbody><tr><td>干什么</td><td>把整个 prompt 一次算完</td><td>一次生成一个 token</td></tr><tr><td>形状</td><td><code>(B, S, D)</code> 一次过</td><td><code>(B, 1, D)</code> 一步一步</td></tr><tr><td>算力瓶颈</td><td><strong>compute-bound</strong>（算力打满）</td><td><strong>memory-bound</strong>（读一遍全部权重就为算 1 个 token）</td></tr><tr><td>访问的显存</td><td>只读权重</td><td>要读全部权重 + 读写 KV cache</td></tr></tbody></table>
+<p><strong>「Decode 阶段是 memory-bound」这句话完全来自本课的概念</strong>：每生成一个 token，模型必须把<strong>全部参数从 HBM 读一遍</strong>（7B fp16 = 14 GB），而计算只做 <code>2 × 7e9 = 14 GFLOP</code>。H100 的 HBM 带宽 3.35 TB/s → 读 14 GB 要 <strong>4.2 ms</strong>；算力 1000 TFLOPS → 算 14 GFLOP 要 <strong>0.014 ms</strong>。<strong>读比算慢 300 倍。</strong> 这就是为什么 Day 27 的投机采样（用小模型批量出草稿）能带来 2-3 倍加速 —— 它把 memory-bound 的阶段变成了 compute-bound。</p>
+<p><strong>④ 训练侧正好相反：训练每步的 batch 通常是几千条样本，计算量足够大，所以训练阶段一般是 compute-bound。</strong> 这解释了一个反直觉现象：<strong>推理比训练「更简单」，但推理服务往往更难优化</strong> —— 因为它 memory-bound，任何减少访存字节数的手段（量化、KV cache 压缩、投机采样）收益都是直接的。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>环境</strong>：Python 3.12.16 + NumPy 2.5.4（<code>~/Documents/curriculum/.venv/</code>），无任何深度学习框架。 跑法：<code>cd ~/Documents/curriculum &amp;&amp; env -u PYTHONPATH ./.venv/bin/python3 your_script.py</code></p>
+<p>这段代码把前面五节的抽象全部落到一行行具体的运算上。<strong>请自己跑一遍，看数字动。</strong></p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> numpy <span class="tk-kw">as</span> <span class="tk-typ">np</span>
+
+rng <span class="tk-op">=</span> <span class="tk-typ">np</span>.<span class="tk-attr">random</span>.<span class="tk-attr">default_rng</span>(<span class="tk-num">42</span>)
+
+<span class="tk-com"># Ground truth is y = 3x - 2. Noise is added on purpose so this is not a</span>
+<span class="tk-com"># closed-form solvable problem -- there is a floor the loss can never go below.</span>
+N <span class="tk-op">=</span> <span class="tk-num">200</span>
+TRUE_W <span class="tk-op">=</span> <span class="tk-num">3.0</span>
+TRUE_B <span class="tk-op">=</span> <span class="tk-op">-</span><span class="tk-num">2.0</span>
+
+x <span class="tk-op">=</span> rng.<span class="tk-attr">uniform</span>(<span class="tk-op">-</span><span class="tk-num">5.0</span>, <span class="tk-num">5.0</span>, size<span class="tk-op">=</span>N)
+noise <span class="tk-op">=</span> rng.<span class="tk-attr">normal</span>(<span class="tk-num">0.0</span>, <span class="tk-num">0.5</span>, size<span class="tk-op">=</span>N)
+y <span class="tk-op">=</span> TRUE_W <span class="tk-op">*</span> x <span class="tk-op">+</span> TRUE_B <span class="tk-op">+</span> noise
+
+<span class="tk-com"># Initialize both parameters to zero: the model knows nothing yet and</span>
+<span class="tk-com"># predicts 0 for every input. Section 3 shows the loss is convex here,</span>
+<span class="tk-com"># so the initial point does not change where we end up.</span>
+w <span class="tk-op">=</span> <span class="tk-num">0.0</span>
+b <span class="tk-op">=</span> <span class="tk-num">0.0</span>
+
+LR <span class="tk-op">=</span> <span class="tk-num">0.02</span>          <span class="tk-com"># learning rate = step size (section 3)</span>
+EPOCHS <span class="tk-op">=</span> <span class="tk-num">40</span>        <span class="tk-com"># how many passes over the dataset (section 4)</span>
+BATCH_SIZE <span class="tk-op">=</span> <span class="tk-num">20</span>    <span class="tk-com"># samples per batch (section 4)</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">forward</span>(w, b, xb):
+    <span class="tk-kw">return</span> w <span class="tk-op">*</span> xb <span class="tk-op">+</span> b
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">loss_fn</span>(w, b, xb, yb):
+    <span class="tk-com"># MSE = (1/N) * sum((pred - y)^2). The 1/N is what makes the gradient an</span>
+    <span class="tk-com"># average, so the gradient magnitude does not scale with batch size.</span>
+    pred <span class="tk-op">=</span> <span class="tk-fn">forward</span>(w, b, xb)
+    <span class="tk-kw">return</span> <span class="tk-fn">float</span>(<span class="tk-typ">np</span>.<span class="tk-attr">mean</span>((pred <span class="tk-op">-</span> yb) <span class="tk-op">**</span> <span class="tk-num">2</span>))
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">grads</span>(w, b, xb, yb):
+    <span class="tk-com"># Hand-derived gradients: d/dw = mean(2 * (pred - y) * x),</span>
+    <span class="tk-com"># d/db = mean(2 * (pred - y)). An autograd framework computes exactly</span>
+    <span class="tk-com"># this, it just never asks you to write the formula down.</span>
+    pred <span class="tk-op">=</span> <span class="tk-fn">forward</span>(w, b, xb)
+    err <span class="tk-op">=</span> pred <span class="tk-op">-</span> yb
+    gw <span class="tk-op">=</span> <span class="tk-fn">float</span>(<span class="tk-typ">np</span>.<span class="tk-attr">mean</span>(<span class="tk-num">2.0</span> <span class="tk-op">*</span> err <span class="tk-op">*</span> xb))
+    gb <span class="tk-op">=</span> <span class="tk-fn">float</span>(<span class="tk-typ">np</span>.<span class="tk-attr">mean</span>(<span class="tk-num">2.0</span> <span class="tk-op">*</span> err))
+    <span class="tk-kw">return</span> gw, gb
+
+
+history <span class="tk-op">=</span> []
+step <span class="tk-op">=</span> <span class="tk-num">0</span>
+
+<span class="tk-kw">for</span> epoch <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">1</span>, EPOCHS <span class="tk-op">+</span> <span class="tk-num">1</span>):
+    <span class="tk-com"># Reshuffle every epoch. Without this, batch 0 is always the same 20</span>
+    <span class="tk-com"># samples and the model sees the data in a fixed order every pass.</span>
+    order <span class="tk-op">=</span> rng.<span class="tk-attr">permutation</span>(N)
+    epoch_loss <span class="tk-op">=</span> <span class="tk-num">0.0</span>
+    n_batches <span class="tk-op">=</span> <span class="tk-num">0</span>
+
+    <span class="tk-kw">for</span> start <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">0</span>, N, BATCH_SIZE):
+        idx <span class="tk-op">=</span> order[start:start <span class="tk-op">+</span> BATCH_SIZE]
+        xb, yb <span class="tk-op">=</span> x[idx], y[idx]
+
+        <span class="tk-com"># One iteration = forward -&gt; gradient -&gt; parameter update.</span>
+        gw, gb <span class="tk-op">=</span> <span class="tk-fn">grads</span>(w, b, xb, yb)
+        w <span class="tk-op">=</span> w <span class="tk-op">-</span> LR <span class="tk-op">*</span> gw
+        b <span class="tk-op">=</span> b <span class="tk-op">-</span> LR <span class="tk-op">*</span> gb
+
+        epoch_loss <span class="tk-op">+=</span> <span class="tk-fn">loss_fn</span>(w, b, xb, yb)
+        n_batches <span class="tk-op">+=</span> <span class="tk-num">1</span>
+        step <span class="tk-op">+=</span> <span class="tk-num">1</span>
+        history.<span class="tk-attr">append</span>((epoch, step, w, b, <span class="tk-fn">loss_fn</span>(w, b, xb, yb)))
+
+    <span class="tk-kw">if</span> epoch <span class="tk-op">==</span> <span class="tk-num">1</span> <span class="tk-kw">or</span> epoch <span class="tk-op">%</span> <span class="tk-num">10</span> <span class="tk-op">==</span> <span class="tk-num">0</span> <span class="tk-kw">or</span> epoch <span class="tk-op">==</span> EPOCHS:
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;epoch {epoch:3d} | mean batch loss {epoch_loss / n_batches:.6f} &quot;</span>
+              f<span class="tk-str">&quot;| w {w:+.4f} | b {b:+.4f}&quot;</span>)
+
+<span class="tk-fn">print</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;final w =&quot;</span>, <span class="tk-fn">round</span>(w, <span class="tk-num">4</span>), <span class="tk-str">&quot; true w =&quot;</span>, TRUE_W)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;final b =&quot;</span>, <span class="tk-fn">round</span>(b, <span class="tk-num">4</span>), <span class="tk-str">&quot; true b =&quot;</span>, TRUE_B)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;abs err w =&quot;</span>, <span class="tk-fn">round</span>(<span class="tk-fn">abs</span>(w <span class="tk-op">-</span> TRUE_W), <span class="tk-num">4</span>), <span class="tk-str">&quot; abs err b =&quot;</span>, <span class="tk-fn">round</span>(<span class="tk-fn">abs</span>(b <span class="tk-op">-</span> TRUE_B), <span class="tk-num">4</span>))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;total iterations =&quot;</span>, step)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;full-batch loss =&quot;</span>, <span class="tk-fn">round</span>(<span class="tk-fn">loss_fn</span>(w, b, x, y), <span class="tk-num">6</span>))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;variance of noise =&quot;</span>, <span class="tk-fn">round</span>(<span class="tk-typ">np</span>.<span class="tk-attr">var</span>(noise), <span class="tk-num">4</span>))
+
+losses <span class="tk-op">=</span> [h[<span class="tk-num">4</span>] <span class="tk-kw">for</span> h <span class="tk-kw">in</span> history]
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;first 5 batch losses:&quot;</span>, [<span class="tk-fn">round</span>(v, <span class="tk-num">4</span>) <span class="tk-kw">for</span> v <span class="tk-kw">in</span> losses[:<span class="tk-num">5</span>]])
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;last 5 batch losses:&quot;</span>, [<span class="tk-fn">round</span>(v, <span class="tk-num">4</span>) <span class="tk-kw">for</span> v <span class="tk-kw">in</span> losses[<span class="tk-op">-</span><span class="tk-num">5</span>:]])
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;loss strictly decreasing every step?&quot;</span>,
+      <span class="tk-fn">all</span>(losses[i] <span class="tk-op">&gt;</span> losses[i <span class="tk-op">+</span> <span class="tk-num">1</span>] <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-fn">len</span>(losses) <span class="tk-op">-</span> <span class="tk-num">1</span>)))
+
+<span class="tk-com"># Per-batch loss wobbles because each batch holds a different mix of</span>
+<span class="tk-com"># samples, so the gradient differs slightly every step. A running average</span>
+<span class="tk-com"># is what makes the downward trend visible.</span>
+running <span class="tk-op">=</span> []
+acc <span class="tk-op">=</span> <span class="tk-num">0.0</span>
+<span class="tk-kw">for</span> i, v <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(losses):
+    acc <span class="tk-op">=</span> v <span class="tk-kw">if</span> i <span class="tk-op">==</span> <span class="tk-num">0</span> <span class="tk-kw">else</span> <span class="tk-num">0.9</span> <span class="tk-op">*</span> acc <span class="tk-op">+</span> <span class="tk-num">0.1</span> <span class="tk-op">*</span> v
+    running.<span class="tk-attr">append</span>(acc)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;smoothed loss first 5:&quot;</span>, [<span class="tk-fn">round</span>(v, <span class="tk-num">4</span>) <span class="tk-kw">for</span> v <span class="tk-kw">in</span> running[:<span class="tk-num">5</span>]])
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;smoothed loss last 5:&quot;</span>, [<span class="tk-fn">round</span>(v, <span class="tk-num">4</span>) <span class="tk-kw">for</span> v <span class="tk-kw">in</span> running[<span class="tk-op">-</span><span class="tk-num">5</span>:]])
+
+<span class="tk-com"># The numbers have to actually land. &quot;Looks like it is converging&quot; is not</span>
+<span class="tk-com"># a check -- assert on the final values instead.</span>
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(w <span class="tk-op">-</span> TRUE_W) <span class="tk-op">&lt;</span> <span class="tk-num">0.15</span>, f<span class="tk-str">&quot;w did not converge: {w}&quot;</span>
+<span class="tk-kw">assert</span> <span class="tk-fn">abs</span>(b <span class="tk-op">-</span> TRUE_B) <span class="tk-op">&lt;</span> <span class="tk-num">0.15</span>, f<span class="tk-str">&quot;b did not converge: {b}&quot;</span>
+<span class="tk-kw">assert</span> step <span class="tk-op">==</span> EPOCHS <span class="tk-op">*</span> (N <span class="tk-op">//</span> BATCH_SIZE), f<span class="tk-str">&quot;wrong iteration count: {step}&quot;</span>
+<span class="tk-kw">assert</span> losses[<span class="tk-num">0</span>] <span class="tk-op">&gt;</span> <span class="tk-num">10</span> <span class="tk-op">*</span> losses[<span class="tk-op">-</span><span class="tk-num">1</span>], <span class="tk-str">&quot;loss did not drop significantly&quot;</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;OK&quot;</span>)</code></pre>
+<p><strong>代码里的注释对应到课文的哪一节：</strong></p>
+<table><thead><tr><th>代码注释</th><th>对应概念</th><th>为什么这么写</th></tr></thead><tbody><tr><td><code>noise</code> 加进去</td><td>损失下界（第 2、5 节）</td><td>没有噪声，loss 可以无限逼近 0，「loss 停在噪声水平」这个直觉就建立不起来</td></tr><tr><td><code>w = b = 0.0</code></td><td>参数初始化（第 3 节）</td><td>线性回归 + MSE 是凸问题，任何初始点收敛到同一最优解，所以初始化不影响结果 —— 这个论断要靠第 3 节的手算轨迹支撑</td></tr><tr><td><code>LR = 0.02</code></td><td>学习率 = 步长（第 3 节）</td><td>0.02 是相对 <code>x ∈ [-5, 5]</code> 的尺度选的；换成 <code>x ∈ [0, 1]</code>，同一个学习率会慢 5 倍</td></tr><tr><td><code>rng.permutation(N)</code></td><td>每个 epoch 重新打乱（第 4 节）</td><td>不打乱的话第 1 个 batch 永远是同样的 20 条，梯度会周期性震荡</td></tr><tr><td><code>np.mean</code> 而非 <code>np.sum</code></td><td>梯度是<strong>平均</strong>不是<strong>和</strong>（第 3、4 节）</td><td>这是「batch 变大 10 倍但学习率不用改」的根源，也是 DDP 的 all-reduce 语义基础</td></tr><tr><td><code>0.9 * acc + 0.1 * v</code> 滑动平均</td><td>损失下降的正确读法</td><td>单步 loss 会抖，「趋势下降」才是对的判读方式</td></tr><tr><td><code>assert</code> 四个断言</td><td>数字必须真的到位</td><td>「看起来在收敛」不是验证；断言是唯一能挡住「数字写错了但看着正常」的手段</td></tr></tbody></table>
+<p><strong>跑完你会看到（实测数字，seed=42）：</strong></p>
+<pre><code>epoch   1 | mean batch loss 9.095233 | w +3.0293 | b -0.6598
+epoch  10 | mean batch loss 0.248030 | w +3.0265 | b -1.9560
+epoch  20 | mean batch loss 0.241378 | w +3.0366 | b -1.9878
+epoch  30 | mean batch loss 0.244623 | w +3.0346 | b -1.9898
+epoch  40 | mean batch loss 0.240620 | w +3.0243 | b -1.9910
+
+final w = 3.0243  true w = 3.0
+final b = -1.991  true b = -2.0
+abs err w = 0.0243  abs err b = 0.009
+total iterations = 400
+full-batch loss = 0.249546
+variance of noise = 0.2576
+first 5 batch losses: [38.2029, 16.4634, 11.0096, 6.7874, 4.5443]
+last 5 batch losses: [0.2267, 0.2805, 0.3275, 0.2784, 0.1998]
+loss strictly decreasing every step? False
+smoothed loss first 5: [38.2029, 36.029, 33.5271, 30.8531, 28.2222]
+smoothed loss last 5: [0.2319, 0.2368, 0.2458, 0.2491, 0.2442]
+OK</code></pre>
+<p><strong>这堆数字里有四个必须解释的现象：</strong></p>
+<p><strong>① 参数在第 1 个 epoch 就几乎到位了（w 从 0 跳到 3.03）。</strong> 因为 MSE 对线性模型的梯度是凸的、且 <code>x</code> 在 <code>[-5, 5]</code> 上分布，初始梯度很大（<code>(0 - y)</code> 的均值接近 ±6），一步就跨过了大半距离。<strong>这提醒你：学习率 0.02 是相对数据尺度选的</strong>，换一组 x 的量级（比如 x 在 <code>[0, 1]</code>），同一个学习率会慢 5 倍。</p>
+<p><strong>② 最终 loss 停在 0.25 附近，不再往 0 走。</strong> 因为数据里有噪声：<code>variance of noise = 0.2576</code>，而 MSE 的期望值恰好等于噪声方差。<strong>模型已经把能学的都学到了，剩下的 0.25 是数据本身的噪声下界。</strong> 这是本课最实用的一个直觉：<strong>loss 不会降到 0，降到噪声水平就该停了。</strong> 你如果看到 loss 还在快速下降，说明还有东西没学完。</p>
+<p><strong>③ <code>loss strictly decreasing every step? False</code>。</strong> 这是对的，不是 bug。每个 batch 的样本组合不同，梯度也不同，所以单步 loss 会抖（看 last 5：<code>0.2267, 0.2805, 0.3275, 0.2784, 0.1998</code>）。<strong>「损失下降」的正确读法是趋势下降，不是每一步都降。</strong> 在真实训练里你看到的 loss 曲线正是这种带噪声的形状。</p>
+<p><strong>④ epoch 均值 loss 从第 10 轮起就在 0.24~0.25 之间横着（0.248030 → 0.240620）。</strong> 因为参数已经收敛，再训练就是原地打转 —— 这正是<strong>过拟合开始出现的位置</strong>：训练 loss 还能微降，验证 loss 早就不降了。你这段代码只有 40 轮、2 个参数，还远不到过拟合；但在真实模型上，<strong>「训练 loss 停了而验证 loss 开始涨」的那个点，就是要停的时刻。</strong></p>
+<h2 id="自测">自测</h2>
+<ol>
+<li>有人说「我的模型是 <code>y = wx + b</code>，所以 <code>w</code> 和 <code>b</code> 是超参数，因为是我在代码里写进去的」。这句话哪里错了？请用「参数 vs 超参数」的判据回答，并说明：如果你把 <code>w</code> 初始化成 0.0 而不是随机数，训练结果会不一样吗，为什么？</li>
+</ol>
+<p><strong>答题要点</strong>：判据是<strong>「这个数字是靠数据学的，还是靠人设的」</strong>，不是「它出现在代码里还是不在」。 <code>w</code> 和 <code>b</code> 写在代码里只是<strong>初始值</strong>，但它们在训练过程中被梯度不断修改 —— 它们是<strong>参数（parameter）</strong>。 超参数是学习率、batch size、训练轮数这类「训练算法的设置」，人定完之后不参与自动调整。 <strong>初始化改成 0 不会改变最终结果</strong>（线性回归 + MSE + 梯度下降，凸问题，任何初始点都收敛到同一个最优解 —— 第 3 节 <code>f(x,y)=x²+2y²</code> 的手算轨迹已经演示过）。但<strong>如果数据是环形分布、或者换成神经网络（非凸），初始值就会决定你落到哪个局部极小点</strong> —— 这正是「初始化」在深度学习里是个重要技术话题的原因。顺带：把 <code>b</code> 初始化成 0 而不是随机数通常<strong>是好事</strong>，因为 0 对很多激活函数是安全的起点。</p>
+<ol>
+<li>一个训练脚本里有这些配置：数据集 50000 条、<code>batch_size = 250</code>、<code>epochs = 3</code>。请回答：(a) 每个 epoch 多少次迭代？(b) 一共多少次迭代？(c) 每个样本被看了几次？(d) 总共处理了多少条样本？(e) 如果你把 <code>batch_size</code> 改成 500 而其他不变，迭代次数和「每个样本被看的次数」分别怎么变？</li>
+</ol>
+<p><strong>答题要点</strong>： (a) 50000 / 250 = <strong>200 次</strong> (b) 200 × 3 = <strong>600 次</strong> (c) <strong>3 次</strong>（每个 epoch 全过一遍） (d) 50000 × 3 = <strong>150000 条样本-次数</strong> (e) batch 改成 500 → 每 epoch 100 次迭代，总共 <strong>300 次</strong>（减半）；但<strong>每个样本仍然被看 3 次</strong>（epoch 数没变）。 <strong>第 (e) 题是陷阱</strong>：batch size 改变不改变「数据被过几遍」，只改变「更新参数的次数」。 这个区分在系统上很要紧：<strong>参数更新次数从 600 降到 300，意味着 DDP 的 all-reduce 次数也从 600 降到 300 —— 通信总量减半，而有效 batch 从 250 涨到 500，梯度噪声变小。</strong> 这是一次「用更少的通信换更小的噪声」的免费交易。（严格说 batch 翻倍该按经验规则把学习率也放大，这里保持不变会略保守。）</p>
+<ol>
+<li>你在跑一个回归任务，loss 从 12.4 开始下降，第 30 步时突然变成 <code>nan</code>。请给出<strong>两个</strong>可能的原因（要分别属于「学习率」和「数据/模型」两类），并说明你会怎么区分它们。</li>
+</ol>
+<p><strong>答题要点</strong>： <strong>学习率类</strong>：学习率太大，导致参数在某一步冲过极值点，浮点溢出。 <strong>判断依据</strong>：把学习率降到 1/10 后，如果 NaN 出现在<strong>更晚</strong>的步数（而不是消失），说明是学习率问题 —— 溢出的时机被推后了，因为参数每步走得更小。 <strong>数据/模型类</strong>：数据里有 NaN 或 Inf（比如某个特征列没做归一化、某个样本的标签是脏数据），或者模型里某个除零/log 运算没有保护。 <strong>判断依据</strong>：直接检查 <code>np.isnan(y).any()</code> 和 <code>np.isfinite(x).all()</code> —— 如果输入里有 NaN，那 NaN 会在<strong>第一次前向</strong>就出现，而不是第 30 步。 <strong>区分动作</strong>：打印前 100 步的参数轨迹，看它是从哪一步开始爆炸的（爆炸前参数在正常增长 → 学习率问题；某一步参数直接变 NaN → 输入污染）。 这道题的真正考点是：<strong>「loss 变成 NaN」是一个症状，不是原因</strong>，定位要靠「第几步、参数在那一步之前长什么样」。</p>
+<ol>
+<li>一个 7B 模型，你用 8 张 A100 训练，fp16 权重、Adam 优化器、DDP。请回答：(a) 每张卡上参数、梯度、Adam 状态各占多少显存，合计多少？(b) 推理时（同样 fp16）占多少？(c) 这个「训练 : 推理」的显存比值来自哪几个数字？(d) 如果 batch size 从 16 涨到 1024，每步的 all-reduce 通信量会变吗，为什么？</li>
+</ol>
+<p><strong>答题要点</strong>： (a) 单卡上（纯 DDP，参数不切分）：权重 7e9 × 2 = <strong>14 GB</strong>，梯度 7e9 × 4 = <strong>28 GB</strong>（fp32），Adam 状态 7e9 × 4 × 2 = <strong>56 GB</strong>（m 和 v 各 fp32），合计 <strong>98 GB</strong>。 (b) 推理只有权重 = <strong>14 GB</strong>。 (c) 比值 7× 来自每参数的字节数：训练 2（fp16 权重）+ 4（fp32 梯度）+ 8（fp32 × 2 Adam）= <strong>14 字节</strong>，推理 2 字节，14 ÷ 2 = <strong>7</strong>。 <strong>注意这 98 GB 已经超出 A100 80 GB 了</strong> —— 这就是为什么真实的 7B 训练要用 ZeRO（切优化器状态，Day 18）或 FSDP（连参数和梯度一起切），而不是纯 DDP。 (d) <strong>不变。</strong> DDP 的 all-reduce 通信量 = <code>4/3 × 参数量 × 字节数</code>，只跟<strong>参数总量</strong>有关，跟 batch size 无关。 <strong>所以 batch 变大时，计算量线性增加、通信量不变 —— 通信被摊薄，GPU 利用率上升。</strong> 这正是「batch size 调大」在集群训练里同时改善显存（不够）和效率（通信占比）的原因。 （如果换成 ZeRO-3，通信量会随并行度增加，但那是另一笔账，Day 18。）</p>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>精读 1 篇英文原文</strong>：Goodfellow, Bengio, Courville, <em>Deep Learning</em>（2016）—— 第 5 章 <em>Machine Learning Basics</em>，重点读 5.1.1 &quot;Supervised Learning&quot;、5.1.3 &quot;Loss Functions&quot;、5.3 &quot;Gradient Descent&quot;、5.5 &quot;The Learning Rate&quot; 四节。</p>
+<p>免费在线版：https://www.deeplearningbook.org/contents/ml.html</p>
+<p><strong>记下 3 条 ≤ 30 字的加深点</strong>，从下面这几个角度里挑：</p>
+<ul>
+<li>角度 1（损失函数）：读 5.1.3 节，找出它怎么讲 MSE 与交叉熵的「何时用哪个」，以及它有没有解释「为什么交叉熵要对数」。</li>
+<li>角度 2（梯度）：读 5.3 节，它用什么比喻讲梯度下降？你在本课用的「小球下山」和它的比喻差别在哪？</li>
+<li>角度 3（学习率）：读 5.5 节，它提到学习率过大/过小的<strong>具体症状</strong>有几种？和本课第 3 节给的「震荡」和「太慢」两种比，多了哪几种？</li>
+<li>角度 4（概念溯源）：读 5.1.1 节对「supervised / unsupervised / reinforcement learning」的划分，本课的「标签」概念在三者中的位置是什么。</li>
+</ul>
+<blockquote><p>Day 2 之前不需要额外跑代码。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>明天进入 <strong>神经网络与反向传播</strong>：神经元、激活函数（ReLU / sigmoid / softmax）、前向传播、链式法则、SGD 与 Adam。</p>
+<p>本课留下的三个坑，明天会解开：</p>
+<ol>
+<li><strong>今天的梯度是手算的</strong>（<code>d/dw = mean(2*(pred-y)*x)</code>）。明天你会看到反向传播要做同一件事，但<strong>在几百层深度网络上靠手推根本推不动</strong> —— 这就是 autograd 存在的理由。</li>
+<li><strong>今天的「层」还只是 <code>wx + b</code> 一层</strong>（第 1 节说过，模型结构可以是任意多层的堆叠）。明天你会看到「层」为什么能堆，以及<strong>为什么堆起来之后梯度会消失或爆炸</strong> —— 这是深度学习最核心的那个工程难题。</li>
+<li><strong>今天学的 MSE 明天会退居二线</strong>。分类任务的正确答案是交叉熵（第 2 节），而<strong>为什么交叉熵配 softmax 之后梯度会变成 <code>p - onehot</code> 这个极简形式</strong>，明天会推出来 —— 那个形式是今天这段手算代码的「自动化版本」。</li>
+</ol>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-01-what-is-ml.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

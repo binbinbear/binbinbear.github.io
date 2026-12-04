@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 18：阶段小结：   普通人最该懂的 5 件事</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 18：阶段小结：   普通人最该懂的 5 件事</h1>
+  <span class="meta">Day 18 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-18阶段小结普通人最该懂的-5-件事">Day 18：阶段小结：普通人最该懂的 5 件事</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-17">本课依赖的前课（Day 17）</a>
+    <a class="lvl3" href="#类比-1同一块地的三种报价-利率是起跑线">类比 1：同一块地的三种报价 —— 利率是起跑线</a>
+    <a class="lvl3" href="#类比-2潮水和船-周期不是背景是水位">类比 2：潮水和船 —— 周期不是背景，是水位</a>
+    <a class="lvl3" href="#类比-3食堂的大锅菜-指数买的是平均不是优秀">类比 3：食堂的大锅菜 —— 指数买的是平均，不是优秀</a>
+    <a class="lvl3" href="#类比-4合租的账本-相关性是共同的成本项">类比 4：合租的账本 —— 相关性是共同的成本项</a>
+    <a class="lvl3" href="#类比-5堵车时导航说前方畅通-上涨不是理由">类比 5：堵车时导航说前方畅通 —— 上涨不是理由</a>
+    <a class="lvl3" href="#类比-6二手手机的报价-跌了很多不等于便宜">类比 6：二手手机的报价 —— 「跌了很多」不等于便宜</a>
+    <a class="lvl3" href="#类比-7健身房的年卡-等回本是最贵的一句话">类比 7：健身房的年卡 —— 「等回本」是最贵的一句话</a>
+    <a class="lvl3" href="#类比-8一台一百年只快一分钟的钟-长期有效和你下一次操作是两件事">类比 8：一台一百年只快一分钟的钟 —— 长期有效和你下一次操作是两件事</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-这-5-条原则一句话版本">3.1 这 5 条原则，一句话版本</a>
+    <a class="lvl3" href="#32-五条原则其实是一条链">3.2 五条原则其实是一条链</a>
+    <a class="lvl3" href="#33-反直觉清单八条跟默认直觉相反的话">3.3 反直觉清单：八条跟默认直觉相反的话</a>
+    <a class="lvl3" href="#34-为什么知识排在纪律后面">3.4 为什么知识排在纪律后面</a>
+    <a class="lvl3" href="#35-为什么这五条原则大部分时间没用">3.5 为什么这五条原则大部分时间「没用」</a>
+    <a class="lvl3" href="#36-五条原则和反直觉清单怎么配合用">3.6 五条原则和反直觉清单怎么配合用</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1阶段小结就是把前几课复述一遍">误解 1：「阶段小结就是把前几课复述一遍」</a>
+    <a class="lvl3" href="#误解-2五条原则里最重要的一条是分散">误解 2：「五条原则里最重要的一条是分散」</a>
+    <a class="lvl3" href="#误解-3知道陷阱的名字就不会再掉进去">误解 3：「知道陷阱的名字，就不会再掉进去」</a>
+    <a class="lvl3" href="#误解-4反直觉清单上的话我背下来就能免疫">误解 4：「反直觉清单上的话，我背下来就能免疫」</a>
+    <a class="lvl3" href="#误解-5phase-3-学完我就有了一套判断体系">误解 5：「Phase 3 学完，我就有了一套判断体系」</a>
+    <a class="lvl3" href="#误解-6这五条原则能帮我避开下一次大跌">误解 6：「这五条原则能帮我避开下一次大跌」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡听到任何一个说法过这-6-个问题">一张口袋卡：听到任何一个说法，过这 6 个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-18阶段小结普通人最该懂的-5-件事">Day 18：阶段小结：普通人最该懂的 5 件事</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 价格里同时装着两样东西 —— 这家公司本身值多少，和人群当时怎么想；这两样在图表上长得一模一样，所以判断任何一个说法，先问它谈的是哪一样。</strong> <strong>2. 五条原则里最反直觉的三条是：上涨和下跌都不是理由；分散能散掉的只有「个别公司出事」，散不掉「整个市场一起跌」；而最后决定结果的往往不是你懂多少，是你能不能在难受的时候照着事前写下的那条线做。</strong> <strong>3. 记住一个固定的检查顺序就够了：听到一个说法，先问它谈的是价格里的哪一部分（公司还是人群），再问它是不是刚好命中了反直觉清单上的那一条 —— 大多数听起来很有道理的说法，都死在这两步上。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-17">本课依赖的前课（Day 17）</h3>
+<p>Day 17 讲的是<strong>市场常见陷阱</strong>：追涨杀跌、幸存者偏差、锚定、沉没成本、过度自信。</p>
+<p>它留下一个很扎心的结论：<strong>这五个陷阱没有一个是「信息不足」造成的。</strong> 你查得到数据、看得懂财报，一样会掉进去 —— 因为它们的燃料不是无知，是难堪、难认、难放下。</p>
+<p>本课不往里加新东西，而是回头把 Phase 3 前五课（Day 13 到 Day 17）<strong>收成 5 条能带走的原则</strong>。为什么必须先有 Day 17 才能做这件事？因为如果一个人只记住了前五课的道理，却不知道自己会在什么情绪下违背这些道理，那这五条原则对他就是五句正确但没用的废话。<strong>Day 17 补的正是这一环：原则要落地，得先知道执行原则的是人。</strong></p>
+<p>Day 17 留下的工具，本课全部要用：</p>
+<table><thead><tr><th>Day 17 留下的工具</th><th>本课拿它做什么</th></tr></thead><tbody><tr><td>追涨杀跌 = 拿结果当原因</td><td>解释为什么「它涨了」不能当理由</td></tr><tr><td>沉没成本 = 把过去算进未来</td><td>解释为什么「等回本」是最贵的一句话</td></tr><tr><td>锚定 = 第一个数字变成参照系</td><td>解释为什么「跌了很多」会自动被读成「便宜」</td></tr><tr><td>幸存者偏差 = 样本被筛过</td><td>解释为什么「我身边的人都在赚」说明不了什么</td></tr><tr><td>过度自信 = 越确信越不找反例</td><td>解释为什么「我研究得深」不能豁免纪律这一环</td></tr></tbody></table>
+<p><strong>用一句话接住上一课：</strong> Day 17 说陷阱的燃料是情绪；本课要做的是把「我会在什么情绪下违背哪条原则」提前写下来 —— 因为 Phase 3 这五课，本质上是一条链，不是一个清单。</p>
+<h3 id="类比-1同一块地的三种报价-利率是起跑线">类比 1：同一块地的三种报价 —— 利率是起跑线</h3>
+<p>你手里有一笔钱。存银行，一年拿一个固定的数；买一间小商铺收租，收益随生意好坏浮动；借给朋友开店，赌他明年连本带利还你。</p>
+<p><strong>这三件事不是三个互不相干的选项，它们在同一个跑道上</strong> —— 都在跟「把钱放银行能拿多少」这个数字比赛。那个数字就是利率，它是所有资产的<strong>公共起跑线</strong>。</p>
+<p>所以「存钱还是投资」这个问题问错了。正确的问法是：我为此多担的那部分风险，换来的是不是一个比我放弃的那个数字更高的补偿？这就是<strong>机会成本</strong> —— 你的钱不管放在哪，都在某个地方，问题是它待在哪、为此担了什么。</p>
+<p><strong>这就是原则 2 的前半句：利率是所有资产的公共起跑线。</strong> 没有这个数字，别的都没法比。</p>
+<h3 id="类比-2潮水和船-周期不是背景是水位">类比 2：潮水和船 —— 周期不是背景，是水位</h3>
+<p>同一片海里，潮水涨的时候，大船小船一起往上浮；潮水落的时候，吃水深的船先搁浅。</p>
+<p><strong>船好不好，和它此刻浮不浮得起来，是两件不同的事。</strong> 一家公司借了多少钱、成本里有多少是固定要付的、订单是不是靠一个大客户 —— 这些决定了它吃水多深。潮水（利率、信贷、需求）一变，吃水浅的先感受到。</p>
+<p><strong>这就是原则 2 的后半句：「什么是好行业」没有脱离水位的答案。</strong> 潮水往上时弹性最大的船，潮水往下时往往最先搁浅 —— 同一艘船。</p>
+<h3 id="类比-3食堂的大锅菜-指数买的是平均不是优秀">类比 3：食堂的大锅菜 —— 指数买的是平均，不是优秀</h3>
+<p>食堂有两种窗口：一种是私厨点菜，你点什么做什么；另一种是配好的套餐，一荤两素，全校统一。</p>
+<p><strong>指数就是那个套餐窗口。</strong> 它不挑「今天哪家店最好吃」，它把整层楼所有窗口的菜按一个规则装进同一个餐盘。你买到的是<strong>平均值</strong>：不会有惊喜，也不会有惊吓。</p>
+<p><strong>它的好处不在聪明，在于不犯错。</strong> 点菜的人每天都要做决定，做决定就有做错的时候，而且做错要花钱；套餐窗口不做决定，只按规则装盘。长期下来，<strong>少犯错比多对几次更值钱</strong>。这也是「不用选股的笨办法」这句话的正确读法 —— 笨的是放弃挑选，聪明的是把挑选外包给了规则。</p>
+<h3 id="类比-4合租的账本-相关性是共同的成本项">类比 4：合租的账本 —— 相关性是共同的成本项</h3>
+<p>三个人合租。你觉得人多了就分散了风险，因为「万一谁出问题，还有别人」。</p>
+<p>但账本上写着：三个人共用一个房东、一份宽带、同一个地段的房价。<strong>其中一个失业，另外两个大概率也在同一家公司、同一个行业。</strong> 他们不是三个独立的收入来源，是同一个行业的三份工资。</p>
+<p><strong>这就是相关性：两个东西是不是靠同一个理由活着。</strong> 它们的价格可以一个在南一个在北，但只要驱动因素是同一条，分散提供的保护就很薄。所以判断分散有没有效，要问的不是「我有几项」，是「它们的账本上有几行是重合的」。</p>
+<h3 id="类比-5堵车时导航说前方畅通-上涨不是理由">类比 5：堵车时导航说前方畅通 —— 上涨不是理由</h3>
+<p>早高峰堵在半路，导航说「前方畅通，建议加速」。你一踩油门，前面更堵了。</p>
+<p>因为「前方畅通」描述的是<strong>已经发生的拥堵结果</strong>，不是「加速就能通畅」的原因。你把它当原因，其实它是原因的结果。</p>
+<p><strong>这就是追涨杀跌的机制。</strong> 价格越涨，追的人越多；追的人越多，价格越涨。你看到的上涨是<strong>一群人行为加总之后剩下的那个数字</strong>，把它当证据去追，就是拿结果当原因。<strong>所以「它涨了」从来不是一个理由，它只是一个描述。</strong></p>
+<h3 id="类比-6二手手机的报价-跌了很多不等于便宜">类比 6：二手手机的报价 —— 「跌了很多」不等于便宜</h3>
+<p>一部手机首发 8000，半年后二手市场挂 5000。你的第一反应是「便宜了 3000」。</p>
+<p><strong>但「便宜了 3000」这句话里没有一分钱是关于这部手机现在值多少的。</strong> 它只是一个历史价格的差值。这部手机此刻值 5000 还是值 3000，取决于它还能干什么、还有多少人想要、下一代什么时候出 —— 这些跟「半年前卖 8000」毫无关系。</p>
+<p><strong>这就是锚定。</strong> 「跌了很多」会自动被读成「便宜」，是因为脑子把首发价当成了参照系。市场里这个动作天天发生，而且它伪装成一件很客观的事 —— 毕竟那个数字是真实的。</p>
+<h3 id="类比-7健身房的年卡-等回本是最贵的一句话">类比 7：健身房的年卡 —— 「等回本」是最贵的一句话</h3>
+<p>你花 3000 买年卡，三个月后不想去了。但不去的每一天你都在想「不去就亏了」，于是你挑最累的日子去 —— 不是为了锻炼，是为了「别浪费」。</p>
+<p><strong>那 3000 块在你刷卡的那一刻就已经花掉了。</strong> 你不去，它不会回来；你去，它也不会回来。<strong>它对「我今天该不该去」这个问题，没有任何信息量。</strong></p>
+<p>市场里它长成这样：「已经亏了这么多了，现在处理掉不是白亏了吗。」<strong>亏掉的部分不会因为你的等待而回来，它只会继续产生新的决策压力。</strong> 而正确的算法只看剩下的部分：现在这两个选项，哪个对我来说更好？</p>
+<h3 id="类比-8一台一百年只快一分钟的钟-长期有效和你下一次操作是两件事">类比 8：一台一百年只快一分钟的钟 —— 长期有效和你下一次操作是两件事</h3>
+<p>有个人说：「这座钟长期看是准的，一百年只快了一分钟。」</p>
+<p><strong>他说得对。但你明天要赶火车。</strong> 长期正确，和你在下个月的市场里能不能拿住，是两个完全不同的问题。</p>
+<p>很多人用「市场长期是有效的」来安慰自己，意思是「反正长期会回到它该在的位置」。<strong>但这句话既不能告诉你下个月会怎样，也不能让你在下个月不难受。</strong> 它描述的是人群的长期结果，管不了你一个人的短期动作。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>利率是起跑线（Day 13），周期是水位（Day 14），指数是套餐窗口（Day 15），相关性是合租账本（Day 16），追涨杀跌是拿结果当原因（Day 17）。</strong> 五件事看起来各管一段，其实都在回答同一个问题：<strong>价格里哪一部分是事实，哪一部分是人群？</strong></p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 利率（interest rate）</strong> —— 钱的时间价格：今天的一块钱和一年后的一块钱之间，市场收的那笔租金。它是所有资产的公共起跑线。</p>
+<p><strong>② 机会成本（opportunity cost）</strong> —— 你选了 A，就放弃了 B；B 本来能给你的那份收益，就是 A 的真实价格。任何比较都要先问「我为此放弃了什么」。</p>
+<p><strong>③ 贴现（discounting）</strong> —— 把未来能拿到的钱，按利率折算成今天值多少。利率越高，未来的钱今天越不值钱，这就是「分母」那条路。</p>
+<p><strong>④ 经济周期（business cycle）</strong> —— 整体经济活动的潮汐式起伏。行业是船，周期是水位；同一波潮水里，有的船被抬起来，有的搁浅。</p>
+<p><strong>⑤ 顺周期与防御性（procyclical / defensive）</strong> —— 顺周期的东西跟着潮水大起大落（借钱扩张的行业），防御性的东西潮水退了也还能站着（刚需、现金流稳的生意）。</p>
+<p><strong>⑥ 指数（index）</strong> —— 按固定规则从全市场挑一批公司、算出来的一个平均数字。它代表整体，不代表优秀。</p>
+<p><strong>⑦ 相关性（correlation）</strong> —— 两个东西的涨跌有多同步，取值从 -1 到 +1。越接近 +1，分散提供的保护越薄。</p>
+<p><strong>⑧ 系统性风险（systematic risk）</strong> —— 整个市场一起往下走的风险。它消不掉，只能靠时间、结构和别的资产去承受。</p>
+<p><strong>⑨ 沉没成本（sunk cost）</strong> —— 已经付掉、拿不回来的代价。它属于过去，正确的决策只看现在和以后。</p>
+<p><strong>⑩ 锚定（anchoring）</strong> —— 第一个进入脑子的数字会变成后面所有判断的参照系，即使它早就过时了。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-这-5-条原则一句话版本">3.1 这 5 条原则，一句话版本</h3>
+<p>先把清单摆出来，后面所有内容都是给这五条加注解。</p>
+<p><strong>原则 1：价格里同时装着两样东西 —— 公司本身值多少，和人群当时怎么想。</strong> 任何价格都要先拆成这两半，再判断一个说法谈的是哪一半。</p>
+<p><strong>原则 2：利率是所有资产的公共起跑线，周期是那条起跑线上的水位。</strong> 「什么是好资产」这个问题，没有脱离利率和周期的答案。</p>
+<p><strong>原则 3：指数买的是平均，不是优秀。</strong> 把挑选外包给规则，长期结果往往比天天自己做决定更靠得住。</p>
+<p><strong>原则 4：分散散掉的只有「个别公司出事」，散不掉「整个市场一起跌」。</strong> 所以要问的不是「我有几项」，而是「它们靠同一个理由活着吗」。</p>
+<p><strong>原则 5：判断要挪到情绪之外。</strong> 事前写下改变看法的条件，事到临场只按那条线走 —— 因为你在难受的时候，是靠不住临场判断力的。</p>
+<h3 id="32-五条原则其实是一条链">3.2 五条原则其实是一条链</h3>
+<p>把 Phase 3 前五课连起来看，它们不是五个知识点，是一条因果链。</p>
+<p><strong>利率（Day 13）决定起跑线</strong> —— 它同时改变两件事：未来的钱折算到今天值多少（分母），以及生意本身借钱的成本（分子）。</p>
+<p><strong>周期（Day 14）决定水位</strong> —— 起跑线定了之后，潮水的方向决定哪一类船先浮起来。</p>
+<p><strong>指数（Day 15）是应对水位的一种方式</strong> —— 既然判断哪艘船会先浮起来很难，那就持有整支舰队，只承担「整支舰队」的风险。</p>
+<p><strong>相关性（Day 16）决定你持有的到底是几支舰队</strong> —— 如果十艘船都用同一个发动机，那你其实只有一支舰队。</p>
+<p><strong>陷阱（Day 17）决定这条链会不会在你手里断掉</strong> —— 前四件事都做对了，最后一步是在价格剧烈波动时还能照着做。</p>
+<p><strong>所以五条原则的顺序不能换：</strong> 先有起跑线，才有水位；先有水位，才需要舰队；先有舰队，才需要检查发动机；前四步都做完，最后一步才轮到人。</p>
+<h3 id="33-反直觉清单八条跟默认直觉相反的话">3.3 反直觉清单：八条跟默认直觉相反的话</h3>
+<p>下面每一条，都是大部分人默认相信的反面。先给结论，第 4 节会挑几条讲为什么错。</p>
+<ol>
+<li><strong>「它已经跌了很多」不是便宜。</strong> 跌多少是历史，值多少是现在。</li>
+<li><strong>「它涨了」不是证据。</strong> 上涨是行为加总的结果，不是「变好了」的证明。</li>
+<li><strong>「稳定」不等于「安全」。</strong> 低波动可以在一夜之间变成高波动，因为危机中所有资产的相关性会一起上升。</li>
+<li><strong>「我分散了」不等于「我安全了」。</strong> 十只靠同一个理由活着的股票，等于一只换了十件衣服。</li>
+<li><strong>指数能赢，不是因为它聪明，是因为它不犯错，也便宜。</strong> 少犯错比多对几次更值钱。</li>
+<li><strong>「我研究得深」不能豁免情绪陷阱。</strong> 五个陷阱没一个是信息不足造成的。</li>
+<li><strong>「市场长期有效」救不了你下一次操作。</strong> 长期是人群的属性，短期是你一个人的处境。</li>
+<li><strong>「坏消息出来价格才跌」是错觉。</strong> 消息出来之前，价格往往已经把一部分预期装进去了。</li>
+</ol>
+<h3 id="34-为什么知识排在纪律后面">3.4 为什么知识排在纪律后面</h3>
+<p>一个假设的推演（<strong>以下数字是假设的，只为走通逻辑，不是任何真实公司</strong>）：</p>
+<p>假设有一家做建材的公司，你研究得很透：它的客户、成本、债务结构你都清楚。某一天整个市场开始往下走，它的价格跟着往下走，跌到比你买入时低了三成。</p>
+<p>这时你手上有三样东西：<strong>知识</strong>（你确实懂这家公司）、<strong>纪律</strong>（你事前写过「如果它的客户集中度超过一半，我就重新看一遍」）、<strong>运气</strong>（市场下个月往哪走）。</p>
+<p><strong>知识能告诉你它值多少，不能告诉你它下个月会不会更便宜。</strong> 纪律能让你在难受的时候不做那个事后一定会后悔的动作。运气你控制不了，但它只在前两样都失效时才决定结果。</p>
+<p><strong>所以顺序是：知识决定你看不看懂，纪律决定你做不做得出，运气决定最后那点偏差。</strong> 而在这三样里，只有纪律是可以提前写下来的 —— 这正是 Day 17 那张口袋卡的意义。</p>
+<h3 id="35-为什么这五条原则大部分时间没用">3.5 为什么这五条原则大部分时间「没用」</h3>
+<p>这一点得说清楚，否则你会觉得白学。</p>
+<p><strong>这五条原则在顺利的时候几乎不产生任何价值。</strong> 市场平稳、价格缓步上行的时候，随便怎么做都对，知识和纪律看起来都是多余的。</p>
+<p><strong>它们的价值全部集中在难的时候：</strong> 潮水突然转向（周期）、所有船一起往下（系统性风险）、你手里最看好的那艘船跌得最狠（相关性和情绪同时失效）。</p>
+<p><strong>这就是为什么这门课把「陷阱」放在最后</strong> —— 不是因为陷阱最重要，而是因为只有先接受了前三条原则，你才会在难的时候意识到自己正在违背它们。顺序反了，原则就只是五句正确的话。</p>
+<h3 id="36-五条原则和反直觉清单怎么配合用">3.6 五条原则和反直觉清单怎么配合用</h3>
+<p>原则告诉你怎么想，反直觉清单告诉你此刻最可能正在信什么。使用顺序是固定的：</p>
+<ol>
+<li>先按五条原则检查这个说法谈的是哪一层（价格、周期、结构、还是人）。</li>
+<li>再拿反直觉清单对一遍，看它是不是正好命中你此刻最愿意相信的那一条。</li>
+<li>如果命中了，问自己 Day 17 那个问题：<strong>如果我从没做过这个决定，现在还会做吗？</strong></li>
+</ol>
+<p><strong>这三步是本课唯一的产出。</strong> 前面八千字都是为它准备的。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1阶段小结就是把前几课复述一遍">误解 1：「阶段小结就是把前几课复述一遍」</h3>
+<p><strong>为什么错：</strong> 复述是「我知道了」，小结是「我能用」。这五课如果只是五段文字，那它们对你的价值是零 —— 因为市场不会考你定义，它只在你做决定的那一刻出现。<strong>所以本课不是摘要，是一张使用说明书。</strong></p>
+<h3 id="误解-2五条原则里最重要的一条是分散">误解 2：「五条原则里最重要的一条是分散」</h3>
+<p><strong>为什么错：</strong> 分散是五条里最容易做、也最容易做错的一条。它看起来是个动作（多买几只），其实是个判断（它们靠什么活着）。<strong>而判断的前提是前面三条：起跑线、水位、以及你买的是整支舰队还是几件衣服。</strong> 把顺序倒过来，分散就退化成了一个让人安心的数字。</p>
+<h3 id="误解-3知道陷阱的名字就不会再掉进去">误解 3：「知道陷阱的名字，就不会再掉进去」</h3>
+<p><strong>为什么错：</strong> Day 17 已经说过，这五个陷阱没有一个是信息不足造成的。<strong>知道名字只改变了一件事：你事后能更快认出来。</strong> 它不改变你当时的情绪。所以本课才把「把判断挪到情绪之外」当成唯一解法 —— 事到临场，没有时间查清单。</p>
+<h3 id="误解-4反直觉清单上的话我背下来就能免疫">误解 4：「反直觉清单上的话，我背下来就能免疫」</h3>
+<p><strong>为什么错：</strong> 这八条之所以反直觉，正是因为它们和你的默认反应相反。<strong>而默认反应的速度，永远比背下来的句子快。</strong> 清单的作用不是让你想起来，是让你事前知道自己在什么处境下最容易信哪一条 —— 它的用处在事前，不在当下。</p>
+<h3 id="误解-5phase-3-学完我就有了一套判断体系">误解 5：「Phase 3 学完，我就有了一套判断体系」</h3>
+<p><strong>为什么错：</strong> 一套体系要能覆盖市场里所有的说法，而 Phase 3 只覆盖了价格背后的逻辑。<strong>它没讲谁在生产这些价格</strong> —— 散户、机构、产业资本、国家队、量化，各自有各自的动机和时间尺度。<strong>同一件事，不同的人做，含义完全不同。</strong> 这就是下一阶段要补的缺口。</p>
+<h3 id="误解-6这五条原则能帮我避开下一次大跌">误解 6：「这五条原则能帮我避开下一次大跌」</h3>
+<p><strong>为什么错：</strong> 它们不能。<strong>系统性风险的定义就是消不掉。</strong> 原则能做的只有两件事：让你在下跌里少做几次错的动作，以及让你事先知道自己会在什么情况下做错。<strong>避开大跌是运气和时间尺度的事，不是知识的事。</strong></p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这五条原则不是五个预测工具，是五个在难的时候还能用的判断坐标。</strong> 它们不保证结果，只保证你的每一个动作都有一个能被事后检验的理由。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 价格里同时装着「公司本身值多少」和「人群当时怎么想」两样东西，而这两样在图表上长得一模一样 —— 所以判断任何一个说法，先问它谈的是哪一样，再问它有没有刚好命中你此刻最愿意相信的那条反直觉清单。</strong> <strong> 记住这五个词就够了：利率起跑线、周期水位、指数取平均、相关性看驱动、纪律前置。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面 10 件事：</p>
+<ol>
+<li><strong>为什么「价格」不是一个数，而是两样东西叠在一起</strong> → 公司本身值多少 + 人群当时怎么想，图表上看不出区别</li>
+<li><strong>为什么「它涨了」不能当理由</strong> → 上涨是行为加总的结果，是原因的结果，不是原因</li>
+<li><strong>利率为什么是所有资产的公共起跑线</strong> → 存钱的机会成本是任何投资的真实价格</li>
+<li><strong>为什么「什么是好行业」这个问题问不完整</strong> → 行业是船，周期是水位，同一艘船在不同水位里命运不同</li>
+<li><strong>指数为什么对普通人反而更合适</strong> → 它买的是平均，价值在于不犯错，而不是选得准</li>
+<li><strong>「我分散了」为什么经常等于没分散</strong> → 十只靠同一个理由活着的股票，是一只换了十件衣服</li>
+<li><strong>分散到底能散掉什么、散不掉什么</strong> → 散掉「个别公司出事」，散不掉「整个市场一起跌」</li>
+<li><strong>「已经跌了很多」为什么不是便宜的证据</strong> → 锚定：历史价格的差值里没有一分钱是关于现在值多少的</li>
+<li><strong>「等回本再说」为什么是最贵的一句话</strong> → 沉没成本属于过去，它对当下决策零信息量</li>
+<li><strong>为什么知识、纪律、运气里只有纪律能提前写下来</strong> → 知识决定你看不看懂，纪律决定你做不做得出，运气决定最后那点偏差</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 利率起跑线 ② 周期水位 ③ 指数取平均 ④ 相关性看驱动 ⑤ 纪律前置</strong></p>
+<p><strong>其中最值钱的是第 5 个：纪律前置。</strong> 因为它有一个可以立刻用的测试 ——<strong>在做事之前先写下「在什么条件下我会改变看法」，然后只按那条线执行。</strong> 这一句话能同时拆掉追涨杀跌、沉没成本和过度自信这三种情绪。</p>
+<h3 id="一张口袋卡听到任何一个说法过这-6-个问题">一张口袋卡：听到任何一个说法，过这 6 个问题</h3>
+<table><thead><tr><th>问</th><th>它在拦什么</th></tr></thead><tbody><tr><td>这个说法谈的是价格里的哪一部分 —— 公司，还是人群</td><td>混淆事实与情绪</td></tr><tr><td>我这个理由，是独立于价格的吗</td><td>追涨杀跌</td></tr><tr><td>这个数字是「现在还有的」，还是「已经过去的」</td><td>沉没成本</td></tr><tr><td>如果我从零开始，我还会做这个决定吗</td><td>沉没成本 / 处置效应</td></tr><tr><td>我买的东西，靠同一个理由活着的有几项</td><td>相关性伪装成分散</td></tr><tr><td>我事先写下的那条线，现在触发了吗</td><td>过度自信 / 不作为</td></tr></tbody></table>
+<p><strong>这张卡上一个问题都没问「买什么」「什么时候买」—— 它问的全是「我这个判断是怎么来的」。</strong> 这就是这一课的全部内容。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>为什么同一个价格数字，既可能是「它值这么多」，也可能是「这么多人愿意出这么多」？</strong></td><td>Day 13-17</td></tr><tr><td>2</td><td><strong>一家公司借了很多钱，利率上升时它为什么更吃力？</strong></td><td>Day 13 / 14</td></tr><tr><td>3</td><td><strong>指数不挑好公司，那它的好处到底在哪？</strong></td><td>Day 15</td></tr><tr><td>4</td><td><strong>你持有十只股票都在同一个行业，这算不算分散？为什么？</strong></td><td>Day 16</td></tr><tr><td>5</td><td><strong>「已经亏了三成，现在处理掉不是白亏了吗」—— 这句话错在哪？</strong></td><td>Day 17</td></tr><tr><td>6</td><td><strong>知识、纪律、运气，哪一个是你能提前安排的？</strong></td><td>Day 17 / 本课</td></tr></tbody></table>
+<p><strong>这六题，就是你 Phase 3 的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 4 第一课：谁在买 —— 市场的参与者。</strong></p>
+<p>前三阶段（Phase 1 到 Phase 3）讲的都是<strong>价格是怎么形成的逻辑</strong>：财报怎么读、周期怎么转、指数怎么买、陷阱怎么掉。<strong>但有一个大问题一直留着没答：这些价格，是谁按下去的？</strong></p>
+<p>Day 19 会把市场里的角色摊开：散户、机构、产业资本、国家队、ETF 背后的被动资金、量化。<strong>他们的动机不同、时间尺度不同、拿到的信息不同、对同一件事的解读也不同。</strong></p>
+<p><strong>留一个可以自己想一想的问题：</strong></p>
+<p><strong>如果一家公司公布了一条明显利好的消息，价格却往下走了 —— 在「价格里装着公司和人群」这个框架下，你会怎么拆？</strong> 是消息不够好，还是消息已经被提前消化了？又或者，是按下这个价格的人根本不是「因为看好这家公司」才买的？</p>
+<p><strong>同一个问题还有第二层：如果你知道某个角色明天必须买卖（比如产品到期、考核期到了），你对「这个价格说明了什么」的判断，会不会不一样？</strong></p>
+<p><strong>下一课我们把市场的参与者逐个拆开，答案就在「谁在什么时间尺度上必须动手」里。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。</strong></p>
+<p><strong>  顺便说一句：Phase 3 讲完了「价格背后的逻辑」，Phase 4 讲「谁在生产这些价格」。两件事合起来，你才第一次有资格判断一个说法靠不靠谱。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-18-phase3-recap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

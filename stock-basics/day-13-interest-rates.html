@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 13：利率：整个世界的开关</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 13：利率：整个世界的开关</h1>
+  <span class="meta">Day 13 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-13利率整个世界的开关">Day 13：利率：整个世界的开关</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-12">本课依赖的前课（Day 12）</a>
+    <a class="lvl3" href="#类比-1房东租客和一个永远在动的底租">类比 1：房东、租客，和一个永远在动的底租</a>
+    <a class="lvl3" href="#类比-2潮汐-利率是水位不是每条船的高度">类比 2：潮汐 —— 利率是水位，不是每条船的高度</a>
+    <a class="lvl3" href="#类比-3图书馆和咖啡馆-机会成本就是那个你没选的那个">类比 3：图书馆和咖啡馆 —— 机会成本就是那个&quot;你没选的那个&quot;</a>
+    <a class="lvl3" href="#类比-4二手手机回收价-为什么利率高了旧东西反而更值钱">类比 4：二手手机回收价 —— 为什么利率高了，旧东西反而更值钱</a>
+    <a class="lvl3" href="#类比-5球队和球员的合同剩余年限-久期的直觉">类比 5：球队和球员的合同剩余年限 —— 久期的直觉</a>
+    <a class="lvl3" href="#类比-6奶茶店加盟还是自己开-为什么有些生意对利率特别敏感">类比 6：奶茶店加盟还是自己开 —— 为什么有些生意对利率特别敏感</a>
+    <a class="lvl3" href="#类比-7拼单和凑团-多出来的那点收益才是风险费">类比 7：拼单和凑团 —— &quot;多出来的那点收益&quot;才是风险费</a>
+    <a class="lvl3" href="#类比-8演唱会门票-官方定价和二级市场是两回事">类比 8：演唱会门票 —— 官方定价和二级市场是两回事</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-最重要的那一个算式">3.1 最重要的那一个算式</a>
+    <a class="lvl3" href="#32-两条路分母那条通常更快">3.2 两条路：分母那条，通常更快</a>
+    <a class="lvl3" href="#33-久期为什么远期的钱更敏感">3.3 久期：为什么&quot;远期的钱&quot;更敏感</a>
+    <a class="lvl3" href="#34-存钱-vs-投资机会成本的数学形式">3.4 存钱 vs 投资：机会成本的数学形式</a>
+    <a class="lvl3" href="#35-谁在动这个开关">3.5 谁在动这个开关</a>
+    <a class="lvl3" href="#36-一张完整的假设拆解表">3.6 一张完整的假设拆解表</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1利率一上行股票就完蛋了">误解 1：「利率一上行，股票就完蛋了」</a>
+    <a class="lvl3" href="#误解-2降息就是大利好利率下行就该考虑权益类资产">误解 2：「降息就是大利好，利率下行就该考虑权益类资产」</a>
+    <a class="lvl3" href="#误解-3朋友说他的股票一年赚了-30我存银行-3他赢了十倍">误解 3：「朋友说他的股票一年赚了 30%，我存银行 3%，他赢了十倍」</a>
+    <a class="lvl3" href="#误解-4利率只跟银行股有关">误解 4：「利率只跟银行股有关」</a>
+    <a class="lvl3" href="#误解-5看实际利率就够了名义利率不重要">误解 5：「看实际利率就够了，名义利率不重要」</a>
+    <a class="lvl3" href="#误解-6利率对股价的影响是即时生效的">误解 6：「利率对股价的影响是即时生效的」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡利率怎么影响股价">一张口袋卡：利率怎么影响股价</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-13利率整个世界的开关">Day 13：利率：整个世界的开关</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 利率是所有资产的&quot;公共起跑线&quot;：你的钱不管放在存款、股票还是债券里，都在跟同一个数字赛跑 —— 那个数字就是利率。</strong> <strong>2. 利率影响股价走两条路：一条是&quot;分母&quot;（未来能赚的钱折算到今天值多少），一条是&quot;分子&quot;（生意本身赚不赚钱）；分母那条通常来得更快、更厉害。</strong> <strong>3. 存钱还是投资，从来不是&quot;哪个赚得多&quot;的问题，而是机会成本的问题：你的每一笔钱都在某个地方，问题是它待在哪、为此担了什么风险。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-12">本课依赖的前课（Day 12）</h3>
+<p>Day 12 交付的是一套看财报的顺序和一页速读动作表。但那套动作表有个前提没讲：<strong>它默认你已经知道这家公司赚的钱&quot;值多少&quot;。</strong> 今天要补的，就是这个&quot;值多少&quot;的总开关。</p>
+<table><thead><tr><th>前课</th><th>那一课解决什么</th><th>它留下的工具</th></tr></thead><tbody><tr><td>Day 7-9</td><td>三张报表各自怎么读</td><td>收入、利润、现金、资产负债</td></tr><tr><td>Day 10</td><td>三张表连起来看</td><td>勾稽关系、现金含量、净债务</td></tr><tr><td>Day 11</td><td>财务造假长什么样</td><td>红旗清单</td></tr><tr><td>Day 12</td><td>看财报的 5 个动作</td><td>顺序 + 三条红旗</td></tr></tbody></table>
+<p>Day 12 速读的第 1 步是&quot;看利润表：这门生意赚不赚钱&quot;。<strong>而今天要说的是：  即使这本账做得完美、利润还在涨，  这个&quot;赚&quot;到底值多少，  也要看利率。</strong></p>
+<h3 id="类比-1房东租客和一个永远在动的底租">类比 1：房东、租客，和一个永远在动的底租</h3>
+<p>你的钱是租客。存款、股票、债券、房子、黄金，都是它能租住的房子。</p>
+<p>房东收租。<strong>利率就是房东定的那个底租：  你把钱放进去躺着不干活，也能拿到的最低收益。</strong></p>
+<p>于是有两件事同时发生：<strong>一是房东的底租涨了（利率上行），</strong>所有租客都得多付钱才愿意留下；<strong>二是房东的底租跌了（利率下行），</strong>&quot;躺着收租&quot;变得太便宜，<strong>于是大家都想自己下场做生意。</strong></p>
+<p>关键不在于&quot;利率涨了所以股价跌&quot;这种结论，而在于这个结构：<strong>利率是一个相对价格，</strong>它把全世界的资产放在同一张表上重新排序。</p>
+<h3 id="类比-2潮汐-利率是水位不是每条船的高度">类比 2：潮汐 —— 利率是水位，不是每条船的高度</h3>
+<p>很多人以为利率变化是&quot;某一条船上下浮动&quot;。<strong>其实更像潮汐：</strong>水位整体抬升一米，每条船相对水面的高度都变了，<strong>但船本身没有动。</strong></p>
+<p>这解释了一个反直觉的事实：<strong>利率上行不等于所有资产价格同幅度下滑。</strong>因为不同资产的&quot;船身高度&quot;不一样 —— 现金流靠得近的（短期存款、一年内到期的债）几乎纹丝不动；<strong>现金流在很远将来的（长期成长股、长久期债券）受影响大得多。</strong></p>
+<h3 id="类比-3图书馆和咖啡馆-机会成本就是那个你没选的那个">类比 3：图书馆和咖啡馆 —— 机会成本就是那个&quot;你没选的那个&quot;</h3>
+<p>图书馆免费，咖啡馆一小时 20 块。</p>
+<p>你在咖啡馆写 3 小时代码，产出 60 块的服务价值。这 3 小时的成本是多少？</p>
+<p>答案不只是 60 块，因为<strong>你还放弃了&quot;去图书馆待 3 小时&quot;这个选项</strong>。</p>
+<p>假设图书馆也按 20 块给你这段时间定价（毕竟同样 3 小时，你在哪产出是一样的），那这 3 小时的总成本 = 60（咖啡馆的产出）+ 60（图书馆本可以给你的）= 120。</p>
+<p>而这个&quot;被放弃的最好选项&quot;，就是机会成本。<strong>它才是这件事的真实成本。</strong></p>
+<p>利率的作用，<strong>就是给&quot;图书馆&quot;这个选项标上价：</strong>利率 3%，意味着你的钱&quot;躺在图书馆里&quot;每年能拿 3%；<strong>这个数字，就决定了&quot;咖啡馆&quot;必须给你多少，才值得你换过去。</strong></p>
+<h3 id="类比-4二手手机回收价-为什么利率高了旧东西反而更值钱">类比 4：二手手机回收价 —— 为什么利率高了，旧东西反而更值钱</h3>
+<p>你家有一台旧手机，回收商报价 800。隔了半年，同样成色、同样毛病，报价变成 1200。</p>
+<p>手机没变旧，反而更值钱了。为什么？<strong>因为买家手里的&quot;现金&quot;更值钱了</strong> ——<strong>回收商拿到的钱存银行能赚更多，所以他愿意多付。</strong></p>
+<p><strong>所以：</strong>利率上行期，现金本身更值钱，<strong>于是所有非现金资产相对变便宜。</strong>这就是&quot;资产价格和利率反向&quot;这个直觉的物理来源 ——    不是玄学，   是兑换关系变了。</p>
+<p>反过来，利率下行期，现金贬值，人们更愿意把现金换成能产生现金流的东西，资产价格抬升。</p>
+<h3 id="类比-5球队和球员的合同剩余年限-久期的直觉">类比 5：球队和球员的合同剩余年限 —— 久期的直觉</h3>
+<p>两个球员能力一样，一个合同还剩 1 年，另一个还剩 5 年。哪个&quot;贵&quot;？<strong>显然是还剩 5 年的那个</strong> ——<strong>你买的是未来 5 年的出场，不是 1 年。</strong></p>
+<p>利率对资产的影响，<strong>机制完全一样：</strong>未来越远的现金流，对利率越敏感。<strong>一年后到期的钱，无论利率怎么变，</strong>你拿的都是票面那点，纹丝不动；<strong>十年后到期的钱，</strong>折算到今天要过一道&quot;1 除以 (1+r) 的十次方&quot;，<strong>利率一挪，这道除法的结果就明显不同。</strong></p>
+<p>这就是久期。</p>
+<h3 id="类比-6奶茶店加盟还是自己开-为什么有些生意对利率特别敏感">类比 6：奶茶店加盟还是自己开 —— 为什么有些生意对利率特别敏感</h3>
+<p>把同一家奶茶店开起来有两条路：<strong>一条是加盟：付一笔加盟费（一次性、固定），用总部的品牌和供应链；</strong>另一条是直营：自己掏钱租铺面、买设备、招人（持续、量大）。</p>
+<p>假设直营要投 100 万，摊到 5 年是每年 20 万。<strong>利率上行、贷款变贵，</strong>这每年 20 万的实际负担就往上走。</p>
+<p><strong>推论：</strong>同一个利率环境下，<strong>&quot;资本开支大、靠借钱扩张&quot;的生意，</strong>受利率的冲击明显大于&quot;轻资产、赚来的钱就够扩张&quot;的生意。<strong>这就是为什么利率这个话题对不同行业、不同商业模式的含义差别巨大。</strong></p>
+<h3 id="类比-7拼单和凑团-多出来的那点收益才是风险费">类比 7：拼单和凑团 —— &quot;多出来的那点收益&quot;才是风险费</h3>
+<p>假设 100 个人一起吃火锅，人均 80；一个人单吃要 120。</p>
+<p>凑团给你省了 40，这是&quot;跟着大家走&quot;的好处。<strong>但团散了、菜不合口味，</strong>那份&quot;不合口味&quot;还是得你自己扛。</p>
+<p>存款就是单吃：单价高（没省），但确定。 股票就是凑团：单价低（可能有溢价收益），但团会散。</p>
+<p><strong>风险溢价的直觉就在这里：</strong>参与一个可能散伙的团，<strong>你必须拿到足够的价格优势，才愿意承担&quot;团散&quot;的风险。</strong>利率上行 → &quot;单吃&quot;这个选项变便宜 → 凑团必须给更多折扣才有人愿意 → 资产要求回报上升 → 价格承压。</p>
+<h3 id="类比-8演唱会门票-官方定价和二级市场是两回事">类比 8：演唱会门票 —— 官方定价和二级市场是两回事</h3>
+<p>演唱会主办方给票定了个&quot;官方价&quot;，这是他们基于成本和预期做的定价。</p>
+<p>但真到开票，票在二级市场被炒到两倍三倍。</p>
+<p>为什么？<strong>因为官方价是按某个折现率算出来的一个静态数字，</strong>而二级市场交易的是&quot;未来的需求 vs 现在的钱&quot;这个动态关系。</p>
+<p>利率这件事也差不多：<strong>财报上的利润是&quot;官方价&quot;（按某个假设算出来的静态数字），</strong>而你买入的价格发生在二级市场。<strong>当利率这个全局折现率变了，</strong>你付的&quot;二级市场价&quot;和财报上的&quot;官方价&quot;之间的关系就变了。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p>利率是房东的底租，是潮汐的水位，是图书馆那个免费选项的价格，是回收商给旧手机的报价，是球员合同还剩几年，是加盟费还是直营投入，是拼团散伙的风险。</p>
+<p><strong>这些不是八个比喻，</strong>是同一件事的八个切面：利率给&quot;钱的现在&quot;标了一个价，<strong>于是所有&quot;未来的钱&quot;都必须跟这个价比较，</strong>才知道自己该值多少。</p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<p>下面 8 个词是这一课真正会出现在你手上的。 每个词给一句大白话定义，再回扣到上面的类比。</p>
+<p><strong>① 利率（interest rate）</strong></p>
+<p>一句话：<strong>你把一笔钱借出去，对方每年要额外付给你的那笔钱，占本金的比例。</strong></p>
+<p>类比回扣：<strong>房东的底租。 你什么都不用做，每 100 块每年能多收 3 块，那 3% 就是利率。</strong></p>
+<p><strong>② 名义利率与实际利率</strong></p>
+<p>一句话：<strong>名义利率是银行牌子上写的那个数；实际利率是名义利率减去通胀率，也就是你真正多拿到手的部分。</strong></p>
+<p>类比回扣：<strong>工资涨了 5%、物价涨了 3%，你实际多得到的是 2%，不是 5%。 存款同理： 名义 3% 遇上通胀 2%，实际只有 1%。</strong></p>
+<p><strong>③ 贴现率（discount rate）</strong></p>
+<p>一句话：<strong>把&quot;以后才能到手的一笔钱&quot;换算成&quot;今天值多少钱&quot;时，用的那个折价比例。</strong></p>
+<p>类比回扣：<strong>演唱会票的官方定价，就是一场未来演出在今天被折算出的价格。 贴现率就是那把折价尺子。</strong></p>
+<p><strong>④ 现值（present value）</strong></p>
+<p>一句话：<strong>一笔未来才能到手的钱，按某个折现率换算成今天，它今天相当于值多少。</strong></p>
+<p>类比回扣：<strong>球员合同还剩 5 年 → 未来 5 年的出场收入折成今天的一个数。</strong></p>
+<p><strong>⑤ 久期（duration）</strong></p>
+<p>一句话：<strong>这个资产的现金流&quot;平均在多远的将来&quot;，用它来衡量资产对利率变动有多敏感。</strong></p>
+<p>类比回扣：<strong>合同还剩 1 年 vs 还剩 5 年 —— 剩余年限越长，利率一动，价值变化越大。</strong></p>
+<p><strong>⑥ 机会成本（opportunity cost）</strong></p>
+<p>一句话：<strong>你选了这个选项，就等于放弃了另一个选项里最好的那个；放弃掉的那个，才是这件事的真实成本。</strong></p>
+<p>类比回扣：<strong>图书馆 vs 咖啡馆。 你在咖啡馆的 3 小时，真正的成本是&quot;图书馆那 3 小时&quot;本来能给你的东西。</strong></p>
+<p><strong>⑦ 风险溢价（risk premium）</strong></p>
+<p>一句话：<strong>承担了不确定性之后，你比安全选项多要求的那一点点收益。</strong></p>
+<p>类比回扣：<strong>拼单省下的 40 块，就是你凑团拿到的溢价； 但它得大到值得你承担&quot;团散了&quot;的风险。</strong></p>
+<p><strong>⑧ 资本成本（cost of capital）</strong></p>
+<p>一句话：<strong>一家公司为了支撑自己的生意，长期要付出的资金代价；借来的和股东投进来的，都算。</strong></p>
+<p>类比回扣：<strong>奶茶店加盟 vs 直营 —— 直营那 100 万不管是贷款还是自有资金，都要算这笔账。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<h3 id="31-最重要的那一个算式">3.1 最重要的那一个算式</h3>
+<p>前 12 课你学的都是&quot;公司赚多少&quot;。 今天补上&quot;赚到的钱，值多少&quot;。</p>
+<p>一笔现金流 C，在 n 年之后到账，今天值多少？</p>
+<p><strong>现值 = C ÷ (1 + r) 的 n 次方</strong></p>
+<p>r 就是贴现率。 这里面只有三个东西：<strong>C 是分子，r 是分母，n 是时间。</strong></p>
+<p><strong>你只需要记住这个结构：</strong>分子不变的时候，分母变大，今天的值就变小。</p>
+<p>而真正的判断要看下一节：<strong>利率影响股价，有两条完全不同的路。</strong></p>
+<h3 id="32-两条路分母那条通常更快">3.2 两条路：分母那条，通常更快</h3>
+<table><thead><tr><th>路径</th><th>机制</th><th>传导速度</th><th>谁在起作用</th></tr></thead><tbody><tr><td>分母路径</td><td>贴现率上升 → 同样未来现金流的现值下降 → 估值倍数下降</td><td>快，预期一变就变</td><td>全市场，不问生意好坏</td></tr><tr><td>分子路径</td><td>融资成本上升 → 利息支出增加；新项目的回报率门槛抬高 → 利润和增速下降</td><td>慢，要几个季度才进报表</td><td>公司自己</td></tr></tbody></table>
+<p><strong>分母路径先动，分子路径后动。</strong></p>
+<p>假设一家公司（数字都是编的，只看结构）：年利润 1 亿；市场给它 20 倍市盈率，估值 20 亿。</p>
+<p>折现率从 8% 变到 9%，其他假设不变时，估值倍数从 20 倍变成约 17.8 倍，市值掉到 17.8 亿。</p>
+<p>如果利率上行同时让这家公司借的 5 亿成本从 4% 涨到 6%，一年多付 1000 万利息，利润从 1 亿掉到 9000 万。</p>
+<p><strong>对比一下：</strong>分母路径一次性把估值砍掉 2.2 亿；<strong>分子路径一年只砍 1000 万。</strong></p>
+<p>这就是&quot;为什么市场对利率的反应往往又快又猛&quot;的算术原因。 而且分母路径<strong>同时作用于所有公司</strong> —— 它不问你的生意好坏；分子路径才是&quot;公司自己的事&quot;。</p>
+<h3 id="33-久期为什么远期的钱更敏感">3.3 久期：为什么&quot;远期的钱&quot;更敏感</h3>
+<p>严格定义久期要算加权平均到期时间，太麻烦。 日常够用的版本：</p>
+<p><strong> 久期 ≈ 这个资产的现金流平均在多少年之后</strong></p>
+<p>一个粗略但好用的量级感：10 年期国债的久期大约 8 到 9 年；1 年期存款的久期不到 0.5 年。</p>
+<p>久期 8 的资产，利率每变动 1%，价格大约反向变动 8% 左右。<strong>这不是精确公式，</strong>但用来做量级判断足够了。</p>
+<p>于是&quot;长久期资产&quot;这个标签就出来了：<strong>长久期债券（现金流在很远的将来）；</strong>长久期成长股（利润主要在很远的将来，今天还在烧钱）；<strong>短久期资产（现金、短期存款、盈利稳定的成熟公司）。</strong></p>
+<p><strong>所以利率上行时，</strong>长久期那一侧被压得更狠。</p>
+<h3 id="34-存钱-vs-投资机会成本的数学形式">3.4 存钱 vs 投资：机会成本的数学形式</h3>
+<p>任何一笔投资，真实回报都可以拆成两块：</p>
+<p><strong> 预期回报 = 安全基准回报 + 风险溢价</strong></p>
+<p>存进存款：你拿到的基本就是第一块，风险溢价几乎为零。 买股票：对方要你提供第二块 —— 这第二块够不够，你自己判断，够才值得参与。</p>
+<p><strong>这里有个关键点：</strong>第二块有多大，不取决于资产本身，<strong>而取决于第一块有多大。</strong>基准利率高 → 第一块大 → 你要求的第二块自动更大 → 同样一门生意，吸引力下降。</p>
+<p>所以&quot;利率高的时候该拿什么资产&quot;这个问题的诚实答案是：<strong>没有标准答案，只有&quot;这笔钱适合承担多大的风险、为了多少补偿&quot;的问题。</strong> 而这两件事，都不能靠&quot;利率会往哪边走&quot;这种直觉来回答。</p>
+<h3 id="35-谁在动这个开关">3.5 谁在动这个开关</h3>
+<p>三个层次，一句话各自：</p>
+<p><strong>央行（政策制定者）</strong>：设定一个基准利率和流动性条件，通过银行和债券市场传导到整个经济。 <strong>债券市场（价格的直接形成）</strong>：所有利率最终都是&quot;资金的价格&quot;，债券市场每天在给不同期限的借钱定价。 <strong>你（需求方）</strong>：借钱的人报一个价，出钱的人还一个价，成交价就是那天的市场利率。</p>
+<p><strong>关键机制：债券价格和市场利率是反着走的。</strong></p>
+<p>已发行的债券票息是固定的，市场利率上去了，它相对变便宜，于是必须降价才卖得出去。<strong>一张票息 3% 的十年期国债，市场利率涨到 4%，</strong>它的价格大约要跌 8%（久期约 8 年 × 利率 +1%）。</p>
+<p>这也解释了为什么&quot;利率上行&quot;这件事在新闻里总是很热闹：<strong>它同时是一个成本的变化和一个价格的变化。</strong></p>
+<h3 id="36-一张完整的假设拆解表">3.6 一张完整的假设拆解表</h3>
+<p>假设一家公司，下面所有数字都是编的：</p>
+<table><thead><tr><th>项目</th><th>去年（利率 3%）</th><th>今年（利率 5%）</th><th>变化</th></tr></thead><tbody><tr><td>营业收入</td><td>10 亿</td><td>10.5 亿</td><td>+5%</td></tr><tr><td>净利（利率变动前）</td><td>1.2 亿</td><td>1.3 亿</td><td>+8%</td></tr><tr><td>有息负债</td><td>4 亿</td><td>4 亿</td><td>不变</td></tr><tr><td>新贷款利率</td><td>4%</td><td>5%</td><td>+1pp</td></tr><tr><td>利息支出</td><td>1600 万</td><td>2000 万</td><td>+400 万</td></tr><tr><td>净利（利率变动后）</td><td>1.2 亿</td><td>1.26 亿</td><td>+5%</td></tr><tr><td>市场给的市盈率</td><td>18 倍</td><td>15 倍</td><td>−3 倍（分母路径）</td></tr><tr><td>市值</td><td>21.6 亿</td><td>18.9 亿</td><td>−12.5%</td></tr></tbody></table>
+<p><strong>看这张表的两个动作：</strong></p>
+<p>第一个动作 —— 分子路径：<strong>收入涨了 8%，</strong>但利息多吃掉 400 万，<strong>净利只涨 5%。</strong>增长的成色被利率吃掉了一部分。</p>
+<p>第二个动作 —— 分母路径：<strong>净利从 1.2 亿涨到 1.26 亿（变好了），</strong>市盈率从 18 掉到 15，<strong>最后市值从 21.6 亿掉到 18.9 亿（变差了）。</strong></p>
+<p><strong>这张表最能说明问题的地方在于：</strong>两件事都发生在一本账做得完美、<strong>没有造假、</strong>收入还在增长的公司身上。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1利率一上行股票就完蛋了">误解 1：「利率一上行，股票就完蛋了」</h3>
+<p><strong>为什么错：把一个影响方向说成了终局判断。</strong></p>
+<p>利率是分母路径的主要推手，但分母同时作用在所有资产上，作用幅度取决于久期。<strong>短久期资产几乎不受影响，长久期资产受影响大。</strong>这不是&quot;都完蛋&quot;或&quot;都不完蛋&quot;，<strong>是&quot;谁被压得更狠&quot;的排序问题。</strong></p>
+<p>更关键的一点：<strong>市场会提前反应。</strong> 等你看到利率已经上行才决定调整，往往已经晚了 —— 价格里含着的是预期，不是新闻本身。</p>
+<p>而且利率上行的原因如果是&quot;经济过热&quot;，企业盈利可能同时在扩张 —— 分子和分母在掰手腕，方向不一定同步。</p>
+<h3 id="误解-2降息就是大利好利率下行就该考虑权益类资产">误解 2：「降息就是大利好，利率下行就该考虑权益类资产」</h3>
+<p><strong>为什么错：把&quot;传导&quot;和&quot;事件&quot;混成了一件事。</strong></p>
+<p>降息几乎总是有原因的：经济在变差、通胀压力下来了、通缩风险上升。<strong>最常见的情况是&quot;经济变差 → 需要降息 → 但降息恰恰是坏消息的确认&quot;。</strong></p>
+<p>所以降息当日资产价格可能反而下挫 —— 因为市场早已在预期里消化过（英文里说 price in），真正意外的是幅度。</p>
+<p><strong>这句话的毛病在于，</strong>它预设了&quot;降息&quot;和&quot;利好&quot;是同一件事。<strong>事实上利率只是&quot;资金的价格&quot;，</strong></p>
+<p><strong>价格变化本身不指明方向，</strong>指明方向的是它为什么变。<strong>而这个&quot;为什么&quot;，</strong>只有在下一课（经济周期）里才讲得透。</p>
+<h3 id="误解-3朋友说他的股票一年赚了-30我存银行-3他赢了十倍">误解 3：「朋友说他的股票一年赚了 30%，我存银行 3%，他赢了十倍」</h3>
+<p><strong>为什么错：只比了收益率，没比本金，也没看赔的时候。</strong></p>
+<p>三个具体的漏洞：</p>
+<p>第一，<strong>基数可能完全不同。</strong> 你的 100 万变成 130 万、他的 10 万变成 13 万，收益率一样，钱不是一回事。</p>
+<p>第二，<strong>&quot;赚 30%&quot;可能建立在巨亏之后。</strong>假设先跌 50%（100 → 50），再涨 30%（50 → 65），两年前是 100、现在是 65 —— 亏了 35%。<strong>同一个&quot;某年涨了 30%&quot;，</strong>在不同的起点上意义完全相反。</p>
+<p>第三，<strong>没算进出的时间。</strong> 一年 30% 和三年累计 30%（年化约 9.1%）不是一回事，而后者才是能跟 3% 存款比的东西。</p>
+<p>所以正确的比较方式是：<strong>同一段时间、同一笔本金、算上时间和风险，再比。</strong></p>
+<h3 id="误解-4利率只跟银行股有关">误解 4：「利率只跟银行股有关」</h3>
+<p><strong>为什么错：把&quot;利率敏感度&quot;误认成了&quot;行业标签&quot;。</strong></p>
+<p>银行是利率变化的直接承受者之一（它靠利差赚钱），但不是唯一的。</p>
+<p>利率上行时：靠借钱扩张的公司（地产、高资本开支的制造业、现金流为负的成长股）承压；现金充裕、负债轻的公司受影响小；靠浮息贷款收息的公司反而可能受益。 利率下行时，融资沉重的公司受益更明显。</p>
+<p><strong>核心不是&quot;哪个行业好&quot;，</strong>而是&quot;这门生意的资金结构长什么样&quot;。</p>
+<h3 id="误解-5看实际利率就够了名义利率不重要">误解 5：「看实际利率就够了，名义利率不重要」</h3>
+<p><strong>为什么错：方向是对的，但少了一个变量。</strong></p>
+<p>实际利率（名义 − 通胀）是衡量&quot;钱的购买力增长&quot;最准的尺子，这没错。</p>
+<p>但要注意：<strong>存款的&quot;实际收益&quot;对个人是完整的，对企业却不是。</strong> 企业借钱付的是名义利息，不管通胀有多少。<strong>在通胀 5%、名义贷款利率 4% 的环境里，</strong>企业的实际融资成本是 −1%（用未来更便宜的钱还今天的债），<strong>而存款人拿到的是 −1% 的实际回报。</strong></p>
+<p><strong>同一组数字，</strong>对借钱的人和存钱的人含义相反。</p>
+<h3 id="误解-6利率对股价的影响是即时生效的">误解 6：「利率对股价的影响是即时生效的」</h3>
+<p><strong>为什么错：把估值变化和报表变化混成了一次。</strong></p>
+<p>贴现率那一侧（分母）是即时的 —— 市场对利率的预期一变，估值倍数当天就能调整。</p>
+<p>报表那一侧（分子）是滞后的 —— 利息支出要等下一个季度才进利润表；新项目因为利率变了不做了，体现在财报上要更久。</p>
+<p><strong>所以同一次利率变化，</strong>会在时间上留下两种痕迹：<strong>当天体现在估值倍数上，</strong>几个季度后体现在利润表上。</p>
+<p>而这中间的时间差，正是&quot;看起来很奇怪&quot;的解释器。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 利率是给&quot;钱的现在&quot;定的价：   所有资产的价值，都是未来能到手的钱，除以一个由利率决定的数。</strong> <strong> 而利率变化之后，   最先被改写的是分母（估值倍数），   最慢才被改写的是分子（利润表）——    中间那个时间差，   就是市场看不懂的地方。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>利率到底是什么</strong>  → 借出去的钱每年多拿的那点，占本金的比例；房东的底租</li>
+<li><strong>为什么利率是&quot;全局开关&quot;</strong>  → 它给所有资产定了同一个参照价，于是所有资产被放在一张表上重新排序</li>
+<li><strong>利率影响股价的两条路</strong>  → 分母（贴现率，改估值倍数）和分子（融资成本，改利润）；前者快，后者慢</li>
+<li><strong>为什么公司业绩涨了股价反而可能走低</strong>  → 分子和分母掰手腕，分母赢了</li>
+<li><strong>什么是久期，为什么重要</strong>  → 现金流平均在多远的将来；越远，对利率越敏感</li>
+<li><strong>为什么长久期成长股对利率更敏感</strong>  → 它的价值大部分在很远的将来</li>
+<li><strong>存钱 vs 投资的正确问法</strong>  → 不是&quot;哪个赚得多&quot;，是机会成本，以及承担的风险值不值这份溢价</li>
+<li><strong>风险溢价是什么</strong>  → 承担不确定性之后，比安全选项多要求的那点收益；利率高 → 这块自动变大</li>
+<li><strong>名义利率 vs 实际利率</strong>  → 名义是牌子上写的，实际要减通胀；对存钱的人和借钱的人含义相反</li>
+<li><strong>为什么&quot;降息就是大利好&quot;是错的</strong>  → 降息通常是对经济变差的确认；价格提前反映预期，看的是意外幅度</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 利率 ② 贴现率 ③ 现值 ④ 机会成本 ⑤ 久期</strong></p>
+<p><strong> 其中最值钱的是第 3 个：</strong> <strong> 「现值」——    它是这门课唯一一个把&quot;公司赚的钱&quot;和&quot;利率&quot;缝在一起的词，   也是你以后听任何人说&quot;这家公司值多少&quot;时，   最该在脑子里自动跑一遍的那道折算。</strong></p>
+<h3 id="一张口袋卡利率怎么影响股价">一张口袋卡：利率怎么影响股价</h3>
+<table><thead><tr><th>路径</th><th>影响的量</th><th>快慢</th><th>谁受影响最大</th></tr></thead><tbody><tr><td>分母</td><td>估值倍数（市盈率等）</td><td>立刻</td><td>久期长的：长期债券、利润在远期的成长股</td></tr><tr><td>分子</td><td>利润表</td><td>几个季度</td><td>有息负债重、资本开支大的生意</td></tr><tr><td>相对定价</td><td>机会成本</td><td>一直在场</td><td>所有人 —— 拿&quot;存款&quot;当尺子量一切</td></tr></tbody></table>
+<p><strong> 记住这张卡的两条纪律：  一是</strong>先问分母，再问分子<strong>；  二是</strong>先问这门生意的资金结构（借钱多不多、扩张要不要钱），再问行业名字<strong>。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>利率上升，为什么说它像&quot;水位上涨&quot;而不是&quot;船在动&quot;？</strong></td><td>Day 13</td></tr><tr><td>2</td><td><strong>一家公司利润增长 8%，市值却掉了 12%，这可能吗？</strong></td><td>Day 13</td></tr><tr><td>3</td><td><strong>&quot;我存 3%，朋友股票赚 30%，他赢了十倍&quot; —— 这个比较错在哪？</strong></td><td>Day 13</td></tr><tr><td>4</td><td><strong>为什么&quot;降息&quot;往往发生在坏消息被确认的时候？</strong></td><td>Day 13</td></tr><tr><td>5</td><td><strong>同一家公司，为什么在利率上行时受冲击的程度取决于它的负债结构？</strong></td><td>Day 13</td></tr></tbody></table>
+<p><strong> 这五题，   就是你 Phase 3 第一课的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 3 第二课：经济周期与行业轮动。</strong></p>
+<p>今天我们讲了&quot;利率是全局开关&quot;。但开关往哪个方向拧、拧到什么位置，<strong>不是随机的 —— 它由经济所处的位置决定。</strong></p>
+<p><strong>而一旦把&quot;周期&quot;这个维度加进来，</strong>一个立刻冒出来的困惑是：</p>
+<p><strong> 同样的宏观环境，为什么有的行业如鱼得水，有的行业却度日如年？</strong></p>
+<p><strong>修车行和奶茶店，生意逻辑毫无关系，</strong>为什么它们的命运会同步？</p>
+<p><strong> 还有一个更实际的困惑：  既然不同行业在不同时期表现天差地别，   那&quot;分散投资&quot;到底在分散什么？</strong></p>
+<p><strong> 下一课，我们讲清楚：  周期有哪几个阶段、每个阶段什么样的行业在扩张、   为什么&quot;买什么&quot;这件事在周期面前要让位于&quot;这是第几轮&quot;。</strong></p>
+<p><strong>  先给你留一个可以自己想一想的问题：  假设现在正好是周期底部，  有人跟你说&quot;现在该进复苏行业了&quot;。</strong></p>
+<p><strong>  你怎么判断这句话是有道理的，  还是又一个听起来很专业的说法？   下一课我们给你一把尺子。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>顺便说一句： Phase 3 从今天开始跨出&quot;公司内部&quot;了。前面 12 课你学的是怎么读懂一家公司；接下来 6 课学的是怎么理解公司外面的那个世界 —— 而这个世界的第一个变量，就是钱的价。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-13-interest-rates.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

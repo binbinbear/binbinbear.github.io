@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 10: 性能剖析（Profiling）—— PyTorch Profiler</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 10: 性能剖析（Profiling）—— PyTorch Profiler</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-10-性能剖析profiling-pytorch-profiler">Day 10: 性能剖析（Profiling）—— PyTorch Profiler</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-剖析的第一性原理cpu-与-gpu-是两个不同的世界">1. 剖析的第一性原理：CPU 与 GPU 是两个不同的世界</a>
+    <a class="lvl3" href="#2-profiler-tableself-vs-total以及怎么读">2. Profiler Table：Self vs Total，以及怎么读</a>
+    <a class="lvl3" href="#3-trace泳道空隙和三个必须认出的模式">3. Trace：泳道、空隙，和三个必须认出的模式</a>
+    <a class="lvl3" href="#4-能力边界pytorch-profiler-vs-nsight-compute">4. 能力边界：PyTorch Profiler vs Nsight Compute</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#动手实践">动手实践</a>
+    <a class="lvl3" href="#练习-1亲手制造并诊断一个-overhead-bound">练习 1：亲手制造并诊断一个 overhead-bound</a>
+    <a class="lvl3" href="#练习-2找出隐藏的同步点">练习 2：找出&quot;隐藏的同步点&quot;</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-10-性能剖析profiling-pytorch-profiler">Day 10: 性能剖析（Profiling）—— PyTorch Profiler</h1>
+<blockquote><p>Day 9 我们把显存账单摊开算了：参数、梯度、optimizer state、激活值各占多少格子。今天第一次直面那个更根本的问题：<strong>你的模型慢，慢在哪一层？</strong> 是算子本身慢（compute bound）、是显存搬来搬去慢（memory bound）、是 CPU 下发指令慢（launch overhead）、还是数据根本没喂进来（data bound）？这四种病看起来都是&quot;慢&quot;，但药方完全不同：改算子、换精度、加融合、加 batch，各不相同。认错病 = 白优化两周。所以今天学的是<strong>诊断学</strong>，不是治疗学——Day 9 告诉你&quot;显存为什么不够&quot;，Day 10 告诉你&quot;时间到底花在哪&quot;，而这两件事在硬件上其实是同一件事：<strong>HBM 带宽是 AI Infra 最稀缺的资源</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：性能剖析 —— 怎么用 PyTorch Profiler 定位瓶颈，怎么读 self/total 时间和三泳道 trace，怎么区分「算子慢」「带宽慢」「数据在等」。这一课是<strong>整个课程的方法论核心</strong>：后面每一课的性能结论，都要用今天这套语言来验证。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>最直接命中 JD 硬性要求第 5 条</strong>（&quot;Deep understanding of performance profiling and optimization techniques&quot;）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R5</strong></td><td>Deep understanding of <strong>performance profiling</strong> and optimization techniques, together with defining and using hardware features</td><td>JD 原文点名的两项能力之一。今天讲的就是 profiling 本身：三层瓶颈的区分方法</td></tr><tr><td><strong>D2</strong></td><td>Design and prototype ... optimizations ... focusing on throughput, latency</td><td>不先 profile 就无法判断该优化吞吐还是延迟。<strong>「先测量再优化」是架构师的工作方式</strong></td></tr><tr><td><strong>B2</strong></td><td>Have experience and passion for system architecture, CPU/GPU/memory/storage/networking</td><td>Profiler 是你理解整个系统行为的窗口</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：这条 JD 要求在整个列表里最具体（唯一明确点名了一种能力）。而 NVIDIA 的工作日常就是「用户说慢了 → 你 profile → 找到那 93 ms 在哪 → 改掉」。今天这一课练的就是这个循环的前半段。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>Transformer 块的结构（attention + FFN + 残差 + LayerNorm）</li>
+<li>一次 forward 会有多少个算子</li>
+<li>token 与 embedding 的概念</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能说清 <code>torch.profiler</code> 的<strong>双泳道（two-lane）模型</strong>：CPU 泳道记录&quot;下发动作&quot;，GPU 泳道记录&quot;实际执行&quot;，两条泳道的<strong>空隙</strong>才是最有价值的诊断信息。</li>
+<li>掌握 <strong>Self 时间 vs Total 时间</strong> 的区别，能用 <code>key_averages().table(sort_by=...)</code> 定位真正的热点算子，而不是被&quot;看起来很大&quot;的父节点误导。</li>
+<li>能用 <strong>CPU 时间 ≫ GPU 时间</strong> 这个特征独立诊断出 <strong>overhead-bound（开销受限）</strong> 场景，并说出它的三个解法方向（放大计算、融合算子、CUDA Graph）。</li>
+<li>理解 <code>schedule(wait/warmup/active/repeat)</code> 的存在理由：<strong>冷启动开销（workspace 分配、cuBLAS heuristics、lazy module loading）必须被排除在测量之外</strong>，否则你会去优化一个只发生一次的假瓶颈。</li>
+<li>知道 <code>torch.profiler</code> 的能力边界：它是 <strong>system-level 工具</strong>（时间线 + 汇总统计），要深挖&quot;单个 kernel 为什么慢&quot;必须换 <strong>Nsight Compute</strong>（roofline / occupancy / stall reason）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-剖析的第一性原理cpu-与-gpu-是两个不同的世界">1. 剖析的第一性原理：CPU 与 GPU 是两个不同的世界</h3>
+<p><strong>原理推导。</strong> 一条 GPU 计算指令的执行路径是这样的：</p>
+<pre><code>Python:  y = model(x)
+   ↓  Python 解释器开销 + PyTorch dispatcher 分发
+CPU:     aten::mm → 选 kernel → cudaOccupancyMaxActiveBlocks... → cudaLaunchKernel
+   ↓  命令写进 GPU 的命令队列（异步！CPU 不等）
+GPU:     [等前一个 kernel]  ampere_bf16_s16816gemm_...  真正开始算</code></pre>
+<p>关键在于<strong>第三条箭头是异步的</strong>：<code>cudaLaunchKernel</code> 把 kernel 塞进队列就立刻返回，CPU 继续往下发指令；GPU 那边可能还在跑上一个 kernel。于是就有了两条独立的时间线：</p>
+<ul>
+<li><strong>CPU 泳道（CPU lane）</strong>：Python 执行、dispatcher 分发、算子选择、kernel launch、memcpy 发起、DDP 通信发起</li>
+<li><strong>GPU 泳道（GPU lane）</strong>：真正在 SM 上跑的 kernel、Memcpy DtoD、Memcpy H2D</li>
+</ul>
+<p>HuggingFace 的博客把这套机制讲得最透：一个 64×64 的 bf16 matmul，<strong>Self CPU time total 是 2.314 ms，而 Self CUDA time total 只有 23.104 μs</strong>——CPU 花了 2.3 毫秒准备，GPU 只用了 23 微秒干活。<strong>GPU 98% 的时间在空转</strong>。这就是 <strong>overhead-bound</strong>（开销受限）：CPU 下发指令的成本远大于 GPU 实际计算的成本。</p>
+<p>而把矩阵放大到 4096×4096 之后：</p>
+<table><thead><tr><th>规模</th><th>Self CPU time total</th><th>Self CUDA time total</th><th>状态</th></tr></thead><tbody><tr><td>64×64</td><td>2.314 ms</td><td>23.104 <strong>μs</strong></td><td>overhead-bound（GPU 空转 98%）</td></tr><tr><td>4096×4096</td><td>4.908 ms</td><td>4.495 <strong>ms</strong></td><td>compute-bound（两块都是 ms 量级）</td></tr></tbody></table>
+<p><strong>设计动机。</strong> 为什么不能只测&quot;端到端 wall-clock&quot;就完事？因为端到端时间是个<strong>混合量</strong>，它把四种完全不同的病混在一起：</p>
+<table><thead><tr><th>病</th><th>症状</th><th>误诊后果</th></tr></thead><tbody><tr><td>compute bound</td><td>GPU 忙，CPU 等 GPU</td><td>你去改 CPU 代码，白费功夫</td></tr><tr><td>memory bound</td><td>GPU 忙但 SM 利用率低</td><td>你去换更快的算子，收益为零</td></tr><tr><td>overhead bound</td><td>GPU 大片空闲</td><td>你去优化算子实现，收益为零</td></tr><tr><td>data bound</td><td>GPU 大片空闲，且 CPU 也不忙</td><td>你去改模型结构，收益为零</td></tr></tbody></table>
+<p>profiler 的全部意义就是<strong>把混合量拆解成可归因的分量</strong>。这就是为什么它要开两条泳道，而不是只给你一个总数。</p>
+<p><strong>系统全局视角。</strong> 这个&quot;CPU 下发 vs GPU 执行&quot;的分离是 AI Infra 里最昂贵的一个设计约束，一路影响到下游：</p>
+<ul>
+<li><strong>CUDA Graph（kernel launch 批量化的方向）</strong>：既然单次 launch 成本 ~5-10 μs 而小 kernel 只有几十 μs，那把一千个 kernel 的 launch 打包成一个 graph 就是必然的优化方向——它属于 Day 31「CUDA kernel 基础」之后才会展开的话题，这里先埋个伏笔。</li>
+<li><strong>torch.compile（Day 12）</strong>：Inductor 的融合本质上是在减少 <strong>kernel 数量</strong>——每次 launch 都有固定成本，少发一次就省一次。</li>
+<li><strong>通信重叠（Day 22）</strong>：CPU 把 all-reduce 发下去就返回，GPU 继续算下一个 micro-batch——这个&quot;不等&quot;的特性正是重叠的基础。</li>
+<li><strong>推理引擎（Day 23）</strong>：vLLM 之类的引擎必须做到 <strong>CPU 不成为瓶颈</strong>，否则 GPU 利用率上不去，硬件再强也没用。</li>
+</ul>
+<h3 id="2-profiler-tableself-vs-total以及怎么读">2. Profiler Table：Self vs Total，以及怎么读</h3>
+<p><strong>原理推导。</strong> <code>prof.key_averages()</code> 按算子名聚合出的一张表，核心是这几列：</p>
+<pre><code> Name              Self CPU    CPU total   Self CUDA   CUDA total   # of Calls
+ aten::conv2d      231.000us   31.931ms    0.000us     10.484ms     20
+ aten::convolution 250.000us   31.700ms    0.000us     10.484ms     20
+ aten::_convolution336.000us   31.450ms    0.000us     10.484ms     20</code></pre>
+<ul>
+<li><strong>Self CPU / Self CUDA</strong>：只算<strong>这个事件自己</strong>花的时间，<strong>不含</strong>它内部调用子算子的时间。</li>
+<li><strong>CPU total / CUDA total</strong>：自己 + 所有子孙事件的总和。</li>
+<li><strong># of Calls</strong>：调用次数。</li>
+</ul>
+<p>注意上表：<code>aten::conv2d</code> 的 Self CPU 只有 231 μs，但 CPU total 是 31.9 ms——差了 138 倍。因为 <code>conv2d</code> → <code>convolution</code> → <code>_convolution</code> → 真正的 kernel 是一条<strong>嵌套调用链</strong>，每一层的 &quot;self&quot; 都很小，&quot;total&quot; 都一样大。<strong>这是 profiler 最大的误读陷阱</strong>：初学者按 CPU total 排序，看到 <code>aten::conv2d</code> 31.9 ms 最大，就以为 conv 是瓶颈——其实真正的结论是&quot;conv 这条链上的东西最贵&quot;，但你不知道具体贵在哪一环。</p>
+<p><strong>设计动机。</strong> 为什么要同时提供 Self 和 Total？因为 profiler 服务两类不同的诊断问题：</p>
+<ul>
+<li><strong>&quot;哪个算子最贵&quot;</strong> → 看 Total（这棵树花的总时间）</li>
+<li><strong>&quot;我的代码开销在哪&quot;</strong> → 看 Self（排除了子算子，剩下的就是 dispatcher / Python / launch 的成本）</li>
+</ul>
+<p>HuggingFace 的 cheat sheet 把这条讲得很直接：<strong>&quot;CPU total ≫ Self CPU for a row → Most of the cost lives in children. Drill into the nested events, not the parent.&quot;</strong>（CPU total 远大于 Self CPU，说明成本在子节点里，要往嵌套里钻而不是盯着父节点。）</p>
+<p>另外几个必须掌握的排序键：</p>
+<table><thead><tr><th><code>sort_by</code></th><th>用途</th></tr></thead><tbody><tr><td><code>self_cpu_time_total</code></td><td>找 CPU 侧真实开销（dispatcher / Python / launch）</td></tr><tr><td><code>self_cuda_time_total</code></td><td>找 GPU 上真正耗时的 kernel</td></tr><tr><td><code>cuda_time_total</code></td><td>找热点（通常和上面结论一致，但含子树）</td></tr><tr><td><code>cpu_time_total</code></td><td>找 CPU 侧大头</td></tr><tr><td><code>self_cpu_memory_total</code></td><td>找显存分配大头（配合 <code>profile_memory=True</code>）</td></tr></tbody></table>
+<p><strong>系统全局视角。</strong> 这一节的表格阅读能力，就是你以后<strong>读别人的性能报告</strong>的能力。真实项目里性能问题几乎不会以&quot;某个算子慢 3 倍&quot;的形式出现，而是：</p>
+<ul>
+<li>&quot;为什么在 A100 上比 H100 慢得不成比例？&quot; → GPU 时间差不多但 CPU 时间差很多，问题就不在 GPU 型号，在 <strong>CPU 侧下发</strong>（数据搬运、同步点、<code>.item()</code>）。</li>
+<li>&quot;为什么多卡训练比单卡效率低？&quot; → 看 all-reduce 的 CUDA 时间占比。</li>
+<li>&quot;为什么改了模型但没变快？&quot; → 热点若在 <code>aten::index</code> / <code>aten::cat</code>，瓶颈是 <strong>memory bound 的搬运</strong>，不是算力。</li>
+</ul>
+<p>另外记住一条硬规则：<strong>table 里的 <code># of Calls</code> 是个独立信号</strong>。一个单次只要 5 μs 但被调用 10 万次的算子，比一个单次 1 ms 调用 10 次的算子更值得优化——因为它意味着<strong>融合机会</strong>（这正是 Day 12 <code>torch.compile</code> 的主战场）。</p>
+<h3 id="3-trace泳道空隙和三个必须认出的模式">3. Trace：泳道、空隙，和三个必须认出的模式</h3>
+<p><strong>原理推导。</strong> Table 是<strong>统计视角</strong>（谁最贵），Trace 是<strong>时间线视角</strong>（什么时候发生、为什么 GPU 在等）。<code>prof.export_chrome_trace(path)</code> 导出的 JSON 可以拖进 <code>chrome://tracing</code> 或 <a href="https://ui.perfetto.dev" target="_blank" rel="noopener">Perfetto UI</a> 看。</p>
+<p>一条 trace 有几条泳道：CPU 主泳道（嵌套的调用层级）、GPU 泳道（kernel 按时序排列）、以及各种辅助泳道（CUDNN、cuBLAS、MKLDNN、Memcpy）。</p>
+<p><strong>必须认出的模式一：CPU 泳道与 GPU 泳道的整体偏移（offset）。</strong></p>
+<p>HuggingFace 的例子里，CPU 与 GPU 泳道之间有 <strong>~2.5 ms 的固定偏移</strong>——CPU 提交完 kernel 后，GPU 还要过一会儿才开始执行。这不是 bug，是<strong>异步队列 + profiler 事件缓冲区</strong>共同造成的。判读规则：</p>
+<ul>
+<li><strong>整个 trace 都有偏移</strong> → 正常现象，忽略。</li>
+<li><strong>只有第一步有偏移</strong> → 冷启动（见模式三）。</li>
+<li><strong>偏移随时间增大</strong> → 有真实的 CPU-GPU 不同步（比如每步都有 <code>.item()</code> 或 <code>torch.cuda.synchronize()</code>）。</li>
+</ul>
+<p><strong>必须认出的模式二：GPU 泳道上的空隙（gap）。</strong></p>
+<p>两个 kernel 之间的空白意味着 <strong>GPU 在等 CPU</strong>。GPU 泳道上出现了空隙，就是&quot;CPU 没及时喂上&quot;的直接证据。但要注意区分两种空隙：</p>
+<table><thead><tr><th>GPU 泳道上的现象</th><th>含义</th><th>处理</th></tr></thead><tbody><tr><td><code>Activity Buffer Request</code></td><td><strong>profiler 自己在分配事件缓冲区</strong>，不是你的代码</td><td>忽略；但它常常造成第一步的 lane 偏移</td></tr><tr><td>两个 kernel 之间的普通 gap</td><td><strong>CPU 下发慢</strong>，GPU 饿死了</td><td>真实问题，去查 CPU 泳道对应位置在干什么</td></tr></tbody></table>
+<p>判断方法很实用：<strong>把 <code>active</code> 从 3 加到 20 再看</strong>。如果这个 gap 只出现一次，那它是 profiler 的缓冲区请求；如果反复出现，那是你代码里的真实问题。这是 HuggingFace 博客给的一个非常实用的诊断技巧。</p>
+<p><strong>必须认出的模式三：第一步（ProfileStep#0）明显更宽。</strong></p>
+<p>具体数字：HF 案例中，从 <code>record_function(&quot;matmul_add&quot;)</code> 进入到 <code>aten::matmul</code> 真正 dispatch 之间，有一个 <strong>227.757 μs 的&quot;死窗&quot;</strong>：</p>
+<table><thead><tr><th>Step</th><th><code>matmul_add</code> start</th><th><code>aten::matmul</code> start</th><th>gap</th></tr></thead><tbody><tr><td>#2（首个 active step）</td><td>138.736</td><td>366.493</td><td><strong>227.757 μs</strong></td></tr><tr><td>#3</td><td>517.926</td><td>523.447</td><td>5.521 μs</td></tr><tr><td>#4</td><td>610.039</td><td>614.527</td><td>4.488 μs</td></tr></tbody></table>
+<p>227 μs vs 4.5 μs，<strong>50 倍差距</strong>。原因有三个：workspace 分配、<strong>cuBLAS heuristics</strong>（第一次调用时 cuBLAS 要做 kernel 选择的启发式计算）、<strong>lazy module loading</strong>（CUDA 模块首次加载要 JIT 编译 PTX）。</p>
+<p><strong>设计动机。</strong> 为什么 PyTorch 官方专门提供了 <code>schedule</code> 机制来排除这些？因为如果不排除，你会看到一个&quot;conv 占了 30% 时间&quot;的表，然后花三天优化 conv——而那 30% 里有一半来自一个<strong>一辈子只发生一次</strong>的初始化开销。这就是 <strong><code>schedule(wait, warmup, active, repeat)</code></strong> 存在的全部理由：</p>
+<pre><span class="lang">python</span><code>schedule <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">profiler</span>.<span class="tk-attr">schedule</span>(
+    wait<span class="tk-op">=</span><span class="tk-num">1</span>,      <span class="tk-com"># 完全不采集，跳过初始化噪声</span>
+    warmup<span class="tk-op">=</span><span class="tk-num">1</span>,    <span class="tk-com"># 采集但丢弃，让 cuBLAS heuristics / lazy loading 完成</span>
+    active<span class="tk-op">=</span><span class="tk-num">3</span>,    <span class="tk-com"># 正式采集</span>
+    repeat<span class="tk-op">=</span><span class="tk-num">1</span>,    <span class="tk-com"># 只重复 1 个 cycle（不限制则无限循环）</span>
+)</code></pre>
+<p>四个阶段的语义要记准（这是官方 recipe 的原文表述）：</p>
+<ol>
+<li><code>wait</code>：<strong>profiler 未激活</strong>，纯粹跳过</li>
+<li><code>warmup</code>：<strong>profiler 已激活但结果被丢弃</strong>——这一阶段专门用来&quot;把开头那些畸形的样本扔掉&quot;</li>
+<li><code>active</code>：<strong>真正记录</strong></li>
+<li><code>repeat</code>：<strong>cycle 次数上限</strong>（默认 0 = 一直循环）</li>
+</ol>
+<p>还有一层更粗的 warmup：<strong>在进 <code>profile</code> 上下文之前</strong>先跑几步。因为 <code>wait</code> 阶段 profiler 完全没开，cuBLAS 的初始化在 <code>wait</code> 期间就完成了；而 <code>warmup</code> 阶段则负责 profiler 自身刚启动时的那些畸变样本。两层 warmup 各管一段，缺一不可。</p>
+<p><strong>设计动机（续）。</strong> 为什么不用&quot;只 profile 第 N 步&quot;这种更简单的 API？因为长任务（训练几小时）如果全程采集，trace 文件会大到打不开（几 GB JSON），profiler 自身的缓冲开销也会拖慢训练。<code>schedule</code> 让 profiler <strong>间歇性工作</strong>——这也是 <code>on_trace_ready</code> 回调存在的原因：每个 cycle 结束时回调一次，把这轮的 trace 落盘，然后继续下一轮。用法见下方&quot;代码示例&quot;里的 <code>profile_training_step()</code>。</p>
+<p><strong>注意 <code>prof.step()</code> 是必须的</strong>——没有它，profiler 不知道何时推进 schedule，schedule 也就完全不起作用。</p>
+<p><strong>系统全局视角。</strong> Trace 里的&quot;GPU 空隙&quot;这个概念，是贯穿整个课程的一个母题：</p>
+<ul>
+<li>Day 12（<code>torch.compile</code>）：融合减少 kernel 数量 → 空隙变少</li>
+<li>Day 13（FlashAttention）：IO-aware 设计，减少 HBM 往返</li>
+<li>Day 22（通信重叠）：NCCL 的 all-reduce 被塞进 GEMM 的空隙里</li>
+<li>Day 31（CUDA kernel 基础）：搞懂 launch 的真实成本，才谈得上批量 launch 填满队列</li>
+</ul>
+<p><strong>读 trace 的能力 = 读 GPU 调度能力。</strong> 这一节是整个课程里工具性最强的一节，但它的下游价值在第 13 天之后会反复兑现。</p>
+<h3 id="4-能力边界pytorch-profiler-vs-nsight-compute">4. 能力边界：PyTorch Profiler vs Nsight Compute</h3>
+<p><strong>原理推导。</strong> PyTorch Profiler 告诉你<strong>时间花在哪</strong>（where），但不告诉你<strong>为什么慢</strong>（why）。这是两个不同量级的工具：</p>
+<table><thead><tr><th>工具</th><th>层级</th><th>回答的问题</th><th>开销</th><th>典型输出</th></tr></thead><tbody><tr><td><code>torch.profiler</code></td><td>System-level</td><td><strong>时间花在哪</strong>？哪个 kernel 慢？GPU 什么时候闲着？</td><td>低（~1-5%）</td><td>时间线 + 汇总表</td></tr><tr><td>Nsight Systems</td><td>System-level</td><td>同上，但覆盖 CPU/GPU/通信全景</td><td>低（1-5%）</td><td>时间线</td></tr><tr><td><strong>Nsight Compute</strong></td><td><strong>Kernel-level</strong></td><td><strong>为什么慢</strong>？compute-bound 还是 memory-bound？warp 卡在哪？</td><td><strong>极高（10-100×）</strong></td><td>roofline、counter、stall reason</td></tr></tbody></table>
+<p>Nsight Compute 的核心武器是 <strong>roofline 模型</strong>：用<strong>算术强度（arithmetic intensity）= FLOPs / 访存字节数</strong> 把 kernel 定位到&quot;算力受限&quot;还是&quot;带宽受限&quot;区域。机器平衡点（machine balance point）= 峰值算力 ÷ 峰值带宽。</p>
+<p>以 A100 为例：峰值 bf16 算力 ~312 TFLOPS，HBM 带宽 ~1.55 TB/s，<strong>机器平衡点 ≈ 200 FLOP/byte</strong>。含义是：</p>
+<ul>
+<li>一个 kernel 的算术强度 <strong>&gt; 200</strong> → 算力受限（买算力有用）</li>
+<li><strong>&lt; 200</strong> → 带宽受限（买算力没用，省访存才有用）</li>
+</ul>
+<p>一个典型的 Transformer 层 attention：<code>softmax</code> 的算术强度极低（每个元素只做常数次运算却要读一遍写一遍），<strong>远在带宽受限区</strong>——这正是 FlashAttention（Day 13）要解决的问题。</p>
+<p><strong>设计动机。</strong> 为什么不做成&quot;一个工具全包&quot;？因为<strong>测量精度和侵入性是死敌</strong>。Nsight Compute 要拿到 occupancy、寄存器数、shared memory、每个 warp 的 stall 原因，就必须<strong>重跑 kernel 很多次</strong>（内部 replay 5-20+ 次收集 counter），每次都清缓存重跑——<strong>10-100 倍 slowdown</strong>。这种代价在单个 kernel 上可接受，在整个训练循环上完全不可行。所以标准工作流是<strong>两级漏斗</strong>：</p>
+<pre><code>torch.profiler / Nsight Systems  →  找出 top 3-5 个占 GPU 时间最多的 kernel
+              ↓  （人工筛选）
+Nsight Compute  →  只对这 3-5 个 kernel 深度剖析 → roofline + stall reason</code></pre>
+<p><strong>系统全局视角。</strong> 这个&quot;先用便宜的粗筛，再用昂贵的精查&quot;是所有性能工程的通用模式，不限于 GPU：先看火焰图（粗）→ 再看某个函数汇编（精）；先看 <code>nsys</code> 时间线（粗）→ 再看 <code>ncu</code> counter（精）。</p>
+<p>还有一个 PyTorch 特有的、比 Nsight 更快的诊断路径：<strong><code>with_flops=True</code></strong>。它让 profiler 直接用公式估算 matmul / conv2d 的 FLOPs，从而在 table 里给出<strong>算术强度</strong>，让你<strong>不离开 PyTorch 就能判断一个 kernel 是否落在带宽受限区</strong>。这在早期排查阶段极其好用——不用装 Nsight Compute，就能知道&quot;这个 matmul 是 compute-bound 的还是 memory-bound 的&quot;。</p>
+<p><strong>还有一个必须知道的坑：<code>record_shapes=True</code> 会改变被测程序的性能。</strong> 官方文档明确警告：记录 shape 时 profiler 会<strong>临时持有 tensor 的引用</strong>，这可能（a）阻止依赖引用计数的优化，（b）<strong>引入额外的 tensor 拷贝</strong>。所以 <code>record_shapes</code> 和 <code>with_stack=True</code> 都应该<strong>只在诊断阶段开启</strong>，做基准测试时必须关掉。同理，<strong>profiler 本身有开销</strong>，任何用它测出来的数字都不能用来宣称&quot;我的模型跑多快&quot;——测速必须用 <code>torch.utils.benchmark</code> 或手写 <code>cudaEvent</code> 计时。</p>
+<p><strong>系统全局视角。</strong> 把前面的东西收成一张诊断表——这是今天最实用的部分：</p>
+<table><thead><tr><th>观察到的模式</th><th>诊断</th><th>处方</th><th>对应课程</th></tr></thead><tbody><tr><td><code>Self CPU total</code> (ms) ≫ <code>Self CUDA total</code> (μs)</td><td><strong>overhead-bound</strong></td><td>放大计算 / 融合算子 / CUDA Graph</td><td>Day 12, Day 31</td></tr><tr><td><code>Self CUDA total</code> 存在但 <code>with_flops</code> 算出的算术强度 &lt; 机器平衡点</td><td><strong>memory-bound</strong></td><td>算子融合 / FlashAttention / 量化</td><td>Day 12-15</td></tr><tr><td><code>Self CUDA total</code> 大且算术强度高</td><td><strong>compute-bound</strong></td><td>换更快的 kernel / Tensor Core 精度 / 更小模型</td><td>Day 8, Day 13</td></tr><tr><td>GPU 泳道大片空白，且 CPU 泳道对应位置在 <code>aten::to</code> / <code>aten::_to_copy</code> / <code>Memcpy H2D</code></td><td><strong>data-bound</strong></td><td><code>pin_memory</code> + <code>non_blocking</code> + <code>num_workers</code> 调优</td><td>Day 7, Day 4</td></tr><tr><td>GPU 泳道大片空白，CPU 泳道在 <code>.item()</code> / <code>cudaDeviceSynchronize</code></td><td><strong>同步点太多</strong></td><td>去掉 <code>.item()</code>，改用 <code>torch.compile</code> 消除 graph break</td><td>Day 12</td></tr><tr><td><code>aten::cat</code> / <code>aten::index</code> / <code>aten::copy_</code> 占比高</td><td><strong>参数搬运</strong></td><td>权重分片（FSDP）减少冗余</td><td>Day 18</td></tr><tr><td><code># of Calls</code> 极大且单次很便宜</td><td><strong>融合机会</strong></td><td><code>torch.compile</code></td><td>Day 12</td></tr></tbody></table>
+<p><strong>诊断顺序不能乱。</strong> 常见的错误是&quot;看到 CPU 时间大就去优化 CPU 代码&quot;。但如果 GPU 时间本来只有 23 μs，那<strong>无论 CPU 多快都救不了</strong>——真正要做的不是&quot;优化 CPU&quot;，而是&quot;<strong>把 GPU 的活变大</strong>&quot;（加大 batch / 矩阵），让 GPU 时间追上来。所以顺序是：<strong>先看 GPU 忙不忙</strong>（GPU 泳道有没有空隙）→ 忙才去区分 compute/memory-bound（算术强度）→ 不忙才去查 CPU 侧（dispatcher / 同步点 / 数据搬运）。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>这段代码把上面的三层能力串起来：<strong>table 找热点 → trace 看时间线 → record_function 标出用户代码段</strong>。CPU-only 也能跑（GPU 部分会优雅跳过），有 GPU 时能跑出完整的两条泳道。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 10: torch.profiler 三层用法 —— table(统计) / trace(时间线) / record_function(标注)。
+CPU-only 可跑; 有 CUDA 时自动加 CUDA 泳道。
+&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">profiler</span> <span class="tk-kw">import</span> profile, ProfilerActivity, record_function
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">TinyMLP</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;刻意做小的模型: GPU 上跑不满, 正好暴露 launch overhead。&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d_in<span class="tk-op">=</span><span class="tk-num">1024</span>, d_hidden<span class="tk-op">=</span><span class="tk-num">512</span>, d_out<span class="tk-op">=</span><span class="tk-num">10</span>, n_blocks<span class="tk-op">=</span><span class="tk-num">4</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">blocks</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Sequential</span>(<span class="tk-op">*</span>[<span class="tk-typ">nn</span>.<span class="tk-attr">Sequential</span>(
+            <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_in, d_hidden), <span class="tk-typ">nn</span>.<span class="tk-attr">ReLU</span>(), <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_hidden, d_in),
+        ) <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(n_blocks)])
+        <span class="tk-typ">self</span>.<span class="tk-attr">head</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_in, d_out)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-kw">with</span> <span class="tk-fn">record_function</span>(<span class="tk-str">&quot;backbone&quot;</span>):   <span class="tk-com"># 用标注把&quot;我的代码段&quot;圈出来</span>
+            x <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">blocks</span>(x)
+        <span class="tk-kw">with</span> <span class="tk-fn">record_function</span>(<span class="tk-str">&quot;head&quot;</span>):
+            <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">head</span>(x)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">build</span>(device, dtype):
+    model <span class="tk-op">=</span> <span class="tk-fn">TinyMLP</span>().<span class="tk-attr">to</span>(device<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span>dtype)
+    <span class="tk-com"># warmup 必须在 profile 上下文之外: 消掉 cuBLAS heuristics / lazy module loading。</span>
+    <span class="tk-com"># 这层 warmup 和 schedule 里的 warmup 是两件事, 缺一不可。</span>
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">8</span>, <span class="tk-num">1024</span>, device<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span>dtype)
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">5</span>):
+        <span class="tk-fn">model</span>(x)
+    <span class="tk-kw">if</span> device.<span class="tk-attr">type</span> <span class="tk-op">==</span> <span class="tk-str">&quot;cuda&quot;</span>:
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()   <span class="tk-com"># 确保 warmup 的 kernel 真跑完再开始计时</span>
+    <span class="tk-kw">return</span> model, x
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">diagnose</span>(prof, device):
+    <span class="tk-str">&quot;&quot;&quot;把 table 变成诊断结论 —— overhead-bound / compute-bound / memory-bound。&quot;&quot;&quot;</span>
+    events <span class="tk-op">=</span> prof.<span class="tk-attr">key_averages</span>()
+    <span class="tk-com"># 注意: CPU-only 环境下 event 上根本没有 self_cuda_time_total 这个属性</span>
+    <span class="tk-com"># (不是值为 0, 是属性不存在)。直接访问会 AttributeError, 所以用 getattr 兜底。</span>
+    cpu_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cpu_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> events)
+    cuda_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cuda_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> events)
+    flops <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;flops&quot;</span>, <span class="tk-num">0</span>) <span class="tk-kw">or</span> <span class="tk-num">0</span> <span class="tk-kw">for</span> e <span class="tk-kw">in</span> events)
+    hot <span class="tk-op">=</span> {e.<span class="tk-attr">key</span>: e.<span class="tk-attr">count</span> <span class="tk-kw">for</span> e <span class="tk-kw">in</span> events <span class="tk-kw">if</span> e.<span class="tk-attr">count</span> <span class="tk-op">&gt;</span> <span class="tk-num">100</span>}   <span class="tk-com"># 高频调用 = 融合候选</span>
+
+    <span class="tk-kw">if</span> device.<span class="tk-attr">type</span> <span class="tk-op">!=</span> <span class="tk-str">&quot;cuda&quot;</span>:
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  CPU-only 环境: 跳过 GPU 侧判据, 只给 CPU 侧热点&quot;</span>)
+        <span class="tk-kw">for</span> e <span class="tk-kw">in</span> <span class="tk-fn">sorted</span>(events, key<span class="tk-op">=</span><span class="tk-kw">lambda</span> e: <span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cpu_time_total&quot;</span>, <span class="tk-num">0.0</span>),
+                        reverse<span class="tk-op">=</span><span class="tk-kw">True</span>)[:<span class="tk-num">3</span>]:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    {e.key:32s} self_cpu={getattr(e,&#x27;self_cpu_time_total&#x27;,0.0):9.1f}us n={e.count}&quot;</span>)
+        <span class="tk-kw">if</span> flops <span class="tk-op">&gt;</span> <span class="tk-num">0</span>:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    估算 FLOPs = {flops/1e9:.2f} GFLOP (with_flops 在 CPU 上同样有效)&quot;</span>)
+        <span class="tk-kw">return</span>
+
+    ratio <span class="tk-op">=</span> cpu_us <span class="tk-op">/</span> <span class="tk-fn">max</span>(cuda_us, <span class="tk-num">1e-9</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  Self CPU = {cpu_us/1000:.3f} ms | Self CUDA = {cuda_us:.1f} us | CPU/GPU = {ratio:.1f}&quot;</span>)
+    <span class="tk-kw">if</span> ratio <span class="tk-op">&gt;</span> <span class="tk-num">10</span>:
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 诊断: overhead-bound, GPU 大概率在空转。&quot;</span>)
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;    处方: (a) 加大 batch (b) 融合算子 (c) CUDA Graph 批量 launch&quot;</span>)
+    <span class="tk-kw">elif</span> ratio <span class="tk-op">&lt;</span> <span class="tk-num">2</span>:
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 诊断: GPU 主导 (compute-bound 或 memory-bound)。&quot;</span>)
+        <span class="tk-kw">if</span> flops <span class="tk-op">&gt;</span> <span class="tk-num">0</span>:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    估算 FLOPs = {flops/1e9:.2f} GFLOP (需再开 profile_memory 才知道访存量)&quot;</span>)
+    <span class="tk-kw">else</span>:
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 诊断: CPU 与 GPU 接近, 混合瓶颈。&quot;</span>)
+    <span class="tk-kw">if</span> hot:
+        <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 高频调用 (融合候选):&quot;</span>)
+        <span class="tk-kw">for</span> k, n <span class="tk-kw">in</span> <span class="tk-fn">sorted</span>(hot.<span class="tk-attr">items</span>(), key<span class="tk-op">=</span><span class="tk-kw">lambda</span> kv: <span class="tk-op">-</span>kv[<span class="tk-num">1</span>])[:<span class="tk-num">5</span>]:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    {k:32s} n={n}&quot;</span>)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    device <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">device</span>(<span class="tk-str">&quot;cuda&quot;</span> <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>() <span class="tk-kw">else</span> <span class="tk-str">&quot;cpu&quot;</span>)
+    dtype <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span> <span class="tk-kw">if</span> device.<span class="tk-attr">type</span> <span class="tk-op">==</span> <span class="tk-str">&quot;cuda&quot;</span> <span class="tk-kw">else</span> <span class="tk-typ">torch</span>.<span class="tk-attr">float32</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;device = {device}, dtype = {dtype}&quot;</span>)
+
+    model, x <span class="tk-op">=</span> <span class="tk-fn">build</span>(device, dtype)
+    acts <span class="tk-op">=</span> [ProfilerActivity.<span class="tk-attr">CPU</span>] <span class="tk-op">+</span> ([ProfilerActivity.<span class="tk-attr">CUDA</span>] <span class="tk-kw">if</span> device.<span class="tk-attr">type</span> <span class="tk-op">==</span> <span class="tk-str">&quot;cuda&quot;</span> <span class="tk-kw">else</span> [])
+
+    <span class="tk-com"># 第一层: table —— 统计视角, &quot;谁最贵&quot;</span>
+    <span class="tk-kw">with</span> <span class="tk-fn">profile</span>(
+        activities<span class="tk-op">=</span>acts,
+        record_shapes<span class="tk-op">=</span><span class="tk-kw">True</span>,     <span class="tk-com"># 记 shape: 能看出哪组 shape 慢, 但有性能副作用, 只在诊断期开</span>
+        with_stack<span class="tk-op">=</span><span class="tk-kw">False</span>,       <span class="tk-com"># 记 Python 调用栈: 开销更大, 需要定位到具体代码行时再开</span>
+        profile_memory<span class="tk-op">=</span><span class="tk-kw">True</span>,    <span class="tk-com"># 记显存分配 → 配合 with_flops 估算算术强度</span>
+        with_flops<span class="tk-op">=</span><span class="tk-kw">True</span>,        <span class="tk-com"># 估算 FLOPs → 判断 compute-bound 还是 memory-bound</span>
+    ) <span class="tk-kw">as</span> prof:
+        <span class="tk-fn">model</span>(x)
+        <span class="tk-com"># 退出 profile 上下文时 profiler 会自动同步, 不需要手动 synchronize</span>
+
+    sort_key <span class="tk-op">=</span> <span class="tk-str">&quot;self_cuda_time_total&quot;</span> <span class="tk-kw">if</span> device.<span class="tk-attr">type</span> <span class="tk-op">==</span> <span class="tk-str">&quot;cuda&quot;</span> <span class="tk-kw">else</span> <span class="tk-str">&quot;self_cpu_time_total&quot;</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== Table ===&quot;</span>)
+    <span class="tk-fn">print</span>(prof.<span class="tk-attr">key_averages</span>(group_by_input_shape<span class="tk-op">=</span><span class="tk-kw">True</span>).<span class="tk-attr">table</span>(
+        sort_by<span class="tk-op">=</span>sort_key, row_limit<span class="tk-op">=</span><span class="tk-num">12</span>, max_name_column_width<span class="tk-op">=</span><span class="tk-num">45</span>))
+
+    <span class="tk-fn">diagnose</span>(prof, device)
+
+    <span class="tk-com"># 第二层: trace —— 时间线视角, &quot;GPU 什么时候闲着&quot;</span>
+    <span class="tk-com"># 注意: export_chrome_trace 必须在 profiler 上下文**退出之后**调用。</span>
+    <span class="tk-com"># 在上下文里调用会 AttributeError: &#x27;NoneType&#x27; object has no attribute &#x27;save&#x27;</span>
+    <span class="tk-com"># —— 因为 kineto 的结果要等上下文退出时才 finalize。</span>
+    <span class="tk-kw">with</span> <span class="tk-fn">profile</span>(activities<span class="tk-op">=</span>acts) <span class="tk-kw">as</span> prof2:
+        <span class="tk-kw">with</span> <span class="tk-fn">record_function</span>(<span class="tk-str">&quot;my_region&quot;</span>):    <span class="tk-com"># 把自己的代码段标出来</span>
+            <span class="tk-fn">model</span>(x)
+    prof2.<span class="tk-attr">export_chrome_trace</span>(<span class="tk-str">&quot;trace.json&quot;</span>)   <span class="tk-com"># 拖进 chrome://tracing 看</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 用户标注段的耗时 (record_function 的作用) ===&quot;</span>)
+    <span class="tk-fn">print</span>(prof2.<span class="tk-attr">key_averages</span>().<span class="tk-attr">table</span>(sort_by<span class="tk-op">=</span><span class="tk-str">&quot;self_cpu_time_total&quot;</span>, row_limit<span class="tk-op">=</span><span class="tk-num">8</span>))</code></pre>
+<p><strong>运行后你应该能看到什么（CPU-only 真实输出节选，torch 2.8）：</strong></p>
+<pre><code>Name              Self CPU     CPU total    CPU Mem    # of Calls   Input Shapes             Total KFLOPs
+aten::addmm       219.752us    227.750us    64.00 KB   4           [[512],[8,1024],[1024,512]]  33554.432
+aten::addmm       201.792us    206.792us    128.00 KB  4           [[1024],[8,512],[512,1024]]  33554.432
+backbone           65.625us    536.959us    192.00 KB  1           []                        --
+head               10.625us     22.417us    320 B      1           []                        --
+aten::t             8.626us     14.708us    0 B        4           [[512,1024]]              --
+aten::linear        6.000us    248.458us    64.00 KB   4           [[8,1024],[512,1024],[512]] --</code></pre>
+<p>三个观察点：</p>
+<ul>
+<li><strong><code>Total KFLOPs</code> 只有 <code>aten::addmm</code> 有值</strong>——<code>with_flops=True</code> 只对 matmul/conv 这类有闭式公式的算子估算 FLOPs。所以<strong>算术强度只能对 GEMM 类算子算</strong>，逐元素算子的 FLOPs &quot;低到没有意义&quot;。</li>
+<li><strong><code>backbone</code> 的 Self CPU 只有 65 μs，CPU total 却有 537 μs</strong>——差 8 倍。这就是 Self vs Total：<code>record_function</code> 标注的 self 时间只算标注本身的进出开销，时间全在子算子里。<strong>注意标注行的 Self CPU 不代表你的代码有多慢，它只代表&quot;这层壳有多厚&quot;。</strong></li>
+<li><strong><code>aten::linear</code> 的 Self CPU 只有 6 μs，CPU total 有 248 μs</strong>——因为它内部要 <code>transpose</code> + <code>addmm</code>，<code>aten::t</code> 那行就是它的子节点。这就是<strong>嵌套调用链</strong>最直观的证据。</li>
+</ul>
+<p><strong>有 GPU 时额外能看到：</strong> GPU 泳道上 kernel 之间有没有空隙（GPU 饿没饿），以及 CPU/GPU 比值给出的 overhead-bound 判定。</p>
+<blockquote><p><strong>踩坑提示（实测踩到）：</strong> CPU-only 环境下，<code>FunctionEventAvg</code> 对象上<strong>根本没有 <code>self_cuda_time_total</code> 这个属性</strong>（不是值为 0，是属性不存在）。直接 <code>e.self_cuda_time_total</code> 会抛 <code>AttributeError</code>。所以跨环境跑的代码必须用 <code>getattr(e, &quot;self_cuda_time_total&quot;, 0.0)</code> 兜底——上面代码里就是这么写的。</p></blockquote>
+<h2 id="动手实践">动手实践</h2>
+<h3 id="练习-1亲手制造并诊断一个-overhead-bound">练习 1：亲手制造并诊断一个 overhead-bound</h3>
+<p><strong>目标</strong>：把&quot;GPU 空转&quot;这件事从概念变成可见的数字。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">profiler</span> <span class="tk-kw">import</span> profile, ProfilerActivity
+
+<span class="tk-kw">def</span> <span class="tk-fn">measure</span>(size, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>):
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(size, size, device<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+    w <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(size, size, device<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+
+    <span class="tk-com"># warmup：让 cuBLAS 完成 kernel 选择和 workspace 分配</span>
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">10</span>):
+        x <span class="tk-op">@</span> w
+    <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+
+    <span class="tk-kw">with</span> <span class="tk-fn">profile</span>(activities<span class="tk-op">=</span>[ProfilerActivity.<span class="tk-attr">CPU</span>, ProfilerActivity.<span class="tk-attr">CUDA</span>]) <span class="tk-kw">as</span> p:
+        <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">20</span>):
+            x <span class="tk-op">@</span> w
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+
+    ev <span class="tk-op">=</span> p.<span class="tk-attr">key_averages</span>()
+    <span class="tk-com"># 用 getattr 兜底：CPU-only 环境下 event 上没有 self_cuda_time_total 属性</span>
+    cpu_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cpu_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> ev)
+    gpu_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cuda_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> ev)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;size={size:5d}  CPU={cpu_us/1000:8.3f}ms  GPU={gpu_us:9.1f}us  ratio={cpu_us/max(gpu_us,1e-9):7.1f}&quot;</span>)
+
+<span class="tk-fn">measure</span>(<span class="tk-num">64</span>)
+<span class="tk-fn">measure</span>(<span class="tk-num">256</span>)
+<span class="tk-fn">measure</span>(<span class="tk-num">1024</span>)
+<span class="tk-fn">measure</span>(<span class="tk-num">4096</span>)</code></pre>
+<p><strong>思考</strong>：</p>
+<ol>
+<li><code>size=64</code> 和 <code>size=4096</code> 的 <code>CPU/GPU ratio</code> 差了多少倍？</li>
+<li>从 64 到 4096，<strong>CPU 时间</strong>和 <strong>GPU 时间</strong>各变了多少？为什么这两条曲线形状完全不同？</li>
+<li>如果真实模型 size 固定在 4096 但 batch 只有 1，还能享受大矩阵的&quot;摊薄效应&quot;吗？（提示：矩阵乘的 shape 决定一切）</li>
+</ol>
+<h3 id="练习-2找出隐藏的同步点">练习 2：找出&quot;隐藏的同步点&quot;</h3>
+<p><strong>目标</strong>：训练时最常见的隐形性能杀手是循环里的 <code>.item()</code> / <code>.cpu()</code> / <code>torch.cuda.synchronize()</code>，用 profiler 定位它们。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">profiler</span> <span class="tk-kw">import</span> profile, ProfilerActivity
+
+model <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">512</span>, <span class="tk-num">512</span>).<span class="tk-attr">cuda</span>()
+
+<span class="tk-kw">def</span> <span class="tk-fn">step_bad</span>():
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">64</span>, <span class="tk-num">512</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)
+    loss <span class="tk-op">=</span> <span class="tk-fn">model</span>(x).<span class="tk-attr">sum</span>()
+    loss.<span class="tk-attr">backward</span>()
+    <span class="tk-com"># ❌ 坏习惯：每个 step 都把 GPU 结果拉回 CPU</span>
+    <span class="tk-com"># 这会强制同步，GPU 和 CPU 无法重叠</span>
+    _ <span class="tk-op">=</span> loss.<span class="tk-attr">item</span>()
+
+<span class="tk-kw">def</span> <span class="tk-fn">step_good</span>():
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">64</span>, <span class="tk-num">512</span>, device<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>)
+    loss <span class="tk-op">=</span> <span class="tk-fn">model</span>(x).<span class="tk-attr">sum</span>()
+    loss.<span class="tk-attr">backward</span>()
+    <span class="tk-com"># ✅ 好习惯：不取回数值，让同步自然发生在下一次需要 CPU 数值时</span>
+    <span class="tk-com"># （或者用 loss.detach() 存着，等真要打印时再取）</span>
+
+<span class="tk-kw">for</span> fn, name <span class="tk-kw">in</span> [(step_bad, <span class="tk-str">&quot;with .item()&quot;</span>), (step_good, <span class="tk-str">&quot;without .item()&quot;</span>)]:
+    <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">5</span>):
+        <span class="tk-fn">fn</span>()
+    <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+
+    <span class="tk-kw">with</span> <span class="tk-fn">profile</span>(activities<span class="tk-op">=</span>[ProfilerActivity.<span class="tk-attr">CPU</span>, ProfilerActivity.<span class="tk-attr">CUDA</span>]) <span class="tk-kw">as</span> p:
+        <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">50</span>):
+            <span class="tk-fn">fn</span>()
+        <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">synchronize</span>()
+
+    ev <span class="tk-op">=</span> p.<span class="tk-attr">key_averages</span>()
+    cpu_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cpu_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> ev)
+    gpu_us <span class="tk-op">=</span> <span class="tk-fn">sum</span>(<span class="tk-fn">getattr</span>(e, <span class="tk-str">&quot;self_cuda_time_total&quot;</span>, <span class="tk-num">0.0</span>) <span class="tk-kw">for</span> e <span class="tk-kw">in</span> ev)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{name:16s}  CPU={cpu_us/1000:7.3f}ms  GPU={gpu_us:8.1f}us  ratio={cpu_us/max(gpu_us,1e-9):7.1f}&quot;</span>)</code></pre>
+<p><strong>思考</strong>：</p>
+<ol>
+<li>哪个版本的比例更高？这个比例告诉你什么？</li>
+<li>在 table 里，<code>aten::_local_scalar_dense</code>（<code>.item()</code> 的底层算子）会出现在哪一行？</li>
+<li>如果你要在训练中每 100 步打印一次 loss，最省事的做法是什么？（提示：不要每步都 <code>.item()</code>）</li>
+</ol>
+<h2 id="自测">自测</h2>
+<ol>
+<li><strong>profile table 里 <code>aten::conv2d</code> 的 Self CPU 是 231 μs、CPU total 是 31.9 ms。这个差距说明什么？应该看哪一列来找真正的耗时点？</strong> 答：说明 <code>conv2d</code> 是一条<strong>嵌套调用链的顶端</strong>（<code>conv2d</code> → <code>convolution</code> → <code>_convolution</code> → <code>mkldnn_convolution</code> / 真正的 kernel），231 μs 只是它自己 dispatch 的开销，31.9 ms 包含整条子树——<strong>Self 时间排除了子算子</strong>。要找&quot;哪一环最贵&quot;，看表里<strong>叶子节点</strong>（最内层的 <code>mkldnn_convolution</code> 或 CUDA kernel 行）的 self 时间，或在 trace 里展开这棵树看时间轴。&quot;CPU total ≫ Self CPU&quot;这一行本身就是信号：成本藏在 children 里，要往里钻而不是盯着父节点。</li>
+</ol>
+<ol>
+<li><strong>你的模型在 A100 上跑 1.2 秒/step，在 H100 上跑 3.5 秒/step（慢了三倍）。profile table 显示两边 <code>Self CUDA time total</code> 几乎相同，但 <code>Self CPU time total</code> 差了 2.9 秒。最可能的原因是什么？你该怎么进一步确认？</strong> 答：GPU 侧时间相同说明<strong>计算本身不是瓶颈</strong>（H100 算得更快，被别的东西抵消了）；CPU 侧多出 2.9 秒说明<strong>每 step 有大量 CPU 侧工作</strong>——三个嫌疑：①<strong>数据搬运</strong>（集群网络/存储更慢，或 DataLoader 供不上，<code>Memcpy HtoD</code> 是罪魁）；②<strong>同步点</strong>（循环里的 <code>.item()</code> / <code>.cpu()</code> 让 CPU 干等 GPU）；③<strong>kernel launch 过多</strong>（大量小 kernel，launch 开销主导）。进一步确认：导出 <strong>trace</strong> 看 GPU 泳道有没有大片空隙——有空隙说明 GPU 在饿；再看 CPU 泳道在空隙对应位置在干什么，是 <code>aten::to</code>/<code>cudaMemcpyAsync</code> 就是数据问题，是 <code>aten::_local_scalar_dense</code> 就是同步点问题。</li>
+</ol>
+<ol>
+<li><strong>为什么 PyTorch 官方专门提供 <code>schedule(wait, warmup, active, repeat)</code>，而不是简单地说&quot;只 profile 第 N 步&quot;？三个参数分别对应什么？</strong> 答：因为<strong>冷启动开销真实存在但只发生一次</strong>：第一次 GEMM 会触发 cuBLAS 的 kernel 选择启发式、workspace 分配、CUDA module 的 lazy loading（PTX JIT）。HF 实测：首个 step 从 <code>record_function</code> 进入到 <code>aten::matmul</code> dispatch 之间有 <strong>227.757 μs 死窗</strong>，后续 step 只有 ~4.5 μs——<strong>差 50 倍</strong>。不排除它，你会去优化一个一辈子只发生一次的开销。四个参数：<code>wait</code> = profiler <strong>完全未激活</strong>地跳过若干步（让初始化在这段发生）；<code>warmup</code> = profiler <strong>已激活但结果丢弃</strong>，扔掉 profiler 自身刚启动的畸形样本；<code>active</code> = 正式采集的步数；<code>repeat</code> = cycle 次数上限（长任务必须限制，否则 trace 无限膨胀）。此外还有<strong>上下文之外</strong>那层 warmup——两者各管一段，缺一不可。</li>
+</ol>
+<ol>
+<li><strong>Profiler 告诉你某个 kernel 占 GPU 时间最多。下一步你应该做什么？为什么不能直接用 PyTorch profiler 查到底？</strong> 答：下一步切到 <strong>Nsight Compute</strong> 做 kernel 级剖析（roofline / occupancy / stall reason）。PyTorch profiler 是 system-level 工具，只回答&quot;时间花在哪&quot;（where），不回答&quot;为什么慢&quot;（why）——它<strong>没有采集导致 kernel 慢的底层指标</strong>：occupancy（多少 warp 驻留 SM）、寄存器与 shared memory 用量、访存命中率、warp stall 的具体原因。这些要靠 CUPTI 的 counter 接口，而 counter 采集必须<strong>重跑 kernel 多次</strong>（replay 5-20+ 次）才能拿到稳定数值，代价是 10-100 倍 slowdown。所以是两级漏斗：先用 <code>torch.profiler</code>（开销 1-5%）筛出 top 3-5 个 kernel，再只对这 3-5 个做深度剖析。<strong>替代方案</strong>：先用 <code>with_flops=True</code> 在 PyTorch 内估算算术强度，和机器平衡点比较，快速判断 compute-bound 还是 memory-bound，省掉装 Nsight 的成本。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑一篇英文原文精读，记 3 条 ≤30 字的加深点：</p>
+<p><strong>主题 A（推荐）：HuggingFace《Profiling in PyTorch (Part 1)》</strong> 读 <code>https://huggingface.co/blog/torch-profiler</code>，重点看结尾的 <strong>&quot;Trace reading cheatsheet&quot;</strong>（Profiler table / CPU lane / GPU lane / Dispatch chain 四张表）。记 3 条：</p>
+<ol>
+<li>GPU 泳道的 <code>Activity Buffer Request</code> 说明什么，怎么区分 profiler 假象和真实问题</li>
+<li><code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code> 出现在哪类 kernel 前面，它在问驱动什么</li>
+<li><code>Memcpy DtoD</code> 紧挨 GEMM 出现是什么造成的（<code>addmm</code> 的 epilogue 为何要先把 bias 拷进目标 buffer）</li>
+</ol>
+<p><strong>主题 B：PyTorch 官方 Profiler Recipe</strong> 读 <code>https://docs.pytorch.org/tutorials/recipes/recipes/profiler_recipe.html</code> 第 7 节 &quot;Using profiler to analyze long-running jobs&quot;。记 3 条：</p>
+<ol>
+<li><code>wait</code> / <code>warmup</code> / <code>active</code> / <code>repeat</code> 四阶段的准确语义（哪些被记录、哪些被丢弃）</li>
+<li>为什么 <code>on_trace_ready</code> 回调在长任务里是必需的</li>
+<li><code>prof.step()</code> 不调用会导致什么后果</li>
+</ol>
+<p><strong>主题 C：PyTorch 官方 <code>torch.profiler</code> API 文档</strong> 读 <code>https://docs.pytorch.org/docs/stable/profiler.md</code>。记 3 条：</p>
+<ol>
+<li><code>record_shapes=True</code> 为什么会<strong>改变</strong>被测程序的性能（官方原文怎么说的）</li>
+<li><code>with_flops</code> 只支持哪几类算子的 FLOPs 估算</li>
+<li><code>key_averages()</code> 的 <code>group_by_input_shape</code> / <code>group_by_stack_n</code> 各自依赖哪个开关</li>
+</ol>
+<blockquote><p>没有 GPU 也能完成阅读任务。练习 1 需要 GPU；练习 2 可改写成 <code>torch.cuda.synchronize()</code> → <code>time.sleep()</code> 的 CPU 对照实验，同样能观察同步点的代价。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 11 进入 <strong>显存优化：梯度检查点（gradient checkpointing）</strong>。今天我们看到了 <code>aten::cat</code> / <code>aten::copy_</code> 这类&quot;搬运型&quot;算子的影子——它们在表格里占比高，意味着 <strong>memory bound</strong> 的味道。明天要正面处理这件事：反向传播必须<strong>保存所有中间激活值</strong>，这是激活值显存随层数线性增长的根源（Day 9 算过这笔账）。梯度检查点的做法是&quot;<strong>存得少、算两遍</strong>&quot;——前向时不保存中间激活，只保存少数几个&quot;检查点&quot;，反向时重算那些被扔掉的激活。明天我们会算清这笔账：省下的显存和增加的计算量之间是什么关系、什么网络结构下这个交换划算、以及它和 <strong>FlashAttention（Day 13）、序列并行（Day 21）</strong> 之间的关系。今天学会了&quot;怎么测&quot;，明天开始&quot;怎么省&quot;。</p>
+<blockquote><p>顺带一提：Day 9 那篇《显存管理》的结尾预告了&quot;Day 10 讲 kernel fusion&quot;，但按现在的大纲，kernel fusion 已经挪到 Day 12（<code>torch.compile</code>）去讲了——今天这一课补上的正是它前面缺的一环：<strong>先知道慢在哪一层，才知道该往哪个方向优化</strong>。</p></blockquote>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-10-profiler.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

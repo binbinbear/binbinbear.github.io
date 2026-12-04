@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 24：阶段小结：   你该怎么定位自己</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 24：阶段小结：   你该怎么定位自己</h1>
+  <span class="meta">Day 24 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-24阶段小结你该怎么定位自己">Day 24：阶段小结：你该怎么定位自己</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-23">本课依赖的前课（Day 23）</a>
+    <a class="lvl3" href="#类比-1菜市场里你站在哪个摊子前面-位置决定你能看到什么">类比 1：菜市场里你站在哪个摊子前面 —— 位置决定你能看到什么</a>
+    <a class="lvl3" href="#类比-2餐馆后厨的出餐考核-考核方式决定一个人怎么做事">类比 2：餐馆后厨的出餐考核 —— 考核方式决定一个人怎么做事</a>
+    <a class="lvl3" href="#类比-3拼单群里的凑人数自动下单-有些买入不是判断是规则">类比 3：拼单群里的「凑人数自动下单」—— 有些买入不是判断，是规则</a>
+    <a class="lvl3" href="#类比-4房东和租客-同一栋楼两种时间尺度">类比 4：房东和租客 —— 同一栋楼，两种时间尺度</a>
+    <a class="lvl3" href="#类比-5演唱会的黄牛和内场票-提前知道和偷来的是两回事">类比 5：演唱会的黄牛和内场票 —— 「提前知道」和「偷来的」是两回事</a>
+    <a class="lvl3" href="#类比-6暴雨天的排水口-危机里所有人都在必须卖">类比 6：暴雨天的排水口 —— 危机里所有人都在「必须卖」</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-玩家只有两种自愿的和被迫的">3.1 玩家只有两种：自愿的，和被迫的</a>
+    <a class="lvl3" href="#32-被迫动手有四种性质完全不同">3.2 「被迫动手」有四种，性质完全不同</a>
+    <a class="lvl3" href="#33-价格里其实叠着三层争论常常发生在后两层">3.3 价格里其实叠着三层，争论常常发生在后两层</a>
+    <a class="lvl3" href="#34-给自己定位四个坐标">3.4 给自己定位：四个坐标</a>
+    <a class="lvl3" href="#35-我什么都不做也是一个位置而且位置不低">3.5 「我什么都不做」也是一个位置，而且位置不低</a>
+    <a class="lvl3" href="#36-这张地图怎么用三步追问">3.6 这张地图怎么用：三步追问</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1跟着机构买总没错机构有研究能力">误解 1：「跟着机构买总没错，机构有研究能力。」</a>
+    <a class="lvl3" href="#误解-2大股东卖出说明这家公司有问题">误解 2：「大股东卖出，说明这家公司有问题。」</a>
+    <a class="lvl3" href="#误解-3内幕交易被查说明这家公司特别糟糕">误解 3：「内幕交易被查，说明这家公司特别糟糕。」</a>
+    <a class="lvl3" href="#误解-4牛熊有规律所以危机来的时候按规律应对就行">误解 4：「牛熊有规律，所以危机来的时候按规律应对就行。」</a>
+    <a class="lvl3" href="#误解-5看懂了这些我就能判断得比别人准">误解 5：「看懂了这些，我就能判断得比别人准。」</a>
+    <a class="lvl3" href="#误解-6既然我什么都不做那学这些是不是没用">误解 6：「既然我什么都不做，那学这些是不是没用。」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-24阶段小结你该怎么定位自己">Day 24：阶段小结：你该怎么定位自己</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 市场不是一个「东西在涨在跌」的地方，而是一群动机不同的玩家在互相接力；一个说法靠不靠谱，取决于你能不能问出「谁在说、谁的钱在动、他为什么必须动」。</strong> <strong>2. 这张参与者地图上最值得站的位置，不是「判断最准的人」，而是「离下单最远、但能看清前提的人」；这一课不告诉你买什么，只做一件事：把你自己在这张地图上摆好。</strong> <strong>3. 你不需要变成任何一种玩家，你需要的是一张随身地图加一套固定的追问顺序：听到任何说法，先定位它属于哪一类玩家，再问它缺了哪个前提。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-23">本课依赖的前课（Day 23）</h3>
+<p>昨天那课讲牛熊与危机，留下两样今天能直接用的东西。</p>
+<p>第一，<strong>牛熊的差别不在价格，在价格里有多少是想象出来的</strong>：泡沫里定价的是叙事和接力，不是账本；危机里真正伤人的不是下跌本身，是「想卖的时候卖不掉」。</p>
+<p>第二，<strong>危机里最危险的不是跌，是流动性同时消失</strong>，所以真正的护城河是「不必在恐慌里做决定」。</p>
+<p>今天要做的是把这两样挂到一张<strong>参与者地图</strong>上。Day 19 到 Day 23 这五课，其实是在回答同一个问题的五个切面：<strong>市场里的价格，是谁按下去的，他为什么必须按。</strong> 我们分别看了参与者、基金、内幕、股东、周期。<strong>今天把五块拼成一张图，再站进去看看你自己在哪儿。</strong></p>
+<p>顺带回指两个更早的点：Day 3 讲过<strong>价格交易的是预期，不是事实</strong>；Day 16 讲过<strong>决定风险的不是你买了什么，而是这些东西会不会一起动</strong>；Day 17 讲过<strong>大多数陷阱的燃料不是无知，是难堪和难认</strong>。这三句今天都会用上。</p>
+<h3 id="类比-1菜市场里你站在哪个摊子前面-位置决定你能看到什么">类比 1：菜市场里你站在哪个摊子前面 —— 位置决定你能看到什么</h3>
+<p>菜市场的价格确实是所有人喊出来的，但<strong>你能看到什么，取决于你站在哪儿</strong>。站在鱼摊前面，你看见的是进价和秤；站在入口的公告栏前，你看见的是全场均价和涨跌榜；站在收银台排队的人群里，你看见的是有多少人正在把菜换成钱。</p>
+<p><strong>同一个市场，三种位置，三种信息。</strong> 这是整节课的第一层：<strong>「谁是玩家」这个问题，等价于「他站在哪个摊子前面」</strong>——他能看到什么、看不到什么，决定了他会做出什么动作。</p>
+<p>回到市场：产业资本看得见工厂和订单，机构看得见调研和模型，散户看得见价格和新闻。<strong>他们之间的差别不是聪明和笨，是位置不同。</strong> 所以当有人问「他为什么买这一只」，答案通常不在智商，在<strong>他能看到什么、他被什么约束、他此刻是不是必须动手</strong>。</p>
+<h3 id="类比-2餐馆后厨的出餐考核-考核方式决定一个人怎么做事">类比 2：餐馆后厨的出餐考核 —— 考核方式决定一个人怎么做事</h3>
+<p>一家餐馆如果按「今晚卖了多少道菜」给厨师发奖金，厨师就会做快、出得多、卖相糙；如果按「三个月后回头客还来不来」考核，厨师就会做得慢，但让人记住。</p>
+<p><strong>同一双手，同一批食材，只因为考核方式不同，产出就完全不同。</strong></p>
+<p>市场里最典型的例子是基金经理。他的钱不是自己的，考核是一段时间内的相对排名。这个约束会真实地改变他的动作：<strong>换手快慢、持仓集中度、对热门赛道的容忍度，都会被考核方式塑形。</strong> 这不是说谁坏，<strong>是说谁被放在了一个会被考核塑形的位置上</strong>。</p>
+<p>所以「机构比散户专业」和「机构也在追热点」这两个说法<strong>可能同时成立</strong>——专业能力和考核压力不是互相排斥的，它们一起决定了他此刻的动作。</p>
+<h3 id="类比-3拼单群里的凑人数自动下单-有些买入不是判断是规则">类比 3：拼单群里的「凑人数自动下单」—— 有些买入不是判断，是规则</h3>
+<p>群里有个规矩：满二十人才成团，不成团就退款。于是到了截止时间，系统会自动帮你把差的那一份补上。</p>
+<p><strong>这个下单动作里没有「我觉得这东西好」这个成分</strong>，只有一个规则在推着它走。</p>
+<p>市场里最像这一类的是<strong>被动资金按规则调整仓位</strong>：指数成分变了，或者只是价格波动导致权重变了，规则就要求它必须买卖。它不判断一家公司好不好，<strong>它只负责保证自己「和指数一模一样」</strong>。</p>
+<p>这一类玩家很关键，因为<strong>它的规模不由观点决定，由规则决定</strong>。当规则说「必须买」，它就买。<strong>一类人每天都在「必须买」，他们每个人的「必须」加在一起，就是行情的燃料。</strong></p>
+<h3 id="类比-4房东和租客-同一栋楼两种时间尺度">类比 4：房东和租客 —— 同一栋楼，两种时间尺度</h3>
+<p>房东买下一栋楼，不是为了「今天有人租就赚」，他考虑的是十年之后这栋楼还在不在、这片区会不会更好。租客则只关心这个月房租贵不贵。</p>
+<p><strong>他们看着同一栋楼，做出的动作却经常相反</strong>：房东在短期没人租的时候可能也不动（他在等自己的时间尺度兑现），而一笔短线的钱可能因为「这个月没人租」就先走了。</p>
+<p>产业资本在市场里的位置就接近房东：<strong>它做决策的尺度是产业周期，不是行情周期</strong>。所以看到大股东在某个时点买进或卖出，<strong>不能直接翻译成「他看好或看空」</strong>——他可能在处理股权结构、可能在给另一条业务腾现金、可能在做税务安排。<strong>这是 Day 22 那条结论在今天的位置感：股东行为是信息，但不是结论。</strong></p>
+<h3 id="类比-5演唱会的黄牛和内场票-提前知道和偷来的是两回事">类比 5：演唱会的黄牛和内场票 —— 「提前知道」和「偷来的」是两回事</h3>
+<p>摇滚演唱会的内场票，通常在公开开售之前就有一批流到黄牛手里。拿到的方式各不相同：有人是票务系统里的工作者拿到了内部号段，有人是代购认识的渠道，有人干脆是扒网络。</p>
+<p><strong>判断这件事的性质，要问三个问题：这张票是不是公开卖的？拿到它是不是靠了不该用的身份？拿到之后是不是用来转手牟利？</strong></p>
+<p>这三点对应的正是「内幕信息」在监管上的三个要件：<strong>非公开、重要、违反保密义务</strong>。<strong>三个要件缺一个，就不是内幕交易，而只是运气、渠道优势或者普通的信息差。</strong></p>
+<p>内幕交易者在地图上是<strong>唯一一类「因为比市场早知道而获利」的玩家</strong>，行为模式跟其他人都不一样：<strong>他们赚的是时间差，不是估值差。</strong> 这一点 Day 21 展开讲过，今天只需要记住它在地图上的位置。</p>
+<h3 id="类比-6暴雨天的排水口-危机里所有人都在必须卖">类比 6：暴雨天的排水口 —— 危机里所有人都在「必须卖」</h3>
+<p>下雨的时候，屋檐的排水口不因为「我觉得雨太大了」而打开，<strong>它是被水位顶开的</strong>。</p>
+<p>行情里最像排水口被顶开的，是那些<strong>价格到了某个位置就自动触发卖出的机制</strong>：抵押品的价值跌到某个比例，担保方必须卖出抵押物来补钱；基金净值跌穿某个点，机构按合同必须赎回。<strong>这类卖出不需要坏消息，也不需要谁觉得贵——它只需要价格到了某个位置。</strong></p>
+<p>Day 23 说过，<strong>危机里最危险的不是下跌，是流动性同时消失</strong>。今天你多知道一件事：<strong>流动性消失不是抽象概念，它有一批具体的执行者</strong>——强平、赎回、到期结算、考核排名。<strong>当这批人同时动起来，价格的下行速度跟公司基本面没关系。</strong></p>
+<p><strong>这就是参与者地图最实际的用处：它让你能区分「有人看空所以卖」和「有人必须卖所以卖」。</strong> 这两件事的含义完全不同，因为前者是观点，后者是机制。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>过去六课其实只教会你一件事：市场里的每一个动作背后，都有一个带着约束的人——他能看到什么、他被什么考核、他此刻是不是必须动手。</strong>看懂了约束，就看懂了动作；看不懂约束，你看到的只是价格。</p>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 8 个词，是这一阶段结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 参与者地图</strong></p>
+<p>一句话：<strong>把市场里各类玩家按「能看到什么、被什么考核、是不是必须动手」摆到一张图上，用它解释价格由谁推动。</strong></p>
+<p>类比回扣：菜市场的摊位位置。<strong>它的用途不是预测，是解释</strong>——看到一个说法或者一个异动，先定位「这是哪一类玩家在动」，很多时候方向就清楚了。</p>
+<p><strong>② 产业资本</strong></p>
+<p>一句话：<strong>把钱投在实体经营上的企业及其背后的股东，比如上市公司的控股股东、上下游龙头公司。</strong></p>
+<p>类比回扣：房东。<strong>它的决策尺度是产业周期，不是行情周期</strong>，所以它的买卖动作不能直接翻译成「它看好股市」。</p>
+<p><strong>③ 被动资金</strong></p>
+<p>一句话：<strong>不挑个股、按规则跟着指数走的资金，比如指数基金和 ETF。</strong></p>
+<p>类比回扣：拼单群里的自动补单。<strong>它的规模不由观点决定，由规则决定</strong>，规则说买它就得买，是行情燃料里最机械的那一块。</p>
+<p><strong>④ 考核方式</strong></p>
+<p>一句话：<strong>一个人的钱从哪来、由谁按什么标准评价、评价周期多长，这套安排就是他的考核方式。</strong></p>
+<p>类比回扣：餐馆后厨的出餐标准。<strong>它是理解任何一个机构玩家行为的钥匙</strong>——同样的专业能力，放在不同的考核下会做出不同的动作。</p>
+<p><strong>⑤ 内幕信息</strong></p>
+<p>一句话：<strong>尚未公开、且一旦公开足以显著影响价格的信息；利用它交易并且违反了保密义务，才构成内幕交易。</strong></p>
+<p>类比回扣：演唱会的内场票。<strong>三个要件是非公开、重要、违反保密义务，缺一个就只是运气或者渠道优势。</strong></p>
+<p><strong>⑥ 限售解禁</strong></p>
+<p>一句话：<strong>原本约定不能卖的一部分股份，到期之后变成可以自由卖出的股份。</strong></p>
+<p>类比回扣：餐馆合伙人的「约定期满可以退出」。<strong>要注意的是，解禁只是「许可变化」，不等于「真的有人卖」</strong>——这正是 Day 22 反复强调的那条区分。</p>
+<p><strong>⑦ 强制平仓</strong></p>
+<p>一句话：<strong>因为担保物的价值跌到了某个比例，担保方按合同被迫卖出担保物来补钱。</strong></p>
+<p>类比回扣：暴雨天的排水口。<strong>它是机制不是观点</strong>——触发它的不是谁看空，而是价格本身到达了某个位置。</p>
+<p><strong>⑧ 流动性</strong></p>
+<p>一句话：<strong>你想卖出的时候，市场上有没有人愿意按你能接受的价格接手。</strong></p>
+<p>类比回扣：收银台前排队的人。<strong>危机里最贵的不是跌，是想卖的时候没人接</strong>——Day 23 讲的「卖不掉」，就是这个词。</p>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-玩家只有两种自愿的和被迫的">3.1 玩家只有两种：自愿的，和被迫的</h3>
+<p>把 Day 19 到 Day 23 讲过的所有玩家摊开，会发现最省事的分类不是「散户 / 机构 / 国家队」，而是<strong>这笔交易是出于判断，还是出于约束</strong>。</p>
+<p><strong>出于判断的交易</strong>：基金经理觉得这只股票便宜，产业资本觉得这门生意该扩张，某个个人研究完数据决定下单。<strong>这类交易的理由写在脑子里，可以被讨论、被质疑、被证伪。</strong></p>
+<p><strong>出于约束的交易</strong>：指数成分调整了，规则要求被动资金必须买卖；解禁期到了，股东可以卖了；抵押品跌到警戒线，担保方必须卖；基金净值跌穿合同约定的位置，机构必须赎回。<strong>这类交易的理由不在脑子里，在条款里。</strong></p>
+<p><strong>这个区分极其重要，因为它决定了你能不能用它做判断。</strong> 一个基于判断的卖出，你可以去研究他的判断对不对；一个基于约束的卖出，<strong>你去研究他「是不是看空」是没有意义的，他可能完全不看空。</strong></p>
+<h3 id="32-被迫动手有四种性质完全不同">3.2 「被迫动手」有四种，性质完全不同</h3>
+<p>第一种是<strong>规则触发</strong>：指数调仓、ETF 申赎、权重再平衡。触发条件写在事先公布的规则里，<strong>时点和幅度都可以提前算出来</strong>。</p>
+<p>第二种是<strong>合同触发</strong>：解禁、赎回、担保方追保、基金合同里的清盘线。触发条件写在合同里，<strong>时点可以算，幅度取决于别人怎么反应</strong>。</p>
+<p>第三种是<strong>考核触发</strong>：年末排名、保本要求、产品规模的考核期。<strong>触发条件是人定的，猜不到具体哪天</strong>——但能猜到「这段时间他会有动作」。</p>
+<p>第四种是<strong>情绪触发</strong>：恐慌时的踩踏、狂热时的抢筹。<strong>这一种没有事先写下来的条件，所以最难提前准备。</strong></p>
+<p><strong>前三种加起来，就是牛市的燃料和熊市的燃料。</strong> Day 23 说过，一类人每天都在「必须买」，他们每个人的「必须」加在一起，构成了价格的另一半；同样，一类人每天都在「必须卖」，他们每个人的「必须」加在一起，也构成了价格的另一半。<strong>理解了这个，你就不需要预测方向，也能解释很多平时看不懂的走势。</strong></p>
+<h3 id="33-价格里其实叠着三层争论常常发生在后两层">3.3 价格里其实叠着三层，争论常常发生在后两层</h3>
+<p><strong>第一层是账本层</strong>：企业实际赚了多少现金。这是唯一能被审计、能被证伪的一层。</p>
+<p><strong>第二层是共识层</strong>：市场对未来盈利的集体预期。<strong>这一层没法被审计，只能被推测</strong>，所以它是分歧最大的一层，也是大部分「这家公司到底好不好」争论的战场。</p>
+<p><strong>第三层是筹码层</strong>：谁在买、谁在卖、他们的钱是不是必须动。<strong>这一层和公司没关系，和公司的钱完全没关系，但它决定了短期内价格由谁推动。</strong></p>
+<p><strong>关键在于第三层经常被当成第一层来讲。</strong> 有人看到一个利空出来股价反而走高，就说「市场不理性」；其实更准确的说法是「筹码层的力量暂时压过了账本层的变化」——<strong>价格里装的东西和你以为的不是同一个。</strong></p>
+<h3 id="34-给自己定位四个坐标">3.4 给自己定位：四个坐标</h3>
+<p>这一课的正题是「你怎么定位自己」。参与者地图是用来给别人用的，但<strong>最后要拿它照自己</strong>。四个坐标就够了。</p>
+<p><strong>坐标一：钱的性质。</strong> 是自己的钱，还是别人的钱？<strong>自己的钱可以等，别人的钱经常不能等</strong>——别人的钱有合同规定的赎回时间。这就是 Day 20 讲基金时那条「钱从哪来决定行为的逻辑」，放到自己身上同样成立：你给别人管钱，你的处境就自动变成第 3.1 节里那种「受约束的交易者」。</p>
+<p><strong>坐标二：时间尺度。</strong> 你能等多久？<strong>一个三年后要用钱的人和一个下个月要用钱的人，面对同一份财报会做出不同的判断</strong>，这不是谁对谁错，是问题本身不同。</p>
+<p><strong>坐标三：行动自由。</strong> 你能不能自己决定什么时候买卖？有没有人按季度给你打分？有没有账户会在某个价位自动平掉？<strong>自由度和约束，是这一课里最被低估的变量。</strong></p>
+<p><strong>坐标四：信息位置。</strong> 你在公司的内部还是外部？能看到的是公告和新闻，还是订单和排产表？<strong>信息位置决定了你做的判断有没有信息优势</strong>——如果优势来自不该来的地方，那不是能力，是法律风险。</p>
+<h3 id="35-我什么都不做也是一个位置而且位置不低">3.5 「我什么都不做」也是一个位置，而且位置不低</h3>
+<p>这是这一课最想说、也最容易被跳过的一点。</p>
+<p>大多数人以为「参与市场」指的是买卖。其实在地图上还有第三个位置：<strong>观察者</strong>。而观察者有几个别处没有的优势——</p>
+<p><strong>第一，你不受考核约束。</strong> 没有年末排名，没有赎回压力，没有强平线。<strong>别人被迫动手的时刻，恰恰是你能冷静观察的时刻</strong>，这是 Day 23 那句「不必在恐慌里做决定」在结构上的来源。</p>
+<p><strong>第二，你有时间。</strong> 一笔要立刻完成的交易只能用一个结论；而观察者可以等更多信息、可以比较几个选项、可以在事后检查自己上一轮的判断对不对。<strong>这三件事在交易里做不到，在观察里做得到。</strong></p>
+<p><strong>第三，你能验证自己的判断。</strong> 观察者可以复盘：我三个月前说的那件事，现在发生了没有？<strong>能复盘的判断，才会变成能力。</strong></p>
+<p><strong>所以「不参与」不是逃避，是选了一个约束更少、可以积累更久的坐标。</strong> 当然，这不等于「什么都不用学」——恰恰相反，<strong>你要学的正是怎么把公开信息变成可靠判断</strong>，这就是这门课从 Day 1 到今天在做的事。</p>
+<h3 id="36-这张地图怎么用三步追问">3.6 这张地图怎么用：三步追问</h3>
+<p>拿到任何一个说法（来自同事、群友、财经博主、新闻标题），按三步走一遍：</p>
+<p><strong>第一步，谁在说？</strong> 这句话背后是自媒体的流量逻辑、基金的排名逻辑、公司的融资逻辑，还是一个普通人的经验分享？<strong>先判断说话人靠什么吃饭。</strong></p>
+<p><strong>第二步，他能看到什么、被什么约束？</strong> 用今天学的坐标去套：他有没有信息优势？他的动作是出于判断还是出于约束？<strong>如果他处于「必须买」的位置，他说的「看好」就不代表他真的看好。</strong></p>
+<p><strong>第三步，这句话缺哪个前提？</strong> 一句听起来很有道理的话，往往是因为把前提悄悄删掉了。「这只股票被低估了」缺的是「相对什么口径的低估」；「行业景气度好」缺的是「好多久、传到利润表要多久」；「国家队进场了」缺的是「进场的规模相对成交量有多小」。<strong>删掉的前提，就是你该追问的东西。</strong></p>
+<p><strong>这三步走完，一个说法基本就定性了：它是机制陈述、观点陈述，还是情绪陈述。</strong> Day 25 会专门讲怎么给这三类说法分级。</p>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1跟着机构买总没错机构有研究能力">误解 1：「跟着机构买总没错，机构有研究能力。」</h3>
+<p><strong>为什么错</strong>：这句话把「能力」和「约束」混成了一件事，而 Day 19 到 Day 23 讲的就是这两者的分离。<strong>机构有研究能力是真的，但机构的钱有考核期。</strong> 一个排名压力大的基金经理，在最不该买的时候反而买进，跟一个没有研究能力但完全按规则操作的指数基金，前者未必更懂。</p>
+<p><strong>更要紧的一点是：你能看到的机构动作，通常是已经公开的、滞后的。</strong> 等你在新闻里看到「某某基金买进了更多」，这件事已经发生过了，价格里也已经包含了这个动作。<strong>你能抄到的从来不是判断，是行为的余波。</strong></p>
+<p><strong>正确说法</strong>：机构的动作值得作为「约束信号」来读——他为什么在这个时点做这个动作，是判断驱动还是规则驱动。<strong>不是作为「能力背书」来读。</strong></p>
+<h3 id="误解-2大股东卖出说明这家公司有问题">误解 2：「大股东卖出，说明这家公司有问题。」</h3>
+<p><strong>为什么错</strong>：这正是 Day 22 花整节课拆掉的误解，今天它在阶段小结里再来一次。<strong>大股东卖出是一个行为事实，不是一个结论。</strong> 它至少可以有四种解释：估值到了他心里的区间、他需要现金去做别的事、股份到期可以卖了、公司治理结构变化（比如从控制型变成财务型持有）。</p>
+<p><strong>这四种解释对应的结论完全不同</strong>：第一种说明价格可能到了他的目标区间，第二种跟公司经营无关，第三种由制度本身决定，第四种可能说明公司战略要变。<strong>「大股东卖出」这一个事实，无法在这四种里做区分，所以它本身不能支撑「公司有问题」这个结论。</strong></p>
+<p><strong>正确说法</strong>：股东行为是<strong>信息</strong>，不是<strong>结论</strong>。它值得让你多想一个问题，而不是让你下一个结论。</p>
+<h3 id="误解-3内幕交易被查说明这家公司特别糟糕">误解 3：「内幕交易被查，说明这家公司特别糟糕。」</h3>
+<p><strong>为什么错</strong>：这里面有两处错。第一，<strong>内幕交易的「内」不等于「坏」</strong>——信息可能确实是真的、也可能确实是假的，但利用它的方式是违法的。违法的是<strong>行为</strong>，不是公司。<strong>一家被举报的公司，问题在于有人违规操作，而不是业务不行。</strong></p>
+<p>第二处更隐蔽：<strong>反过来也成立</strong>——没有内幕交易被查，不等于没有内幕交易。查处永远只是冰山一角。</p>
+<p><strong>正确说法</strong>：内幕交易是一个<strong>法律和治理的信号</strong>，它说明这家公司的信息不对称程度高、或者治理结构有缝，<strong>但它不构成对这家公司的经营判断</strong>。</p>
+<h3 id="误解-4牛熊有规律所以危机来的时候按规律应对就行">误解 4：「牛熊有规律，所以危机来的时候按规律应对就行。」</h3>
+<p><strong>为什么错</strong>：因为规律的<strong>适用范围</strong>和<strong>执行条件</strong>被漏掉了。</p>
+<p><strong>牛熊的规律性来自「被迫动手的人是谁」这个结构</strong>，它在正常时期成立，是因为规则和合同都按部就班。<strong>但危机之所以是危机，正是因为有一批约束在同一时刻失效了。</strong> Day 23 讲过流动性同时消失——<strong>在流动性正常的时候，「价格到了某个位置就会有资金接手」这个假设成立；在流动性枯竭的时候，这个假设不成立，而你恰恰是在那个时候才最需要它。</strong></p>
+<p><strong>正确说法</strong>：规律告诉你「什么样的结构是脆弱的」，这让你能在事前识别；<strong>但规律不保证在崩塌当天还能用。</strong> 所以 Day 23 的结论才是「真正的护城河是不必在恐慌里做决定」——<strong>不是「在恐慌里按规律操作」。</strong></p>
+<h3 id="误解-5看懂了这些我就能判断得比别人准">误解 5：「看懂了这些，我就能判断得比别人准。」</h3>
+<p><strong>为什么错</strong>：这套地图解决的是<strong>理解问题</strong>，不是<strong>预测问题</strong>。</p>
+<p><strong>它能帮你的是</strong>：听懂一个说法在讲哪一层、识别一个动作背后是判断还是约束、发现一句话缺了哪个前提、知道哪些结构是脆弱的。<strong>这些都是「不犯低级错」的能力。</strong></p>
+<p><strong>它不能帮你的是</strong>：预测明天哪个板块涨、某只股票会到多少。<strong>因为那些问题的答案在第三层（筹码层），而第三层的信息你永远拿不全。</strong> 事实上，<strong>第三层的信息优势是专业玩家的饭碗</strong>——你作为观察者根本没有、也不该有这个优势。</p>
+<p><strong>正确说法</strong>：这门课的产出是<strong>判断的质量和可验证性</strong>，不是判断的准确率。<strong>准确率需要内幕级别的信息，那不是你能合法获得的东西。</strong></p>
+<h3 id="误解-6既然我什么都不做那学这些是不是没用">误解 6：「既然我什么都不做，那学这些是不是没用。」</h3>
+<p><strong>为什么错</strong>：因为<strong>你确实在做决定，只是还没意识到。</strong></p>
+<p>你每天都在决定：要不要买一个同事推荐的东西、要不要把年终奖放进某个账户、要不要相信一条让你兴奋的消息、要不要在市场大跌时改主意。<strong>这些决定一样会消耗你的钱和情绪，只是没有人在旁边看着。</strong></p>
+<p>更重要的是<strong>观察者这个位置有实实在在的收益</strong>：你有时间、有复盘的条件、没有被考核约束。<strong>很多人亏钱不是因为不聪明，是因为在别人被迫动手的时刻，自己也跟着动了。</strong> 而你只要做到「我能说清楚这东西为什么贵、这套说法缺哪个前提」，就已经比身边绝大多数人强了。</p>
+<p><strong>正确说法</strong>：不参与市场是<strong>一个选择</strong>，不是<strong>放弃学习</strong>。<strong>而这个选择能不能守住，恰恰取决于你有没有把这套东西学明白。</strong></p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这六条误解的共同点是：都在拿一个「看起来合理」的直觉去跨层。</strong> 拿经营结论跨到行为层、拿能力跨到约束层、拿规律跨到极端情形、拿看懂跨到能赢、拿不参与跨到不用学——<strong>每一次跨层，结论都会变样。</strong></p>
+<p><strong>而这层「不许跨」的意思，恰恰是这张参与者地图最有用的地方：它给了你一个坐标系，让你能一眼看出一个说法停在哪一层。</strong></p>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>这一阶段真正教你的不是「有几种玩家」，而是「每一个动作背后都站着一个带着约束的人」；看懂了约束，你就从看价格，进到了看价格是怎么被按出来的。</strong> <strong>而你不用变成任何一种玩家——你只要知道自己站在哪一格，就够了。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：参与者地图、考核方式、必须动手、约束、信息位置。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（注意，这些是<strong>解释机制</strong>，不是给建议）：</p>
+<p><strong>第一，你能解释「为什么同一个利好，股价可以不涨」。</strong> 不用说「因为庄家出货」，而是说：<strong>一个利好的价格效应，取决于它在三层里的哪一层 —— 如果它没有改变账本层，只是市场早就预期到了，那它在共识层就没有新增；如果新增的量小于抛压规模，它在筹码层就被吸收了。</strong> 这句话比「庄家出货」信息量大得多，因为它<strong>告诉你该去看什么</strong>：去看这个利好是不是已经在价格里（共识层），去看当天的成交量和结构（筹码层）。</p>
+<p><strong>第二，你能解释「为什么机构有时候看起来很蠢」。</strong> 因为<strong>行为不一定来自判断</strong>。你可以用四个来源去拆：规则触发、合同触发、考核触发、情绪触发。<strong>先用这四个来源排查一遍，再去评价这个决策对不对。</strong> 顺序反过来，你就会把一次被规则驱动的操作，误判成一个专业判断。</p>
+<p><strong>第三，你能听出一个说法停在哪一层。</strong> 账本层（企业实际赚了多少）、共识层（市场对未来盈利的预期）、筹码层（谁在买谁在卖）。<strong>大部分看起来「不可理喻」的争论，其实是一方在说账本层、另一方在说筹码层，谁也没在听谁说话。</strong> 认出层次，争论就降温了。</p>
+<p><strong>第四，你能说出自己的位置，并且知道它的边界。</strong> 四个坐标：钱的性质、时间尺度、行动自由、信息位置。<strong>你在公司的内部还是外部，决定了你有没有信息优势；你的钱是自己的还是别人的、能不能等，决定了你有没有被迫动手的时刻。</strong> 这四个坐标填完，你至少知道自己<strong>不该去做什么</strong>——<strong>这比知道自己该做什么更可靠。</strong></p>
+<p><strong>第五，你能接上 Day 23 那条线。</strong> 危机里真正让人受伤的不是下跌，是流动性同时消失；这句话在今天有了具体的执行者：<strong>强平、赎回、到期结算、考核排名。</strong> 它们在平常日子里各自按规则运行，看起来像背景噪音；<strong>危机里它们同时启动，就是那把本来没有引线的炸药。</strong> 昨天你知道了机制，今天你知道了谁在里面。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>「某基金经理重仓一只小盘股」——这是判断驱动的交易，还是约束驱动的交易？你还需要什么信息才能分清？</li>
+<li>一家公司公告大股东卖出全部持股。你能列出几种解释？其中哪一种是制度性的？</li>
+<li>一个朋友说「新能源行业景气度很好，股价有支撑」。这句话停在哪一层？它缺哪个前提？</li>
+<li>为什么「不参与市场」也是一个需要认真选的位置，而不是默认选项？</li>
+<li>你怎么判断一笔抛售是「有人看空」，还是「有人必须卖」？</li>
+</ol>
+<p><strong>第 1 题</strong>：两种都可能，而且大概率是混合的。要分清需要看他的产品结构和考核方式——<strong>如果这只股票占他产品的比例很高、或者他处在考核期临近，约束的权重就大。</strong>第 2 题<strong>：至少四种——估值到了他的目标区间、他需要现金做别的事、限售期到期可卖了、公司从控制型变成财务型持有。</strong>其中「限售期到期」是制度性的，跟他对公司的看法无关。<strong>第 3 题</strong>：停在了共识层（或者只是停在了情绪层）。缺的前提是：<strong>景气度传到利润表要多久，以及现在的价格里已经放进了多少景气。</strong>第 4 题<strong>：因为观察者有时间和复盘的条件、不受考核约束、能在别人被迫动手的时刻保持判断——</strong>这个位置的优势恰恰来自约束少。<strong>第 5 题</strong>：问三个问题：卖方是不是在某个必须成交的节点上（赎回、考核、到期）、这笔卖出的规模相对成交量大不大、有没有同向的机制在同时触发（强平链条）。<strong>如果三条都指向机制，那它就不是观点。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天开始<strong>Phase 5</strong>：「怎么看、怎么判断、怎么不亏」——<strong>这是整个课程的收尾阶段</strong>，目标从「看懂机制」转成「判断一个说法靠不靠谱」。</p>
+<p><strong>Day 25 讲的是：怎么判断一个说法可不可信。</strong> 我们会拆「股评黑话」——那些听起来很专业、实际上无法被检验的说法长什么样；会讲一个说法该怎么查证、去哪儿查；会给来源分级：<strong>谁在说、他的钱从哪来、他有没有动机让你这么理解。</strong></p>
+<p>留一个悬念问题给你，<strong>它是明天整节课的骨架</strong>：</p>
+<blockquote><p><strong>今天你已经会定位「谁在说」了。 那么下一个问题来了：如果一个人说的机制完全正确、逻辑无懈可击，但他的结论依然可能是错的。</strong> <strong>会不会有这种事？</strong></p></blockquote>
+<p>提示：回到今天的三层结构。<strong>一个说法即使把共识层和筹码层都讲对了，只要它在账本层说错了，整个结论就是错的。</strong> 而<strong>账本层恰恰是唯一能被验证的那一层</strong>。</p>
+<p>明天就讲：<strong>怎么用最少的时间，去验证一个说法最关键的那一层。</strong></p>
+<p><strong>再往后预告两课</strong>：Day 26 讲<strong>看财报和公告的工具</strong>——公告在哪、怎么搜、有哪些免费数据源，把今天「信息位置」那一条变成可以上手的动作；Day 27 讲<strong>风险与仓位</strong>，也就是那句「不必在恐慌里做决定」怎么被翻译成具体做法。<strong>回头看这 24 天你会发现，Day 17 讲的那些陷阱、Phase 4 讲的这些机制，目的都是同一件事：让你在听到一个结论时，能多问一句「这个结论的前提是什么」。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。本课数字均为教学假设，不是真实数据。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-24-phase4-recap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

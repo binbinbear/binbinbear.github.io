@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 03：股价为什么天天变</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 03：股价为什么天天变</h1>
+  <span class="meta">Day 3 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-3股价为什么天天变">Day 3：股价为什么天天变</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-6-个词">必须记住的 6 个词</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-供需曲线为什么想买的人多就涨">3.1 供需曲线：为什么「想买的人多」就涨</a>
+    <a class="lvl3" href="#32-三个层次的价格">3.2 三个层次的价格</a>
+    <a class="lvl3" href="#33-长期看什么为什么好公司也会跌很久">3.3 长期看什么：为什么「好公司也会跌很久」</a>
+    <a class="lvl3" href="#34-一个反常识的推论">3.4 一个反常识的推论</a>
+    <a class="lvl3" href="#35-用一个具体例子走完全程">3.5 用一个具体例子走完全程</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1跌了就是便宜了">误解 1：「跌了就是便宜了」</a>
+    <a class="lvl3" href="#误解-2pe-低就是好股票">误解 2：「PE 低就是好股票」</a>
+    <a class="lvl3" href="#误解-3股价是公司价值的体现所以看股价就知道公司好不好">误解 3：「股价是公司价值的体现，所以看股价就知道公司好不好」</a>
+    <a class="lvl3" href="#误解-4成交量放大说明有人在买是好事">误解 4：「成交量放大说明有人在买，是好事」</a>
+    <a class="lvl3" href="#误解-5涨了这么多肯定要跌回来了">误解 5：「涨了这么多，肯定要跌回来了」</a>
+    <a class="lvl3" href="#误解-6反正我不打算卖看不看价格有什么区别">误解 6：「反正我不打算卖，看不看价格有什么区别」</a>
+    <a class="lvl3" href="#误解-7分红送转就是白拿钱">误解 7：「分红送转就是白拿钱」</a>
+    <a class="lvl3" href="#误解-8我有长期计划所以不用看短期价格">误解 8：「我有长期计划，所以不用看短期价格」</a>
+    <a class="lvl3" href="#误解-9公司说自己要回购要做慈善所以是好公司">误解 9：「公司说自己要回购、要做慈善，所以是好公司」</a>
+    <a class="lvl3" href="#误解-10涨停跌停是市场的保护机制跌停了就不能更惨了">误解 10：「涨停/跌停是市场的保护机制，跌停了就不能更惨了」</a>
+    <a class="lvl3" href="#误解-11大盘涨了我的股票就会涨">误解 11：「大盘涨了，我的股票就会涨」</a>
+    <a class="lvl3" href="#误解-12这家公司我了解所以它涨的时候一定涨得比大盘多">误解 12：「这家公司我了解，所以它涨的时候一定涨得比大盘多」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-6-个词">今天能带走的 6 个词</a>
+    <a class="lvl3" href="#下次预告">下次预告</a>
+  </nav>
+  <main>
+<h1 id="day-3股价为什么天天变">Day 3：股价为什么天天变</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong><strong>1. 股价不是「公司值多少钱」，而是「此刻买卖双方愿意成交的价码」——它每天变，是因为每天大家的判断都在变。</strong></strong></p>
+<p><strong><strong>2. 短期股价由「情绪和资金」主导，长期股价由「公司赚的钱」主导。短期看情绪，长期看赚钱。</strong></strong></p>
+<p><strong><strong>3. 「便宜」和「贵」不是股价数字决定的，是相对于「这家公司未来能赚多少钱」决定的。</strong></strong></p></blockquote>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<p>先做个实验。</p>
+<p>假设你手里有一箱苹果，箱子上贴着「200 元」。今天你在小区门口摆摊，卖 150 元，有人买走；明天你出摊，对面老王也在摆摊，他卖 180 元，也有人买走。</p>
+<p><strong>这箱苹果本身变了吗？</strong> 没有。苹果还是那些苹果，还是那个重量，还是那个甜度。</p>
+<p><strong>但「这箱苹果值多少钱」这个数字变了吗？</strong> 变了。因为<strong>能成交的价码</strong>变了 —— 不是因为苹果变了，是因为<strong>你旁边多了个老王</strong>。</p>
+<p><strong>股票就是这个游戏，只是主角从苹果换成了公司。</strong></p>
+<p>你在手机上看到的那个数字，比如「XX 科技 32.50 元」，它<strong>不是</strong>这家公司「值 32.50 元」，也不代表「公司一共值 32.5 亿」。</p>
+<p>它只代表一件事：</p>
+<blockquote><p><strong><strong> 在刚刚成交的那一瞬间，有人愿意花 32.50 元买一股，另一个人愿意以这个价卖掉。</strong></strong></p></blockquote>
+<p>就这么简单。<strong>没有别的含义。</strong></p>
+<p>那接下来两个问题就自然浮出来了：</p>
+<p><strong>问题一：为什么每天这个数字都在跳？</strong></p>
+<p>因为每天都有新的人进场和新的人离场，而<strong>每个人对「这家公司未来能赚多少钱」的判断都不一样</strong>。</p>
+<p>有个人觉得这家公司明年能赚 50 亿，觉得很便宜，愿意买；另一个人觉得它明年只能赚 5 亿，觉得太贵了，愿意卖。<strong>两个人的判断差 10 倍，价格就出来了。</strong></p>
+<p>每天都有新的判断出现，所以价格每天都在动。</p>
+<p><strong>问题二：那价格到底跟什么有关？</strong></p>
+<p>这是本课的核心，我给你一个<strong>必须记住的框架</strong>：</p>
+<p><strong> 价格 = 公司未来能赚的钱 × 别人愿意为它付的倍数</strong></p>
+<p>拆开看就两半：</p>
+<ul>
+<li><strong>前半段：未来能赚多少钱</strong> —— 这是「基本面」，由公司经营决定</li>
+<li><strong>后半段：愿意付几倍</strong> —— 这是「情绪面」，由当下的市场氛围决定</li>
+</ul>
+<p><strong> 关键洞察：</strong> <strong>短期（一周、一个月）里，价格 90% 由后半段决定；长期（三年、五年）里，价格几乎完全由前半段决定。</strong></p>
+<p>翻译成人话：</p>
+<blockquote><p><strong><strong> 短期内，市场像一群人在拍卖会上抢一幅画，气氛一热价格就飙；长期内，市场像验钞机一样数这家公司到底赚了多少钞票。</strong></strong></p></blockquote>
+<p>这就是为什么你会看到这种怪事：</p>
+<ul>
+<li><strong>一家公司财报很好，但股价跌了</strong> —— 因为「太好，市场早就预期到了」，买的人觉得「我买晚了」</li>
+<li><strong>一家公司财报一般，但股价涨了</strong> —— 因为「比大家预期的还要好一点」</li>
+<li><strong>一家公司什么坏事都没出，股价却天天涨</strong> —— 因为「大家都在买，队伍很长」</li>
+</ul>
+<p><strong> 看懂这三条，你就理解了行情软件上一大半的现象。</strong></p>
+<p><strong> 还有一个特别反直觉、但特别重要的点：</strong></p>
+<p><strong>「跌了」不等于「便宜了」。</strong></p>
+<p>这是新手最常踩的坑。股价从 100 跌到 50，很多人立刻欢呼「腰斩！便宜！买！」。</p>
+<p>但请先问三个问题：</p>
+<ol>
+<li><strong>这家公司的盈利能力变了吗？</strong> 如果没变，那它还是值 100，只是现在只卖 50 →<strong>确实便宜了</strong></li>
+<li><strong>还是它现在只值 50 了？</strong>（生意变差了、竞争激烈了、行业塌了）→<strong>它不便宜，它只是跌到了它该在的位置</strong></li>
+</ol>
+<p><strong> 所以「跌了多少」根本不是判断依据，「公司变好还是变差了」才是。</strong></p>
+<p><strong> 这也是为什么「跌了就是机会」这句话，   是一句极其危险的话。</strong></p>
+<p><strong> 有些股票跌，是因为它该跌。</strong></p>
+<p><strong> 再补一个能帮你省很多时间的直觉：</strong></p>
+<p><strong> 你以后会经常听到三个时间尺度，    它们说的根本不是一回事：</strong></p>
+<p><strong> 「今天涨了多少」——  这是</strong>情绪<strong>的问题，    谁在买谁在卖，   跟公司做得好不好几乎没关系。</strong></p>
+<p><strong> 「这个季度业绩怎么样」——  这是</strong>预期差<strong>的问题，    关键是「比你想的好还是差」。</strong></p>
+<p><strong> 「这家公司三年后能赚多少」——  这是</strong>生意<strong>的问题，    行业格局、竞争、赚钱能力。</strong></p>
+<p><strong>   三句话记法：</strong> <strong>   「</strong>今天看情绪， 这个季度看预期， 几年后看生意。<strong>」</strong></p>
+<p><strong>   而绝大多数人亏钱，    是因为用「今天的情绪」去买「几年后的生意」。</strong></p>
+<p><strong>   再补一句更实在的：</strong> <strong>   「今天涨了多少」这个问题，     正确答案是「   与你该不该买这家公司，    完全无关」。</strong> <strong>   你如果因为「它今天涨了 5%」而想买，    那你买的是「别人的情绪」，    不是「一家好公司」。</strong></p>
+<p><strong>   而「跌了 5%」也不能反向证明「它便宜」。</strong> <strong>      这两句话其实是同一句话：</strong> <strong>      「今天的涨跌」      是一层噪音，       不要让它进入你的决策。</strong></p>
+<p><strong>   真正该进入决策的只有两个：</strong> <strong>① 这门生意未来能赚多少钱（生意本身）</strong> <strong>② 我为它付的价格，相对这个未来贵不贵（价格）</strong></p>
+<p><strong>    这两件事      都不需要看今天的K线图。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-6-个词">必须记住的 6 个词</h3>
+<p><strong>① 股价（Price）</strong> 一句话：<strong>一股在最近一次成交时的价格。</strong> 它是「结果」，不是「原因」。看到股价，就该问一句：谁在买，谁在卖，他们凭什么？</p>
+<p><strong>② 估值（Valuation）</strong> 一句话：<strong>你为这家公司整体付了多少钱。</strong></p>
+<p>比方说公司一共 10 亿股，股价 20 元，那<strong>总市值</strong>（也叫市值）= 10 亿 × 20 =<strong>200 亿</strong>。</p>
+<p><strong>注意这个区分</strong>（ 第一天就说过，这里再强调一次 ）： <strong>股价 20 元 ≠ 公司值 20 元。 股价说的是「一股多少钱」，市值说的是「整家公司多少钱」。</strong></p>
+<p><strong>③ 市盈率（PE） 最常被滥用的一个词</strong> 一句话：<strong>市值 ÷ 一年赚的净利润 = 你为公司每 1 块钱利润付了多少钱。</strong></p>
+<p>举例：</p>
+<ul>
+<li>公司市值 200 亿，一年净赚 20 亿 → PE = 10 倍</li>
+<li>公司市值 200 亿，一年净赚 5 亿 → PE = 40 倍</li>
+</ul>
+<p><strong> 同一市值，一个 10 倍一个 40 倍， 差别巨大。</strong> 因为前者「便宜」，后者「贵」。 这就是「股价一样，不代表估值一样」。</p>
+<p><strong> 三个必须知道的事实：</strong></p>
+<ol>
+<li><strong>PE 高不代表会跌，PE 低不代表会涨。</strong>  它只说明「现在的价格相对当前利润贵不贵」。</li>
+<li><strong>PE 是「过去」的镜子。</strong>  公司今年利润暴涨，PE 会突然变低，   但这可能只是周期顶点的假象。</li>
+<li><strong>PE 对不同行业没法直接比。</strong>  银行 PE 5 倍、软件公司 PE 60 倍很正常， 因为盈利模式完全不同。</li>
+</ol>
+<p><strong>④ 成交量（Volume）</strong> 一句话：<strong>一段时间内成交了多少股。</strong></p>
+<p><strong> 它的作用是给股价「加注水」或「抽水」：</strong></p>
+<ul>
+<li><strong>价涨 + 量放大</strong> →  有人在大量买， 认同的人在变多</li>
+<li><strong>价涨 + 量萎缩</strong> →  涨得虚， 可能是「没人卖， 没人接」</li>
+<li><strong>价跌 + 量放大</strong> →  有人在大量抛，<strong>这是最需要警惕的组合</strong></li>
+<li><strong>价跌 + 量萎缩</strong> →  只是没人买， 不代表坏消息</li>
+</ul>
+<p><strong>⑤ 情绪 / 预期（Sentiment / Expectation）</strong> 一句话：<strong>市场当下「以为」会发生什么。</strong></p>
+<p><strong> 这两个词是本课的题眼， 记住这个机制：</strong></p>
+<p><strong> 股价反映的不是「已经发生的事」，   而是「大家以为会发生的事」。</strong></p>
+<p><strong> 而且， 「实际结果」和「预期」的差距，   才是股价涨跌的直接原因：</strong></p>
+<table><thead><tr><th>情况</th><th>实际结果</th><th>预期</th><th>结果</th></tr></thead><tbody><tr><td>A</td><td>赚了 10 亿</td><td>大家以为赚 5 亿</td><td><strong>超预期 → 涨</strong></td></tr><tr><td>B</td><td>赚了 10 亿</td><td>大家以为赚 15 亿</td><td><strong>不及预期 → 跌</strong></td></tr><tr><td>C</td><td>亏了 2 亿</td><td>大家以为赚 8 亿</td><td><strong>暴雷 → 暴跌</strong></td></tr></tbody></table>
+<p><strong> 看懂这张表， 你就懂了为什么「好消息」也能跌。</strong></p>
+<p><strong> 而且你还得知道一个反直觉的事实：</strong> <strong>好消息公布之后，股价往往先涨后跌。</strong>  因为「好消息兑现」的那一刻，<strong>买盘消失了。</strong></p>
+<p><strong>⑥ 股息率（Dividend Yield）</strong> 一句话：<strong>公司每年分给股东的钱，占股价的比例。</strong></p>
+<p>举例：股价 20 元，每年每股分红 1 元 → 股息率 5%。</p>
+<p><strong> 为什么单独讲它？</strong> <strong> 因为它是股价之外，   「公司真的把钱拿出来给你」的少数几个客观指标之一。</strong></p>
+<p><strong>  但同样有坑：</strong> <strong>  ① 分红的钱来自公司，   拿了分红股价会相应下调，   你的总市值不会因为分红而变多。</strong> <strong>  ② 高股息率也可能是「股价跌得很惨」造成的，   分母小，比例自然高。</strong></p>
+<p><strong>  记住： 股息率是「你从口袋里拿到的现金比例」，   不是「收益率」，   两者完全不是一回事。</strong></p>
+<p><strong>  ⑦ 换手率（Turnover Rate） 一句话就够</strong></p>
+<p><strong> 一句话：</strong>成交量 ÷ 流通股本<strong>。</strong> <strong> 它衡量的是「有多少筹码在一天里换了主人」。</strong></p>
+<p><strong>  换手率长期极低（    比如一年才换 0.2 次），    说明持股的人非常稳定，   这类股票在下跌时往往跌得更慢、修复得更慢。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节是给「想再往下一层」的你。 读不懂可以先跳过，<strong>不影响你把本课用起来</strong>。</p>
+<h3 id="31-供需曲线为什么想买的人多就涨">3.1 供需曲线：为什么「想买的人多」就涨</h3>
+<p>最简单的模型： 把股价画在纵轴、买的人在横轴。</p>
+<p><strong>当某个价位上「想买的人」比「想卖的人」多，   买盘会把价格往上推； 反之往下压。</strong></p>
+<p>这就是供需曲线，<strong>和菜市场一个道理</strong> —— 猪肉多了就跌，    供不应求就涨。</p>
+<p><strong> 所以「股价」严格来说是「平衡价」：</strong> <strong> 在这个价位上，    想买的人刚好和想卖的人一样多。</strong></p>
+<p><strong> 关键推论：</strong> <strong> 任何一个买盘，都必须有人接。    所谓「有人偷偷拉高股价」，    背后永远是有人在更高价接盘。</strong></p>
+<p><strong> 这也解释了「股价操纵」为什么违法：</strong> <strong> 因为操纵的本质是    制造一个「假的供需失衡」，    让不知情的人在错误的价格成交。</strong></p>
+<h3 id="32-三个层次的价格">3.2 三个层次的价格</h3>
+<p>同一个「价格」，在不同时间尺度上，<strong>由完全不同的力量决定</strong>。</p>
+<p><strong> 这是本课最值得带走的框架。</strong></p>
+<table><thead><tr><th>时间尺度</th><th>主导力量</th><th>一句话</th><th>你该看什么</th></tr></thead><tbody><tr><td><strong>分钟 / 小时 / 天</strong></td><td><strong>情绪、资金、消息</strong></td><td>「大家都在买」</td><td>成交量、新闻、情绪</td></tr><tr><td><strong>季度 / 半年</strong></td><td><strong>业绩、预期差</strong></td><td>「比想的好还是差」</td><td>财报、预告</td></tr><tr><td><strong>几年 / 十年</strong></td><td><strong>公司真实赚钱能力</strong></td><td>「它到底能不能赚钱」</td><td>长期利润、行业格局</td></tr></tbody></table>
+<p><strong> 用错时间尺度，   是新手最大的亏损来源。</strong></p>
+<p><strong> 一个真实存在的现象：</strong> <strong> 很多人在「公司确实在变好」的季度里亏钱，   因为股价早在 6 个月前就把好消息透支完了。</strong></p>
+<p><strong> 也有反过来的：</strong> <strong> 有些公司在业绩难看的时候股价横盘，    因为大家早知道要难看，    「利空出尽」反而涨。</strong></p>
+<p><strong> 这句话值得单独记住：</strong> <strong> 「便宜」和「贵」不是股价数字决定的，    是相对于「这家公司未来能赚多少钱」决定的。</strong></p>
+<h3 id="33-长期看什么为什么好公司也会跌很久">3.3 长期看什么：为什么「好公司也会跌很久」</h3>
+<p>短期靠情绪，长期靠赚钱。<strong>但长期这条路的代价是「要熬」。</strong></p>
+<p><strong> 原因在于：</strong> <strong> 情绪会从一个极端摆到另一个极端，    但它不会永远停在一个极端。</strong></p>
+<p><strong> 所以长期投资的核心不是「买得准」，   而是「   买得够久   」。</strong></p>
+<p><strong> 这里有个概念叫「均值回归」：</strong> <strong> 价格偏离得太离谱时，    它自己会往回走。</strong></p>
+<p><strong> 但必须说清楚它的真实含义：</strong> <strong> 均值回归在「长期」上成立，    在「短期」上经常失效。</strong> <strong> 而且「回归」可能需要几年。    一只股票可以从贵 10 倍跌到贵 3 倍，    「回归」了三轮，    过程中每一轮都有让人血本无归的下跌。</strong></p>
+<p><strong> 所以正确的说法是：</strong> <strong> 「如果一家好公司在长期一定会回来，    那你要能熬到它回来。」</strong> <strong> 这句话的重点在「熬」，   不在「回来」。</strong></p>
+<h3 id="34-一个反常识的推论">3.4 一个反常识的推论</h3>
+<p><strong> 既然短期是情绪主导，    那么「预测短期股价」这件事，</strong> <strong> 逻辑上就等于「预测一群人的情绪什么时候转向」。</strong></p>
+<p><strong> 而群体的情绪转向，    是出了名地难预测。</strong></p>
+<p><strong> 这就是为什么：</strong> <strong> 任何承诺「我能预测短期涨跌」的说法，    要么在吹牛，    要么在收割你。</strong></p>
+<p><strong> 而课程第一条红线就是这个：</strong> <strong> 本课程不预测行情，    也不给买卖时点建议。</strong></p>
+<hr>
+<h3 id="35-用一个具体例子走完全程">3.5 用一个具体例子走完全程</h3>
+<p><strong> 假设有一家奶茶店，叫「隔壁老王」，   我们用它把前两节的逻辑完整走一遍。</strong></p>
+<p><strong> 第 1 步：算它的「值多少」</strong></p>
+<p>假设隔壁老王今年赚了 100 万，明年打算开 5 家分店，预计明年赚 500 万。</p>
+<p><strong> 那它「大概值多少」？</strong> <strong> 说实话：  现在没人能算准。</strong> <strong> 但我们可以问：  「如果它一年能赚 500 万，  有人愿意花 1000 万买下它吗？」</strong> <strong> 这就是「估值」在做的事：   把「未来能赚多少」和「愿意付几倍」乘起来。</strong></p>
+<p><strong> 第 2 步：看它今天的价格</strong></p>
+<p>今天隔壁老王的股价是 8 元，总共 100 万股 →  市值 800 万。</p>
+<p><strong> 于是：</strong> <strong> 「一家明年能赚 500 万、今天只卖 800 万的公司，   是不是便宜？」</strong></p>
+<p><strong>   慢着 ——     这个结论下得太早了。</strong></p>
+<p><strong>   问题在「明年能赚 500 万」这个假设本身。</strong> <strong>   它是「预期」，    而预期可能是错的。</strong></p>
+<p><strong>   如果隔壁老王的 5 家分店根本开不起来（选址不对、   奶茶太卷、   原材料涨价），   那它明年只能赚 100 万，   800 万的市值对应的就是 8 倍 PE，   「便宜」的结论直接翻盘。</strong></p>
+<p><strong>    这就是「预期」为什么是股价的燃料。</strong> <strong>   你买的从来不是「现在赚多少」，    而是「那个还没发生的未来」。</strong></p>
+<p><strong> 第 3 步：股价怎么动</strong></p>
+<p><strong> 情形 A：隔壁老王宣布「明年要开 10 家店」，    股价当天涨 6%。</strong> <strong> → 因为「比预期更好」，    有人抢着买，   买盘把价格推上去。</strong></p>
+<p><strong> 情形 B：隔壁老王宣布「开 5 家店，但原料成本暴涨，   利润可能腰斩」。</strong> <strong> → 股价当天跌 4%。</strong> <strong> → 注意： 「要开 5 家店」本身是好消息，   但因为利润的坏消息更重要，   净效果是跌。</strong></p>
+<p><strong> 情形 C：什么都不说，但隔壁开了新店，    大众点评上大家都在夸。</strong> <strong> → 股价慢慢涨，因为预期在改善。</strong> <strong> →    这就是「传闻和预期先行」的现象。</strong></p>
+<p><strong> 第 4 步： 一年后真相来了</strong></p>
+<p><strong> 隔壁老王的分店确实开起来了，    但只赚了 300 万（不是预期的 500 万）。</strong> <strong> → 股价跌了 20%。</strong></p>
+<p><strong>    请注意这个残酷的结果：</strong> <strong>   「公司变好了」（从赚 100 万到赚 300 万），    「股价却跌了 20%」。</strong> <strong>     而这完全不是出了错，     因为当初买的人买的是「赚 500 万」。</strong></p>
+<p><strong>    记住这个场景。</strong> <strong>    它是整门课里最反直觉、     也最有用的一个画面。</strong></p>
+<p><strong> 第 5 步：如果你是长期持有者</strong></p>
+<p><strong>  隔壁老王第二年继续开分店，利润涨到 600 万，    而股价在第三年才慢慢回到你买的位置。</strong></p>
+<p><strong>    这中间两年，     隔壁老王一直在变好，     你的账面却一直在亏。</strong> <strong>     这就是「长期投资难的不是选，是熬」的具体样子。</strong></p>
+<p><strong>     而如果你在第 3 步的情形 B（坏消息那天）恐慌卖出，     你就永远体会不到第 5 步。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1跌了就是便宜了">误解 1：「跌了就是便宜了」</h3>
+<p><strong>错。</strong>  跌只说明「现在的买价低了」，<strong>不说明「它值这个价」。</strong></p>
+<p>判断顺序应该是：</p>
+<ol>
+<li><strong>公司的赚钱能力变了吗？</strong>  变了 → 重新算值多少；没变 → 才谈得上「便宜」</li>
+<li><strong>是整个行业都跌了，还是只有它跌？</strong>  只有它跌 → 要问「是不是它自己的问题」</li>
+</ol>
+<p><strong> 提醒一句： 「跌了很多所以买」这个理由本身，    在逻辑上是不成立的。</strong></p>
+<h3 id="误解-2pe-低就是好股票">误解 2：「PE 低就是好股票」</h3>
+<p><strong>错。</strong>  PE 低可能是三种情况：</p>
+<ol>
+<li><strong>真的便宜</strong>（市场没认识到它的价值）</li>
+<li><strong>市场知道它明年要完</strong>（PE 分母是「今年利润」，   明年利润腰斩，   现在看着低，   明年 PE 就翻倍了）</li>
+<li><strong>它是周期性行业的高点</strong>（比如猪价周期顶部，   利润异常高 → PE 极低 →    买进去后利润回落，   PE 瞬间变高）</li>
+</ol>
+<p><strong> 记住： PE 低到离谱时，    先怀疑「分母有问题」，  而不是急着欢呼。</strong></p>
+<h3 id="误解-3股价是公司价值的体现所以看股价就知道公司好不好">误解 3：「股价是公司价值的体现，所以看股价就知道公司好不好」</h3>
+<p><strong>错，而且是逻辑上的颠倒。</strong> 股价反映的是<strong>预期</strong>， 而预期只是<strong>关于未来的一个猜测</strong>。 <strong> 「价格高 = 公司好」和「价格高 = 大家猜它未来好」，    是两回事。</strong></p>
+<h3 id="误解-4成交量放大说明有人在买是好事">误解 4：「成交量放大说明有人在买，是好事」</h3>
+<p><strong>要看方向。</strong> <strong> 价涨量放大 → 有人买（偏正面）</strong> <strong> 价跌量放大 →   有人在跑（   才是最该警惕的）</strong></p>
+<p><strong> 同一个「量放大」，    含义完全相反。</strong></p>
+<h3 id="误解-5涨了这么多肯定要跌回来了">误解 5：「涨了这么多，肯定要跌回来了」</h3>
+<p><strong> 这是把「均值回归」用错了场景。</strong> <strong> 均值回归在「长期+好公司」上成立，    不在「短期+任何股票」上成立。</strong></p>
+<p><strong> 一只股票可以「贵 10 倍 → 贵 5 倍 → 贵 3 倍」，   每一轮看起来都在「跌回来了」，   但每轮中间都有让人受不了的下跌。</strong></p>
+<h3 id="误解-6反正我不打算卖看不看价格有什么区别">误解 6：「反正我不打算卖，看不看价格有什么区别」</h3>
+<p><strong> 区别大了。</strong></p>
+<p><strong>看价格不是为了「卖」，    而是为了知道「市场现在怎么定价这家公司」。</strong></p>
+<p><strong> 当市场对公司的看法发生巨变时，    那正是你该重新审视自己持仓逻辑的时候。</strong> <strong> 「我不看价格」的真实含义是「我放弃了这个信息」，    而不是在表达「我很有信心」。</strong></p>
+<h3 id="误解-7分红送转就是白拿钱">误解 7：「分红送转就是白拿钱」</h3>
+<p><strong> 完全不是。</strong> <strong> 除权除息那天，    股价会相应下调，   你的总市值没有因为分红而增加。</strong></p>
+<p><strong> 更准确的比喻：   你手里的 100 股涨到 10 元（1000 元），    分红 1 元/股后，    股价变成 9 元，   你还是 1000 元，    只是多收到 100 元现金。</strong></p>
+<p><strong> 分红的真正意义是：    公司把利润实实在在拿出来给你了，   而不是留在账上让你自己去猜。</strong></p>
+<h3 id="误解-8我有长期计划所以不用看短期价格">误解 8：「我有长期计划，所以不用看短期价格」</h3>
+<p><strong> 这句话有一半对、一半错。</strong></p>
+<p><strong>对的那一半：</strong> 你确实不该因为一天的涨跌改变长期计划，    否则就成了追涨杀跌的猎物。</p>
+<p><strong>错的那一半：</strong> 「不看短期价格」不等于「不看估值」。 <strong> 你可以不关心明天涨不涨，    但你必须知道「这家公司现在贵不贵」，    因为「贵」会让你在长期里付出更高的成本。</strong></p>
+<p><strong>  一句话分清：</strong> <strong>  「短期价格」= 噪音，可以不理会。    「长期估值」= 成本，必须在意。</strong></p>
+<h3 id="误解-9公司说自己要回购要做慈善所以是好公司">误解 9：「公司说自己要回购、要做慈善，所以是好公司」</h3>
+<p><strong> 公司公告里的话，   是「意图」，不是「结果」。</strong></p>
+<p><strong>  回购、慈善、ESG 报告……   这些都是公司「想做什么」的表达，   而股价看的是「实际发生了什么」。</strong></p>
+<p><strong>  判断标准永远是：</strong>有没有变成报表上的数字<strong>。</strong> <strong>   说了三年没做的回购，    和从来没说过，是一样的。</strong></p>
+<h3 id="误解-10涨停跌停是市场的保护机制跌停了就不能更惨了">误解 10：「涨停/跌停是市场的保护机制，跌停了就不能更惨了」</h3>
+<p><strong> 这是一个流传很广、    但害人不浅的说法。</strong></p>
+<p><strong> 事实是： 跌停只是「当天」限制了成交，    不是「往后」给了你一个底。</strong></p>
+<p><strong>  一个连续跌停的股票，    常见的后续是：</strong> <strong>  ① 跌停打开时，    往往成交量巨大，    前面排队卖的人终于能成交了 ——     这对你是好事还是坏事？</strong> <strong>  ② 但很多股票在跌停打开后，</strong>不是反弹，而是继续跌<strong>。</strong> <strong>  ③ 更糟的情况：    如果它被停牌、    或者退市，    你的钱就被锁在那里，    连「割肉」的机会都没有。</strong></p>
+<p><strong>   所以： 跌停限制的是「成交的速度」，    不是「亏损的幅度」。</strong> <strong>   真正保护你的从来不是跌停板，     而是你买入前对这家公司的判断。</strong></p>
+<p><strong>   顺便说一个更实用的常识：</strong> <strong>  「ST」「退市风险警示」这类标记，    是交易所给投资者的提示，     意思是「这家公司的财务或经营状况已经出问题了」。</strong> <strong>    看到它，     唯一正确的反应是「     远离并去查清楚发生了什么」，     而不是「跌这么多了，便宜」。</strong></p>
+<h3 id="误解-11大盘涨了我的股票就会涨">误解 11：「大盘涨了，我的股票就会涨」</h3>
+<p><strong> 有相关性，但    远远不是必然。</strong></p>
+<p><strong>  现实是： 上涨的某一天里，     你的股票完全可能在跌。</strong> <strong>  而在大盘暴跌的日子，    你的股票也可能逆势涨。</strong></p>
+<p><strong>  原因很简单：</strong> <strong>  大盘是很多只股票「打包」在一起算的，    里面既有涨得多的、    也有跌得多的。</strong> <strong>   你的股票只是这个大包里的一个，    它自己的生意，     才是决定它方向的主要因素。</strong></p>
+<p><strong>   但这也给出一个真实的提醒：</strong> <strong>   大盘暴跌时，    几乎所有股票都会先被拖着一起跌，    就算它自己的基本面没问题。</strong> <strong>    这就是「系统性风险」——      不是你的判断错了，     是整个池子被抽水了。</strong></p>
+<p><strong>   所以正确的态度是：</strong> <strong>   大盘跌的时候，     先问「这是我的公司出问题，    还是整个市场的问题」，    再决定要不要动手。</strong></p>
+<h3 id="误解-12这家公司我了解所以它涨的时候一定涨得比大盘多">误解 12：「这家公司我了解，所以它涨的时候一定涨得比大盘多」</h3>
+<p><strong> 了解公司 ≠ 了解它的股票。</strong></p>
+<p><strong>   原因：</strong> <strong>  ① 公司的生意和股票的价格，     影响因素只有一部分重合。</strong> <strong>  ② 就算生意判断完全正确，    你也可能在正确的判断上，     因为买得太贵而长期不赚钱。</strong></p>
+<p><strong>     一句话：</strong> <strong>     「你可能看对了公司，     却因为买贵了而拿不到收益」。</strong> <strong>     这两件事是分开判断的，      而绝大多数人只做了第一件。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>  股价是「当下买卖双方愿意成交的价码」，   短期由情绪和资金决定、长期由公司真实赚钱能力决定；</strong> <strong>  而「贵不贵」从来不是看股价数字，是看「相对于它未来能赚多少钱」。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这课，你应该能对不懂股票的人讲清楚下面这四件事：</p>
+<ol>
+<li><strong>为什么「好消息出来股价却跌了」</strong>  → 因为大家原本期待得更高，<strong>实际结果没超预期</strong></li>
+<li><strong>为什么同一只股票的「股价」和「估值」是两回事</strong>  → 一个是单股成交价， 一个是「整家公司 ÷ 它赚的钱」</li>
+<li><strong>为什么「跌了很多」不能作为买入理由</strong>  → 要先看公司赚钱能力变没变， 而不是看跌了多少</li>
+<li><strong>为什么长期投资难的不是「选」，是「熬」</strong>  → 因为情绪会从极端摆到另一个极端，<strong>而回归可能要好几年</strong></li>
+</ol>
+<h3 id="今天能带走的-6-个词">今天能带走的 6 个词</h3>
+<p><strong> ① 股价 ② 估值（市值） ③ 市盈率（PE） ④ 成交量 ⑤ 预期差 ⑥ 股息率</strong></p>
+<p><strong> 其中最值钱的是第 5 个：</strong> <strong> 「预期差」——     股价涨跌的真正燃料，    而不是「好消息」或「坏消息」本身。</strong></p>
+<h3 id="下次预告">下次预告</h3>
+<p><strong>Day 4：怎么给一家公司估值（1）</strong> 我们今天反复说「贵不贵要看它未来能赚多少钱」—— <strong>下次就正式开始算这笔账： 现金流折现、 相对估值、    以及为什么「预测未来五年」这件事本身就不可能准。</strong></p>
+<p><strong> 继续之前，   建议你回头看一眼今天的 3 句话，   试着不看正文复述一遍。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong>  顺便说一句实用的：   如果你身边有人向你推荐一只股票，    先别急着谢他，    先问一句「你什么时候买的、当时多少钱」。 <strong>   因为他赚钱的原因，    有可能只是「他买得早」，    而不是「他比你懂」。</strong> <strong>    而他告诉你的，    通常是后面那个理由。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-03-why-price-moves.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

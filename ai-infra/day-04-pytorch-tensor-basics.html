@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 4：PyTorch 张量基础</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 4：PyTorch 张量基础</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-4pytorch-张量基础">Day 4：PyTorch 张量基础</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-tensor-vs-numpyndarray">1. tensor vs numpy.ndarray</a>
+    <a class="lvl3" href="#2-dtype-与-device">2. dtype 与 device</a>
+    <a class="lvl3" href="#3-索引view-与-copy-的差别">3. 索引：view 与 copy 的差别</a>
+    <a class="lvl3" href="#4-shape-reshape-view-permute-contiguous">4. shape / reshape / view / permute / contiguous</a>
+    <a class="lvl3" href="#5-broadcasting-三条规则">5. broadcasting 三条规则</a>
+    <a class="lvl3" href="#6-pinned-memory-与-async-transfer伏笔">6. pinned memory 与 async transfer（伏笔）</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-4pytorch-张量基础">Day 4：PyTorch 张量基础</h1>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：从零建立「PyTorch 张量和 NumPy 数组到底差在哪」这个地基。表面看是 API 教程，实际上每一节都在埋后面要用的东西 —— <code>view</code> 与 <code>copy</code> 的区别决定了 kernel 里能不能原地改，stride 决定了对齐，<code>contiguous</code> 决定了融合能不能发生。</p>
+<p><strong>对应 JD 哪一条</strong>：命中 JD 硬性要求第 3 条（&quot;computer architecture&quot;）和职责第 2 条（memory efficiency）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, system programming, <strong>computer architecture</strong> and operating systems</td><td>内存布局（stride / 连续性 / 对齐）是 CUDA kernel 正确性的前提。你不知道 tensor 在显存里怎么排，就写不出正确的 kernel</td></tr><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>后面 Day 12/10/12 讲融合、FlashAttention、量化，全都在同一张「显存账单」上算账。今天是这张账单的第一行</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：架构师岗的面试里有一个高频问题 ——「你写过一个 kernel 吗？写错了会怎样？」答不上来的人往往不是不会写 CUDA，而是<strong>不知道 tensor 的内存布局</strong>。今天这一课就是那道题的地基。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>参数与梯度都是「会被更新的数字」</li>
+<li>训练 = 反复调整参数让损失下降</li>
+<li>样本 / 标签 / 特征的含义</li>
+<li>损失函数把预测好坏压成一个标量</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ul>
+<li>看清 <code>torch.Tensor</code> 与 <code>numpy.ndarray</code> 的本质分野，明白 tensor 为何是 AI 基础设施的&quot;基布&quot;。</li>
+<li>掌握 <code>dtype</code> 与 <code>device</code> 的设计逻辑：为什么 32 位浮点是默认值，为什么不能直接塞进 numpy。</li>
+<li>读懂索引语义：<code>view</code> 与 <code>copy</code> 在底层 storage 上有何差别，理解&quot;零成本切片&quot;为何是陷阱也是恩惠。</li>
+<li>理解 <code>reshape</code> / <code>view</code> / <code>permute</code> / <code>contiguous</code> 的 storage 连续性与 stride 设计，以及它如何决定下游 DP / TP 切分能否高效跑起来。</li>
+<li>默写 broadcasting 三条规则，并能判断一对 shape 能否广播。</li>
+<li>埋一个伏笔：<code>pinned memory</code> 与 <code>non_blocking=True</code> —— 为什么 GPU 不总像你想的那么快（Day 9 展开）。</li>
+</ul>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-tensor-vs-numpyndarray">1. tensor vs numpy.ndarray</h3>
+<p><strong>原理推导。</strong> NumPy 的 <code>ndarray</code> 是一段连续的内存块 + 一个 <code>(shape, dtype, strides)</code> 元数据。它什么都干不了——不做 GPU 调用、不做计算图跟踪、不知道谁在用它。PyTorch 的 <code>torch.Tensor</code> 在这之上多挂了三件事：第一是 <code>device</code>，让它能指向 GPU 显存而不是宿主页内存；第二是 autograd 标记，存了一张&quot;反向传播需要回放的算子链&quot;；第三是一个独立的 <code>storage</code>，让 <code>view</code> 共享底层数据但暴露不同的 <code>shape</code>/<code>stride</code>。这三件事一层套一层，最终让&quot;张量&quot;在 AI 基础设施里承担起&quot;既是数据也是计算图节点也是显存地址&quot;的三重身份。</p>
+<p><strong>设计动机。</strong> 深度学习的算子（卷积、注意力、softmax-norm）绝大多数跑在 GPU 上，而 numpy 永远只能在 CPU；同时所有这些算子都要支持反向传播，autograd 钩子必须挂在数据对象自己身上。把这两件事&quot;塞&quot;进同一层 C 结构里，比每次调用都额外传一个 &quot;是 GPU / 要不要追梯度&quot; 的标记要省太多功夫——这就是 tensor 不是 ndarray 的根本原因。</p>
+<p><strong>系统全局视角。</strong> 整个 AI Infra（PyTorch、JAX、TensorFlow、MindSpore、Triton 模型层之上的 transformer 实现）几乎所有&quot;算子&quot;都跑在 tensor 上；numpy 在此退化成&quot;数据落盘/读盘的中间格式&quot;（HDF5、Parquet、图像解码后立刻 <code>torch.from_numpy</code>）。换句话说，tensor 是 AI Infra 这座楼的第一块砖；从这里往后读 autograd、<code>nn.Module</code>、分布式集合通信、量化 kernel 写回的每一步，回头看都在操纵这种带 device + autograd 标记的对象。</p>
+<h3 id="2-dtype-与-device">2. dtype 与 device</h3>
+<p><strong>原理推导。</strong> <code>dtype</code> 决定每个元素占几位：常见的有 <code>float32</code>（32 位 IEEE 754，含 1 个符号位 / 8 位指数 / 23 位尾数）、<code>float16</code>（5 位指数 / 10 位尾数）、<code>bfloat16</code>（8 位指数 / 7 位尾数）、<code>int8</code> / <code>int64</code>、<code>bool</code>。<code>device</code> 决定这块元素存到 CPU 内存还是 GPU 显存——一旦选定，后续每条 cudaMalloc / cudaMemcpy 都要按这一粒度批量算带宽。</p>
+<p><strong>设计动机。</strong> 为何默认 32 位浮点？——卷积、Transformer、Adam 一连串 FP32 累加的数值稳定区间是几十年科学计算留下的&quot;信任半径&quot;。<code>fp16</code> 省一半带宽但指数窄，深模型容易 <code>NaN</code>；<code>bf16</code> 把指数位拉满（8 位）保住 <code>fp32</code> 的动态范围，只牺牲尾数精度，于是 LLM 几乎一边倒选 bf16，而不是 fp16——这就是 trade-off 的设计：用 7 位尾数换 8 位指数，让分布式训练中&quot;张量爆炸不至于静默崩溃&quot;。至于 numpy 那侧为什么不能存——numpy 类型系统从未设计过 bf16，也没有 autograd 与 GPU 钩子的&quot;包袱&quot;，强行套只会增加 API 表面积。</p>
+<p><strong>系统全局视角。</strong> <code>dtype</code> 与 <code>device</code> 决定的不仅是数值精度：它决定<strong>显存占用</strong>（<code>fp16</code> 模型比 <code>fp32</code> 模型省一半）、<strong>通信带宽</strong>（DDP/TP 之间每个字节要走 NVLink / IB / PCIe，fp16 直接砍一半时间）、<strong>计算吞吐</strong>（GPU 的 FP16/BF16 tensor core 比 FP32 高数倍）。所以这是大模型工程里第一条线：在什么地方需要 FP32（如 loss、accumulator、optimizer state），在什么地方压成 bf16（如权重、激活），到哪里再回升。整个量化栈（INT8 / INT4 / GPTQ / AWQ）本质也是同一件事：换 <code>dtype</code>。看 Day 10 复习时就会明白，<strong>dtype 决定模型能不能放进卡里</strong>。</p>
+<h3 id="3-索引view-与-copy-的差别">3. 索引：view 与 copy 的差别</h3>
+<p><strong>原理推导。</strong> tensor 在内部持有一个一维的 <code>storage</code>（一段连续内存），<code>shape</code> 与 <code>stride</code> 决定如何从中&quot;投影&quot;出多维视图。<code>x[i, j]</code> 这种<strong>切片</strong>只换投影（换 stride），不改 storage，本质是和 x 共用同一段物理内存但展开形状不同——这是 view；<code>x[[0, 2], :]</code>、<code>x[mask]</code>、<code>x[torch.tensor([1, 3])]</code> 这种<strong>高级/布尔索引</strong>返回新 storage，是实实在在的拷贝。</p>
+<p><strong>先搞清楚 PyTorch 的内存模型 —— 后面所有 view/copy 的判断都建立在它上面。</strong></p>
+<p>一个 tensor = <strong>一段连续字节（<code>storage</code>）+ 两个元数据（<code>shape</code> 和 <code>stride</code>）</strong>。 <code>stride</code> 说的是「要拿到第 <code>(i, j)</code> 个元素，该往 storage 里跳多远」。 <strong>数据本身只存一份；<code>shape</code>/<code>stride</code> 决定怎么「投影」它。</strong></p>
+<p>由此得到三条规则：<strong>两个独立 tensor 各自一段 storage</strong>（<code>data_ptr()</code> 不同，改一个不影响另一个）； <strong>一个 tensor 和它的 view 共享同一段</strong>（<code>data_ptr()</code> 相同，<strong>改一个另一个跟着变</strong>）。</p>
+<p><strong>具体到模型参数</strong>（这段很容易被误解）：</p>
+<pre><span class="lang">python</span><code>m <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span>, <span class="tk-num">3</span>)
+m.<span class="tk-attr">weight</span>            <span class="tk-com"># shape (3, 4)  —— 自己的一段 storage</span>
+m.<span class="tk-attr">bias</span>              <span class="tk-com"># shape (3,)    —— 另一段，和 weight 不共享</span>
+<span class="tk-com"># 另一层的 weight 也是独立的一段（nn.Sequential 的各层同理）</span></code></pre>
+<p><strong>所以「参数之间共享 storage」是错的。</strong> 每个参数都是独立的 tensor、独立的内存。 <strong>view 出现在「一个参数被切片或重排」的时候</strong> —— 而那正是分布式切分做的事：</p>
+<pre><span class="lang">python</span><code><span class="tk-com"># FSDP 把参数按 rank 切片 —— 每一片是原参数的 view，不是拷贝</span>
+shard <span class="tk-op">=</span> param.<span class="tk-attr">view</span>(<span class="tk-op">-</span><span class="tk-num">1</span>)[rank::world_size]</code></pre>
+<p><strong>「view 的终极受益者」这句话真正指的是后者</strong>（并行切分），不是「参数本身是 view」。 说「<code>nn.Linear</code> 的 weight 是 <code>(out, in)</code> 的 view」是不准确的 —— weight 就是一个独立 tensor，形状恰好是 <code>(out, in)</code>。</p>
+<p><strong>先把四种索引摆一起 —— 这里最容易踩坑。</strong> 设 <code>x = torch.arange(24).reshape(4, 6)</code>：</p>
+<pre><code>x (4×6):            x[[0,2], :] 的结果 (2×6):   x[torch.tensor([1,3])] (2×6):
+[[ 0  1  2  3  4  5] [[ 0  1  2  3  4  5]          [[ 6  7  8  9 10 11]
+ [ 6  7  8  9 10 11]  [12 13 14 15 16 17]]          [18 19 20 21 22 23]]
+ [12 13 14 15 16 17]
+ [18 19 20 21 22 23]]</code></pre>
+<table><thead><tr><th>写法</th><th>取什么</th><th>结果 shape</th><th>内存行为</th></tr></thead><tbody><tr><td><code>x[1:3]</code></td><td><strong>第 1 行到第 3 行之前</strong>（第 1、2 行）</td><td><code>(2, 6)</code></td><td><strong>view</strong>（共享内存）</td></tr><tr><td><code>x[:2, :3]</code></td><td>前 2 行、前 3 列</td><td><code>(2, 3)</code></td><td><strong>view</strong></td></tr><tr><td><code>x[[0, 2], :]</code></td><td><strong>第 0 行和第 2 行</strong>（离散两行）</td><td><code>(2, 6)</code></td><td><strong>copy</strong></td></tr><tr><td><code>x[torch.tensor([1, 3])]</code></td><td>第 1 行和第 3 行</td><td><code>(2, 6)</code></td><td><strong>copy</strong></td></tr><tr><td><code>x[mask]</code>（布尔 mask）</td><td>mask 为 True 的那些行</td><td><code>(k, 6)</code></td><td><strong>copy</strong></td></tr></tbody></table>
+<p><strong>两个最常见的误解：</strong></p>
+<p><strong>① <code>x[i:j]</code> 里的 <code>i:j</code> 是「行号区间」，不是「i 行 j 列的形状」。</strong> <code>x[1:3]</code> 读作「从第 1 行取到第 3 行之前」，拿到的是<strong>两行</strong>（左闭右开，和 Python 切片一致）， 不是「1 行 3 列」。想要「取 i 行 j 列」得写<strong>两个独立切片</strong>：<code>x[:i, :j]</code>。</p>
+<p><strong>② <code>x[[0, 2], :]</code> 是「第 0 行和第 2 行」，不是「前三行」。</strong> 列表里的 <code>0</code> 和 <code>2</code> 是<strong>行号</strong>，不是范围。三个写法拿到的行完全不同：</p>
+<pre><span class="lang">python</span><code>x[<span class="tk-num">0</span>:<span class="tk-num">2</span>, :]     <span class="tk-com"># 第 0、1 行（连续）→ (2, 6)   view</span>
+x[[<span class="tk-num">0</span>, <span class="tk-num">2</span>], :]  <span class="tk-com"># 第 0、2 行（离散）  → (2, 6)   copy</span>
+x[<span class="tk-num">0</span>:<span class="tk-num">3</span>, :]     <span class="tk-com"># 第 0、1、2 行       → (3, 6)   view</span></code></pre>
+<p><strong>形状可能一样，内存行为完全不同</strong> —— 这正是本节要讲的东西。</p>
+<p><strong><code>x[torch.tensor([1, 3])]</code> 是什么</strong>：用 tensor 做的<strong>高级索引</strong>，和 <code>x[[1, 3]]</code> 完全等价。 区别在<strong>用途</strong>：列表每次都要新建（有 Python 开销），而 tensor 索引可以<strong>预先算好、复用</strong>， 甚至放到 GPU 上做设备端索引。在 AI Infra 里这很常见 —— MoE 的 token dispatch、 「只取某些 expert 的输出」都是这个模式。</p>
+<p><strong>设计动机。</strong> 为什么 PyTorch 要把&quot;花哨索引&quot;做成 copy？——因为 <code>(0,2),(4,5),(7,1)</code> 这种&quot;按元素离散取值&quot;在内存里是没有连续模式的，必须先复制到新一段连续 storage，才能再做 view 操作（<code>view</code> 内部假设 storage 是连续的零碎也做不出来）。换句话说，<strong>基础索引是&quot;换个角度看同一段数据&quot;，高级索引是&quot;另起炉灶造一段&quot;</strong>。这一区分是 PyTorch 在 NumPy 的&quot;全部 copy&quot;基础上做的&quot;减法&quot;——绝大多数人平时只需要拿一行一列，没必要每次都让它新分配。</p>
+<p><strong>系统全局视角。</strong> 这组 view/copy 的区分在分布式训练里直接换成带宽账单。</p>
+<p><strong>好的那一面</strong>：参数本身是独立 tensor（不重复占内存），但<strong>切分是零拷贝的</strong>。 FSDP 把一个参数按 rank 切片，每片是原参数的 view —— 70B 模型的参数被切到 8 张卡上， 总内存还是 70B 而不是 560B。TP 把权重沿 head 维切开同理。<strong>所有并行切分都靠 view 实现</strong>， 这是 PyTorch 灵活性的根。</p>
+<p><strong>代价那一面</strong>：当一行切片恰好是 view 时，原 tensor 被别的分支原地修改，这一行会跟着变 —— 这就是 autograd 与多线程 bug 的一类常见来源。 另一条：<strong>所有 GPU↔GPU 的零拷贝通信依赖连续 storage</strong>，不连续的 view 会触发显式 <code>contiguous()</code> 而付出一次 D2D 拷贝 —— 这就是「为什么 TP 里 <code>permute</code> 之后必须 <code>.contiguous()</code>」。</p>
+<p><strong>记住这个判断框架</strong>：</p>
+<ul>
+<li><strong>要不要拷贝？</strong> 看你会不会原地改它 —— 会改就 copy（否则会误伤原 tensor）</li>
+<li><strong>能不能零拷贝？</strong> 看 storage 是否连续 —— 不连续就必须先 <code>contiguous()</code></li>
+</ul>
+<h3 id="4-shape-reshape-view-permute-contiguous">4. shape / reshape / view / permute / contiguous</h3>
+<p><strong>原理推导。</strong> 不管是 <code>reshape</code> / <code>view</code> / <code>permute</code>，本质都在改 <code>shape</code> 与 <code>stride</code> 这两个元数据，几乎不动 storage——<strong>这是一切&quot;零拷贝变形&quot;的物理基础</strong>。<code>view(a, b)</code> 等价于 &quot;换一对 stride 让元素看起来像 <code>a × b</code>&quot;，前提是这一对 stride 在底层 storage 上能跑通——即 storage 必须是连续的；不连续，<code>view</code> 就抛 RuntimeError。<code>permute(1, 0)</code> 只是把 <code>(stride_0, stride_1)</code> 互换，根本不检查任何连续性，所以转置完的 tensor 总是不连续的。<code>reshape</code> 是更温柔的版本——如果能 view 就 view，不能就 <code>clone()</code> 出新 storage 再 view。<code>contiguous()</code> 是把&quot;乱掉的 stride&quot;显式摊平成连续 storage 的唯一手段，代价是一次完整拷贝。</p>
+<p><strong>先把三个数字的关系钉死 —— <code>shape</code> / <code>stride</code> / <code>storage</code>。</strong></p>
+<table><thead><tr><th></th><th>说的是什么</th><th>例子</th></tr></thead><tbody><tr><td><code>shape</code></td><td><strong>有多少</strong>（逻辑形状）</td><td><code>(3, 4)</code></td></tr><tr><td><code>stride</code></td><td><strong>怎么走</strong>（走一格跳几个元素）</td><td><code>(4, 1)</code></td></tr><tr><td><code>storage</code></td><td><strong>数据实际在哪</strong>（一段连续字节）</td><td>48 字节</td></tr></tbody></table>
+<p><strong>stride 的定义</strong>：<strong>在这个 tensor 的第 d 维上走一格，storage 里要跳过多少个元素。</strong></p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">arange</span>(<span class="tk-num">12</span>).<span class="tk-attr">reshape</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>)
+x.<span class="tk-attr">shape</span>        <span class="tk-com"># (3, 4)</span>
+x.<span class="tk-attr">stride</span>()     <span class="tk-com"># (4, 1)</span></code></pre>
+<ul>
+<li><strong>第 0 维走一格 → 跳过 4 个元素</strong>（因为一行有 4 个）</li>
+<li><strong>第 1 维走一格 → 跳过 1 个元素</strong>（列是紧挨着的）</li>
+</ul>
+<p><strong>用地址算术验证</strong> —— 一个元素的 storage 下标 = <code>i * stride[0] + j * stride[1]</code>：</p>
+<pre><code> j=0  j=1  j=2  j=3
+i=0 |  0    1    2    3      ← storage 下标 0,1,2,3
+i=1 |  4    5    6    7      ← storage 下标 4,5,6,7
+i=2 |  8    9   10   11      ← storage 下标 8,9,10,11
+
+x[1, 0] 的 storage 下标 = 1 × 4 + 0 × 1 = 4  ✅
+x[0, 2] 的 storage 下标 = 0 × 4 + 2 × 1 = 2  ✅</code></pre>
+<p><strong>转置后 stride 怎么变</strong>：<code>y = x.permute(1, 0)</code> → <code>y.stride() == (1, 4)</code>。 <code>y</code> 的第 0 维接的是 <code>x</code> 的第 1 维（stride 1），第 1 维接的是 <code>x</code> 的第 0 维（stride 4）—— 所以 <code>y[i, j]</code> 的 storage 下标 = <code>i × 1 + j × 4</code>，<strong>这就是「按列读」的数学表达</strong>。</p>
+<p><strong>最实用的一条判据</strong>：<strong>最后一维的 stride 是不是 1</strong>。 是 1 → 按行读时元素在内存里紧挨着 → <strong>连续</strong>；不是 1 → 不连续。 （下面「为什么 permute 后不连续」那一节就是靠这条讲透的。）</p>
+<p><strong>这三个数字是独立的</strong> —— 同一段 storage 可以有无数种 (shape, stride) 组合， <strong>这正是 view 的本质</strong>：改元数据，不动数据。</p>
+<p><strong><code>permute(1, 0)</code> 到底怎么读 —— 参数是「新维度顺序」，不是「转置哪两个轴」。</strong></p>
+<p>读法：<strong><code>permute(1, 0)</code> = 「新 tensor 的第 0 维取旧的第 1 维，新 tensor 的第 1 维取旧的第 0 维」</strong>。</p>
+<pre><code>x = torch.arange(24).reshape(4, 6)      # shape (4, 6)
+
+x (4×6):               x.permute(1, 0) (6×4):
+[[ 0  1  2  3  4  5]   [[ 0  6 12 18]
+ [ 6  7  8  9 10 11]    [ 1  7 13 19]
+ [12 13 14 15 16 17]    [ 2  8 14 20]
+ [18 19 20 21 22 23]]   [ 3  9 15 21]
+                         [ 4 10 16 22]
+                         [ 5 11 17 23]]</code></pre>
+<p>两维时它就是<strong>转置</strong>。三维以上可以做任意维度重排：</p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">2</span>, <span class="tk-num">3</span>, <span class="tk-num">4</span>)      <span class="tk-com"># (2, 3, 4)</span>
+x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">2</span>)            <span class="tk-com"># (3, 2, 4)  只交换第 0 和第 1 维</span>
+x.<span class="tk-attr">permute</span>(<span class="tk-num">2</span>, <span class="tk-num">0</span>, <span class="tk-num">1</span>)            <span class="tk-com"># (4, 2, 3)  把原来的第 2 维提到最前</span></code></pre>
+<p><strong>先回答一个必然会有的疑问：「转置又没有搬数据，凭什么说不连续？」</strong></p>
+<p>直觉没错 —— <strong>storage 里的字节一个都没动</strong>。但<strong>「连续性」不是 storage 的属性， 是「你怎么读取这个 storage」的属性</strong>。看同一段字节的两种读法：</p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">arange</span>(<span class="tk-num">12</span>).<span class="tk-attr">reshape</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>)
+y <span class="tk-op">=</span> x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)
+
+<span class="tk-fn">print</span>(x.<span class="tk-attr">tolist</span>())          <span class="tk-com"># [[0,1,2,3], [4,5,6,7], [8,9,10,11]]</span>
+<span class="tk-fn">print</span>(y.<span class="tk-attr">tolist</span>())          <span class="tk-com"># [[0,4,8], [1,5,9], [2,6,10], [3,7,11]]</span>
+
+<span class="tk-fn">print</span>(x.<span class="tk-attr">flatten</span>().<span class="tk-attr">tolist</span>())  <span class="tk-com"># [0,1,2,3,4,5,6,7,8,9,10,11]     ← 按行读 storage</span>
+<span class="tk-fn">print</span>(y.<span class="tk-attr">flatten</span>().<span class="tk-attr">tolist</span>())  <span class="tk-com"># [0,4,8,1,5,9,2,6,10,3,7,11]      ← 按列读 storage</span></code></pre>
+<p><strong>storage 里躺着的永远是 <code>[0,1,2,...,11]</code></strong>，但 <code>y</code> 按行读出来是 <code>0,4,8</code> —— <strong>跳着读</strong>。</p>
+<p><strong>「连续」的准确定义</strong>：<strong>按行遍历这个 tensor 时，每一行的元素在 storage 里是紧挨着的。</strong> 用字节间隔量一下最直观：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">def</span> <span class="tk-fn">row_gaps</span>(t):        <span class="tk-com"># 同一行里相邻两个元素在 storage 里差多少字节</span>
+    <span class="tk-kw">return</span> [t[i, <span class="tk-num">1</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-op">-</span> t[i, <span class="tk-num">0</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(t.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>])]
+
+<span class="tk-fn">row_gaps</span>(x)   <span class="tk-com"># [8, 8, 8]        每次跳 8 字节 = 1 个 int32 -&gt; 紧挨着 ✅</span>
+<span class="tk-fn">row_gaps</span>(y)   <span class="tk-com"># [32, 32, 32, 32] 每次跳 32 字节 = 隔了 4 个元素          ❌</span></code></pre>
+<p><strong>一句话记住</strong>：<strong>连续 = 这个 tensor 的「逻辑顺序」和「物理顺序」一致。</strong> <code>permute</code> 之后逻辑顺序（行优先读出 0,4,8,…）和物理顺序（storage 里是 0,1,2,…）<strong>不一致了</strong>。</p>
+<p><strong>为什么有代价</strong>：GPU 的访存指令<strong>只能按连续块读</strong>。tensor 不连续时， 读 <code>y[0][0]</code>、<code>y[0][1]</code>、<code>y[0][2]</code> 分别落在 offset 0、32、64 字节 —— <strong>每次访存单独发一条指令</strong>，一次 128B 事务只用了 4B，浪费整个 warp 的带宽能力。 <code>contiguous()</code> 就是<strong>按新的逻辑顺序重排字节</strong>，代价一次完整拷贝。</p>
+<p><strong>一个反例</strong>：permute 之后不一定不连续 —— 规则是「<strong>只有最后一维不再是 stride=1 时才不连续</strong>」：</p>
+<pre><span class="lang">python</span><code><span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>).<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>).<span class="tk-attr">is_contiguous</span>()          <span class="tk-com"># False  ← 动到了最后一维</span>
+<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1</span>, <span class="tk-num">6</span>, <span class="tk-num">5</span>).<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">2</span>).<span class="tk-attr">is_contiguous</span>()   <span class="tk-com"># True   ← 最后一维没动</span></code></pre>
+<p><strong>为什么这件事值得单独讲</strong>：permute 之后 tensor <strong>不再连续</strong>——内存里的元素顺序没变，只是「怎么解读这段内存」变了：</p>
+<pre><span class="lang">python</span><code>x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>)
+x.<span class="tk-attr">stride</span>()                    <span class="tk-com"># (6, 1)   行优先, 连续</span>
+y <span class="tk-op">=</span> x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)
+y.<span class="tk-attr">stride</span>()                    <span class="tk-com"># (1, 6)   变成列优先, 不连续</span>
+y.<span class="tk-attr">is_contiguous</span>()             <span class="tk-com"># False</span></code></pre>
+<p><strong>后果是什么 —— 一段能跑的代码：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>)
+y <span class="tk-op">=</span> x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)          <span class="tk-com"># (6, 4)，但 stride 变成 (1, 6)</span>
+
+<span class="tk-com"># 1) 想把它当成连续的 (2, 12) 来 view —— 直接报错</span>
+<span class="tk-kw">try</span>:
+    y.<span class="tk-attr">view</span>(<span class="tk-num">2</span>, <span class="tk-num">12</span>)
+<span class="tk-kw">except</span> RuntimeError <span class="tk-kw">as</span> e:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;view 失败:&quot;</span>, <span class="tk-fn">str</span>(e)[:<span class="tk-num">60</span>])
+<span class="tk-com">#   view size is not compatible with input tensor&#x27;s size and stride</span>
+<span class="tk-com">#   (at least one dimension spans across two contiguous subspaces)</span>
+
+<span class="tk-com"># 2) 先 contiguous() —— 能 view 了，但代价是一次真实拷贝</span>
+z <span class="tk-op">=</span> y.<span class="tk-attr">contiguous</span>()            <span class="tk-com"># 复制出新 storage</span>
+<span class="tk-fn">print</span>(z.<span class="tk-attr">is_contiguous</span>())       <span class="tk-com"># True</span>
+<span class="tk-fn">print</span>(z.<span class="tk-attr">view</span>(<span class="tk-num">2</span>, <span class="tk-num">12</span>).<span class="tk-attr">shape</span>)     <span class="tk-com"># (2, 12)  这次成功</span>
+<span class="tk-fn">print</span>(z.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> y.<span class="tk-attr">data_ptr</span>())   <span class="tk-com"># False —— 确认是拷贝，不是 view</span>
+
+<span class="tk-com"># 3) reshape 是&quot;温柔版&quot;：能 view 就 view，不能就悄悄拷贝</span>
+<span class="tk-fn">print</span>(y.<span class="tk-attr">reshape</span>(<span class="tk-num">2</span>, <span class="tk-num">12</span>).<span class="tk-attr">shape</span>)  <span class="tk-com"># (2, 12)  不报错</span></code></pre>
+<p><strong>为什么会踩到</strong>：Transformer 里 <code>x.permute(0, 2, 1, 3)</code>（batch, seq, heads, dim → batch, heads, seq, dim） 之后接 <code>x.view(B, H, T, D)</code> 是<strong>最常见的写法</strong>，但那个 <code>view</code> 在 head 维不为 1 时<strong>必炸</strong>。 正确写法是 <code>x.transpose(1, 2).contiguous().view(B, H, T, D)</code>， 或者用 <code>x.transpose(1, 2).reshape(B, H, T, D)</code>（reshape 内部会帮你拷贝）。</p>
+<p><strong>这就是第 3 节和第 4 节的接缝——</strong> <strong>索引和重排会让 storage 碎片化，而所有并行切分都假设 storage 连续。</strong></p>
+<p><strong>设计动机。</strong> 为什么把这堆操作全设计成&quot;只改元数据不动数据&quot;？——图像、Transformer 的 batch×seq×hidden、卷积的 NCHW，几乎总是要不停地换轴、改 batch、改帧；但数据本身是几 GB 到几十 GB，做一次拷贝都是分钟级。靠 stride 共享，可以毫秒级换轴——这条设计选型是 PyTorch 灵活性的根。代价是 learnability：用户必须先搞清&quot;连续性&quot;和&quot;stride&quot;才能正确地混用 <code>permute</code> + <code>view</code>。</p>
+<p><strong>系统全局视角。</strong> 这一组操作在下游影响 DP / TP 的切分方式：Tensor Parallel 把权重沿 head dim 切成若干份，每份是 <code>(intermediate, part_hidden)</code> 的一个 view；FSDP 把参数按 rank 切片，每片也是 view。<strong>所有这些切分都假设底层 storage 仍然物理完整</strong>，否则只能 gather + 重新分配——代价是流水线 bubble。当用户自己写 <code>permute</code>/<code>reshape</code> 写得不周到（例如把 batch 维和 head 维一起打乱），下游一切并行策略的&quot;假设前提&quot;就开始漏。</p>
+<h3 id="5-broadcasting-三条规则">5. broadcasting 三条规则</h3>
+<p><strong>原理推导。</strong> 一对 <code>(d_n, …, d_1)</code> × <code>(e_n, …, e_1)</code> 的两个 tensor，从<strong>右往左</strong>对齐每一个维度。三条规则：</p>
+<ol>
+<li>对应维度<strong>相等</strong>——OK；</li>
+<li>其中一个是 <strong>1</strong>——沿该维度把这一片&quot;虚拟&quot;复制到和另一侧一样长（不是真复制，是 stride = 0 的访问模式）；</li>
+<li><strong>缺一维</strong>——左边补 1，再走规则 1/2。</li>
+</ol>
+<p>不满足就抛 RuntimeError。</p>
+<p><strong>规则 3 说的「从右往左对齐」具体是什么样</strong> —— 像竖式乘法一样，<strong>短的往右靠</strong>：</p>
+<pre><code>a:  (2, 3)          ← 两维
+b:      (3,)         ← 一维, 补 1 变成 (1, 3), 和 a 的最后一维对齐
+      ─────
+      (2, 3)         ← 结果</code></pre>
+<p><strong>走一遍三条规则</strong>（<code>a = torch.arange(6).reshape(2, 3)</code>，<code>b = torch.tensor([10, 20, 30])</code>）：</p>
+<pre><code>a:  (2, 3)
+b:  (1, 3)      ← 规则 3: b 左边补 1
+
+第 0 维: 2 vs 1  → 规则 2 (一个是 1) → 广播成 2
+第 1 维: 3 vs 3  → 规则 1 (相等)   → 3
+
+结果 shape = (2, 3)</code></pre>
+<pre><span class="lang">python</span><code>a <span class="tk-op">+</span> b
+<span class="tk-com"># tensor([[10, 21, 32],</span>
+<span class="tk-com">#         [13, 24, 35]], dtype=torch.int32)</span></code></pre>
+<p><strong>b 的那一行被「用」了两次</strong> —— 这就是广播。</p>
+<p><strong>「虚拟复制」到底虚拟在哪 —— 是 stride = 0。</strong></p>
+<pre><span class="lang">python</span><code>b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">10</span>, <span class="tk-num">20</span>, <span class="tk-num">30</span>])     <span class="tk-com"># shape (3,),   stride (1,)</span>
+bb <span class="tk-op">=</span> b.<span class="tk-attr">expand</span>(<span class="tk-num">2</span>, <span class="tk-num">3</span>)                <span class="tk-com"># shape (2,3), stride (0, 1)</span></code></pre>
+<p><strong>stride 变成 0 的意思是</strong>：「第 0 维往前走一步，storage 里的位置<strong>不变</strong>」：</p>
+<pre><code>b 的 storage:       [10, 20, 30]
+bb 逻辑上读成:      [10, 20, 30]
+                    [10, 20, 30]     ← 同一段内存, 读了第二遍</code></pre>
+<p><strong>内存里只有 3 个数，逻辑上有 6 个。</strong> 这就是为什么 broadcast 比 <code>repeat</code> 省内存。</p>
+<p><strong>三个最常踩的坑：</strong></p>
+<p><strong>① 右边对齐，不是左边。</strong> <code>a(2,3) + b(2,1)</code> 里，第 1 维是 <code>3 vs 1</code> → 广播。但如果误以为要左边对齐， 就会以为 <code>b</code> 要补成 <code>(2, 2)</code> —— 结果完全不同。</p>
+<p><strong>② <code>(N,) + (N, M)</code> 会报错。</strong></p>
+<pre><span class="lang">python</span><code>a <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>)        <span class="tk-com"># (3,)</span>
+b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>)     <span class="tk-com"># (3, 4)</span>
+a <span class="tk-op">+</span> b                     <span class="tk-com"># ❌ RuntimeError</span></code></pre>
+<p>对齐后是 <code>(1,3)</code> vs <code>(3,4)</code>：第 0 维 <code>1 vs 3</code> 能广播，<strong>第 1 维 <code>3 vs 4</code> —— 既不相等也都不是 1</strong> → 报错。 要写 <code>a.reshape(3, 1)</code> 或 <code>a[:, None]</code>。</p>
+<p><strong>③ 报错信息里看这一句就行</strong>：</p>
+<blockquote><p>The size of tensor a (3) must match the size of tensor b (4) at non-singleton dimension 1</p></blockquote>
+<p><strong>&quot;non-singleton dimension&quot; = 两个都不是 1 的那个维度</strong> —— 找到它就知道是哪一维对不上， 比读完整报错快得多。</p>
+<p><strong>设计动机。</strong> 为什么不让用户手写广播？——因为一切点积、layer norm、注意力分数加 bias、<code>torch.einsum</code> 都天然需要&quot;张量在某些维度上是 size-1 的样板，沿这些样板广播到 batch size&quot;的能力。如果每次都得 <code>repeat</code> 一遍，第一个 1024 的 batch 就把内存打爆——<strong>broadcasting 的本质是把 repeat 的内存代价换成 stride=0 的访问代价</strong>，让数据复用一份，计算却能扩到所有 batch。Matmul 的 <code>(B, M, K) × (K, N) → (B, M, N)</code> 也是 broadcasting 的一种极端形式：K 维度是 reduce、不是 broadcast，规则更通用。NumPy / PyTorch / TF 都采用相同的三条规则，是数值计算界的共识，不是随便定的。</p>
+<p><strong>系统全局视角。</strong> Broadcasting 是量化与混合精度里反复遇到的&quot;暗坑&quot;：bias 加 <code>(B, M, K) + (K,)</code> 是广播；Gemm + bias 是广播；Sharded 阶段的一部分参数 shape 对不上，<strong>报错信息往往打印在 broadcasting 阶段而不是切分阶段</strong>——调试分布式代码时，先回头看广播能省一半时间。</p>
+<h3 id="6-pinned-memory-与-async-transfer伏笔">6. pinned memory 与 async transfer（伏笔）</h3>
+<p><strong>原理推导。</strong> CPU 的内存页默认是 pageable 的，GPU 想直接从中读必须先拷到 GPU 自己的 pinned（page-locked）内存再做 DMA。<code>tensor.pin_memory()</code> 把一页 CPU 内存锁定、不让 OS swap，换来的是带宽可预测的 DMA 直通；<code>tensor.to(&#x27;cuda&#x27;, non_blocking=True)</code> 让 CPU 在等 DMA 完成的间隙接着算下一行逻辑；后续同步通过 <code>torch.cuda.synchronize()</code> 或下一次的 stream 隐式栅栏。</p>
+<p><strong>设计动机。</strong> 为什么单独设计这一层？——普通 pageable 内存的 DMA 必须等拷到 pinned（page-locked）层才能上设备，于是在 CPU 把数据拷到 pinned、再上设备这一步是同步阻塞的——<code>non_blocking=True</code> 在这一段没有任何意义。所以 PIN 必须作为单独 API 显式触发，否则每次 <code>.to(&#x27;cuda&#x27;)</code> 都偷偷阻塞主线程，PCIe 总线利用率反而难看。</p>
+<p><strong>系统全局视角。</strong> 这是 Week 1 末第一个反直觉：<strong>GPU 速度受 PCIe 与 OS 内存管理拖垮</strong>。如果你不做 <code>pin_memory()</code> + <code>non_blocking=True</code>，CPU↔GPU 拷贝常常把&quot;理想中的 900 GB/s NVLink&quot;拖累到&quot;实测 10-20 GB/s&quot;——这正是把这条伏笔埋进 Day 4 的理由；Day 9 的 DataLoader + 异步传输专题展开讲。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>环境</strong>：以下代码在 <strong>Python 3.12.16 + PyTorch 2.14.1 + NumPy 2.5.4</strong> 上实测通过。 本机是 Apple Silicon，<code>device=&quot;cuda&quot;</code> 的地方要改成 <code>device=&quot;mps&quot;</code>。 跑法见 <code>ENVIRONMENT.md</code>。 这段代码几乎不写操作——只用来把所有&quot;理论抽象&quot;对应到 PyTorch 真实 API 的名字上，方便后文引用。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">ones</span>(<span class="tk-num">6</span>, <span class="tk-num">4</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float32</span>)
+v <span class="tk-op">=</span> x[:<span class="tk-num">3</span>, :<span class="tk-num">2</span>]               <span class="tk-com"># view，共享 storage</span>
+c <span class="tk-op">=</span> x[[<span class="tk-num">0</span>, <span class="tk-num">2</span>, <span class="tk-num">4</span>]]            <span class="tk-com"># copy，新 storage</span>
+m <span class="tk-op">=</span> x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)         <span class="tk-com"># 不连续</span>
+b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">ones</span>(<span class="tk-num">3</span>, <span class="tk-num">1</span>) <span class="tk-op">+</span> <span class="tk-typ">torch</span>.<span class="tk-attr">ones</span>(<span class="tk-num">1</span>, <span class="tk-num">4</span>)  <span class="tk-com"># broadcasting (3,4)</span></code></pre>
+<p><strong>下面这段把第 3、4 节讲的东西全部跑一遍</strong>（可直接运行）：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">arange</span>(<span class="tk-num">24</span>).<span class="tk-attr">reshape</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>)
+
+<span class="tk-com"># ---- 第 3 节: 四种索引 ----</span>
+<span class="tk-fn">print</span>(x[<span class="tk-num">1</span>:<span class="tk-num">3</span>].<span class="tk-attr">shape</span>)          <span class="tk-com"># (2, 6)  ← 第 1~2 行（区间, 左闭右开）</span>
+<span class="tk-fn">print</span>(x[:<span class="tk-num">2</span>, :<span class="tk-num">3</span>].<span class="tk-attr">shape</span>)       <span class="tk-com"># (2, 3)  ← 前 2 行前 3 列（两个独立切片）</span>
+<span class="tk-fn">print</span>(x[[<span class="tk-num">0</span>, <span class="tk-num">2</span>], :].<span class="tk-attr">shape</span>)    <span class="tk-com"># (2, 6)  ← 第 0 行和第 2 行（离散, 不是前三行!）</span>
+<span class="tk-fn">print</span>(x[<span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">1</span>, <span class="tk-num">3</span>])].<span class="tk-attr">shape</span>)   <span class="tk-com"># (2, 6)  ← 同上, 用 tensor 索引</span>
+<span class="tk-fn">print</span>(x[<span class="tk-num">0</span>:<span class="tk-num">3</span>, :].<span class="tk-attr">shape</span>)       <span class="tk-com"># (3, 6)  ← 前三行（对比上面）</span>
+
+<span class="tk-com"># view vs copy: 内存地址是否相同</span>
+v <span class="tk-op">=</span> x[<span class="tk-num">0</span>:<span class="tk-num">2</span>, :]
+c <span class="tk-op">=</span> x[[<span class="tk-num">0</span>, <span class="tk-num">1</span>], :]
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;slice 共享 storage:&quot;</span>, v.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> x.<span class="tk-attr">data_ptr</span>())   <span class="tk-com"># True</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;advanced 共享 storage:&quot;</span>, c.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> x.<span class="tk-attr">data_ptr</span>()) <span class="tk-com"># False</span>
+
+<span class="tk-com"># ---- 第 4 节: permute ----</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;x.stride() =&quot;</span>, x.<span class="tk-attr">stride</span>())            <span class="tk-com"># (6, 1)  连续</span>
+y <span class="tk-op">=</span> x.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y.shape =&quot;</span>, y.<span class="tk-attr">shape</span>)                  <span class="tk-com"># (6, 4)</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y.stride() =&quot;</span>, y.<span class="tk-attr">stride</span>())            <span class="tk-com"># (1, 6)  不连续</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y.is_contiguous() =&quot;</span>, y.<span class="tk-attr">is_contiguous</span>())   <span class="tk-com"># False</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y[0] == x[:, 0]:&quot;</span>, <span class="tk-typ">torch</span>.<span class="tk-attr">equal</span>(y[<span class="tk-num">0</span>], x[:, <span class="tk-num">0</span>]))   <span class="tk-com"># True</span>
+
+<span class="tk-com"># 3 维以上的 permute: 参数是「新维度顺序」</span>
+z <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">2</span>, <span class="tk-num">3</span>, <span class="tk-num">4</span>)
+<span class="tk-fn">print</span>(z.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">2</span>).<span class="tk-attr">shape</span>)   <span class="tk-com"># (3, 2, 4)  交换 0 和 1</span>
+<span class="tk-fn">print</span>(z.<span class="tk-attr">permute</span>(<span class="tk-num">2</span>, <span class="tk-num">0</span>, <span class="tk-num">1</span>).<span class="tk-attr">shape</span>)   <span class="tk-com"># (4, 2, 3)  把原第 2 维提到最前</span></code></pre>
+<p><strong>把内存模型、permute、broadcasting 全部亲手验证一遍</strong>（三个 demo 合在一起）：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+
+<span class="tk-com"># ---------- 内存模型: 什么共享 storage, 什么不共享 ----------</span>
+m <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span>, <span class="tk-num">3</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;weight vs bias 同 storage?&quot;</span>, m.<span class="tk-attr">weight</span>.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> m.<span class="tk-attr">bias</span>.<span class="tk-attr">data_ptr</span>())   <span class="tk-com"># False</span>
+seq <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Sequential</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span>, <span class="tk-num">4</span>), <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span>, <span class="tk-num">4</span>))
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;layer0 vs layer1 同 storage?&quot;</span>, seq[<span class="tk-num">0</span>].<span class="tk-attr">weight</span>.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> seq[<span class="tk-num">1</span>].<span class="tk-attr">weight</span>.<span class="tk-attr">data_ptr</span>())  <span class="tk-com"># False</span>
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>)
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;slice 是 view?&quot;</span>, x[<span class="tk-num">0</span>:<span class="tk-num">2</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> x.<span class="tk-attr">data_ptr</span>())        <span class="tk-com"># True</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;advanced 是 copy?&quot;</span>, x[[<span class="tk-num">0</span>, <span class="tk-num">1</span>]].<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> x.<span class="tk-attr">data_ptr</span>())  <span class="tk-com"># False</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;参数切片是 view?&quot;</span>, m.<span class="tk-attr">weight</span>[<span class="tk-num">0</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> m.<span class="tk-attr">weight</span>.<span class="tk-attr">data_ptr</span>())   <span class="tk-com"># True</span>
+
+<span class="tk-com"># ---------- 为什么转置后不连续: 同一段字节, 两种读法 ----------</span>
+xx <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">arange</span>(<span class="tk-num">24</span>).<span class="tk-attr">reshape</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>)      <span class="tk-com"># 4x6 = 24 元素</span>
+yy <span class="tk-op">=</span> xx.<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>)                    <span class="tk-com"># 6x4</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;x.flatten():&quot;</span>, xx.<span class="tk-attr">flatten</span>().<span class="tk-attr">tolist</span>())   <span class="tk-com"># [0..23]   按行读 storage</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y.flatten():&quot;</span>, yy.<span class="tk-attr">flatten</span>().<span class="tk-attr">tolist</span>())   <span class="tk-com"># [0,6,12,18,1,7,...] 按列读</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;storage 是同一段?&quot;</span>, xx.<span class="tk-attr">data_ptr</span>() <span class="tk-op">==</span> yy.<span class="tk-attr">data_ptr</span>())   <span class="tk-com"># True</span>
+<span class="tk-kw">def</span> <span class="tk-fn">row_gaps</span>(t):
+    <span class="tk-str">&quot;&quot;&quot;同一行里相邻两个元素在 storage 里差多少字节&quot;&quot;&quot;</span>
+    <span class="tk-kw">return</span> [t[i, <span class="tk-num">1</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-op">-</span> t[i, <span class="tk-num">0</span>].<span class="tk-attr">data_ptr</span>() <span class="tk-kw">for</span> i <span class="tk-kw">in</span> <span class="tk-fn">range</span>(t.<span class="tk-attr">shape</span>[<span class="tk-num">0</span>])]
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;x 每行间隔:&quot;</span>, <span class="tk-fn">row_gaps</span>(xx))   <span class="tk-com"># [8, 8, 8, 8]        紧挨着 -&gt; 连续</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;y 每行间隔:&quot;</span>, <span class="tk-fn">row_gaps</span>(yy))   <span class="tk-com"># [48, 48, 48, 48, 48, 48] 隔了 6 个 int32</span>
+<span class="tk-kw">try</span>:
+    yy.<span class="tk-attr">view</span>(<span class="tk-num">2</span>, <span class="tk-num">12</span>)                  <span class="tk-com"># 不连续 -&gt; view 报错</span>
+<span class="tk-kw">except</span> RuntimeError <span class="tk-kw">as</span> e:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;view 失败:&quot;</span>, <span class="tk-fn">str</span>(e)[:<span class="tk-num">55</span>])
+z <span class="tk-op">=</span> yy.<span class="tk-attr">contiguous</span>()
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;contiguous 后能 view:&quot;</span>, z.<span class="tk-attr">view</span>(<span class="tk-num">2</span>, <span class="tk-num">12</span>).<span class="tk-attr">shape</span>)   <span class="tk-com"># (2, 12)</span>
+<span class="tk-com"># 反例: permute 之后不一定不连续（最后一维没动就还是连续）</span>
+<span class="tk-fn">print</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">6</span>).<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>).<span class="tk-attr">is_contiguous</span>())          <span class="tk-com"># False</span>
+<span class="tk-fn">print</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1</span>, <span class="tk-num">6</span>, <span class="tk-num">5</span>).<span class="tk-attr">permute</span>(<span class="tk-num">1</span>, <span class="tk-num">0</span>, <span class="tk-num">2</span>).<span class="tk-attr">is_contiguous</span>())   <span class="tk-com"># True</span>
+
+<span class="tk-com"># ---------- broadcasting: 三条规则 ----------</span>
+a <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">arange</span>(<span class="tk-num">6</span>).<span class="tk-attr">reshape</span>(<span class="tk-num">2</span>, <span class="tk-num">3</span>)
+b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>([<span class="tk-num">10</span>, <span class="tk-num">20</span>, <span class="tk-num">30</span>])
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;a+b:&quot;</span>, (a <span class="tk-op">+</span> b).<span class="tk-attr">tolist</span>())   <span class="tk-com"># [[10,21,32],[13,24,35]]  b 那一行被用两次</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;expand 的 stride:&quot;</span>, b.<span class="tk-attr">expand</span>(<span class="tk-num">2</span>, <span class="tk-num">3</span>).<span class="tk-attr">stride</span>())   <span class="tk-com"># (0, 1)  第 0 维不动</span>
+<span class="tk-kw">try</span>:
+    <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>) <span class="tk-op">+</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>)     <span class="tk-com"># (3,) 补 1 后第 1 维 3 vs 4 -&gt; 报错</span>
+<span class="tk-kw">except</span> RuntimeError <span class="tk-kw">as</span> e:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;报错:&quot;</span>, <span class="tk-fn">str</span>(e)[:<span class="tk-num">75</span>])
+<span class="tk-fn">print</span>((<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>)[:, <span class="tk-kw">None</span>] <span class="tk-op">+</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">3</span>, <span class="tk-num">4</span>)).<span class="tk-attr">shape</span>)   <span class="tk-com"># (3, 4)  修法</span></code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li><code>(3,1) + (4,)</code> 与 <code>(3,2) + (3,4)</code> 各会怎样？右对齐逐条过 broadcasting 规则，写出&quot;哪一条被破&quot;以及&quot;为何不满足&quot;。</li>
+</ol>
+<p><strong>答题要点</strong>：前者能跑，结果 shape <code>(3, 4)</code> —— 对齐后 <code>(3,1)</code> vs <code>(1,4)</code>： 第 1 维 <code>1 vs 4</code> 走规则 2（1 广播成 4），第 0 维 <code>3 vs 1</code> 走规则 2（1 广播成 3）→ <code>(3,4)</code>。 后者<strong>破在规则 1</strong>：对齐后 <code>(3,2)</code> vs <code>(3,4)</code>，第 1 维 <code>2 vs 4</code> <strong>既不相等、 也都不是 1</strong> → 无解。报错信息里看 <code>non-singleton dimension 1</code> 这一句就够。</p>
+<ol>
+<li><code>view</code> 与 <code>repeat(5, 1)</code> 哪个真正分配了新 memory？<code>(1, 3).expand(5, 3)</code> 又是哪种（它与 <code>repeat</code> 的关键差别是：复制的数据是否真的多占一份内存）？从底层 storage / stride 的视角各说一句话。</li>
+</ol>
+<p><strong>答题要点</strong>：<code>view</code> <strong>不分配</strong>（只改 shape/stride，storage 指针不变）； <code>repeat(5,1)</code> <strong>分配</strong>（storage 元素数 3 → 15，stride <code>(3,1)</code>）； <code>expand(5,3)</code> <strong>不分配</strong>（storage 元素数仍是 3，stride <code>(0,1)</code> —— 第 0 维走一格位置不变，即「虚拟复制」）。<strong><code>expand</code> 与 <code>repeat</code> 的关键差别就是 「复制的数据是否真的多占一份内存」</strong>。</p>
+<ol>
+<li><code>a.permute(1, 0).view(-1)</code> 抛 RuntimeError，但 <code>a.permute(1, 0).reshape(-1)</code> <strong>不报错</strong> —— 两者差别在哪？为什么 <code>a.permute(1, 0).contiguous().view(-1)</code> 就 OK？ 把&quot;为什么必须先 contiguous 才能 view&quot;翻译成一行 stride 描述（不是死记： 是 storage 元素在物理内存上的顺序与你想要的访问顺序不一致了）。</li>
+</ol>
+<p><strong>答题要点</strong>：<code>view</code> <strong>要求</strong>结果能用某个 stride 从原 storage 走出来， 不连续就<strong>报错</strong>；<code>reshape</code> 是「温柔版」—— <strong>能 view 就 view，不能就悄悄拷贝</strong> （实测 <code>reshape(-1)</code> 的结果 <code>data_ptr</code> 与 permute 结果<strong>不同</strong>，说明发生了拷贝）。 <code>contiguous()</code> 把字节按新的逻辑顺序重排一遍，之后 <code>view</code> 自然可行。 <strong>stride 一句话</strong>：<code>permute(1,0)</code> 后最后一维的 stride 不再是 1 （<code>(1,6)</code> 而不是 <code>(6,1)</code>），即<strong>按行读时元素在内存里不再紧挨着</strong>。</p>
+<ol>
+<li><code>torch.from_numpy(arr)</code> 与 <code>torch.tensor(arr)</code> 在内存共享上有何差别？改 numpy 数组后哪一边看得见？当你只想&quot;读 numpy 数据以做算子&quot;时，你会刻意避免哪一种、为什么？</li>
+</ol>
+<p><strong>答题要点</strong>：<code>from_numpy</code> 与 numpy 数组<strong>共享同一段内存</strong> （实测 <code>data_ptr()</code> 相同），且<strong>双向可见</strong> —— 改 numpy 数组 tensor 看得见， 改 tensor numpy 也看得见；<code>torch.tensor(arr)</code> 是<strong>复制</strong>（<code>data_ptr()</code> 不同）， <strong>双向都看不见</strong>。「只想读」的场合<strong>刻意避免 <code>from_numpy</code></strong>：它给的是 <strong>可写别名</strong>，原地算子（<code>+=</code> / <code>relu_()</code> / <code>normalize_()</code>）会<strong>静默污染</strong> 源 numpy 数组（实测 <code>from_numpy(arr2)[0] = 777</code> 后 <code>arr2[0]</code> 变成 777， <strong>没有任何警告</strong>）。要零拷贝就用 <code>from_numpy</code>，但<strong>必须保证下游不做原地写</strong>。</p>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑 1 个本章主题，到 PyTorch 官方文档或一篇英文 blog（如 PyTorch 官网的 <em>Tensors</em>、<em>Indexing</em>, <em>Broadcasting semantics</em> 三节）找它的对应页精读，记 3 条加深理解的小点（每条 ≤ 30 字）。例如：</p>
+<ul>
+<li><em>主题 1（tensor vs numpy）</em>：读 PyTorch 文档 &quot;Tensor Views&quot;，写下 3 处&quot;底层 storage 是怎样被共享&quot;的细节。</li>
+<li><em>主题 5（broadcasting）</em>：读 <em>Broadcasting semantics</em> 全文，写下 3 条&quot;在 strided 视角下 size-1 维度的 stride=0 是怎么实现的&quot;。</li>
+</ul>
+<blockquote><p>选哪一条都可以。Day 9 之前不需要再跑任何额外代码。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>明天进入 <strong>autograd 与梯度累积</strong>：理解计算图、<code>requires_grad</code> 标记、backward 链，并预告一个工程坑——<code>optimizer.zero_grad()</code> 放在循环里还是循环外行为完全不同（顺带预告：PyTorch 现在 <code>zero_grad(set_to_none=True)</code> 是默认，对显存更友好）。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-04-pytorch-tensor-basics.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

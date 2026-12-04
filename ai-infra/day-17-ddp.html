@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 17: DDP 数据并行</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 17: DDP 数据并行</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-17-ddp-数据并行">Day 17: DDP 数据并行</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-dp-的假并行ddp-存在的理由">1. DP 的假并行：DDP 存在的理由</a>
+    <a class="lvl3" href="#2-梯度桶为什么-25-mib-一个桶">2. 梯度桶：为什么 25 MiB 一个桶</a>
+    <a class="lvl3" href="#3-通信量2ψ-与-all-reduce-的两阶段结构">3. 通信量：2Ψ 与 all-reduce 的两阶段结构</a>
+    <a class="lvl3" href="#4-no_sync梯度累积的通信学">4. no_sync()：梯度累积的通信学</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-17-ddp-数据并行">Day 17: DDP 数据并行</h1>
+<blockquote><p>先看一个数：你要用 8 张卡训练一个 7B 模型。bf16 + AdamW 的模型状态是 <strong>126 GB</strong> —— 单卡 80 GB 装不下。但 DDP 不会帮你省这个：<strong>每张卡都存完整的 126 GB</strong>。它做的是另一件事——<strong>把每份模型变成 N 份，每份只负责 1/N 的数据</strong>。</p>
+<p>代价立刻出现：每步训练结束时，7B 的梯度要在 8 张卡之间 all-reduce。bf16 梯度 14 GB，每卡发 24.5 GB，NVLink 上约 <strong>82 ms</strong>。而这个 step 的前向+反向可能只要 200 ms。<strong>四成时间在等网络。</strong></p>
+<p>所以今天学的所有机制——梯度桶、<code>no_sync()</code>、通信钩子——本质上都在做同一件事：<strong>让这一次通信尽可能便宜、尽可能不挡住计算</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：DDP 数据并行 —— 为什么「假并行」需要 DDP、梯度桶为什么是 25 MiB、all-reduce 的两阶段结构（reduce-scatter + all-gather）通信量为什么是 <code>2Ψ</code>、以及 <code>no_sync()</code> 在梯度累积场景下怎么用。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 加分项第 5 条</strong>（&quot;data parallelism&quot;）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of ... optimizations, like <strong>data parallelism</strong></td><td>JD 原文点名的第一项。DDP 是所有数据并行实现的基线 —— PyTorch 的、NVIDIA 的、Megatron 的，都是它的变体</td></tr><tr><td><strong>D1 / D5</strong></td><td>Enhance ... GPU Networking offerings ... / communication libraries</td><td>梯度桶、25 MiB 的取舍、all-reduce 两阶段 —— 这些直接对应 NCCL 里的 channel 数量和 bucket 大小参数。<strong>「桶调多大」是 NCCL 调优最常动的旋钮</strong></td></tr><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency</td><td>通信重叠的成败在这里 —— 桶太小通信次数多，桶太大峰值显存高</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里那条 &quot;data parallelism&quot; 不是名词，是<strong>要你解释为什么现在没人用朴素的 DP</strong>。答案的落点就是 <code>2Ψ</code> 通信量和 25 MiB 桶这两个具体数字。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>batch size 与梯度噪声的关系</li>
+<li>梯度累积的语义（多次 backward 的梯度是累加）</li>
+<li>epoch / 迭代</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能说清 <strong>DP（<code>nn.DataParallel</code>）与 DDP 的根本区别</strong>：DP 是&quot;单进程多线程切 batch&quot;（GIL + 主卡串行 gather/scatter，<strong>假的并行</strong>），DDP 是&quot;多进程多卡各跑各的&quot;（真并行）。</li>
+<li>掌握 <strong>梯度桶（gradient bucket）机制</strong>：为什么按 25 MiB 分桶、为什么要<strong>逆序</strong>分配、桶如何让 all-reduce 与 backward <strong>重叠</strong>。</li>
+<li>算清 <strong>DDP 的通信量</strong>：<code>2Ψ</code> 字节/step，并理解它为什么与 DP 相同却远快于 DP。</li>
+<li>熟练使用 <strong><code>no_sync()</code></strong>：知道它为什么能把梯度累积的通信量从 <code>2Ψ × K</code> 降到 <code>2Ψ</code>，以及<strong>忘把它写进 forward 里会怎样</strong>。</li>
+<li>知道 <strong>梯度累积与学习率的关系</strong>：等效 batch size 变成 <code>B × K × N</code>，但 lr <strong>不需要</strong>等比例缩放（线性缩放法则只在小步数下成立）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-dp-的假并行ddp-存在的理由">1. DP 的假并行：DDP 存在的理由</h3>
+<p><strong>原理推导。</strong> 先看 <code>nn.DataParallel</code> 到底做了什么。官方文档的定义很精确：</p>
+<blockquote><p>This container parallelizes the application of the given <code>module</code> by <strong>splitting it into chunks</strong>, and <strong>scattering</strong> the chunks to a set of devices, and <strong>parallelizing</strong> their application.</p></blockquote>
+<p>翻译成实际行为：主卡把 batch 切成 N 份，<strong>scatter</strong> 到 N 张卡，各卡前向，然后<strong>gather</strong> 结果回主卡，<strong>主卡</strong>做 backward。</p>
+<p><strong>三个致命的&quot;单&quot;</strong>：</p>
+<ul>
+<li><strong>单进程</strong>：N 张卡共用一个 Python 进程 → <strong>GIL</strong> 让 Python 层的 kernel launch 无法并行</li>
+<li><strong>单主卡 backward</strong>：所有梯度汇总回 0 号卡，<strong>0 号卡独自承担全部 backward 计算</strong></li>
+<li><strong>单次 gather/scatter</strong>：每个 batch 都要把输入和输出搬来搬去</li>
+</ul>
+<p><strong>结果</strong>：8 卡的实际加速比通常是 <strong>3-4×，而不是 8×</strong>。而且主卡显存是其他卡的 2 倍（还要存 gather 后的完整激活）。</p>
+<p><strong>DDP 的三个&quot;多&quot;</strong>：</p>
+<ul>
+<li><strong>多进程</strong>：每张卡一个独立进程，Python 层无 GIL 竞争</li>
+<li><strong>无 gather/scatter</strong>：每张卡<strong>各自跑完整的模型和自己的数据</strong>，只同步梯度</li>
+<li><strong>对称</strong>：每张卡算力负载相同，没有主从之分</li>
+</ul>
+<p><strong>设计动机。</strong> DDP 的核心设计是<strong>只同步梯度，不同步任何中间结果</strong>。前向激活、loss 都不通信（loss 除非开了 <code>reduce_op</code> 才同步）。<strong>通信量因此与模型大小成正比，与 batch size 无关。</strong></p>
+<p><strong>系统全局视角。</strong> 这条设计直接决定了 DDP 的性能特征：</p>
+<pre><code>每 step 通信量 = 2Ψ（Ψ = 参数量字节数），与 batch size 无关</code></pre>
+<p><strong>所以&quot;把 batch 调大来摊薄通信&quot;是错的</strong> —— 调大 batch 不改变通信量，只改变计算量。而&quot;用梯度累积模拟大 batch&quot;（第 4 节）如果忘了 <code>no_sync()</code>，通信量会变成 <code>2Ψ × K</code>，<strong>完全抵消了累积的意义</strong>。</p>
+<h3 id="2-梯度桶为什么-25-mib-一个桶">2. 梯度桶：为什么 25 MiB 一个桶</h3>
+<p><strong>原理推导。</strong> DDP 的 backward 是<strong>反序</strong>执行的（从最后一层往前）。当某个参数的梯度算完时，DDP <strong>不会立刻通信</strong>，而是把它放进一个<strong>桶（bucket）</strong>里；桶满了（默认 25 MiB）就异步发起 all-reduce。</p>
+<p><strong>为什么要分桶？</strong> 因为要<strong>重叠</strong>。梯度是一批一批算出来的，如果等全部算完再通信，通信和计算就完全串行。分桶之后：</p>
+<pre><code>时间轴:
+  [算第 20 层梯度] [算第 19 层] ... [桶满 → 异步 all-reduce 发出] ...
+                                      ↑ 通信在后台跑
+  [继续算第 18 层...]  ← 通信和计算重叠</code></pre>
+<p><strong>为什么是逆序（reverse）分配？</strong> 因为 backward 是从后往前算的，<strong>先算完的参数在前面的层</strong>。桶按<strong>参数注册顺序的逆序</strong>填充，才能保证&quot;桶满的时机&quot;尽可能早 —— 越早发出通信，重叠窗口越长。</p>
+<p><strong>设计动机。</strong> 为什么桶大小默认 25 MiB？这是<strong>延迟与带宽的平衡</strong>：</p>
+<pre><code>桶太小（如 1 MiB）：通信次数多 → 每次的固定延迟（α）累加，延迟项主导
+桶太大（如 1 GiB）：通信次数少，但第一个桶要等很久才填满 → 暴露的延迟窗口变长
+25 MiB：在 NVLink 上大约 0.1 ms 传输，接近&quot;发起开销与传输时间相当&quot;的平衡点</code></pre>
+<p><strong>DDP 的桶是按参数顺序连续切分的</strong>，不是按&quot;某个模块&quot;。这意味着<strong>一个桶可能横跨多个 transformer block</strong>——理解这一点对理解重叠边界很重要。</p>
+<p><strong>系统全局视角。</strong> 官方提供了两个控制参数：</p>
+<pre><span class="lang">python</span><code><span class="tk-fn">DistributedDataParallel</span>(
+    model,
+    gradient_as_bucket_view<span class="tk-op">=</span><span class="tk-kw">True</span>,   <span class="tk-com"># 让 bucket view 直接指向 grad 缓冲区，省一次拷贝</span>
+    bucket_cap_mb<span class="tk-op">=</span><span class="tk-num">25</span>,               <span class="tk-com"># 桶大小</span>
+)</code></pre>
+<p><code>gradient_as_bucket_view=True</code> 值得开：它让 DDP 直接在梯度累积的缓冲区上做 all-reduce（in-place），省掉一次 clone。代价是<strong>梯度不再累积</strong>（原地写），只对 DDP 自己的缓冲区安全。</p>
+<p><strong>一个必须知道的坑</strong>：如果你在 optimizer 里对梯度做了<strong>原地修改</strong>（比如某些梯度裁剪的实现），<code>gradient_as_bucket_view=True</code> 时要格外小心 —— 官方文档明确警告过这一点。</p>
+<h3 id="3-通信量2ψ-与-all-reduce-的两阶段结构">3. 通信量：2Ψ 与 all-reduce 的两阶段结构</h3>
+<p><strong>原理推导。</strong> 用 Day 16 的成本模型算一遍。设 <code>n</code> 个 rank，参数 <code>Ψ</code> 字节，梯度在所有 rank 上都是<strong>完整的一份</strong>（每张卡都算了自己那批数据的梯度，需要求平均）。</p>
+<p><strong>为什么是 <code>2Ψ</code> 而不是 <code>Ψ</code>？</strong> 因为 all-reduce 本身就是&quot;归约 + 广播&quot;两段：</p>
+<pre><code>reduce-scatter 阶段: 每 rank 发出 S(n-1)/n，流量 S(n-1)/n
+all-gather   阶段: 每 rank 发出 S(n-1)/n，流量 S(n-1)/n
+──────────────────────────────
+总流量 = 2S(n-1)/n ≈ 2Ψ</code></pre>
+<p><strong>每个 rank 收到的是&quot;所有 rank 梯度的平均&quot;</strong>（DDP 默认 <code>reduce_op=AVG</code>）。</p>
+<p><strong>设计动机。</strong> 这里有一个必须想清楚的问题：<strong>DDP 明明可以用 reduce-scatter（每卡只留 1/N 梯度）来省显存，为什么不用？</strong></p>
+<p>因为 <strong>DDP 的设计前提就是&quot;每张卡存完整的模型&quot;</strong>。既然参数和 optimizer state 都是全量的，那梯度也必须全量 —— 梯度全量才能在每张卡上独立地做 optimizer step，<strong>不需要再 all-gather 回来</strong>。</p>
+<pre><code>DDP:      all-reduce(梯度) → 每卡有完整梯度 → 每卡独立 step
+ZeRO-1:   reduce-scatter(梯度) → 每卡有 1/N 梯度 → 本地 step → all-gather(参数)
+          ↑ 通信量一样，但梯度只需存 1/N</code></pre>
+<p><strong>通信量相同，显存不同</strong> —— 这正是 Day 16/15 要对比的核心。</p>
+<p><strong>系统全局视角。</strong> 把 DDP 的完整通信账列出来（8 卡，7B，bf16 梯度）：</p>
+<pre><code>每 rank 发出        = 2 × 14 GB × 7/8 = 24.5 GB
+NVLink 300 GB/s     → 82 ms
+延迟项 (14 步 × 2μs) → 0.03 ms   ← 可忽略，纯带宽受限</code></pre>
+<p><strong>结论：这个通信是带宽受限的，只有把它藏进 backward 里才划算。</strong> 这就是梯度桶存在的全部理由。</p>
+<p><strong>一个实践建议</strong>：8 卡 NVLink 域内，82 ms 的通信如果完全暴露，一个 step 可能要 300+ ms。如果 backward 计算时间是 200 ms，<strong>理想情况下通信能被完全掩盖</strong>，实际 step 时间应该接近 200 ms 而不是 280 ms。<strong>如果你的 DDP 训练里通信完全暴露（profiler 上看到明显的空洞），那说明桶划分或顺序有问题</strong> —— 这就是 Day 10 的 profiler 该派上用场的地方。</p>
+<h3 id="4-no_sync梯度累积的通信学">4. no_sync()：梯度累积的通信学</h3>
+<p><strong>原理推导。</strong> 梯度累积的动机：想要大 batch，但显存装不下。做法是把一个大批次拆成 K 个小批次，依次 forward+backward，<strong>累积梯度</strong>，最后才 step。</p>
+<p><strong>问题来了</strong>：每个 micro-batch 的 backward 结束，DDP 都会触发一次 all-reduce。K 个 micro-batch → <strong>通信量 <code>2Ψ × K</code></strong>。<strong>梯度累积完全白做了</strong> —— 因为你把&quot;1 次大通信&quot;变成了&quot;K 次同样大的通信&quot;。</p>
+<p><strong><code>no_sync()</code> 就是关掉中间这些通信</strong>：</p>
+<pre><span class="lang">python</span><code>optimizer.<span class="tk-attr">zero_grad</span>()
+<span class="tk-kw">for</span> i, batch <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(loader):
+    <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">no_grad</span>() <span class="tk-kw">if</span> <span class="tk-kw">False</span> <span class="tk-kw">else</span> <span class="tk-fn">nullcontext</span>():
+        <span class="tk-kw">pass</span>
+    <span class="tk-com"># 关键: 只有最后一个 micro-batch 才同步</span>
+    should_sync <span class="tk-op">=</span> (i <span class="tk-op">==</span> <span class="tk-fn">len</span>(loader) <span class="tk-op">-</span> <span class="tk-num">1</span>)
+    context <span class="tk-op">=</span> model.<span class="tk-attr">no_sync</span>() <span class="tk-kw">if</span> <span class="tk-kw">not</span> should_sync <span class="tk-kw">else</span> <span class="tk-fn">nullcontext</span>()
+    <span class="tk-kw">with</span> context:
+        loss <span class="tk-op">=</span> <span class="tk-fn">model</span>(batch).<span class="tk-attr">loss</span> <span class="tk-op">/</span> K
+        loss.<span class="tk-attr">backward</span>()
+optimizer.<span class="tk-attr">step</span>()</code></pre>
+<p><strong>为什么只在最后一个同步是对的？</strong> 因为梯度是<strong>累加</strong>的：</p>
+<pre><code>micro-batch 1:  g += g₁     (不同步, g 只是本卡自己的)
+micro-batch 2:  g += g₂
+...
+micro-batch K:  g += g_K    ← 这里同步
+              ↓
+每卡拿到: (g₁+g₂+...+g_K) 的跨卡平均 = 全局 batch 的平均 ✅</code></pre>
+<p>数学上等价于一个 <code>K × B</code> 的大 batch。</p>
+<p><strong>设计动机。</strong> 为什么 <code>no_sync()</code> 必须在<strong>forward 里面</strong>包？这是 DDP 的实现细节：<strong>forward 时 DDP 会在 autograd graph 上挂 hook</strong>，那个 hook 负责在 backward 产生梯度时触发通信。<code>no_sync()</code> 的实现是<strong>在这个 hook 上打标记</strong> —— 如果只包住 backward，或者忘了包 forward，标记就不会生效。</p>
+<blockquote><p><strong>这是最常见的踩坑</strong>：<code>no_sync()</code> 写在了循环外、或者只包了 <code>loss.backward()</code> 而没包 forward —— <strong>通信量不会降</strong>，而且<strong>不会报错</strong>。你只会发现训练变慢了。<strong>用 profiler 看通信次数是最直接的验证方式。</strong></p></blockquote>
+<p><strong>系统全局视角。</strong> 梯度累积与学习率的关系，这里要澄清一个常见误解：</p>
+<pre><code>等效 batch size = B × K × N    (B=每卡 micro-batch, K=累积步数, N=卡数)</code></pre>
+<p><strong>但 lr 不需要等比例缩放。</strong> &quot;线性缩放法则&quot;（batch 翻倍则 lr 翻倍）<strong>只在小步数下成立</strong>。原因是：线性缩放假设的是&quot;更多数据 = 更少噪声&quot;，但在大 batch 下噪声已经足够小，再降 lr 主要是拖慢收敛。实践中的常见做法：</p>
+<ul>
+<li>小 batch（&lt; 256）：按平方根缩放或线性缩放</li>
+<li>大 batch（&gt; 1024）：<strong>保持 lr 不变</strong>（或只做很小的调整），用 warmup 稳定早期</li>
+</ul>
+<p><strong>这个判断比任何公式都重要</strong>，因为它直接决定你的训练能不能收敛。</p>
+<p><strong>另一个必须知道的点</strong>：<code>no_sync()</code> 期间<strong>梯度不同步</strong>，所以各卡的梯度值不同 —— 但因为最后一步会同步，结果仍然正确。<strong>前提是所有 rank 的 micro-batch 数量相同</strong>，否则有的 rank 提前进入同步会<strong>死锁</strong>。这就是 <code>DistributedSampler</code> 必须 <code>drop_last=True</code> 或用 <code>set_epoch()</code> 重排的原因。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「<code>nn.DataParallel</code> 也是多卡并行」</td><td>是<strong>假并行</strong></td><td>单进程（GIL）+ 主卡串行 gather/scatter + 主卡独自 backward</td></tr><tr><td>「DDP 用了 reduce-scatter 省显存」</td><td>没有，DDP <strong>梯度是全量的</strong></td><td>每卡要独立 step，必须有完整梯度；省显存是 ZeRO 的事</td></tr><tr><td>「梯度累积能省通信」</td><td>默认<strong>不能</strong></td><td>每个 micro-batch 都同步 → <code>2Ψ × K</code>；必须配 <code>no_sync()</code></td></tr><tr><td>「<code>no_sync()</code> 包住 backward 就行」</td><td>必须包住 <strong>forward</strong></td><td>实现是在 forward 挂的 hook 上打标记，包错了不报错也不生效</td></tr><tr><td>「大 batch 要按比例调小 lr」</td><td>通常<strong>不用</strong></td><td>线性缩放法则只在小步数成立；大 batch 保持 lr + warmup</td></tr><tr><td>「DDP 通信量与 batch size 成正比」</td><td><strong>无关</strong>，只与模型大小成正比</td><td><code>2Ψ</code> per step，与 batch 无关</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>两块：先算通信账（看清 DDP 的性能特征），再给梯度累积的正确写法。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">ddp_comm_cost</span>(n_ranks, param_bytes, alpha_us<span class="tk-op">=</span><span class="tk-num">2.0</span>, beta_gbs<span class="tk-op">=</span><span class="tk-num">300.0</span>):
+    <span class="tk-str">&quot;&quot;&quot;DDP 每 step 的通信账。&quot;&quot;&quot;</span>
+    s <span class="tk-op">=</span> param_bytes
+    traffic <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> n_ranks <span class="tk-op">*</span> s      <span class="tk-com"># all-reduce 总线流量</span>
+    bw_ms <span class="tk-op">=</span> traffic <span class="tk-op">/</span> (beta_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    steps <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>)                       <span class="tk-com"># ring 步数</span>
+    lat_ms <span class="tk-op">=</span> steps <span class="tk-op">*</span> alpha_us <span class="tk-op">/</span> <span class="tk-num">1e3</span>
+    <span class="tk-kw">return</span> {
+        <span class="tk-str">&quot;traffic_GB&quot;</span>: traffic <span class="tk-op">/</span> <span class="tk-num">1e9</span>,
+        <span class="tk-str">&quot;total_ms&quot;</span>: bw_ms <span class="tk-op">+</span> lat_ms,
+        <span class="tk-str">&quot;bound&quot;</span>: <span class="tk-str">&quot;bandwidth&quot;</span> <span class="tk-kw">if</span> bw_ms <span class="tk-op">&gt;</span> lat_ms <span class="tk-kw">else</span> <span class="tk-str">&quot;latency&quot;</span>,
+        <span class="tk-com"># 通信能被 backward 掩盖的最大计算时间</span>
+        <span class="tk-str">&quot;hideable_ms&quot;</span>: bw_ms <span class="tk-op">+</span> lat_ms,
+    }
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    n, model <span class="tk-op">=</span> <span class="tk-num">8</span>, <span class="tk-num">7e9</span>
+    c <span class="tk-op">=</span> <span class="tk-fn">ddp_comm_cost</span>(n, model <span class="tk-op">*</span> <span class="tk-num">2</span>)                <span class="tk-com"># bf16</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;8 卡 DDP, 7B bf16:&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  总线流量   {c[&#x27;traffic_GB&#x27;]:.1f} GB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  通信耗时   {c[&#x27;total_ms&#x27;]:.1f} ms  ({c[&#x27;bound&#x27;]}-bound)&quot;</span>)
+    <span class="tk-fn">print</span>()
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;梯度累积 8 步, 忘了 no_sync() 会怎样:&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  通信耗时   {c[&#x27;total_ms&#x27;] * 8:.0f} ms  ← 8 倍&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  正确做法: 前 K-1 步用 no_sync(), 最后一步才同步&quot;</span>)</code></pre>
+<p><strong>梯度累积的正确写法（<code>no_sync()</code> 必须包住 forward）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">from</span> contextlib <span class="tk-kw">import</span> nullcontext
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">train_step</span>(model, optimizer, loader, accum_steps, scaler<span class="tk-op">=</span><span class="tk-kw">None</span>):
+    optimizer.<span class="tk-attr">zero_grad</span>(set_to_none<span class="tk-op">=</span><span class="tk-kw">True</span>)
+    model.<span class="tk-attr">train</span>()
+
+    n_micro <span class="tk-op">=</span> <span class="tk-fn">len</span>(loader)
+    <span class="tk-kw">for</span> i, batch <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(loader):
+        batch <span class="tk-op">=</span> batch.<span class="tk-attr">to</span>(<span class="tk-fn">next</span>(model.<span class="tk-attr">parameters</span>()).<span class="tk-attr">device</span>)
+
+        <span class="tk-com"># 关键: 只有最后一个 micro-batch 才同步梯度。</span>
+        <span class="tk-com"># no_sync() 必须包住 forward —— DDP 的通信 hook 是 forward 时挂上的。</span>
+        is_last <span class="tk-op">=</span> (i <span class="tk-op">==</span> n_micro <span class="tk-op">-</span> <span class="tk-num">1</span>)
+        sync_ctx <span class="tk-op">=</span> <span class="tk-fn">nullcontext</span>() <span class="tk-kw">if</span> is_last <span class="tk-kw">else</span> model.<span class="tk-attr">no_sync</span>()
+
+        <span class="tk-kw">with</span> sync_ctx:
+            <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(<span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+                loss <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-op">**</span>batch).<span class="tk-attr">loss</span> <span class="tk-op">/</span> accum_steps   <span class="tk-com"># 除以 K，保持梯度尺度</span>
+            loss.<span class="tk-attr">backward</span>()
+
+    optimizer.<span class="tk-attr">step</span>()</code></pre>
+<blockquote><p><strong>两个必记的坑</strong>： ① <code>no_sync()</code> 不包 forward → <strong>通信量不降，也不报错</strong>，只是训练变慢。用 profiler 数通信次数来验证。 ② <code>loss</code> 要<strong>除以 <code>accum_steps</code></strong> —— 否则梯度被累加了 K 倍，等效于 lr 放大了 K 倍。</p></blockquote>
+<h2 id="自测">自测</h2>
+<ol>
+<li>DDP 每 step 的通信量是 <code>2Ψ</code>。如果改成 4 卡，通信总量变成多少？如果模型从 7B 变成 70B 呢？这两者对训练速度的影响一样吗？</li>
+<li>你用梯度累积模拟 64 的 batch（micro-batch 8，累积 8 步，8 卡）。为什么 <code>no_sync()</code> 必须包住 forward？如果包错了会有什么表现？</li>
+<li>DDP 明明可以用 reduce-scatter 省显存，为什么它不这么做？</li>
+<li>你的等效 batch size 是 1024。有人建议把 lr 从 1e-4 提到 1e-3（按 batch 比例）。这个建议对吗？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>4 卡：每 rank 发出 <code>2Ψ(n-1)/n</code>，<code>n</code> 越大每 rank 越少，但<strong>总线总流量近似不变</strong>（<code>2Ψ</code>）。70B：流量线性涨 10 倍，<strong>通信时间涨 10 倍</strong>。两者影响<strong>不一样</strong>：卡数增加主要增加延迟项和同步开销，模型变大直接线性增加带宽压力。70B 8 卡的通信时间会达到秒级 —— 这时&quot;通信能不能被掩盖&quot;就成了生死问题。</li>
+<li>DDP 的通信 hook 是在 <strong>forward 时</strong>挂到 autograd graph 上的，<code>no_sync()</code> 的实现就是在那个 hook 上打标记。只包 backward 或包错位置 → 标记不生效 → <strong>通信量不变</strong>。表现是：<strong>不报错，但训练比不用梯度累积还慢</strong>（<code>2Ψ × 8</code>）。验证方法：profiler 数通信次数。</li>
+<li>因为 <strong>DDP 的设计前提是&quot;每卡存完整模型&quot;</strong>。参数和 optimizer state 都是全量的，梯度也必须全量 —— 每卡才能独立做 optimizer step，不需要再 all-gather 回来。<strong>通信量一样，显存不同</strong>，这正是 ZeRO 的切入点。</li>
+<li><strong>不对</strong>。线性缩放法则只在<strong>小步数</strong>下成立。1024 已经是很大批次，噪声足够小，此时降 lr 主要拖慢收敛。实践做法是<strong>保持 lr 不变 + warmup</strong>，或者只做很小的调整。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 PyTorch 官方 DDP 文档，记 3 条 ≤30 字：</p>
+<p><strong>主题 A（推荐）</strong>：DistributedDataParallel 文档的 &quot;Construction&quot; 和 &quot;Optimizer&quot; 两节 读 https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html</p>
+<ol>
+<li><code>gradient_as_bucket_view=True</code> 官方给了什么警告？为什么它能省一次拷贝？</li>
+<li><code>static_graph=True</code> 的两个前提条件是什么？（提示：模型结构固定 + <strong>同一批</strong>参数在每次迭代都被用到）</li>
+<li><code>find_unused_parameters=True</code> 的实现代价是什么？官方说它&quot;会显著拖慢速度&quot;——具体拖在哪？</li>
+</ol>
+<p><strong>主题 B</strong>：DDP 源码里的 bucket 管理 读 https://github.com/pytorch/pytorch/blob/main/torch/csrc/distributed/c10d/Replicator.hpp 里 <code>Reducer</code> 类的注释：</p>
+<ol>
+<li>梯度是<strong>逆序</strong>（reverse）加入桶的，为什么？</li>
+<li><code>mark_variable_ready</code> 之后如果桶没满，会发生什么？</li>
+<li><code>finalize_backward</code> 做了什么？</li>
+</ol>
+<p><strong>主题 C</strong>：通信量实测 用 <code>torch.distributed</code> 写一个小脚本，在 2/4/8 卡上 all-reduce 一个 <code>1 GiB</code> 的张量，用 <code>NCCL_DEBUG=INFO</code> 打印实际选中的算法和带宽。记 3 条：</p>
+<ol>
+<li>实测 busbw 和 Day 16 算的 <code>2(n-1)/n</code> 修正后一致吗？</li>
+<li>8 卡上 1 GiB 消息选的是 ring 还是 tree？和你算的 crossover 对得上吗？</li>
+<li>换成 64 MB 消息呢？</li>
+</ol>
+<h2 id="明日预告">明日预告</h2>
+<p>今天 DDP 让&quot;模型放得下但要跑 N 遍&quot;这件事变得可控。但它有个硬伤：<strong>每张卡都存完整的模型状态</strong>。7B bf16 + AdamW 是 126 GB，70B 就是 1.26 TB —— 8 张 80 GB 卡总共 640 GB，<strong>差了一倍，怎么都塞不进去</strong>。</p>
+<p>明天讲 ZeRO / FSDP：<strong>把模型状态也切一片给每张卡</strong>。但省显存必然要付通信的代价，而且这个代价会在某个时刻以&quot;流水线气泡&quot;的形式暴露出来。今天学的成本模型和桶机制，明天会原封不动地再用到一次。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-17-ddp.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

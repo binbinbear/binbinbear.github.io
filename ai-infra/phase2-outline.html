@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 2 大纲（30 天）· 从「会调模型」到「能改运行时」</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Phase 2 大纲（30 天）· 从「会调模型」到「能改运行时」</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#phase-2-大纲30-天-从会调模型到能改运行时">Phase 2 大纲（30 天）· 从「会调模型」到「能改运行时」</a>
+    <a class="lvl2" href="#读者起点承接-phase-1">读者起点（承接 Phase 1）</a>
+    <a class="lvl2" href="#week-1-c-系统编程day-31-36">Week 1 — C++ 系统编程（Day 31-36）</a>
+    <a class="lvl2" href="#week-2-cuda-c-实战day-37-42">Week 2 — CUDA C++ 实战（Day 37-42）</a>
+    <a class="lvl2" href="#week-3-gpu-网络硬件底座day-43-49">Week 3 — GPU 网络硬件底座（Day 43-49）</a>
+    <a class="lvl2" href="#week-4-nixl-ucx-gpunetio-深入day-50-56">Week 4 — NIXL / UCX / GPUnetIO 深入（Day 50-56）</a>
+    <a class="lvl2" href="#week-5-集合通信算法与集群故障day-57-60">Week 5 — 集合通信算法与集群故障（Day 57-60）</a>
+    <a class="lvl2" href="#覆盖度自检">覆盖度自检</a>
+    <a class="lvl2" href="#写作规范继承-phase-1-的-writing-specmd">写作规范（继承 Phase 1 的 WRITING-SPEC.md）</a>
+  </nav>
+  <main>
+<h1 id="phase-2-大纲30-天-从会调模型到能改运行时">Phase 2 大纲（30 天）· 从「会调模型」到「能改运行时」</h1>
+<blockquote><p>目标岗位：<strong>NVIDIA · System Software Architect, AI and GPU Networking (JR2013092)</strong> —— 北京/上海，AI Networking Research 团队 团队负责：NVIDIA Dynamo / NIXL / UCX / GPUnetIO 完整 JD 逐条对照见 <code>JD-MAP.md</code></p></blockquote>
+<blockquote><p>表格格式：<code>Day | 主题 | 英文slug | 核心问题 | JD标签</code> 英文 slug 用于文件名 <code>day-NN-&lt;slug&gt;.md</code>，只用小写字母、数字、连字符。</p></blockquote>
+<hr>
+<h2 id="读者起点承接-phase-1">读者起点（承接 Phase 1）</h2>
+<ul>
+<li>✅ 已有：PyTorch 全栈概念、显存/带宽账单、profiling、集合通信语义、并行策略（DP/TP/PP/FSDP）、推理运行时、GPU 架构与 NCCL 原理</li>
+<li>❌ 缺：现代 C++ 系统编程、CUDA C++ 动手写、NIXL/UCX/GPUnetIO、RDMA/IB 实操、集群运维</li>
+<li>⏭️ 明确跳过：C++ 语言基础（读过业务 C++）、Python 基础</li>
+</ul>
+<hr>
+<h2 id="week-1-c-系统编程day-31-36">Week 1 — C++ 系统编程（Day 31-36）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>31</td><td>现代 C++ 与业务 C++ 的断层</td><td>modern-cpp</td><td>你写的业务 C++ 哪些在系统层是错的：RAII、所有权、移动语义</td><td>R3 系统编程</td></tr><tr><td>32</td><td>零成本抽象的代价</td><td>cpp-abstraction</td><td>模板虚函数 vs 虚分派 vs 函数指针：真实开销在哪</td><td>R3</td></tr><tr><td>33</td><td>内存序与数据竞争</td><td>memory-order</td><td>acquire/release 到底在防什么：为什么 relaxed 不够</td><td>R3 OS</td></tr><tr><td>34</td><td>无锁结构与原子操作</td><td>lockfree</td><td>CAS 循环、ABA 问题、为什么无锁不一定更快</td><td>R3</td></tr><tr><td>35</td><td>零拷贝与 buffer 管理</td><td>zero-copy</td><td>pinned host memory、DMA 友好布局、为什么拷贝是隐形税</td><td>R3 + D2</td></tr><tr><td>36</td><td>错误处理与资源生命周期</td><td>cpp-raii</td><td>异常 vs 错误码、RAII 在异步/信号场景的坑</td><td>R3</td></tr></tbody></table>
+<h2 id="week-2-cuda-c-实战day-37-42">Week 2 — CUDA C++ 实战（Day 37-42）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>37</td><td>写第一个 kernel</td><td>cuda-first-kernel</td><td>thread/block/grid、编译期配置、<code>__global__</code> 语义</td><td><strong>R6 强</strong></td></tr><tr><td>38</td><td>内存空间与合并访问</td><td>cuda-memory</td><td>global/shared/register、coalescing、为什么访问模式决定一切</td><td>R6 + R5</td></tr><tr><td>39</td><td>共享内存与 bank conflict</td><td>cuda-shared-memory</td><td>tile 化、bank 冲突的成因与 padding 解法</td><td>R6</td></tr><tr><td>40</td><td>warp 级编程</td><td>cuda-warp</td><td>shuffle、vote、warp-level 原语、warp divergence 代价</td><td>R6</td></tr><tr><td>41</td><td>occupancy 与寄存器压力</td><td>cuda-occupancy</td><td>怎么算理论/实际 occupancy，寄存器上限从哪来</td><td>R5 强</td></tr><tr><td>42</td><td>把 kernel 接进 PyTorch</td><td>cuda-pytorch-bridge</td><td><code>cpp_extension.load_inline</code>、自定义算子注册、dispatch、stream 语义</td><td><strong>R6 强 + D2</strong></td></tr></tbody></table>
+<h2 id="week-3-gpu-网络硬件底座day-43-49">Week 3 — GPU 网络硬件底座（Day 43-49）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>43</td><td>PCIe：最被低估的链路</td><td>pcie</td><td>Gen5/6 带宽与延迟、为什么 CPU-GPU 传输这么贵</td><td>R4</td></tr><tr><td>44</td><td>NVLink 与 NVSwitch</td><td>nvlink-nvswitch</td><td>代际演进、拓扑、NVL72 的意义</td><td>R4 + R5</td></tr><tr><td>45</td><td>InfiniBand 与 RoCE</td><td>infiniband-roce</td><td>NDR/XDR、RDMA、丢包模型差异</td><td>R4</td></tr><tr><td>46</td><td>网络拥塞控制</td><td>network-congestion</td><td>ECN/PFC/DCQCN、为什么 PFC 会死锁</td><td>R4</td></tr><tr><td>47</td><td>GPUDirect RDMA</td><td>gpudirect-rdma</td><td>绕过 CPU 的数据路径、nvidia-peermem</td><td>R4 + D2</td></tr><tr><td>48</td><td>SHARP 与网内计算</td><td>sharp-in-network</td><td>在交换机里做聚合、节省什么</td><td>D2 强</td></tr><tr><td>49</td><td>SuperNIC 与 DPU</td><td>supernic-dpu</td><td>ConnectX-8、BlueField 在数据中心的位置</td><td>R4</td></tr></tbody></table>
+<h2 id="week-4-nixl-ucx-gpunetio-深入day-50-56">Week 4 — NIXL / UCX / GPUnetIO 深入（Day 50-56）</h2>
+<blockquote><p><strong><strong>这是你投的团队的核心栈 —— 本周权重最高</strong></strong></p></blockquote>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>50</td><td>三个库的定位分工</td><td>nixl-ucx-gpunetio</td><td>NCCL（训练侧）vs NIXL/UCX（推理与数据搬运侧）vs GPUnetIO（裸 GPU IO）</td><td><strong>D1/D5/B4 强</strong></td></tr><tr><td>51</td><td>UCX 的 UCT 传输层</td><td>ucx-uct</td><td>抽象层设计、ep/md/iface 概念</td><td>D5 强</td></tr><tr><td>52</td><td>UCX 内存域与零拷贝</td><td>ucx-memory-domain</td><td>MD、rkey、registered memory 的生命周期</td><td>D5 强</td></tr><tr><td>53</td><td>NIXL 的描述符语义</td><td>nixl-descriptors</td><td>desc/metadata、backend-agnostic 的代价</td><td>D5 强</td></tr><tr><td>54</td><td>NIXL 与 CUDA IPC</td><td>nixl-cuda-ipc</td><td>同节点多卡路径、跨节点 RDMA 路径的切换</td><td>D1 强</td></tr><tr><td>55</td><td>GPUnetIO：裸 GPU 侧 IO</td><td>gpunetio</td><td>绕过 CPU 的 GPU 原生网络栈</td><td>D5 强</td></tr><tr><td>56</td><td>通信语义抽象层的设计</td><td>comm-semantics-abstraction</td><td>为什么需要一层抽象：可移植 vs 高效的取舍</td><td><strong>D4 强</strong>（架构师判断题）</td></tr></tbody></table>
+<h2 id="week-5-集合通信算法与集群故障day-57-60">Week 5 — 集合通信算法与集群故障（Day 57-60）</h2>
+<table><thead><tr><th>Day</th><th>主题</th><th>英文slug</th><th>核心问题</th><th>JD标签</th></tr></thead><tbody><tr><td>57</td><td>NCCL 源码结构与调度</td><td>nccl-internals</td><td>channel/ring 拓扑、算法选择、proxy thread</td><td>B4 强</td></tr><tr><td>58</td><td>拓扑感知与 PXN</td><td>nccl-topology</td><td>topology.xml、跨 NVLink-IB 边界的 fallback、PXN 优化</td><td>D1 强</td></tr><tr><td>59</td><td>集群架构与故障定位</td><td>cluster-architecture</td><td>fat-tree / dragonfly / rail-optimized、link flap / credit loop / PFC storm</td><td>R4</td></tr><tr><td>60</td><td>Phase 2 → Phase 3 桥梁</td><td>phase2-to-phase3</td><td>把 60 天收成一张图；虚拟化/存储与 D3 技术雷达的下一程</td><td>全局整合</td></tr></tbody></table>
+<hr>
+<h2 id="覆盖度自检">覆盖度自检</h2>
+<table><thead><tr><th>JD 条目</th><th>覆盖</th></tr></thead><tbody><tr><td>R3 系统编程 / 计算机架构 / OS</td><td>W1 全覆盖 ✅</td></tr><tr><td>R6 C++ / Python / CUDA</td><td>W1 + W2 全覆盖 ✅</td></tr><tr><td>R4 网络</td><td>W3 + W5 ✅ ／ 存储 🔴 → Phase 3</td></tr><tr><td>R5 性能剖析 + 硬件特性</td><td>W2(41) + W3 + W5 ✅</td></tr><tr><td>D1 Dynamo / NIXL / UCX</td><td>W4 ✅（Dynamo 留待 Phase 3）</td></tr><tr><td>D2 数据搬运优化</td><td>W2(42) + W3(47,48) + W5 ✅</td></tr><tr><td>D4 runtime / 通信库</td><td>W4(56) + W5 ✅</td></tr><tr><td>D5 NIXL/UCX/GPUnetIO</td><td>W4 ✅</td></tr><tr><td>B4 NCCL/UCX/MPI</td><td>W4 + W5 ✅ ／ MPI 🟡</td></tr><tr><td>B5 Prefill/Decode, DP/TP/FSDP</td><td>Phase 1 已覆盖 ✅</td></tr><tr><td>D3 技术雷达/生态</td><td>🔴 靠工作</td></tr><tr><td>B1 research track record</td><td>🔴 靠工作/开源/专利</td></tr><tr><td>R1 学历</td><td>🔴 靠 5+ 年等效经验</td></tr><tr><td>R2 5+ 年经验</td><td>✅ 你的 10 年后端经验</td></tr><tr><td>R7 跨时区</td><td>✅</td></tr></tbody></table>
+<p><strong>Phase 2 结束时，JD 硬性技术条款覆盖率约 90%（存储除外）。</strong></p>
+<hr>
+<h2 id="写作规范继承-phase-1-的-writing-specmd">写作规范（继承 Phase 1 的 WRITING-SPEC.md）</h2>
+<ul>
+<li><strong>目标读者</strong>：10 年后端工程师 + 业务 C++ 经验 + 没写过 CUDA</li>
+<li><strong>跳过</strong>：C++ 语言基础、Python 基础、API 科普</li>
+<li><strong>代码必须有真东西</strong>：CUDA C++ 要能编译，NIXL/UCX 要给真实 API 调用</li>
+<li>每课同样标注 JD 标签，开头写「这一课在 JD 里的位置」</li>
+<li>篇幅 15-30 KB</li>
+</ul>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 phase2-outline.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

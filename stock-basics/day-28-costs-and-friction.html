@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 28：费用与摩擦：看不见的成本</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 28：费用与摩擦：看不见的成本</h1>
+  <span class="meta">Day 28 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-28费用与摩擦看不见的成本">Day 28：费用与摩擦：看不见的成本</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-27">本课依赖的前课（Day 27）</a>
+    <a class="lvl3" href="#类比-1外卖的每单抽成-成本按笔算不按金额算">类比 1：外卖的每单抽成 —— 成本按笔算，不按金额算</a>
+    <a class="lvl3" href="#类比-2菜市场的袋子钱和秤钱-隐性成本藏在流程里不在标价上">类比 2：菜市场的袋子钱和秤钱 —— 隐性成本藏在流程里，不在标价上</a>
+    <a class="lvl3" href="#类比-3健身房年卡-一次性大额和每次小额的两种锁定方式">类比 3：健身房年卡 —— 「一次性大额」和「每次小额」的两种锁定方式</a>
+    <a class="lvl3" href="#类比-4网购凑满减-为了省小钱而多花钱">类比 4：网购凑满减 —— 为了省小钱而多花钱</a>
+    <a class="lvl3" href="#类比-5网约车的动态加价-你想买的是立刻成交">类比 5：网约车的动态加价 —— 你想买的是「立刻成交」</a>
+    <a class="lvl3" href="#类比-6二手手机被压价-价差以及立刻成交的定价">类比 6：二手手机被压价 —— 价差，以及「立刻成交」的定价</a>
+    <a class="lvl3" href="#类比-7球队买球员-你付的不只是转会费还有此后每年的工资">类比 7：球队买球员 —— 你付的不只是转会费，还有此后每年的工资</a>
+    <a class="lvl3" href="#类比-8银行转账手续费-同样的钱不同的路径成本不同">类比 8：银行转账手续费 —— 同样的钱，不同的路径成本不同</a>
+    <a class="lvl3" href="#类比-9卖旧房的佣金和每月物业费-一次性成本和持续成本">类比 9：卖旧房的佣金和每月物业费 —— 一次性成本和持续成本</a>
+    <a class="lvl3" href="#小结一下这一节">小结一下这一节</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-成本在终值里长什么样">3.1 成本在终值里长什么样</a>
+    <a class="lvl3" href="#32-成本的三种形态">3.2 成本的三种形态</a>
+    <a class="lvl3" href="#33-摩擦不是线性的频率和规模的双重惩罚">3.3 摩擦不是线性的：频率和规模的双重惩罚</a>
+    <a class="lvl3" href="#34-为什么勤快在数学上可能是负期望的">3.4 为什么「勤快」在数学上可能是负期望的</a>
+    <a class="lvl3" href="#35-一个能直接用的自检框架">3.5 一个能直接用的自检框架</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1费率这么低一年能扣多少不值得管">误解 1：「费率这么低，一年能扣多少，不值得管」</a>
+    <a class="lvl3" href="#误解-2我不交易成本就是零">误解 2：「我不交易，成本就是零」</a>
+    <a class="lvl3" href="#误解-3我交易频繁说明我勤快在抓机会">误解 3：「我交易频繁，说明我勤快、在抓机会」</a>
+    <a class="lvl3" href="#误解-4买的是好公司费用不重要反正公司会赚回来">误解 4：「买的是好公司，费用不重要，反正公司会赚回来」</a>
+    <a class="lvl3" href="#误解-5基金贵一点没关系基金经理本事大多收点合理">误解 5：「基金贵一点没关系，基金经理本事大，多收点合理」</a>
+    <a class="lvl3" href="#误解-6等跌了再买能省一笔">误解 6：「等跌了再买，能省一笔」</a>
+    <a class="lvl3" href="#误解-7费用是成本我少交易就是省成本">误解 7：「费用是成本，我少交易就是省成本」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-28费用与摩擦看不见的成本">Day 28：费用与摩擦：看不见的成本</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 收益是不确定的，费用是确定的。长期里你最该盯的不是「我能赚多少」，而是「每年被悄悄扣掉多少」——前者你控制不了，后者你其实能。</strong> <strong>2. 真正致命的从来不是费率本身，而是换手率。费率是每笔的固定扣款，换手率是把它乘成一个很大的数的那个乘数。</strong> <strong>3. 你看得见的成本只是小头。真正吃掉长期收益的是看不见的那些：买卖价差、大额冲击、税收，以及「本可以做但没做」的机会成本。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-27">本课依赖的前课（Day 27）</h3>
+<p>昨天讲的是<strong>风险与仓位</strong>：仓位决定的是你犯错的代价——判断对了十次，只要有一次把本金打光，前面九次就白干。</p>
+<p>今天讲的是另一类消耗。它不是某一次判断失误造成的，它<strong>不分对错，按天、按笔、按比例地扣</strong>。</p>
+<p>把两者并排放，结构立刻清楚：</p>
+<ul>
+<li><strong>仓位管的是下行</strong>——你判断错的时候，账户会掉多少。</li>
+<li><strong>成本管的是全程</strong>——不管你对不对，它一路往下磨你的净值。</li>
+</ul>
+<p>还有一个更深的连接。昨天讲<strong>回本不对称</strong>：跌 50% 要涨 100% 才回本。成本在这个不对称面前更狠——<strong>跌下去是乘性的，费用是减性的，而费用会在你爬回去的路上继续扣。</strong> 你的净值要回到原点，途中每一年还得交一遍过路费。</p>
+<p>顺手回指几节：<strong>Day 15</strong> 讲过指数和 ETF，<strong>Day 16</strong> 讲过分散，<strong>Day 20</strong> 讲过基金，<strong>Day 25</strong> 讲过怎么判断一个说法可不可信。费用这一课会直接用到那几课里的实物——ETF 的费率结构、交易频率和分散的关系、基金的管理费到底收在哪、以及「别人说这只产品费率低」这句话该怎么验。</p>
+<h3 id="类比-1外卖的每单抽成-成本按笔算不按金额算">类比 1：外卖的每单抽成 —— 成本按笔算，不按金额算</h3>
+<p>你在外面点外卖，页面上的价格看着比到店吃便宜。但每单要收配送费、每单要抽成、每单还有服务费。你觉得「一顿饭多花几块钱，算什么」。</p>
+<p>真正刺痛的是月底对账：一个月 60 单，每单隐性成本 5 块，360 块没了。<strong>你在每一单付款的时候都没感觉到，因为成本不按单次付款的体验来呈现，它在汇总表上。</strong></p>
+<p>这就是交易成本的第一性形态：<strong>它按「笔数」收，不按「金额」收。</strong> 所以费率低的那一笔，和费率同样低但笔数很多的那个月，是两个完全不同量级的故事。</p>
+<h3 id="类比-2菜市场的袋子钱和秤钱-隐性成本藏在流程里不在标价上">类比 2：菜市场的袋子钱和秤钱 —— 隐性成本藏在流程里，不在标价上</h3>
+<p>一只西瓜标价 12 块，你付 12 块。但在有些市场，袋子要 0.5，秤有 0.2 的名目，找零还要按你给的数找……<strong>你最后付了 13 块，超出标价的那 8% 完全不显眼，而且没有任何一张收据上写着「摊位费」。</strong></p>
+<p><strong>费用之所以难被注意到，机制就在这里：它被拆散了。</strong> 一笔 0.05% 的印花税、一笔 0.025% 的佣金、半个点的价差——单独看每一项都不值得记住。难的是它们<strong>加在一起，而且每一项都是自动发生的，不会有人来提醒你</strong>。</p>
+<h3 id="类比-3健身房年卡-一次性大额和每次小额的两种锁定方式">类比 3：健身房年卡 —— 「一次性大额」和「每次小额」的两种锁定方式</h3>
+<p>年卡 3000 块，一年去 50 次，单次成本 60；单次卡 50 块，去 50 次是 2500。年卡更便宜。</p>
+<p>但年卡有一件事单次卡没有：<strong>你一次性把 3000 锁死了，不去也拿不回来</strong>。而且更微妙的是心理效应——「已经付了，不去就亏了」，于是你继续去。<strong>预付费锁定的从来不只是钱，还有你的行为。</strong></p>
+<p>投资里有一对很实在的对应：<strong>一次性成本</strong>（开户、申购费、赎回费）锁定的是「这一次动作的门票」；<strong>持续成本</strong>（管理费、托管费、不断发生的交易摩擦）锁定的是<strong>「你继续做这件事本身」</strong>。前者疼一次，后者只要你还做，就一直疼。</p>
+<h3 id="类比-4网购凑满减-为了省小钱而多花钱">类比 4：网购凑满减 —— 为了省小钱而多花钱</h3>
+<p>满 199 减 30，于是你多买了 80 块根本不需要的东西，还觉得自己赚了 30。<strong>省下的 30 被多花的 80 吃掉了。</strong></p>
+<p>对应到交易里有个非常常见的动作：<strong>为了「少交手续费」而把单笔金额拆小、提高交易频率。</strong> 每次少交一点，总额反而上去；而且每一次交易都要重新付一次「重新判断」的隐性成本——价差，加上判断出错的概率。</p>
+<h3 id="类比-5网约车的动态加价-你想买的是立刻成交">类比 5：网约车的动态加价 —— 你想买的是「立刻成交」</h3>
+<p>打车平时和高峰期价格能差一倍以上。<strong>高峰期的溢价买的不是车，是「马上就有车来」这个确定性。</strong></p>
+<p><strong>交易里的流动性成本是同一件事：当你最急的时候（恐慌卖出、抢筹），你能拿到的价格最差。</strong> 市场给你流动性的那一刻，就从你的价格里扣走了钱。</p>
+<p>这也顺带解释了一个常见的幻觉：<strong>「行情火爆时我的收益特别好」，很多时候有一部分收益其实是你在最不该着急的时候付掉的溢价。</strong></p>
+<h3 id="类比-6二手手机被压价-价差以及立刻成交的定价">类比 6：二手手机被压价 —— 价差，以及「立刻成交」的定价</h3>
+<p>你卖手机，平台报价比你心理价高 200，你高兴；你买手机，对方说「我出 500，标价 700」。<strong>这 200 就是价差</strong>：它不流向任何人，它是「你现在就想成交」这件事的价格。</p>
+<p>在股票上它的名字叫<strong>买卖价差</strong>。它还有一个更狠的兄弟叫<strong>冲击成本</strong>：你一次要买的量太大，把价格自己推走了，成交价比你看到的差一截。<strong>规模越大，这个数字越难看。</strong></p>
+<h3 id="类比-7球队买球员-你付的不只是转会费还有此后每年的工资">类比 7：球队买球员 —— 你付的不只是转会费，还有此后每年的工资</h3>
+<p>转会费一次性、看得见、还带情绪；<strong>真正的长期成本是合同期里每年要付的那一份。</strong> 转会费上头条，工资表没人看。</p>
+<p>对应到一门生意或一只基金：买入价格是一次性的、看得见、还会被讨论；<strong>真正吃掉长期回报的，是那些每年自动从你口袋里扣走的管理成本。</strong> Day 20 讲过基金，那一课里管理费只是条目；今天它是主角。</p>
+<h3 id="类比-8银行转账手续费-同样的钱不同的路径成本不同">类比 8：银行转账手续费 —— 同样的钱，不同的路径成本不同</h3>
+<p>跨行转账贵，行内便宜，转到一部分银行还免费。<strong>同是一笔钱，路径不同，摩擦不同。</strong> 而这些差异在付款时都只是小数点后面的几个数字。</p>
+<p>对应到下单：场内外、限价单还是市价单、分批还是一次、什么时段成交——<strong>同一笔交易，路径不同，你的实际成交价就不同。</strong> 这也是为什么「看盘」和「怎么下这一单」是两个独立的课题。</p>
+<h3 id="类比-9卖旧房的佣金和每月物业费-一次性成本和持续成本">类比 9：卖旧房的佣金和每月物业费 —— 一次性成本和持续成本</h3>
+<p>你卖掉一套旧房，中介费按房价收个 1% 到 2%，心疼一场，但<strong>结清了就翻篇了</strong>，以后住进新房，再没有这笔。</p>
+<p>可你住进新房之后，物业费每月照交、水电费每月照交、电梯维修基金按年摊——<strong>这些不是一次性的，它们跟着你的房子一直在。</strong></p>
+<p>这一组对比是本课最该记住的一张图：<strong>一次性成本是「入场费」，持续成本是「年费」。</strong> 入场费你可以选择交不交、什么时候交；<strong>年费你一旦留在场内，就只能一直交下去。</strong> 而且年费有一个特别隐蔽的特点——<strong>它不会出现在你的决策清单上，因为它不需要你做任何决定。</strong></p>
+<h3 id="小结一下这一节">小结一下这一节</h3>
+<p>九个别比指向同一件事：<strong>成本不是一个你付款时能感觉到的数，它是一个你在汇总时才看得见的数。</strong> 它的三个特征是：拆得很碎、自动发生、规模由「笔数」放大。</p>
+<p>还有一个更反直觉的结论：<strong>成本越难被注意，它越值得被注意。</strong> 因为能被注意到的成本，你自然会去优化；那些拆成碎片、自动发生、从不提醒你的成本，会在你不设防的情况下一年一年地扣下去。</p>
+<p>下一个问题就来了——既然这么不起眼，为什么它对长期结果的影响可能比「选哪只股票」还大？答案要靠一组数字，那是第 3 节的事。先把名词认全。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面这 9 个词，是这一课结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 佣金</strong></p>
+<p>一句话：<strong>券商收取的交易服务费，通常按成交金额的百分比算，很多券商还设「单笔最低收费」。</strong></p>
+<p>类比回扣：外卖的<strong>每单抽成</strong>。它按笔收，所以「笔数」比「金额」更关键。那个「单笔最低收费」尤其要注意——<strong>它意味着你拆单拆得越碎，被最低收费吃掉的比例越高。</strong></p>
+<p><strong>② 印花税</strong></p>
+<p>一句话：<strong>对卖出交易单边征收的税。买的时候不收，卖的时候收。</strong></p>
+<p>机制上你只要记住一件事：<strong>它是单向的，只在你离场的那一刻扣。</strong> 类比回扣：只有「退租的时候」才交的那一笔费用。</p>
+<p><strong>③ 过户费与结算费</strong></p>
+<p>一句话：<strong>因为股票要在登记结算系统里过户、登记而收的小额费用，通常按成交金额的极小比例计算。</strong></p>
+<p>它小到几乎无感，列出来是为了说明一件事：<strong>摩擦不是一个「大项」，它是很多个小项。</strong> 只盯大项的人会漏掉它。</p>
+<p><strong>④ 买卖价差（价差）</strong></p>
+<p>一句话：<strong>买入价和卖价之间的差。买的人一进场就吃亏，卖的人一出场就吃亏。</strong></p>
+<p>类比回扣：二手手机的<strong>收购价和零售价之间那一段</strong>。它不流向任何人，是「立刻成交」的定价。</p>
+<p><strong>⑤ 冲击成本与滑点</strong></p>
+<p>一句话：<strong>因为你要买的量太大、把价格自己推走了，成交价和你预期价之间的那部分差距；滑点是它最常见的形态。</strong></p>
+<p>类比回扣：在人挤人的市场里排队，<strong>你的订单本身改变了成交价</strong>。这句话反过来也成立：你的单子越大，挤出来的那一截越厚。</p>
+<p><strong>⑥ 管理费与托管费</strong></p>
+<p>一句话：<strong>持有基金期间，每年从基金资产里自动扣掉的费用，通常以年费率的形式公布。</strong></p>
+<p>类比回扣：球队合同的<strong>每年工资</strong>。扣的时候没有收据，按年扣。关键性质是：<strong>它跟你的收益无关，涨跌都扣。</strong></p>
+<p><strong>⑦ 换手率</strong></p>
+<p>一句话：<strong>一段时间里买卖次数相对于持仓规模的比例，衡量的是「你有多常换手」。</strong></p>
+<p>这是本课最重要的一个词，因为<strong>成本是费率的乘数，而换手率就是那个乘数。</strong></p>
+<p><strong>⑧ 摩擦成本</strong></p>
+<p>一句话：<strong>一笔交易里所有显性和隐性成本加起来的总和：佣金、税费、价差、冲击成本，以及你研究这笔交易花掉的时间。</strong></p>
+<p>类比回扣：所有「过路费」的总和。它不是某个科目，是一个<strong>加总</strong>。</p>
+<p><strong>⑨ 机会成本</strong></p>
+<p>一句话：<strong>因为钱、时间或注意力被占用，而没有去做另一件更值得做的事，因此损失掉的东西。</strong></p>
+<p>它是唯一一种<strong>成本由你自己承担、而且不需要别人来收</strong>的成本，也是本课里最难算、最容易被忽略的一种。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是大白话。这一节补三块骨架：<strong>成本在终值里长什么样</strong>、<strong>成本的三种形态</strong>、以及<strong>为什么「勤快」在数学上可能是负期望</strong>。</p>
+<h3 id="31-成本在终值里长什么样">3.1 成本在终值里长什么样</h3>
+<p>先声明：<strong>下面所有数字都是假设的</strong>，只为说明结构，不代表任何具体产品、任何真实费率。</p>
+<p>假设两个账户的收益能力完全一样，年化毛收益都是 8%（扣费之前）。唯一的差别是总费用率：A 每年 1.5%，B 每年 0.3%。</p>
+<table><thead><tr><th>年数</th><th>A（费率 1.5%）</th><th>B（费率 0.3%）</th><th>B 比 A 高出</th></tr></thead><tbody><tr><td>10 年</td><td>1.86</td><td>2.10</td><td>约 13%</td></tr><tr><td>20 年</td><td>3.44</td><td>4.39</td><td>约 27%</td></tr><tr><td>30 年</td><td>6.39</td><td>9.20</td><td>约 44%</td></tr></tbody></table>
+<p>（计算口径：每年先赚 8%，再按费率扣，期末 =（1 + 8%）×（1 − 费率）的年数次方。）</p>
+<p><strong>这张表要看的不是「费率只差 1.2%」，是「差距在时间上被放大了」。</strong> 同样的收益率，同样的判断能力，只是每年多交 1.2%，30 年后终值差 44%。<strong>成本不是线性的，它是复利的。</strong> 你省下的费率会跟收益一起复利，你交掉的费率也一样。</p>
+<p>还有一处反直觉：<strong>收益的不确定性不会因为你交了费而变小，但费用是确定的。</strong> 所以在长期里，费用占「你能控制的那一半」——你控制不了市场给多少收益，但你能控制自己交出去多少。</p>
+<p>再补一个容易被忽略的推论：<strong>如果你的持有期有限，那笔「省下来的费率」根本兑现不了。</strong> 假设你持有一年就退出，那么费用率从 1.5% 降到 0.3% 省下的 1.2%，作用在<strong>一年</strong>的收益上；而你为了这点费用承担的其他成本（择时风险、踏空风险、错过某个更合适的机会）可能远大于 1.2%。<strong>低费率是长期持有的朋友，不是短期交易的理由。</strong></p>
+<h3 id="32-成本的三种形态">3.2 成本的三种形态</h3>
+<p><strong>显性成本</strong>：佣金、印花税、过户费。有名目、有金额，通常能在交割单上找到。<strong>人的注意力会自然地被这些吸走。</strong></p>
+<p><strong>隐性成本</strong>：买卖价差、冲击成本。没有名字，不会出现在任何账单上，只能通过「成交价和我看到的价格不一样」反推出来。<strong>注意力天然看不见它们。</strong></p>
+<p><strong>自我施加的成本</strong>：频繁交易带来的反复决策风险、机会成本、以及「为了省手续费而做出的扭曲决策」。这一类连对手方都没有，<strong>是你自己付给自己的。</strong></p>
+<p><strong>只有第一种能直接在账单上被看到。</strong> 而人天生只会盯着看得见的那一种——这不是记性问题，是注意力机制的默认设定。</p>
+<p>还要区分一个容易混的点：<strong>显性成本是「按金额比例收」，隐性成本是「按你有多急收」。</strong> 后者更反直觉，因为它跟你当时的状态有关，而不是跟你的资产规模成正比。</p>
+<h3 id="33-摩擦不是线性的频率和规模的双重惩罚">3.3 摩擦不是线性的：频率和规模的双重惩罚</h3>
+<p>小资金的价差成本几乎为零；大资金一进场，冲击成本立刻变得显著。<strong>同一个人的同一套策略，资金从 10 万变成 1000 万，摩擦结构完全变了。</strong></p>
+<p>频率那一边也一样。假设每往返一次的总摩擦是 0.15%（同样是假设数字）：</p>
+<table><thead><tr><th>一年往返次数</th><th>一年累计摩擦</th></tr></thead><tbody><tr><td>12 次</td><td>约 1.8%</td></tr><tr><td>50 次</td><td>约 7.2%</td></tr><tr><td>100 次</td><td>约 13.9%</td></tr></tbody></table>
+<p>注意「累计」两个字：<strong>次数增加一倍，摩擦不是增加一倍，是增加得更多</strong>——因为每一笔都在已经缩小的基数上再扣一次。</p>
+<p>把两张表放一起，结论就出来了：<strong>摩擦对「频率」和「规模」都不是线性的。</strong> 这意味着「我资金量小所以无所谓」和「我交易不算多所以无所谓」这两种自我安慰，在数学上都不成立。</p>
+<h3 id="34-为什么勤快在数学上可能是负期望的">3.4 为什么「勤快」在数学上可能是负期望的</h3>
+<p>假设一个交易者每次下单的判断准确率是 50%，也就是抛硬币。那么他每次交易在扣费之前的期望收益是 0，扣掉摩擦之后是负的。<strong>交易次数越多，这个负数越大。</strong></p>
+<p>这不是运气问题，是期望值问题。<strong>要把一个频繁交易的策略变成正期望，判断准确率必须高到足以覆盖摩擦。</strong> 准确率需要高多少，取决于费率——<strong>费率越高，需要的胜率越高，而胜率是有上限的。</strong></p>
+<p>这一节也可以换个说法：<strong>成本是一道门槛。在跨过去之前，你交易得越多，离目标越远。</strong></p>
+<h3 id="35-一个能直接用的自检框架">3.5 一个能直接用的自检框架</h3>
+<p>把这一课的机制压成三个可执行的自问，任何一个投资说法都可以拿来过一遍：</p>
+<p><strong>第一问：这个方案一年要交易多少次？</strong> 先算笔数，再算总额。把「费率」和「笔数」分开问，因为它们是乘法关系。</p>
+<p><strong>第二问：这些成本里，哪些会出现在我的账单上，哪些不会？</strong> 把隐性成本单独列出来——价差、冲击成本、机会成本。这三样在账单上找不到，但都在扣你的钱。</p>
+<p><strong>第三问：这个方案的费率，是按年扣还是一次性扣？</strong> 一次性成本可以靠「少做几次」躲开；<strong>持续成本只能靠「退出」或者「选一个更便宜的同类」来躲开。</strong> 而后者的可选项，往往比前者少得多。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1费率这么低一年能扣多少不值得管">误解 1：「费率这么低，一年能扣多少，不值得管」</h3>
+<p><strong>为什么错</strong>：因为<strong>费率低不等于总额低</strong>。扣多少由「费率 × 笔数 × 规模」共同决定，而规模会随时间自己涨。假设一年 100 笔、每笔平均 5 万、单笔摩擦 0.15%，一年就是 7500 元。<strong>这笔钱不是你决定涨的，是自动涨的。</strong></p>
+<p>更根本的问题是<strong>「看起来少」和「重要」是两个不同的判断</strong>。3.1 那张表里，1.2% 的费率差在 30 年后是 44% 的终值差。量级问题不能靠「感觉很少」来估。</p>
+<p>类比回扣：健身房的年卡。单次看「才 60 块」，一年下来比单次卡多花的那笔，恰恰是最没人在意的部分。</p>
+<h3 id="误解-2我不交易成本就是零">误解 2：「我不交易，成本就是零」</h3>
+<p><strong>为什么错</strong>：因为<strong>不交易也有成本</strong>。钱躺在那里承受通胀，是购买力上的摩擦；闲置在不能复利的地方，是机会成本；而且你一旦开始交易，成本立刻出现——包括你自己花在研究、盯盘、算仓位上的时间和注意力。</p>
+<p>类比回扣：银行转账手续费。<strong>「路径」始终存在，只是不因为你走了收费通道，而是因为每一次转移都有摩擦，只是形式不同。</strong> 你不换名字，你只是换了一种摩擦在承担。</p>
+<h3 id="误解-3我交易频繁说明我勤快在抓机会">误解 3：「我交易频繁，说明我勤快、在抓机会」</h3>
+<p><strong>为什么错</strong>：因为<strong>频繁交易首先是一个成本结构问题，其次才是能力问题。</strong> 每一笔都要付摩擦、都要重新承担一次判断错误的风险、都要消耗一次注意力。在判断准确率没有显著高于 50% 的前提下，<strong>频繁交易是在稳定地把自己的期望收益往下拉。</strong></p>
+<p>它还有一个副作用：<strong>你把「行动」误当成了「努力」。</strong> 买进卖出有即时反馈感，而「研究完然后不动」没有。<strong>反馈感容易上瘾，而上瘾会让人高估自己的胜率</strong>——这是把过程体验当成结果证据。</p>
+<h3 id="误解-4买的是好公司费用不重要反正公司会赚回来">误解 4：「买的是好公司，费用不重要，反正公司会赚回来」</h3>
+<p><strong>为什么错</strong>：因为<strong>你买的是「好公司的一部分」，而费用是在你持有期间持续从这一部分里扣走的</strong>。公司赚的是它生意上的钱，不是你的净值。</p>
+<p>还有一个容易含糊的地方：费用是<strong>百分比</strong>，它不随你赚多少而变。所以它占的比例会随行情波动——<strong>短周期看它无足轻重，长周期看它从不缺席。</strong> 而且你越依赖「持有」这个动作，费用就越是持续成本而不是一次性成本。</p>
+<h3 id="误解-5基金贵一点没关系基金经理本事大多收点合理">误解 5：「基金贵一点没关系，基金经理本事大，多收点合理」</h3>
+<p><strong>为什么错</strong>：因为<strong>「贵」和「值」是两个完全不同的判断，而你手上能验证的只有前者</strong>。费率是多少，查得到；多收的这部分换回来的超额收益是不是真的、能不能持续、是不是归因于选股能力，查不到。</p>
+<p>而且比较时必须<strong>用同一个口径</strong>：管理费是每年扣的，很多销售服务费藏在申购那一次性里；<strong>持有时间太短，赎回费会吃掉你一大截收益。</strong> 这意味着<strong>频繁进出高费率产品，实际付出的远不止那个公布的年费率</strong>——年费率是最好看的那个数字。</p>
+<h3 id="误解-6等跌了再买能省一笔">误解 6：「等跌了再买，能省一笔」</h3>
+<p><strong>为什么错</strong>：因为<strong>「等跌」本身是有成本的，而且这个成本不出现在你的账户里</strong>。等跌需要时间，时间是机会成本；而且跌下来的时候，你可能因为仓位和心理原因<strong>不敢买</strong>——这正是 Day 27 讲的「决策被推到了状态最差的时点」。<strong>你为省下的那点摩擦，付掉了更大的机会成本和判断风险。</strong></p>
+<p>类比回扣：网购凑满减。<strong>为了省小钱而多花钱，是最常见的一类隐性亏损。</strong> 而在交易里，这个动作的版本叫「为了少交手续费而多交易」。</p>
+<h3 id="误解-7费用是成本我少交易就是省成本">误解 7：「费用是成本，我少交易就是省成本」</h3>
+<p><strong>为什么错</strong>：因为<strong>少交易省下的是显性成本，付出的却是隐性成本和机会成本。</strong> 少交易意味着你不再更新判断，也可能错过基本面发生变化的那个时点——<strong>「少动」本身是一个决策，不是一个免费的状态。</strong></p>
+<p>关键在于分清两件事：<strong>「少交易以减少摩擦」和「不交易以回避摩擦」是两回事。</strong> 前者是策略，后者是退出。<strong>退出也是一种成本——它有重新进来的门票、有踏空的风险、也有重新判断的代价。</strong></p>
+<p>类比回扣：卖旧房的中介费。<strong>如果你根本不再买房，也就不再付中介费了——但你也没有房子住。</strong> 「不交这笔钱」和「不需要这笔服务」不是同一个判断。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>成本决定的是你能把收益拿到手，收益决定的是你能赚多少——而前者是你唯一真正能控制的那一半。</strong> <strong>费用是确定要付的，收益是不确定能拿到的。长期里被复利放大的从来不是那点费率差，而是你有没有把「看不见的那部分」算进去。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：佣金、买卖价差、管理费、换手率、摩擦成本。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（这些是<strong>机制和方法</strong>，不是任何操作建议）：</p>
+<p><strong>第一，你能解释为什么费率低不等于成本低。</strong> 因为成本按「笔数 × 规模」放大。<strong>你能说出「先看总支出，再看单次费率」这个顺序，以及为什么「拆单省手续费」经常适得其反。</strong></p>
+<p><strong>第二，你能说出显性成本、隐性成本、自我施加成本这三种形态，并且知道人为什么只会盯第一种。</strong> 价差和冲击成本不出现在账单上，机会成本连对手方都没有。</p>
+<p><strong>第三，你能用 3.1 的假设表说明「费率的差距被时间放大」。</strong>你能讲出机制而不是结论：成本是复利的，30 年后 1.2% 的差是 44% 的终值差。</p>
+<p><strong>第四，你能解释为什么「频繁交易」在数学上可能是负期望。</strong> 准确率 50% 的交易者每笔在扣费后期望是负的，次数越多负得越多。<strong>你能指出关键变量是「胜率有没有高到覆盖摩擦」，而不是「交易次数多不多」。</strong></p>
+<p><strong>第五，你能解释为什么「我不交易所以没有成本」是错的，并举出至少两种不交易也在付的成本。</strong> 通胀带来的购买力摩擦、机会成本，以及注意力成本。</p>
+<p><strong>第六，你能说出一个费用自检清单的三层结构</strong>：交易环节（佣金、印花税、价差、冲击）、持有环节（管理费、托管费、持有时间与赎回费）、行为环节（换手率，以及为了省费用而做的扭曲动作）。</p>
+<p><strong>第七，你能说明「看得见的成本」和「看不见的成本」为什么危险程度不同。</strong> 显性成本会出现在交割单上，隐性成本要靠「成交价与预期价的差」反推，自我施加的成本连对手方都没有。<strong>注意力天然偏向看得见的那一类，这是默认值而不是美德。</strong></p>
+<p><strong>第八，你能区分「一次性成本」和「持续成本」，并说清它们各自怎么躲。</strong> 一次性成本靠减少次数躲，持续成本只能靠退出或者换更便宜的同类躲——<strong>而后者可选项少得多，这也正是它更值得在买入前想清楚的原因。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>有人说「我的交易成本只有万分之几，低到可以忽略」。这句话漏掉了什么？</li>
+<li>一个账户年化毛收益 8%，费率 1.5%，另一个也是 8%，费率 0.3%。20 年后两者差多少？机制是什么？</li>
+<li>一个从不交易的人，成本是零吗？举两个例子。</li>
+<li>「为了省手续费，把一笔 10 万拆成 10 笔 1 万」这件事，在什么情况下是划算的，在什么情况下反而更贵？</li>
+<li>为什么「基金费率比同类低 0.5%」不足以说明它更值得持有？还需要看什么？</li>
+<li>一个人说「我很少交易，所以我的成本很低」。你还会追问哪三件事？</li>
+</ol>
+<p><strong>第 1 题</strong>：漏掉的是<strong>笔数和规模</strong>。总支出 = 费率 × 笔数 × 成交金额，而且<strong>「单笔最低收费」会让拆单付出固定成本</strong>，拆得越碎被吃掉的比例越高。<strong>第 2 题</strong>：假设年化毛收益 8%、费率 1.5% 对 0.3%，20 年后终值 3.44 对 4.39，差约 27%。<strong>机制是成本本身是复利的</strong>——每年扣掉的比例作用在未来的基数上，省下的费用会跟着收益一起滚雪球。<strong>第 3 题</strong>：不是零。<strong>一是通胀带来的购买力摩擦，钱的购买力逐年下降本身就是一笔成本；</strong>二是机会成本，注意力也投在「决定不动」这件事上。<strong>第 4 题</strong>：费率很低、没有「单笔最低收费」、且每笔的价差和冲击成本都很小时，拆单可能是划算的（因为它降低了单笔冲击）；但<strong>如果券商有单笔最低收费、或者拆单让每笔都撞上更高的价差和滑点、或者你为了凑次数而无谓地增加了决策次数，那反而更贵。</strong>第 5 题<strong>：因为</strong>费率只说明「贵」，不说明「值」<strong>。还需要看：</strong>多收的这部分有没有换来可验证的超额收益、能不能持续、是不是归因于选股能力而不是市场风格<strong>；而且比较必须用同一口径——</strong>管理费是每年扣的，持有时间太短时赎回费会吃掉一大截收益，频繁进出时实际付出的远超公布的年费率。<strong>第 6 题</strong>：至少三个方向——<strong>一是笔数（很少交易但每笔金额很大，隐性成本反而可能不低）；二是一次性成本占比（申购、赎回、销售服务费这些一次性费用在短持有期里会盖过低费率的优势）；三是这只产品的费率结构是按年扣还是一次性扣，以及有没有隐藏在你看不到的地方的销售服务费。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Day 29：<strong>常见投资流派地图</strong>。</p>
+<p>今天你学会了算清「成本」。但成本高低，很大程度上取决于<strong>你的策略本身需要交易多少次</strong>——而这件事，正是「你该用哪种流派」的核心变量之一。</p>
+<p>于是就有一个问题，它比「哪个流派更好」重要得多：</p>
+<blockquote><p><strong>假设有两个策略，收益能力完全一样：一个一年换手 50 次，一个一年换手 2 次。</strong> <strong>扣掉成本之后，它们还一样吗？</strong> <strong>如果不一样，那么「哪种风格适合你」这个问题，有一部分答案其实是「你的换手率会是多少」。</strong></p></blockquote>
+<p>明天就讲：<strong>价值、成长、指数、量化、长期持有、波段这几种说法，各自假设了什么、各自带什么隐含的交易频率</strong>，以及怎么用今天学的成本框架去检验任何一个流派对你的适配程度。</p>
+<p><strong>再往后预告一课</strong>：Day 30 是<strong>终极课</strong>，把 30 天的核心词和原则收成一张清单，变成你自己的行动清单。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-28-costs-and-friction.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 07：利润表：这家店赚没赚钱</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 07：利润表：这家店赚没赚钱</h1>
+  <span class="meta">Day 7 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-7利润表这家店赚没赚钱">Day 7：利润表：这家店赚没赚钱</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-6">本课依赖的前课（Day 6）</a>
+    <a class="lvl3" href="#类比-1面馆一天的流水账">类比 1：面馆一天的流水账</a>
+    <a class="lvl3" href="#类比-2菜市场的鱼-毛利是怎么来的">类比 2：菜市场的鱼 —— 毛利是怎么来的</a>
+    <a class="lvl3" href="#类比-3奶茶店的加盟费-一次性收入-vs-持续收入">类比 3：奶茶店的加盟费 —— 一次性收入 vs 持续收入</a>
+    <a class="lvl3" href="#类比-4球队买球员-摊销">类比 4：球队买球员 —— 摊销</a>
+    <a class="lvl3" href="#类比-5房东的装修-折旧">类比 5：房东的装修 —— 折旧</a>
+    <a class="lvl3" href="#类比-6二手手机仓库-减值">类比 6：二手手机仓库 —— 减值</a>
+    <a class="lvl3" href="#类比-7预售的演唱会票-收入什么时候算">类比 7：预售的演唱会票 —— 收入什么时候算</a>
+    <a class="lvl3" href="#类比-8外卖平台的抽成-收入到底记多少">类比 8：外卖平台的「抽成」—— 收入到底记多少</a>
+    <a class="lvl3" href="#收一下今天这一节">收一下今天这一节</a>
+    <a class="lvl3" href="#走一遍把一张假设的利润表从上看到下">走一遍：把一张假设的利润表从上看到下</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#必须记住的-10-个词">必须记住的 10 个词</a>
+    <a class="lvl3" href="#把这-10-个词连起来就是利润表的骨架">把这 10 个词连起来，就是利润表的骨架</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-第一条原则权责发生制-利润表有自己的时间轴">3.1 第一条原则：权责发生制 —— 利润表有自己的时间轴</a>
+    <a class="lvl3" href="#32-第二条原则配比原则-成本要跟收入配在同一期">3.2 第二条原则：配比原则 —— 成本要跟收入配在同一期</a>
+    <a class="lvl3" href="#33-净利的四个漏水口-利润是怎么被安排的">3.3 净利的四个「漏水口」—— 利润是怎么被安排的</a>
+    <a class="lvl3" href="#34-三个率怎么一起用">3.4 三个率怎么一起用</a>
+    <a class="lvl3" href="#35-day-5-那个低-pe-最危险的错觉在利润表上长什么样">3.5 Day 5 那个「低 P/E 最危险」的错觉，在利润表上长什么样</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1净利润高说明这家公司赚钱能力强">误解 1：「净利润高，说明这家公司赚钱能力强」</a>
+    <a class="lvl3" href="#误解-2收入涨了说明生意变好了">误解 2：「收入涨了，说明生意变好了」</a>
+    <a class="lvl3" href="#误解-3毛利率越高这门生意越好">误解 3：「毛利率越高，这门生意越好」</a>
+    <a class="lvl3" href="#误解-4净利能被做掉说明财报都是假的">误解 4：「净利能被做掉，说明财报都是假的」</a>
+    <a class="lvl3" href="#误解-5净利是虚的现金才是真的所以只看现金流就行">误解 5：「净利是虚的，现金才是真的，所以只看现金流就行」</a>
+    <a class="lvl3" href="#误解-6利润表能算出这家公司值多少钱">误解 6：「利润表能算出这家公司值多少钱」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-7利润表这家店赚没赚钱">Day 7：利润表：这家店赚没赚钱</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 利润表是一张「一段时间的流水单」—— 收入减掉成本、费用和税，剩下的就是净利。它回答的是「这门生意这段时间做得怎么样」，不回答「这家公司值多少钱」。</strong> <strong>2. 净利是「算出来的」，不是「数出来的」—— 收入什么时候算、成本怎么摊、哪笔算一次性的，全是公司自己选的口径，所以同一个生意，净利可以在好几套会计选择里被安排得完全不一样。</strong> <strong>3. 看利润表要同时看三个东西：毛利率（这门生意赚不赚钱的质地）、净利率（赚到的到底有多少）、以及这个数字能不能持续 —— 一年或一个季度的漂亮数字，本身不构成任何结论。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-6">本课依赖的前课（Day 6）</h3>
+<p>Day 6 是 Phase 1 的阶段小结，把前 5 课串成了一条线。<strong>这一课要用到那条线上的四个零件：</strong></p>
+<table><thead><tr><th>前课的词</th><th>它在这里怎么被用上</th></tr></thead><tbody><tr><td><strong>利润 vs 现金流（Day 4）</strong></td><td>Day 4 说「账上的钱 vs 口袋里的钱」， 这一课要告诉你「账上的钱」是怎么算出来的</td></tr><tr><td><strong>市盈率 / P/E（Day 4-5）</strong></td><td><strong>P/E 的分母就是今天的净利 ——净利是假的，市盈率就是假的</strong></td></tr><tr><td><strong>预期差（Day 3）</strong></td><td>看到任何一家公司的利润表， 要问「这个数字，之前大家以为是多少」</td></tr><tr><td><strong>周期股（Day 5）</strong></td><td><strong>周期股「利润最高那年 P/E 最低」 ——利润表怎么造出这个错觉，本课讲一半</strong></td></tr></tbody></table>
+<p><strong>一句话交代这一课的位置：</strong> <strong>Phase 1 讲的是「怎么给一门生意估值」， 而估值最关键的输入就是利润 ——   利润从哪来、怎么算、能不能信，就是本课。</strong></p>
+<h3 id="类比-1面馆一天的流水账">类比 1：面馆一天的流水账</h3>
+<p>假设你楼下有一家面馆。<strong>老板每天在一张纸上记三笔：</strong></p>
+<p>今天卖出去 200 碗面，收了 4000 块 —— 这是<strong>收入</strong>； 买面、买肉、买菜花了 1600 块 —— 这是<strong>成本</strong>； 两个师傅的工资 2000 块、房东的租金 1500 块 —— 这是<strong>费用</strong>。</p>
+<p><strong>4000 － 1600 － 2000 － 1500 ＝ －1000。  这家店这个月亏了 1000 块。</strong></p>
+<p><strong> 这张纸，就是利润表。</strong> <strong> 注意它是「一个月」这张纸，不是「这家店值多少」那张纸。</strong> <strong> 后者是资产负债表 + 估值的活（Day 8 开始讲）。</strong></p>
+<p><strong>再补一刀：如果你只看这张纸，你会有两个错觉。</strong> <strong> 第一：  这张纸只说「赚没赚」，  没说「赚得稳不稳、赚得真不真」。</strong> <strong> 第二：  老板完全可以换一种记法让这张纸变好看 ——   把 2000 块的师傅工资写进「成本」而不是「费用」，这张纸的结构就变了。</strong></p>
+<p><strong> 而这恰恰是本课要讲的东西：  这张纸怎么记，  决定了它能证明什么。</strong></p>
+<h3 id="类比-2菜市场的鱼-毛利是怎么来的">类比 2：菜市场的鱼 —— 毛利是怎么来的</h3>
+<p>早市进了一批鱼，进价 8 块一斤，卖 12 块一斤。<strong>一斤鱼赚 4 块，  这 4 块就是毛利。</strong></p>
+<p>那这一斤鱼到底「赚」了 4 块吗？ <strong> 未必。 如果今天没卖完，鱼放 overnight 新鲜度就掉了，明天只能按 6 块处理。</strong> <strong> 于是今天「赚的」4 块里，得有一块二被跌价吃掉。</strong></p>
+<p><strong> 这就是利润表里的「存货跌价准备」——   它对应的那块鱼，你自己心里是知道的，但账上要等会计确认。</strong> <strong> 记住这个机制：   毛利是「账面上的差价」，   不等于「最后真能到手的钱」。</strong></p>
+<h3 id="类比-3奶茶店的加盟费-一次性收入-vs-持续收入">类比 3：奶茶店的加盟费 —— 一次性收入 vs 持续收入</h3>
+<p>一家奶茶品牌，某一年卖奶茶本身赚了 200 万。 <strong> 同一年，它又签了 20 家加盟店，每家收一笔加盟费，  一次性入账 3000 万。</strong></p>
+<p>这一年的净利 = 200 + 3000 = 3200 万。<strong>比去年翻了十几倍。</strong></p>
+<p><strong> 问题在第二年： 没有新加盟，  净利掉回 200 万左右。</strong> <strong> 注意：   利润表并没有说谎 ——    它如实记了「今年确认了 3000 万加盟费收入」。</strong> <strong> 骗人的不是账，是「你拿这个数字和谁比」这个动作。</strong></p>
+<p><strong> 这就是「净利可以骗人」的第一种方式： 不是造假，  是口径的错觉。</strong></p>
+<h3 id="类比-4球队买球员-摊销">类比 4：球队买球员 —— 摊销</h3>
+<p>足球队花 5000 万签下一个球员，合同 5 年。 <strong> 利润表上不会一次扣掉 5000 万，  而是 5 年里每年扣 1000 万（这叫摊销）。</strong></p>
+<p>所以第一年球队掏了一大笔钱出去，利润表上「只伤了一点」。 <strong> 反过来看：  如果球队把一个球员卖了个高价，  那笔转会收入通常一次性全进当年的利润 ——   当年利润会异常地高。</strong></p>
+<p><strong> 所以看任何一家公司的利润表，   都得问一句： 「这里面有没有一次性的大进大出？」</strong> <strong> 这一个问题的杀伤力，比逐行看数字大得多。</strong></p>
+<h3 id="类比-5房东的装修-折旧">类比 5：房东的装修 —— 折旧</h3>
+<p>店里重新装修花了 20 万，按 4 年摊。 <strong> 利润表上每年记 5 万成本。   而这一年账上并没有真的掏出 5 万现金。</strong></p>
+<p><strong> 于是就出现了一个看着矛盾的现象： 利润表上写着成本，  口袋里却没有这笔钱流出去。</strong> <strong> 这正是 Day 4 那句「账上的钱 vs 口袋里的钱」在利润表里的具体形状。</strong></p>
+<p><strong> 更要紧的是：  摊几年是公司自己定的。</strong> <strong> 同一笔装修，摊 10 年每年成本 2 万，  摊 4 年每年成本 5 万 ——利润直接差出 3 万一年。</strong></p>
+<h3 id="类比-6二手手机仓库-减值">类比 6：二手手机仓库 —— 减值</h3>
+<p>仓库里压着 5000 万的旧款手机，今年出了新款，仓库里的货卖不动了。</p>
+<p><strong> 会计上必须计提减值：  把之前多算的利润吐回来一部分。</strong></p>
+<p><strong> 于是净利被「往下修」了 ——    注意方向： 亏损和减值让利润变少、变丑，不是变好看。</strong> <strong> 但这恰恰说明： 当你看到一家公司利润突然变差，   先别急着相信经营变差了 ——    也可能是它今年「承认了去年的乐观」。</strong></p>
+<h3 id="类比-7预售的演唱会票-收入什么时候算">类比 7：预售的演唱会票 —— 收入什么时候算</h3>
+<p>演唱会提前半年开卖，票全部卖光，收了 500 万。但演出还没办。</p>
+<p><strong> 这 500 万现在算不算「收入」？</strong></p>
+<p><strong> 规矩是：</strong>没履约，就不能算收入。<strong>  这 500 万是一笔「欠观众的义务」，要等演出办完，才转为收入。</strong></p>
+<p><strong> 核心原则一句话：</strong>钱到账 ≠ 收入确认。 <strong> 收入确认看的是「我该履的约履了没有」。</strong></p>
+<p><strong> 你在生活里见过的例子全是这个机制：</strong> <strong> 健身房年卡一次性收一年钱，  收入要分 12 个月摊，  不是收钱那天全算； 软件订阅同理。</strong></p>
+<p><strong> 而「净利可以骗人」的第二种方式就藏在这里：</strong> <strong> 有些公司的业绩「突然爆发」，</strong>  不一定是生意变好了，<strong>  也可能只是把「确认收入的时间点」往前挪了。</strong></p>
+<h3 id="类比-8外卖平台的抽成-收入到底记多少">类比 8：外卖平台的「抽成」—— 收入到底记多少</h3>
+<p>一单外卖，你付了 30 块。<strong>平台抽成 10 块，  剩下的 20 块给餐厅。</strong></p>
+<p>现在问题来了：<strong>平台这个月流水 3000 万，  它自己的收入是记 3000 万（抽成前）还是 300 万（抽成后）？</strong></p>
+<p><strong> 两种记法都说得通，</strong>但必须选一个，<strong>而选哪个，会直接改变毛利率。</strong> <strong> 如果平台只是「帮你撮合」——    它是中间人，</strong>该记 300 万；<strong>如果平台是「卖自己的服务」——    那 3000 万就是它的收入，</strong>那毛利率会被压得很低。</p>
+<p><strong> 于是你会发现一件事：</strong>「毛利率 30%」这句话本身是空的，<strong>你得先知道这个毛利率是按毛额算的还是按净额算的。</strong></p>
+<p><strong> 而对一家平台型公司，这两种口径下的毛利率可以差出十倍。</strong> <strong> 这就是本课最该带走的一层：</strong>比率的分母是什么，<strong>决定了比率的意义。</strong></p>
+<p><strong> 顺带说一句：</strong>满减、优惠券、平台补贴这些，<strong>最后都要落到「这笔便宜到底是谁承担的」这个问题上。</strong> <strong> 谁承担，   就改变谁的收入和谁的成本。</strong></p>
+<h3 id="收一下今天这一节">收一下今天这一节</h3>
+<p><strong> 八个类比，其实说的是同一件事的三层：</strong></p>
+<p><strong> 第一层（类比 1、8）：  利润表是什么 ——   一段时间的经营流水单；  同一笔流水，  「记多少」本身就是一道选择题。</strong> <strong> 第二层（类比 2、4、5、6）：  流水单上的每一行，</strong>都有公司自己选的空间，<strong> 数字因此可以调。</strong> <strong> 第三层（类比 3、7）：  「调」不一定是造假， 很多时候只是「一次性 vs 持续」「何时算」的口径差异。</strong></p>
+<p><strong> 所以这一课的真正主题不是「利润表不可信」，</strong>而是「利润表能证明什么、不能证明什么」。</p>
+<h3 id="走一遍把一张假设的利润表从上看到下">走一遍：把一张假设的利润表从上看到下</h3>
+<p>现在我们把前面所有的机制，装进一张具体的表里看一遍。<strong>下面所有数字都是假设的，  只用来看结构，不代表任何真实公司。</strong></p>
+<p>假设有一家做「团建定制」的公司（<strong>类比 1 那家面馆的远房亲戚</strong> ），<strong>今年和去年各有一张利润表：</strong></p>
+<table><thead><tr><th>项目</th><th>去年</th><th>今年</th><th>说明</th></tr></thead><tbody><tr><td><strong>营业收入</strong></td><td><strong>1000 万</strong></td><td><strong>1600 万</strong></td><td>类比 3：今年多了 400 万「一次性团建服务费」</td></tr><tr><td>－ 营业成本</td><td>600 万</td><td><strong>1150 万</strong></td><td>类比 8：今年有一大笔是替客户代采的物料，成本被记进来了</td></tr><tr><td><strong>= 毛利</strong></td><td>400 万</td><td><strong>450 万</strong></td><td>毛利率：40% → 28%</td></tr><tr><td>－ 期间费用</td><td>180 万</td><td>200 万</td><td>类比 5：装修摊销 + 研发</td></tr><tr><td><strong>= 营业利润</strong></td><td>220 万</td><td>250 万</td><td>主业确实还在赚钱</td></tr><tr><td>＋ 营业外收入</td><td>0</td><td><strong>1200 万</strong></td><td>类比 3：卖了一栋楼</td></tr><tr><td>－ 所得税</td><td>－55 万</td><td>－363 万</td><td>利润总额高，税也多</td></tr><tr><td><strong>= 净利润</strong></td><td><strong>165 万</strong></td><td><strong>1087 万</strong></td><td><strong>净利涨了 6.6 倍</strong></td></tr></tbody></table>
+<p><strong> 现在做本课的核心动作：</strong>把这个 1087 万拆开。</p>
+<p><strong> ① 一次性部分：卖楼 1200 万。</strong>明年不会再来。 <strong> ② 口径部分：代采物料被算成了自己的收入。</strong>所以收入涨了 60%，<strong>但毛利率从 40% 掉到 28%。</strong> <strong> ③ 真正留下来的：主业营业利润 250 万，</strong>扣掉税，   大概 190 万左右。</p>
+<p><strong> 所以：</strong>1087 万 － 1200 万 的一次性收益 ＋ 代采带来的虚胖收入 ＝    真正属于这门生意的钱，也就 190 万上下。 <strong> 而去年是 165 万。</strong>也就是说，这家公司的主业今年只比去年多赚了 25 万 ——    而报表上写的是「净利增长 6.6 倍」。</p>
+<p><strong>   你现在看到了本课最核心的那个差别：</strong> <strong> 「净利增长 6.6 倍」是事实，</strong>「主业变好了 6.6 倍」是幻觉。 <strong> 这两个数字只差一层拆解，</strong>而这一层拆解，就是看利润表这件事的全部难度所在。</p>
+<p><strong> 所以下次再听到「今年业绩暴增」，</strong>你要问的不是「好不好」，<strong>而是「这 6.6 倍里，有几倍是一次性的」。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<h3 id="必须记住的-10-个词">必须记住的 10 个词</h3>
+<p><strong> 下面每个词，都用一句大白话定义，  再补一句类比回扣 ——   顺序就是利润表从上往下的顺序。</strong></p>
+<p><strong>① 营业收入（Revenue）</strong></p>
+<p>一句话：<strong>一段时间里，公司卖东西、卖服务确认下来的钱（不等于到账的钱）。</strong> 类比回扣：<strong>面馆卖面收的 4000 块</strong> ——   但如果开了年卡收了 12000，这 12000 不算今天的收入。</p>
+<p><strong>② 营业成本（COGS）</strong></p>
+<p>一句话：<strong>为了做出这些收入而直接花掉的钱 —— 原料、运费、直接人工。</strong> 类比回扣：<strong>买面买菜那 1600 块</strong> ——   跟卖多少碗直接绑在一起的那部分。</p>
+<p><strong>③ 毛利率（Gross Margin）</strong></p>
+<p>一句话：<strong>毛利 ÷ 营业收入，代表每 100 块收入里，有多少块是「赚的」，反映这门生意的质地。</strong> 类比回扣：<strong>鱼进价 8 卖 12，毛利率 33%</strong> ——   换个人卖，同一个菜市场毛利率是 33%，还是 60%，差的是「这门生意本身让不让利」。</p>
+<p><strong>④ 期间费用（Operating Expenses）</strong></p>
+<p>一句话：<strong>卖出去东西、维持公司运转花的钱：销售费用、管理费用、研发费用、财务费用。</strong> 类比回扣：<strong>师傅工资和房租</strong> ——   这两笔不随卖多少碗而变，  卖得少的时候，它们会把利润吃光。</p>
+<p><strong>⑤ 营业利润（Operating Profit）</strong></p>
+<p>一句话：<strong>毛利减掉期间费用之后剩下的数 —— 主业本身赚没赚钱。</strong> 类比回扣：<strong>面馆的 4000 － 1600 － 2000 － 1500</strong> ——   这一步还跟「卖楼、罚款、政府补贴」这些东西无关。</p>
+<p><strong>⑥ 净利润（Net Profit）</strong></p>
+<p>一句话：<strong>利润加上营业外收入、减去营业外支出、再减掉所得税之后，真正剩下归股东的钱。</strong> 类比回扣：<strong>店里最后抽屉里那部分钱</strong> ——   P/E 的分母就是它。</p>
+<p><strong>⑦ 净利率（Net Margin）</strong></p>
+<p>一句话：<strong>净利润 ÷ 营业收入，代表每 100 块收入最后留下多少块。</strong> 类比回扣：<strong>面馆收 4000，最后剩下的是负数，  净利率就是负的</strong> ——   这个数不告诉你「值不值」，只告诉你「赚到的比例」。</p>
+<p><strong>⑧ 折旧与摊销（Depreciation &amp; Amortization）</strong></p>
+<p>一句话：<strong>把一次性的大额支出（设备、装修、买来的技术）按年分摊，记进每年的成本。</strong> 类比回扣：<strong>20 万装修按 4 年摊，每年 5 万</strong> ——   它进利润表，但当年未必有对应的现金流出。</p>
+<p><strong>⑨ 非经常性损益（Non-recurring Items）</strong></p>
+<p>一句话：<strong>跟主营业务无关的一次性进出：卖楼、吃罚单、政府补贴、诉讼赔款。</strong> 类比回扣：<strong>奶茶店的加盟费</strong> ——   它是真的收入，但它明年不会再来一次。</p>
+<p><strong>⑩ 权责发生制（Accrual Accounting）</strong></p>
+<p>一句话：<strong>收入和成本按「它该归属的期间」记，而不是按「钱到账的日期」记。</strong> 类比回扣：<strong>预售演唱会票的钱到了，但收入要等演出办完才确认</strong> ——   这一句话就是全篇最重要的一条记账原则。</p>
+<h3 id="把这-10-个词连起来就是利润表的骨架">把这 10 个词连起来，就是利润表的骨架</h3>
+<pre><code>营业收入
+－ 营业成本
+─────────────
+= 毛利          ← 这门生意本身让不让利
+－ 期间费用（销售/管理/研发/财务）
+─────────────
+= 营业利润      ← 主业赚没赚钱
+＋ 营业外收入 － 营业外支出
+－ 所得税
+─────────────
+= 净利润        ← 归股东的钱，P/E 的分母</code></pre>
+<p><strong> 从上到下，每一行都在减。</strong> <strong> 而每一行的「算法」都不是自然数决定的，</strong>全是公司选的。</p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节不教新的日常概念，只做两件事：<strong>① 把利润表背后的两条记账原则讲清；  ② 把「净利怎么被安排」的四个口子摆开。</strong></p>
+<h3 id="31-第一条原则权责发生制-利润表有自己的时间轴">3.1 第一条原则：权责发生制 —— 利润表有自己的时间轴</h3>
+<p><strong> 权责发生制说的是：</strong>「这一笔收入/成本属于哪一期，就记在哪一期」，<strong>而不是「钱什么时候动」的时候。</strong></p>
+<p><strong> 所以有一件事必须记住：</strong>利润表里的每一个数，都带一个时间标签。 <strong> 「2026 年全年净利润 8 亿」和「2026 年第三季度净利润 8 亿」，</strong>是两个完全不同量级的信息。</p>
+<p><strong> 而按季度看财报，   有一个特别容易忽略的坑：</strong> <strong> 很多公司的收入和成本有季节性 ——    空调厂夏天卖得多，电厂冬天发得多。</strong> <strong> 用「三季度的净利年化成 4 倍」去看一家有季节性的公司，</strong>会得到一个根本不存在的盈利能力。</p>
+<h3 id="32-第二条原则配比原则-成本要跟收入配在同一期">3.2 第二条原则：配比原则 —— 成本要跟收入配在同一期</h3>
+<p><strong> 卖出 200 碗面收 4000 块，</strong>那批面的成本也必须记在同一期。 <strong> 就算这批面是三个月前买的、钱早就付了，</strong>成本也不能拆到三个月里慢慢扣 ——   要么全在进货那期，要么全在卖出的那期。</p>
+<p><strong> 这一点直接决定了两个常见现象的来源：</strong></p>
+<p><strong> ① 「毛利率突然变了」——   有时不是经营变了，是存货计价方法换了（先进先出 / 后进先出 / 加权平均）。</strong> <strong> ② 「收入成本确认的时点被挪动」——   这类操作在规则上有严格限制，  但在边界上确实存在空间。</strong></p>
+<p><strong> 一句话：</strong>成本和收入必须在同一期，<strong>不然这张表就在讲一个不存在的时间故事。</strong></p>
+<h3 id="33-净利的四个漏水口-利润是怎么被安排的">3.3 净利的四个「漏水口」—— 利润是怎么被安排的</h3>
+<p><strong> 前面七个类比，其实都落在下面这四个口子上：</strong></p>
+<table><thead><tr><th>口子</th><th>机制</th><th>对应类比</th></tr></thead><tbody><tr><td><strong>① 收入确认时点</strong></td><td>钱到账不等于收入； 履约才算</td><td>演唱会预售票</td></tr><tr><td><strong>② 成本费用归类与摊销</strong></td><td>同一笔钱记在「成本」还是「费用」、 摊 5 年还是 10 年， 利润就不同</td><td>装修摊销、 球队转会费</td></tr><tr><td><strong>③ 一次性 vs 持续</strong></td><td>一次性收入把某一年的净利顶高， 基数效应下第二年就很难看</td><td>奶茶店加盟费</td></tr><tr><td><strong>④ 减值与拨备</strong></td><td>把过去高估的部分一次性抹掉， 让某一年利润变丑</td><td>二手手机仓库、 卖不完的鱼</td></tr></tbody></table>
+<p><strong> 你现在只需要记住这三个判断动作：</strong> <strong> ① 看利润是不是「连续几年」都这样，还是只有某一年特别好看；</strong> <strong> ② 看收入和成本的确认时点有没有被挪动的痕迹；</strong> <strong> ③ 看净利和经营现金流是不是长期背离 ——   这条要到 Day 9（现金流量表）才有完整的工具。</strong></p>
+<h3 id="34-三个率怎么一起用">3.4 三个率怎么一起用</h3>
+<p><strong> 毛利率、净利率、增速，</strong>是三个不同的问题，<strong>必须分开问。</strong></p>
+<table><thead><tr><th>指标</th><th>它回答的问题</th><th>它不回答的问题</th></tr></thead><tbody><tr><td><strong>毛利率</strong></td><td>这门生意本身的让利空间大不大</td><td>公司管不管得住费用</td></tr><tr><td><strong>净利率</strong></td><td>每 100 块收入最后留下多少</td><td>这些收入是不是一次性的</td></tr><tr><td><strong>收入/净利增速</strong></td><td>生意在变大还是在变小</td><td>基数是不是被一次性项目搞乱了</td></tr></tbody></table>
+<p><strong> 三个一起看，才是最小的完整单位。</strong> <strong> 而且</strong>横向要跟同行比、纵向要跟自己近几年比 ——    单看一个数、一个期，几乎读不出任何东西。</p>
+<h3 id="35-day-5-那个低-pe-最危险的错觉在利润表上长什么样">3.5 Day 5 那个「低 P/E 最危险」的错觉，在利润表上长什么样</h3>
+<p><strong> Day 5 说过一句你可能还记得的话：</strong>周期股在利润最高的那一年，市盈率反而最低。 <strong> 现在你能看到它是怎么发生的了：</strong></p>
+<p><strong> 假设一家做货运的公司，油价便宜那两年，运价高、货多，   一年赚了 10 亿。</strong> <strong> 到了油价高那一年，运价被压下来，   一年只赚了 1 亿。</strong></p>
+<table><thead><tr><th>年份</th><th>净利润</th><th>市值（假设不变）</th><th>市盈率</th></tr></thead><tbody><tr><td>好年份</td><td><strong>10 亿</strong></td><td>100 亿</td><td><strong>10 倍</strong></td></tr><tr><td>差年份</td><td><strong>1 亿</strong></td><td>100 亿</td><td><strong>100 倍</strong></td></tr></tbody></table>
+<p><strong>   你看这张表：</strong>「市盈率低」的那个年份，正是利润虚高、明年大概率回落的那个年份。 <strong> 也就是说：</strong>看起来「便宜」的时刻，   恰恰是「这个数明年要消失」的时刻。</p>
+<p><strong> 而利润表在这里的作用是：</strong>它至少能让这件事变得可见 ——    你只要把五年的净利润摆成一行，<strong>周期还是成长，一眼就能看出来。</strong> <strong>   这也是本课最实用的一条：</strong>「单看一个数字没有意义」这句话，<strong>在利润表上的具体操作就是 ——</strong>摆成一行看。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<p><strong> 下面 6 条，每一条都要说清「为什么错」和「下次该怎么想」。</strong></p>
+<table><thead><tr><th>误解</th><th>它错在哪</th><th>它会让人做出什么</th></tr></thead><tbody><tr><td><strong>「净利润高，说明这家公司赚钱能力强」</strong></td><td>忽略了净利里的一次性项目和成本费用口径</td><td>把一笔性的年份当成常态，   拿一个不可持续的数去推未来</td></tr><tr><td><strong>「收入涨了，说明生意变好了」</strong></td><td>收入可以靠降价冲量、赊销、 或把确认时点前挪来做出来</td><td>把「规模变大」当成「能力变强」</td></tr><tr><td><strong>「毛利率越高，这门生意越好」</strong></td><td>毛利率高可能来自一次性定价、 或成本没被完整摊进去</td><td>拿一个被挑选过的口径去比较同行</td></tr><tr><td><strong>「净利能被做掉，说明财报都是假的」</strong></td><td>把「口径可以选择」和「数据编造」混成了一件事</td><td>对所有财报一视同仁地不信，   反而漏掉真问题</td></tr><tr><td><strong>「净利是虚的，现金才是真的，所以只看现金流就行」</strong></td><td>现金流也要看结构（ 借来的、卖资产的、还是经营挣的）</td><td>拿一笔「借钱收到的钱」当成经营能力</td></tr><tr><td><strong>「利润表能算出这家公司值多少钱」</strong></td><td>估值要跨很多期，还要看资产和现金， 利润表只管一段</td><td>把一个年度的利润直接乘一个数当结论</td></tr></tbody></table>
+<h3 id="误解-1净利润高说明这家公司赚钱能力强">误解 1：「净利润高，说明这家公司赚钱能力强」</h3>
+<p><strong>为什么错：净利里混着「一次性的」和「可重复的」，而报表本身不区分。</strong></p>
+<p><strong> 回到奶茶店那个例子：</strong>今年净利 3200 万，明年 200 万。 <strong> 报表没有做错任何一件事，</strong>错的是「3200 万能代表常态」这个假设。</p>
+<p><strong> 所以看到净利跳变时，</strong>第一个动作不是算增速，是找「这一年和别的年有什么不一样」。 <strong> 找完那一笔大进大出，</strong>剩下的部分才是可以拿来讨论的常态。</p>
+<h3 id="误解-2收入涨了说明生意变好了">误解 2：「收入涨了，说明生意变好了」</h3>
+<p><strong>为什么错：收入是「卖出去的量 × 卖出去的价格」， 这两样都可以被选择。</strong></p>
+<p><strong> 三条常见的「做收入」的路子：</strong> <strong> ① 降价冲量：</strong>收入上去了，毛利率下去了，<strong>总利润未必动。</strong> <strong> ② 赊销：</strong>东西是卖出去了，钱还在客户那边。 <strong> ③ 挪确认时点：</strong>把「该明年算的」挪到今年算。</p>
+<p><strong> 三条路都会让收入曲线更好看，   但只有第一条代表「确实卖得更多了」。</strong> <strong> 所以收入要和毛利率一起看：</strong>收入涨 + 毛利率同步涨，才是真的强。</p>
+<h3 id="误解-3毛利率越高这门生意越好">误解 3：「毛利率越高，这门生意越好」</h3>
+<p><strong>为什么错：毛利率高，可能只是「本期分母上的成本被挪走了」。</strong></p>
+<p><strong> 回到装修那个例子：</strong>装修费摊 10 年，毛利率就比摊 4 年高出一截 ——    而这跟经营能力毫无关系。</p>
+<p><strong> 更麻烦的是：</strong>毛利率在不同行业之间根本不可比。 <strong> 卖软件毛利率 80% 和卖水泥毛利率 20%，</strong>不代表软件这门生意「好四倍」。</p>
+<p><strong> 正确用法是：</strong>毛利率只在「同类之间、同口径之间」比较 ——    跟同行比，跟自己过去几年比。</p>
+<h3 id="误解-4净利能被做掉说明财报都是假的">误解 4：「净利能被做掉，说明财报都是假的」</h3>
+<p><strong>为什么错：它把两个不同层级的事混在了一起。</strong></p>
+<p><strong> 层级一（口径选择）：</strong>同一笔生意，换一套记账方法能算出不同的利润 ——<strong> 这不违法，这是会计的本来面目。</strong> <strong> 层级二（数据编造）：</strong>把没发生的收入写成发生了。</p>
+<p><strong> 层级一是常态，也是本课的全部内容；</strong>层级二才是造假，<strong>  而它要靠别的东西才能发现 ——    审计意见、监管处罚、现金流和利润的背离（Day 9、Day 11 会专门讲）。</strong></p>
+<p><strong> 把两者混起来，   后果是「对所有财报都不信」——    而这会让你连「口径变了」这种最常见、最该注意的事也一起忽略掉。</strong></p>
+<h3 id="误解-5净利是虚的现金才是真的所以只看现金流就行">误解 5：「净利是虚的，现金才是真的，所以只看现金流就行」</h3>
+<p><strong>为什么错：现金也要分类，而且最容易骗人的那类现金， 就是现金。</strong></p>
+<p><strong> 一家公司账上现金多了 10 亿，可能是因为：</strong> <strong> ① 卖出设备收到的；</strong>② 股东增资进来的；<strong>③ 向银行借来的；</strong>④ 真的做买卖赚到的。</p>
+<p><strong> 前三种和第四种，   对这家公司长期是不是好生意，   意义完全不同。</strong></p>
+<p><strong> 而利润表也有它不可替代的作用：</strong> <strong> 净利润高、经营现金流低，   是最值得追问的组合之一 ——    这本身就是信号。</strong></p>
+<p><strong> 所以正确的说法是两句一起说：</strong> <strong> 「看利润表」+「看现金流量表」，</strong>缺一张就少一半判断力。</p>
+<h3 id="误解-6利润表能算出这家公司值多少钱">误解 6：「利润表能算出这家公司值多少钱」</h3>
+<p><strong>为什么错：估值是「很多期的利润 + 一个假设」换算出来的，利润表只管一段。</strong></p>
+<p><strong> 而且最关键的一段，</strong>往往不在利润表里： <strong> 账上的现金、欠着的债、还能用几年的设备 ——    这些在资产负债表上（Day 8）。</strong></p>
+<p><strong> 所以正确的说法是：</strong> <strong> 「利润表告诉你这门生意每年能赚多少，</strong>资产负债表告诉你这些赚来的钱能落进多少口袋。」</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 利润表是一张「一段时间的流水单」—— 它能告诉你这门生意赚不赚钱，但赚得真不真、稳不稳，全写在那些「口径」里。</strong> <strong> 而读它的正确姿势只有一条：   先把一次性的、可持续的分开，   再把口径变化问出来，</strong>最后才看这个数。</p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>利润表是什么</strong>  → 一段时间的经营流水单：收入 － 成本 － 费用 － 税 = 净利</li>
+<li><strong>它和估值是什么关系</strong>  → 利润表给出 P/E 的分母；<strong>但一张表算不出公司值多少钱</strong></li>
+<li><strong>毛利率和净利率的区别</strong>  → 一个看生意的质地，一个看最后留下的比例</li>
+<li><strong>为什么不能只看净利</strong>  → 净利里混着一次性的收入、折旧摊销、 和各种口径选择</li>
+<li><strong>「权责发生制」到底在说什么</strong>  → 收入成本按「该属于哪一期」记，<strong>不是按钱到账那天记</strong></li>
+<li><strong>为什么收入涨了未必是好事变好</strong>  → 降价冲量、赊销、挪确认时点，三条路都能把收入做上去</li>
+<li><strong>毛利率为什么不能跨行业比</strong>  → 分母上的成本摊销方式不同，<strong>同一个「高」可能来自完全不同的原因</strong></li>
+<li><strong>一次性收入为什么危险</strong>  → 它把今年顶高、明年变基数，<strong>同比增速会自己骗自己</strong></li>
+<li><strong>利润表和现金流量表缺一不可</strong>  → 净利高但现金少，本身就是最该追问的信号</li>
+<li><strong>为什么 Day 8 要讲资产负债表</strong>  → 赚到的钱能落进多少口袋，<strong>不在利润表上</strong></li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 权责发生制 ② 毛利率 ③ 期间费用 ④ 折旧与摊销 ⑤ 非经常性损益</strong></p>
+<p><strong> 其中最值钱的是第 1 个：</strong> <strong> 「权责发生制」——    它一个词就解释了：</strong>为什么钱到账不等于收入、<strong>为什么成本会跨期、</strong>为什么利润表和现金流量表会长得不一样。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<p>不看正文，<strong>试着回答这四个问题。</strong>答得出来，说明这一课真的进去了。</p>
+<table><thead><tr><th>#</th><th>问题</th><th>答不出来就回看</th></tr></thead><tbody><tr><td>1</td><td><strong>为什么演唱会预售的票钱不能马上算收入？</strong></td><td>类比 7</td></tr><tr><td>2</td><td><strong>同样一笔装修，摊 4 年和摊 10 年，利润差多少、为什么？</strong></td><td>类比 5</td></tr><tr><td>3</td><td><strong>一家公司今年净利翻十倍，你的第一个追问是什么？</strong></td><td>误解 1</td></tr><tr><td>4</td><td><strong>净利和经营现金流长期背离，说明什么？</strong></td><td>误解 5</td></tr></tbody></table>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong> Phase 2 第二课： 资产负债表 —— 这家公司家底几何。</strong></p>
+<p>上一课结束在「利润表能算出这门生意每年赚多少」。 <strong> 但这里冒出一个问题：</strong>赚到的那些钱，最后有多少是真的落进了这家公司的口袋里？</p>
+<p><strong> Day 8 我们会打开另一张表：</strong>资产（家底）、负债（欠的）、净资产（自己的），<strong>以及一个更要命的问题 ——</strong>家底多，就一定是好公司吗？</p>
+<p><strong> 预告一个当场就能试的思维实验：</strong> <strong> 一家餐馆，账面上有 10 套房子的资产，年年亏损、厨房都锈了；</strong>另一家餐馆，什么资产都没有，但每年实实在在赚 50 万现金。 <strong> 下一课我们要处理的，就是这个看起来不公平的对照 ——「资产多」和「好」之间隔着的那道坎。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-07-income-statement.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

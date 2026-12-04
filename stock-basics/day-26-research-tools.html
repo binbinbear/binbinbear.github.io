@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 26：看财报和公告的工具</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 26：看财报和公告的工具</h1>
+  <span class="meta">Day 26 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-26看财报和公告的工具">Day 26：看财报和公告的工具</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-25">本课依赖的前课（Day 25）</a>
+    <a class="lvl3" href="#类比-1图书馆里的书和书评-你要的是书不是书评">类比 1：图书馆里的书和书评 —— 你要的是书，不是书评</a>
+    <a class="lvl3" href="#类比-2菜市场的公示牌和口头报价">类比 2：菜市场的公示牌和口头报价</a>
+    <a class="lvl3" href="#类比-3体检报告-摘要不能替代完整报告">类比 3：体检报告 —— 摘要不能替代完整报告</a>
+    <a class="lvl3" href="#类比-4中介的房源列表和房本的登记记录">类比 4：中介的房源列表和房本的登记记录</a>
+    <a class="lvl3" href="#类比-5餐厅的卫生等级公示牌和大众点评">类比 5：餐厅的卫生等级公示牌和大众点评</a>
+    <a class="lvl3" href="#类比-6查档案查不到不等于这件事没发生过">类比 6：查档案查不到，不等于这件事没发生过</a>
+    <a class="lvl3" href="#类比-7看档案要看原件不是看复印件">类比 7：看档案要看原件，不是看复印件</a>
+    <a class="lvl3" href="#类比-8图书馆的检索系统">类比 8：图书馆的检索系统</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-一份公告的固定结构">3.1 一份公告的固定结构</a>
+    <a class="lvl3" href="#32-三个免费工具的分工">3.2 三个免费工具的分工</a>
+    <a class="lvl3" href="#33-一套可以直接照做的查证动作">3.3 一套可以直接照做的查证动作</a>
+    <a class="lvl3" href="#34-关于免费的两个提醒">3.4 关于「免费」的两个提醒</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1免费数据源上的数字就够了原始公告太麻烦">误解 1：「免费数据源上的数字就够了，原始公告太麻烦」</a>
+    <a class="lvl3" href="#误解-2互动平台上的回答是公司说的所以等于公告">误解 2：「互动平台上的回答是公司说的，所以等于公告」</a>
+    <a class="lvl3" href="#误解-3搜到了就说明这家公司真有问题-真没问题">误解 3：「搜到了就说明这家公司真有问题 / 真没问题」</a>
+    <a class="lvl3" href="#误解-4同一个公司在不同网站上的数据不一样说明有一个是假的">误解 4：「同一个公司，在不同网站上的数据不一样，说明有一个是假的」</a>
+    <a class="lvl3" href="#误解-5公告里公司自己说了风险提示所以风险已经被披露了不算风险">误解 5：「公告里公司自己说了风险提示，所以风险已经被披露了，不算风险」</a>
+    <a class="lvl3" href="#误解-6有工具了判断就自动变准了">误解 6：「有工具了，判断就自动变准了」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-26看财报和公告的工具">Day 26：看财报和公告的工具</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 看财报的工具只有一个目的：把你从「别人转述的结论」带回「公司自己发布的原文」。官方披露网站给的是原文，免费行情软件和财经媒体给的都是二手。二手可以帮你定位，但不能当依据。</strong> <strong>2. 公告分两类看：定期报告是体检报告，一年四次、必须经审计，是唯一能当依据的东西；临时公告是事件流水，看它改变了你的哪个假设。</strong> <strong>3. 免费数据源足够用。官方披露渠道加上一套固定的关键字检索和阅读清单，就能覆盖绝大多数「判断一个说法靠不靠谱」的需求。付费终端省的是你的时间，不是真实性。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-25">本课依赖的前课（Day 25）</h3>
+<p>昨天讲的是<strong>怎么判断一个说法可不可信</strong>，给了一条固定顺序：先看它能不能被检验，再看谁在说、他的钱从哪来，然后回到原始出处找一个独立第二来源，最后落到账本层去核对。</p>
+<p>今天的课是那条链子第一环的落地：<strong>「回到原始出处」这一步，具体去哪里、怎么找、找到的是不是原文。</strong></p>
+<p>顺手回指三个更早的点。Day 12 给过「看财报的五步速读法」，今天是它的工具版；Day 11 给过「会计红旗」，告诉你读的时候该找什么；Day 25 留了个悬念——一份公告读完了，怎么知道哪几行是真正要核对的、哪些只是例行公事，今天第三节会给出一个分类办法。</p>
+<h3 id="类比-1图书馆里的书和书评-你要的是书不是书评">类比 1：图书馆里的书和书评 —— 你要的是书，不是书评</h3>
+<p>任何信息源都能分成两类：<strong>书本身</strong>，和<strong>关于这本书的书评、卡片、摘要</strong>。</p>
+<p>书是原文：有页码、有出版日期、有作者署名，翻到哪页就是哪页。书评是别人读完之后的转述，它通常更短、更清楚，也可能更偏。</p>
+<p>对应到股票世界：财经媒体报道是书评，研报是带评级的深度书评，上市公司公告和定期报告是书。</p>
+<p><strong>工具的意义在这里：它不负责给你答案，它负责给你「找到书」的路径。</strong> 很多人卡住不是不会看财报，而是手上只有书评——所有书评都在转述同一本书，谁都没把书翻开。</p>
+<h3 id="类比-2菜市场的公示牌和口头报价">类比 2：菜市场的公示牌和口头报价</h3>
+<p>去菜市场，价格通常写在公示牌上：规定格式、有日期、有落款、可以拍照留证。你也可以直接问摊主「多少钱」，摊主也会告诉你一个数。</p>
+<p>口头报价有一个致命缺陷：<strong>它没有留痕</strong>。出了争议谁也拿不出证据。公示牌上有日期、有编号、有责任主体。</p>
+<p><strong>公告就是那个公示牌。</strong> 监管规则规定了：哪些事必须公告、发到哪里、什么时候发、发的时候要承担什么责任。所以「公告在哪」不是「哪个网站消息最快」，而是「哪个地方是规则指定必须发的那个地方」——前者是效率问题，后者是效力问题。</p>
+<h3 id="类比-3体检报告-摘要不能替代完整报告">类比 3：体检报告 —— 摘要不能替代完整报告</h3>
+<p>你去体检，最后拿到一张报告。最上面有摘要：身高体重、几个关键指标、医生的总体印象。</p>
+<p>摘要有用，但摘要不是数据本身。想知道某个指标具体多少、参考范围是什么、这个数是实测的还是估算的，你得翻到后面几页，甚至要看附注。</p>
+<p><strong>免费数据源给你的，多半是摘要。</strong> 几个关键财务数字、一张趋势图、一句自动生成的点评，够你做初筛——这家到底赚不赚钱、大概什么量级、跟去年比是升是降；但它不够你下结论，因为口径是什么、这个数有没有经过审计、附注里有没有把同一件事换个说法，你都看不到。</p>
+<p>一句话：<strong>初筛用免费源，结论回原文。</strong></p>
+<h3 id="类比-4中介的房源列表和房本的登记记录">类比 4：中介的房源列表和房本的登记记录</h3>
+<p>找房子，中介 App 里房源多、照片漂亮、还能看学区评分。但你真正掏钱之前，一定会去看房本，也就是不动产登记记录。</p>
+<p>房源列表是<strong>聚合层</strong>：它把各家各处的房源汇到一起，方便，但每一条都经过一次编辑。房本登记记录是<strong>原始层</strong>：登记过就是登记过，登记簿上留着时间、经办人、变更痕迹。</p>
+<p>对应到财报工具：</p>
+<p><strong>聚合层</strong>是行情软件里的资料页、财经门户的数据频道，以及 Wind、Choice 这类要付费的金融终端。它们的价值是<strong>省你时间</strong>——已经把公告拆好、贴好标签、算好了比率。它们的边界是：<strong>它们呈现的是它们选好的那部分，而且不保证口径永远不变。</strong></p>
+<p><strong>原始层</strong>是巨潮资讯网、各交易所官网的公告栏目、证监会官网的监管文件栏目。这一层不提供任何加工，只有原文。</p>
+<h3 id="类比-5餐厅的卫生等级公示牌和大众点评">类比 5：餐厅的卫生等级公示牌和大众点评</h3>
+<p>这条类比要纠正一个常见误解：<strong>不是所有问题上，官方那一层都更好。</strong></p>
+<p>餐厅墙上贴的「食品安全等级公示牌」，是市场监管部门核发、有编号、可查的原始记录，它能回答「这家店的卫生等级是几级」。而大众点评上的评分，是无数食客投票汇总出来的二手数据，它回答不了「许可证编号是多少」，但它能回答「好不好吃」。</p>
+<p><strong>官方数据回答「规则要求的事实」，第三方数据回答「大家的集体感受」。</strong> 两者不是替代关系。</p>
+<p>放到股票上：公告和财报能回答「公司披露了什么、按什么口径披露的」；财经媒体和行情软件能回答「市场当下怎么看这家公司」。<strong>你要判断一个说法靠不靠谱，先看它问的是哪一类问题，再决定该去哪一层找答案。</strong> 拿大众点评的口味去查许可证，或者拿许可证去证明好不好吃，都是找错层了。</p>
+<h3 id="类比-6查档案查不到不等于这件事没发生过">类比 6：查档案查不到，不等于这件事没发生过</h3>
+<p>这是所有查证工具最容易被误解的一点：<strong>工具的输出是「有还是没有」，不是「是或不是」。</strong></p>
+<p>你用手机号查一个快递，查不到，你不会说「这个快递一定不存在」，你会说「我查不到这个快递」。你可能换了平台、换了单号、或者那票快递早就签收销毁了。</p>
+<p><strong>查不到不等于不存在，但查不到也不等于存在。这两句话必须同时在脑子里。</strong></p>
+<p>放到公告上：你在交易所官网搜某公司某关键词，什么都没搜到，这只说明<strong>在这个平台、这个关键词、这个时间段内没有检索到</strong>，不代表公司没做过这件事。可能原因有一堆：关键词不对、文件类型不在这个栏目、公告标题用的是简称、文件在附件里没进正文、或者事情本身太小压根不用公告。</p>
+<p><strong>所以「没查到」的正确结论是「我还需要换个查法」，不是「这事不存在」。</strong></p>
+<h3 id="类比-7看档案要看原件不是看复印件">类比 7：看档案要看原件，不是看复印件</h3>
+<p>去档案馆办事，工作人员不会让你看复印件，他会给你看原件，因为原件有编号、有日期、有经手人、有签章，出了问题能追责。</p>
+<p>公告也是这个道理。<strong>一份公告上有三个东西是它的身份证：公告编号、落款日期、发布主体。</strong> 截图、群聊转发、媒体摘抄，这三样东西都可能缺。</p>
+<p>一份公告，如果连「谁发的、什么时候发的、第几号」都说不清，那它在证据链上就站不住——<strong>它可能讲的是真的，但你对它无法追溯</strong>。Day 25 讲过「原始出处的价值是它被约束过」，今天的工具课补上半句：<strong>你得自己确认你拿到的那份，确实是被约束过的那一份。</strong></p>
+<h3 id="类比-8图书馆的检索系统">类比 8：图书馆的检索系统</h3>
+<p>前面七个别比讲的是「为什么要找原件」。第八个讲<strong>怎么找</strong>，因为这才是实操里最卡人的一步。</p>
+<p>去图书馆找一本书，你不会一本一本翻书架。你用检索系统：输入书名或作者或主题词，系统给你一串结果，每个结果告诉你这本书在哪个架位、哪一层、有没有借出去。</p>
+<p><strong>找公告用的是同一套逻辑，四个检索维度：</strong></p>
+<p><strong>第一，按主体找。</strong> 找一家公司的公告，先确定主体是谁——公司全称、证券代码、简称，有的时候还要考虑集团和子公司是分开发公告的。</p>
+<p><strong>第二，按文件类型找。</strong> 定期报告、临时公告、监管文件、投资者互动记录，是分在不同栏目里的，混在一起搜会漏。</p>
+<p><strong>第三，按时间找。</strong> 这是查证里最关键的一个动作：<strong>先定一个时间窗口</strong>。一条说法如果是在某个日期之后开始流传的，那你要找的就是那个日期之后的第一份相关披露，不是最新的一份。</p>
+<p><strong>第四，按关键词找。</strong> 关键词要用公告里的正式说法，而不是你在群里看到的口语说法。「业绩不及预期」在公告里可能叫「经营业绩预告」；「老板套现」在公告里叫「股东减持股份计划公告」。</p>
+<p><strong>这四个维度是乘法关系，不是加法关系。</strong> 只用关键词搜，很容易被大量同名文件淹没；加上主体和时间，检索量能降一个数量级。</p>
+<p>把这一节收个尾：工具的整套逻辑就一句话——<strong>先定主体，再定时间，再定类型，最后用正式说法搜关键词；拿到文件，先看编号、日期、发布主体。</strong> 前四步是「找到」，第五步是「确认找到的是真的」。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 9 个词，是这一课结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 定期报告</strong></p>
+<p>一句话：<strong>上市公司按固定周期（每个季度、每个半年、每一年）必须公布的一份财务文件，内容是这期间公司赚了多少、花了多少、账上还剩多少。</strong></p>
+<p>类比回扣：体检报告里的<strong>定期体检</strong>。区别在于，上市公司不是「想体检就体检」，而是<strong>按日历交作业</strong>，交晚了本身就是问题。定期报告是本课说的第一类公告，也是<strong>唯一能当依据的东西</strong>。</p>
+<p><strong>② 临时公告</strong></p>
+<p>一句话：<strong>公司临时发生的、按规定必须立刻告诉市场的事，比如换董事长、签了一个大合同、收到一张罚单。</strong></p>
+<p>类比回扣：体检报告里的<strong>急诊</strong>。它来得突然，量小，但每一条都可能是大事。临时公告是本课说的第二类公告，它的正确用法是<strong>看它改变了你的哪个假设</strong>——不是「逐字读完」，是「读完判断有没有推翻我原来对这家公司的理解」。</p>
+<p><strong>③ 审计意见</strong></p>
+<p>一句话：<strong>会计师事务所对这份财报出具的结论，说的是「我检查过了，这本账我认为是这样写的」。</strong></p>
+<p>类比回扣：体检报告最后医生写的那行字。<strong>注意「检查过」不等于「每笔都验过」，也不等于「完全没问题」。</strong> 审计意见一共有几种类型，从「标准无保留」到「保留意见」再到「无法表示意见」，评级是往下走的。Day 11 讲过，这一课你只要会看那一行字代表什么等级就行。</p>
+<p><strong>④ 原始出处</strong></p>
+<p>一句话：<strong>一个信息最早被正式、公开、有责任地发布出来的地方，并且发布它的人按规定要为此负责。</strong></p>
+<p>类比回扣：图书馆里那本书本身，不是书评。对应到股票世界，<strong>交易所和公司的法定披露渠道上的文件</strong>才是原始出处；财经门户和社交平台上的转述不是。</p>
+<p><strong>⑤ 聚合数据源</strong></p>
+<p>一句话：<strong>一家网站或软件，把很多家公司的公开信息收集起来、加工成方便查询的形式。</strong></p>
+<p>类比回扣：中介 App 的房源列表。<strong>它很方便，但它是加工层，不是原始层。</strong> 关键判据是：它给你的数字，能不能一键追回到那份公告的哪一页哪一行。追不回去，它就只是个二手说法。</p>
+<p><strong>⑥ 全文检索</strong></p>
+<p>一句话：<strong>在文档库里按关键词搜出所有包含这个词的文件，而不是只搜标题。</strong></p>
+<p>类比回扣：图书馆的索书号系统只对书名和作者有效，<strong>全文检索是能搜到书里面每一句话的那种</strong>。这一条对公告极其重要，因为公告的正文里有大量关键词，标题里反而没有——「关联交易」四个字可能压根没出现在标题里。</p>
+<p><strong>⑦ 定期披露和临时披露的差别</strong></p>
+<p>一句话：<strong>定期披露是「到点了必须交」，临时披露是「出事了立刻报」。</strong></p>
+<p>类比回扣：交作业和打小报告的区别。<strong>交作业的内容格式统一、可以横向比较；打小报告的内容格式自由、每份都不一样。</strong> 所以看定期报告有固定套路（先看收入、再看利润、再看现金流、再看资产负债），看临时公告没有套路，只能靠问题驱动——<strong>你带着问题去搜，而不是等文件来找你</strong>。</p>
+<p><strong>⑧ 投资者互动平台</strong></p>
+<p>一句话：<strong>上市公司在交易所平台上公开回答投资者提问的地方，比如「公司对下季度展望如何」。</strong></p>
+<p>类比回扣：市场的<strong>公告栏旁边那块留言板</strong>。它跟公告最大的区别是：<strong>回答不等于公告</strong>。公司在互动平台上说的每句话，法律地位和它的正式公告完全不一样。这一条是很多人踩坑的地方，下一节专门讲。</p>
+<p><strong>⑨ 口径</strong></p>
+<p>一句话：<strong>同一个数字在不同算法、不同范围、不同统计方式下会得到不同结果，所以任何数字在使用前都要先问「这是怎么算的」。</strong></p>
+<p>类比回扣：Day 25 讲过。<strong>这一课它还多了一层意思：同一个公司、同一年的营收，在不同数据源上数字不一样，这不一定是谁错了，可能只是口径不同。</strong> 这是免费数据源最容易被误读的地方。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是大白话。这一节补三块骨架：一份公告长什么样、免费工具到底各自能干什么、以及一套可以直接照着做的查证动作。</p>
+<h3 id="31-一份公告的固定结构">3.1 一份公告的固定结构</h3>
+<p>打开一份正式的上市公司公告，你会发现它几乎是<strong>填表填出来的</strong>，不是随笔写的。固定结构大致是：</p>
+<p><strong>标题</strong>（写明这是什么类型的事、涉及哪家公司、日期）→<strong>重要内容提示</strong>（正文前的两三行摘要）→<strong>正文</strong>（事实描述：谁、什么时候、做了什么、金额多少）→<strong>风险提示</strong>（这件事可能带来的不利影响）→<strong>落款</strong>（董事会、监事会、日期）→<strong>备查文件</strong>（这次决策依据的原始材料清单）。</p>
+<p>这个结构值得记住，因为它直接对应你查证时要看的三个位置：</p>
+<p><strong>正文告诉你「发生了什么」。风险提示告诉你「公司自己承认了什么」。备查文件告诉你「这件事背后还有什么材料」。</strong></p>
+<p>举个假设的例子（数字均为教学假设，不是真实数据）：一份《对外投资公告》说，公司拟投资 2 亿元设立全资子公司，主营业务为某某设备。风险提示里写的是「本次投资尚需履行相关审批程序，存在审批不通过的风险」；备查文件里列的是董事会决议和可行性研究报告。</p>
+<p><strong>你要是只读正文和标题，你会得到「公司投了 2 亿」这个结论；你要是读了风险提示和备查文件，你会知道这 2 亿还没批、还没投出去。</strong> 同一份文件，信息量的差别全在你读到了哪一段。</p>
+<h3 id="32-三个免费工具的分工">3.2 三个免费工具的分工</h3>
+<p>这一节是本课最实操的部分。<strong>免费工具够用，但每个工具的强项不一样，你得知道每个该干什么活。</strong></p>
+<p><strong>工具一：交易所官网和法定信息披露平台（巨潮资讯网这类）</strong></p>
+<p>强项是<strong>原始</strong>。这里的文件是公司法定披露的原件，有编号、有落款、有日期，是证据链最上游。</p>
+<p>弱项是<strong>不好找</strong>。文件按公司和时间排布，搜索功能往往只搜标题，没有全文检索。你得先知道公司名或代码，知道大概时间，知道大概是什么类型的事。</p>
+<p><strong>工具二：财经门户和行情软件的资料页</strong></p>
+<p>强项是<strong>便利</strong>。它把公告拆成了结构化的表格：历年营收、历年净利润、各项比率、分季度数据，点开就有。</p>
+<p>弱项是<strong>它是加工过的</strong>。三个具体的问题：第一，它的数字是从公告里抄的，但抄的时候可能取了你没预期的口径；第二，它更新有延迟，尤其是刚披露的公告，门户往往要过一两天才同步；第三，也是最要紧的，<strong>它不给你原文链接或者原文全文</strong>。你在门户上看到一个数字，你无法当场确认这个数字是从哪份公告的哪一行来的。</p>
+<p><strong>工具三：搜索引擎</strong></p>
+<p>强项是<strong>快和全</strong>，能一次搜到散落在各处的文件，包括一些门户没同步的。</p>
+<p>弱项是<strong>排序不由你决定</strong>，而且它会把解读文章和原始文件混在一起。你必须自己分辨哪条链接指向原文、哪条指向别人对原文的转述。</p>
+<p><strong>这三层不是替代关系，是「原始 → 加工 → 检索」的分工。</strong> 一个实用的原则是：<strong>用第三层找到第二层，第二层给你省时间，第一层给你定案。</strong> 只有第三层也能用，但要多花力气辨别真假；跳过第一层直接用第二层的数字下结论，就是本课要避免的事。</p>
+<h3 id="33-一套可以直接照做的查证动作">3.3 一套可以直接照做的查证动作</h3>
+<p>把前面所有东西压成一条动线。从你听到一句说法开始，到你形成一个能说出口的判断为止：</p>
+<p><strong>第一步，给说法标日期。</strong> 这句话是在什么时间点开始流传的？<strong>这个日期决定你要找的是哪一段时间的文件。</strong> 这是整个动线里最容易被跳过、也最致命的一步——很多判断错在找了最新的一份公告，去解释一件发生在更早的事。</p>
+<p><strong>第二步，把说法拆成可查的名词。</strong> 一句股市话里通常有一两个具体的东西可以被查：公司名、产品名、项目名、人名、金额。<strong>口语说法要换成公告里的正式说法。</strong> 「老板套现」要去查「股东减持」「权益变动」；「订单爆了」要去查「重大合同」「中标」。</p>
+<p><strong>第三步，先查有没有，再查是不是。</strong> 按主体 + 时间 + 类型去法定披露渠道检索，找到候选文件。</p>
+<p><strong>第四步，读三个位置。</strong> 正文（发生了什么）、风险提示（公司自己承认了什么）、备查文件（背后还有什么）。加上文件头的编号、日期、发布主体。</p>
+<p><strong>第五步，用第二层交叉核对。</strong> 到门户或行情软件上看同一时期的结构化数据，<strong>看的是数字对不对得上、口径是不是你理解的那个</strong>。对不上不是立刻判它错，而是回到第一步去查是不是口径不同。</p>
+<p><strong>第六步，说出你的结论和它的边界。</strong> 不是「这家公司有问题」，而是「我查了 X 到 Y 之间的公告，没看到 Z 这件事；这说明的是这个，不是别的」。<strong>边界写不清，你的结论会在你不知道的地方被推翻。</strong></p>
+<p><strong>这六步和 Day 25 的查证顺序是同一件事的两个面</strong>：Day 25 讲「按什么顺序想」，今天讲「手具体做什么动作」。<strong>顺序错了想得再细也没用，动作没做对顺序也没用。</strong></p>
+<h3 id="34-关于免费的两个提醒">3.4 关于「免费」的两个提醒</h3>
+<p><strong>第一，免费工具不是信息完整的工具。</strong> 它免费的原因通常不是慷慨，是商业模式——门户靠流量，平台靠用户时长。<strong>这意味着它优先给你「好读」的部分，而不是「有用」的部分。</strong> 一个财报 PDF 可能有三百页，门户给你的是十行表格。这是取舍，不是残缺，但你要知道被舍掉的是什么——<strong>被舍掉的通常是附注，而附注恰恰是 Day 11 讲的红旗最爱藏身的地方。</strong></p>
+<p><strong>第二，收费工具买的是效率，不是真相。</strong> 付费终端的价值是让你三秒调出十年数据，但它<strong>不会让数字变得更真</strong>。如果底层录入错了、或者口径标错了，付费工具只会让你更快地相信一个错的数。<strong>所以先用免费工具跑通整套动线，等你确实因为效率卡住了再考虑付费。</strong> 一上来就买工具，是把「学流程」的问题错当成「缺工具」的问题。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1免费数据源上的数字就够了原始公告太麻烦">误解 1：「免费数据源上的数字就够了，原始公告太麻烦」</h3>
+<p><strong>为什么错</strong>：因为<strong>门户上的数字和公告里的数字，差的那一层正好是你要判断的那一层</strong>。</p>
+<p>举个假设的例子（教学假设，不是真实数据）：某公司当期收入在公告口径下是 100 亿，门户上显示的是 98 亿。差的 2 亿可能是三件事之一：口径不同（比如含不含某类业务）、更新时点不同（门户还没同步最新一期）、或者录入有误。<strong>你如果只用门户，你永远不知道是哪一种</strong>——因为门户不给你原文，你连去核对的机会都没有。</p>
+<p>更关键的是，<strong>免费数据源天然不包含附注</strong>。Day 11 讲过，应收账款异常、存货堆积、关联交易这些红旗，主要藏在附注和会计政策变更说明里。<strong>你只读门户表格，恰好把最容易出问题的地方跳过了。</strong></p>
+<p>正确做法不是「放弃免费工具」，而是<strong>分工</strong>：门户负责让你三十秒内建立初步印象、决定「值不值得深挖」，原始公告负责给你结论。<strong>跳过原始公告这一步，你做的判断就只是在复述别人的加工。</strong></p>
+<h3 id="误解-2互动平台上的回答是公司说的所以等于公告">误解 2：「互动平台上的回答是公司说的，所以等于公告」</h3>
+<p><strong>为什么错</strong>：因为<strong>法律地位完全不同，这是两个不同性质的信息来源</strong>。</p>
+<p>公告有固定的格式要求、有落款、有编号、发错了要承担法律责任；互动平台上的问答是<strong>日常沟通</strong>。公司在互动平台回答「公司高度重视行业机会」，这句话<strong>没有任何强制披露义务约束，也不需要有人签字</strong>。</p>
+<p>类比回扣：市场的公示牌和摊主的口头报价。<strong>口头报价没有留痕，也没有效力。</strong> 有人在互动平台说了一句好话，你转述成「公司看好这个行业」，这中间隔了两层不可靠：一句没有约束的话，加上你自己的转述。</p>
+<p>还有一个实践上的坑：<strong>互动平台的回答时效性极强但保留期极短。</strong> 几个月后你去翻，同一个问题公司可能已经改过答案或者删掉了。<strong>不能被追溯的来源，不能作为依据。</strong></p>
+<h3 id="误解-3搜到了就说明这家公司真有问题-真没问题">误解 3：「搜到了就说明这家公司真有问题 / 真没问题」</h3>
+<p><strong>为什么错</strong>：因为<strong>搜索工具给你的是「有」还是「没有」，不是「是」还是「不是」</strong>。这条第 1 节的类比 6 已经讲过，但值得在这里再说一次，因为它是最常见的误用方式。</p>
+<p>具体说三个层面的错：</p>
+<p><strong>第一，检索的完备性没保证。</strong> 关键词不对、文件类型不在这个栏目、时间窗口切错、事项只写在附件正文里、或者公司压根不需要公告——任何一条都会让你「查不到」，而查不到跟已经确认「不存在」完全是两码事。</p>
+<p><strong>第二，「没有相关公告」和「有相关公告」本身都不是结论。</strong> 有公告可能只是例行披露；没有公告可能只是不需要披露。<strong>中间还差一层：这家公司有没有披露义务。</strong></p>
+<p><strong>第三，单向的确定性幻觉。</strong> 查到一份坏公告，你会觉得「果然有问题」；查了半天没查到，你会觉得「看来没问题」。<strong>这两个结论的强度是一样的，但可靠度完全不对等</strong>——因为「查到」这件事的门槛低得多。</p>
+<p><strong>正确的说法永远是带边界的</strong>：我查了哪段时间、用了哪些词、在哪个平台、看到了什么、没看到什么。<strong>「没看到」的强度永远低于「看到了」。</strong></p>
+<h3 id="误解-4同一个公司在不同网站上的数据不一样说明有一个是假的">误解 4：「同一个公司，在不同网站上的数据不一样，说明有一个是假的」</h3>
+<p><strong>为什么错</strong>：因为<strong>口径差异是常态，不是造假的证据</strong>。</p>
+<p>口径会因很多原因不同：合并范围（母公司还是合并报表）、统计时点（报告期还是最新一期）、计算规则（是否经调整）、更新频率（门户 T+1 还是实时）、单位（元还是万元还是亿元）。</p>
+<p>类比回扣：菜市场的秤有公制和市斤两套。你说 5 斤、摊主说 2.5 公斤，两个数是同一个重量。<strong>数字对不上，先问单位，再问口径，最后才问真假。</strong> 直接跳到「有人在骗我」，是查证里最常见的浪费——而且会让你错过真正的问题。</p>
+<h3 id="误解-5公告里公司自己说了风险提示所以风险已经被披露了不算风险">误解 5：「公告里公司自己说了风险提示，所以风险已经被披露了，不算风险」</h3>
+<p><strong>为什么错</strong>：因为<strong>披露风险和不存在风险，是两回事</strong>。</p>
+<p>公司会在每份公告里写风险提示，<strong>这是格式要求，不是对公司的特判</strong>。一份十页的公告，风险提示可能只有三行，而且往往是「本次投资存在市场风险、政策风险、经营风险等不确定性，敬请投资者注意」这种<strong>万能句式</strong>——它对任何一笔投资都成立。</p>
+<p>判断一份风险提示有没有实际内容，看两点：<strong>它有没有指出具体是哪一类风险</strong>（而不是「存在各种风险」）；<strong>它有没有说这件事可能带来什么后果</strong>（而不是「敬请注意」）。<strong>说得出「哪类风险、什么后果」，才是真的提示；说不出，就是格式。</strong></p>
+<p>类比回扣：餐馆菜单上每道菜都印着「注意保管个人物品，谨防扒窃」——<strong>到处都写着，就等于什么都没写。</strong></p>
+<h3 id="误解-6有工具了判断就自动变准了">误解 6：「有工具了，判断就自动变准了」</h3>
+<p><strong>为什么错</strong>：因为<strong>工具提高的是「查得到」，不是「想得对」</strong>。</p>
+<p>Day 25 讲过，一个说法能不能被检验比它说了什么更重要。今天补的是：<strong>工具能让你检验得更全面，但检验不了「该检验什么」。</strong> 一个人拿着全套工具去查一个本来就不该信的数字，效率和零差不多。</p>
+<p>类比回扣：你有一把非常好的秤，能精确到克。<strong>但你得先想清楚是要称鱼还是要称米。</strong> 工具越精确，用错地方错得越离谱。</p>
+<p><strong>真正的提升来自顺序，不是来自工具清单。</strong> 先定日期、再定主体、再定类型、再选关键词、最后才动手查——这个顺序对了，工具差一点也够用；顺序错了，工具再全也是白忙。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>看财报的工具只负责让你「找到原文、找到对的那一份」，不负责替你下结论。真正的能力是那条动线：先给说法标日期，再把它拆成能查的名词，然后在法定披露渠道按主体、时间、类型检索，读正文、风险提示和备查文件三个位置，最后用聚合数据源交叉核对。</strong> <strong>免费工具跑得通这套动线，付费工具只让你快，不让你对。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：原始出处、定期报告、临时公告、审计意见、口径。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（这些是<strong>查证的方法</strong>，不是任何判断）：</p>
+<p><strong>第一，你能说清「原始出处」和「聚合数据源」的区别。</strong> 前者是公司法定披露的原件，有编号、有日期、有发布主体；后者是把原件加工成方便查询的表格。<strong>你能说出三句区别：加工层可能滞后、可能取了你没预期的口径、可能不给你原文链接。</strong></p>
+<p><strong>第二，你能解释为什么查不到不等于不存在。</strong> 搜索工具给你的是「有」或「没有」，不是「是」或「不是」。<strong>你能说出至少四种「查不到」的原因，知道下一步是换个查法，不是下结论。</strong></p>
+<p><strong>第三，你能解释公告和互动平台的回答为什么不能混为一谈。</strong> 一个有披露义务和法律责任，一个没有。<strong>你能说出「可追溯性」这个判据：不能被追溯的来源，不能当依据。</strong></p>
+<p><strong>第四，你能读出一份公告里信息量最大的三个位置。</strong> 正文告诉你发生了什么，<strong>风险提示告诉你公司自己承认了什么</strong>，备查文件告诉你背后还有什么材料。<strong>你能识别万能风险提示——「存在市场风险、政策风险」这种对任何事都成立的话，等于没写。</strong></p>
+<p><strong>第五，你能讲出检索的四个维度，以及它们是乘法不是加法。</strong> 主体、时间、类型、关键词，四个一起用，检索量降一个数量级。<strong>尤其你能说出「先标日期」为什么最关键：日期决定你该找哪段时间的文件，而不是最新的一份。</strong></p>
+<p><strong>第六，你能说明数据对不上时的排查顺序。</strong> 先问单位和口径，再问时点和更新，最后才谈真假。<strong>你能指出「直接跳到有人在骗我」是查证里最常见的浪费。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>有人说「这家公司去年营收 30 亿」，你在某财经门户上看到的是 28.6 亿。你按什么顺序排查？</li>
+<li>你在交易所官网搜某关键词，什么都没搜到。你能得出什么结论？</li>
+<li>公司在投资者互动平台回答「公司对行业未来充满信心」。这句话的效力跟公告一样吗？为什么？</li>
+<li>一份公告的风险提示写「本次投资存在市场风险、政策风险等不确定性」。你会怎么处理这句话？</li>
+<li>有人告诉你「我查过了，交易所网站上什么都没有，所以这事肯定没发生过」。他错在哪一步？</li>
+</ol>
+<p><strong>第 1 题</strong>：先问口径——合并还是母公司、报告期还是最新一期、有没有经调整；再问单位；再问更新时点；最后才谈是否录入有误。<strong>注意正确顺序是先口径后真假</strong>，反过来会把你带偏。<strong>第 2 题</strong>：只能说「在某个平台、用某些词、某个时间段内没检索到」，<strong>不能推出「这件事不存在」</strong>。正确结论是「我需要换个主体名、换个正式说法、换个时间窗口，或者去查备查文件」。<strong>第 3 题</strong>：不一样。公告有强制披露义务、格式要求、落款和法律责任；互动平台的回答没有这些约束，也无法长期追溯。<strong>互动平台适合用来提问，不适合用来当依据。</strong> 第 4 题：把它当成格式而不是信息——<strong>「存在市场风险、政策风险」对任何一笔投资都成立，是万能句式</strong>。要判断它有没有内容，看两点：有没有指出具体哪类风险，有没有说可能带来什么后果。<strong>第 5 题</strong>：错在把「没检索到」当成「不存在」。这正是第 2 题的同一个错误，<strong>再加上把工具的输出当成了事实判断</strong>。正确的说法是「我查的范围内没看到」，并写清楚范围。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Day 27：<strong>风险与仓位——唯一真正的护城河</strong>。</p>
+<p>今天你学会了一套完整的查证动作，能判断一个说法靠不靠谱。但这套能力有个前提：<strong>你得一直在场。</strong> 而现实是，判断错一次不要紧，<strong>判断对了但仓位放错了，一次就能把你前面的正确全部抹掉。</strong></p>
+<p>先给你一个悬念问题，它比「仓位怎么定」重要得多：</p>
+<blockquote><p><strong>你花了一整个下午，把一家公司的公告翻了个遍，确认它的生意是真的、账是真的、口径也没问题。</strong> <strong>你的判断是错的还是对的，跟你接下来放多少资金进去，有什么关系？</strong></p></blockquote>
+<p>提示：回到 Day 13 的利率和 Day 16 的分散。<strong>一个正确的判断，在错误的仓位下会变成什么？</strong> 再想一层：如果这个判断本身是对的，但市场暂时不认它，你会面对什么？</p>
+<p>明天就讲：<strong>为什么「判断正确」和「活得下来」是两件完全不同的事</strong>，以及仓位这个词到底在管什么。</p>
+<p><strong>再往后预告两课</strong>：Day 28 讲<strong>费用与摩擦</strong>，那些看起来不起眼、但长期看会吃掉你相当一部分收益的成本；Day 29 讲<strong>常见投资流派地图</strong>，把价值、成长、指数、长期持有这些说法各自背后的假设摊开摆。</p>
+<p><strong>回头看这 26 天你会发现一条主线</strong>：Day 12 到 Day 14 教你怎么读账，Day 21 到 Day 25 教你怎么听人说话，第 26 天把两者接起来——<strong>先找到原件，再下判断</strong>。明天开始进入最后一段：<strong>怎样让对的判断活得久一点。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 全程只讲机制、逻辑和陷阱，不含任何具体标的推荐，不预测行情，不提供买卖时点或仓位建议。<strong>所有结论由你自己得出。本课数字均为教学假设，不是真实数据。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-26-research-tools.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

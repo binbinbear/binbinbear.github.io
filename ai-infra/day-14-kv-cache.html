@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 14: KV Cache 与自回归推理优化</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 14: KV Cache 与自回归推理优化</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-14-kv-cache-与自回归推理优化">Day 14: KV Cache 与自回归推理优化</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-kv-cache-是什么把重算换成存储">1. KV cache 是什么：把&quot;重算&quot;换成&quot;存储&quot;</a>
+    <a class="lvl3" href="#2-显存账单2-l-h_kv-d_head-t-bytes">2. 显存账单：2 × L × h_kv × d_head × T × bytes</a>
+    <a class="lvl3" href="#3-核心矛盾prefill-是-compute-bounddecode-是-memory-bound">3. 核心矛盾：prefill 是 compute-bound，decode 是 memory-bound</a>
+    <a class="lvl3" href="#4-batch-size-为什么影响-decode-效率摊薄-vs-反噬">4. Batch size 为什么影响 decode 效率：摊薄 vs 反噬</a>
+    <a class="lvl3" href="#5-gqa-与-prefix-caching两种省法">5. GQA 与 prefix caching：两种省法</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-14-kv-cache-与自回归推理优化">Day 14: KV Cache 与自回归推理优化</h1>
+<blockquote><p>先看一个数：Llama-3.1-8B 的权重用 bf16 是 <strong>16 GB</strong>。现在给它一条 128K 上下文的请求——<strong>光 KV cache 就要 16 GiB</strong>。模型本身和&quot;记住对话内容&quot;这两块，一样重。</p>
+<p>而解码阶段的怪事是：每生成一个 token，GPU 要把<strong>整个模型的 16 GB 权重从 HBM 读一遍</strong>，却只做一次矩阵-向量乘。读 16 GB 只换 1 个 token——<strong>带宽全耗在搬数据上，算力几乎空转</strong>。</p>
+<p>今天第一次进推理。核心矛盾就一句话：<strong>prefill 是算力瓶颈，decode 是带宽瓶颈</strong>。KV cache、GQA、量化、prefix caching，全部围着这个矛盾转。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：推理侧的显存账本。KV cache 把「重复计算」换成「占显存」，今天算清它的显存公式，并解释核心矛盾 —— <strong>prefill 是算力瓶颈，decode 是带宽瓶颈</strong>。这个矛盾决定了 KV cache、GQA、量化、prefix caching 各自在打什么。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 加分项第 5 条</strong>（&quot;Deep understanding of Inference and Training workloads and optimizations, like <strong>Prefill/Decode</strong>&quot;）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of Inference and Training workloads and optimizations, like <strong>Prefill/Decode</strong></td><td>JD 原文点名的两项之一。<strong>分清两阶段的计算特征，是 NVIDIA 推理栈（NIXL、Dynamo）做数据搬运优化的前提</strong> —— 不知道 prefill 和 decode 特性不同，就不知道该优化算力还是带宽</td></tr><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>decode 阶段 memory-bound 这个判断，直接决定「省显存」比「省算力」更值钱</td></tr><tr><td><strong>D1</strong></td><td>Enhance ... GPU Networking offerings ... for <strong>inference and model serving</strong></td><td>跨节点推理时 KV cache 在哪张卡上、要不要搬、怎么搬 —— 这是 NIXL 的核心场景</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里 D2 那句 &quot;<strong>memory efficiency</strong>&quot; 三个字，对应的就是今天这个矛盾。面试官问「你怎么优化推理」，差的回答是「上量化」，好的回答是「先判断 prefill 还是 decode 受限于什么，再决定方向」。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 3（Attention 与 Transformer）读完再回来。</p>
+<ul>
+<li>自回归解码：每生成一个 token 都要把前缀重算一遍</li>
+<li>KV cache 存的是什么、为什么省时间</li>
+<li>推理 = 用训练好的参数做预测，不更新参数</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>拿到一个模型的配置和上下文长度，能<strong>在纸上算出 KV cache 显存</strong>，并说清这个数字为什么直接决定了你最多能开多大 batch。</li>
+<li>能<strong>解释</strong>「为什么 prefill 是 compute-bound、decode 是 memory-bound」，用算术强度说清楚，而不是背结论。</li>
+<li>看到一批技术（量化、GQA、prefix caching），能<strong>判断它打的是哪个瓶颈</strong>，以及它在什么负载下才真正有用。</li>
+<li>能分清<strong>训练和推理在 K/V 上的根本差别</strong>，并知道 <code>use_cache=False</code> 在什么时候才是对的。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-kv-cache-是什么把重算换成存储">1. KV cache 是什么：把&quot;重算&quot;换成&quot;存储&quot;</h3>
+<p><strong>原理推导。</strong> 先看没有 cache 的世界。标准自回归 Transformer 生成第 <code>t</code> 个 token：</p>
+<pre><code>输入：x_1, x_2, ..., x_{t-1}
+对每一层 l：
+    Q, K, V = W_q x, W_k x, W_v x     # 对所有 t-1 个位置
+    out = softmax(Q K^T / √d) V      # t × t 的注意力
+    x = FFN(LayerNorm(out))
+取最后一个位置的 hidden state → logits → 采样出 x_t</code></pre>
+<p>关键观察：<code>K(x_1), V(x_1)</code> <strong>只依赖 token 本身和那层的权重，跟后面生成了什么无关</strong>。但第 1 步生成 token 2 时算了一遍，第 2 步生成 token 3 时又算了一遍……<strong>同一份 K/V 被重复算了 O(T) 次</strong>，总复杂度 O(T²)。</p>
+<p><strong>KV cache 的想法朴素到不需要解释</strong>：既然是确定的，那就<strong>算一次存下来</strong>。每步从&quot;重算全部历史&quot;降到&quot;只算 1 个 token&quot;，<strong>总计算量 O(T²) → O(T)</strong>：</p>
+<pre><code>有了 KV cache，第 t 步：
+    q_t, k_t, v_t = W_q x_t, W_k x_t, W_v x_t   # 只算当前这一个 token
+    K_l = concat([K_l_cache, k_t])             # 追加
+    V_l = concat([V_l_cache, v_t])             # 追加
+    out_t = softmax(q_t K_l^T / √d) V_l        # 1 × t 的注意力</code></pre>
+<p><strong>设计动机。</strong> 这个优化一次砍掉两样东西：<strong>计算量</strong>（QK^T 从矩阵乘变矩阵-向量乘）和 <strong>K/V 投影</strong>（不用对全部历史位置跑 <code>W_k</code>/<code>W_v</code>）。但它换来一样东西：<strong>显存</strong>。KV cache 是「用显存买算力」的交易——划算与否，取决于你的算力和显存各有多紧张。</p>
+<p><strong>系统全局视角。</strong> 这里必须立刻建立一条分界线：<strong>KV cache 是推理独有的，训练里没有这个东西。</strong></p>
+<table><thead><tr><th></th><th>训练</th><th>推理（生成）</th></tr></thead><tbody><tr><td>数据流</td><td>整个 batch 一次前向</td><td>一个 token 一次前向</td></tr><tr><td>注意力</td><td><code>Q(B,h,T,T) @ V</code> → 矩阵乘</td><td><code>q(B,h,1,T) @ V</code> → 矩阵-向量乘</td></tr><tr><td>K/V 的命运</td><td>算完即弃（就是激活值）</td><td><strong>必须留存</strong>（下一步还要用）</td></tr><tr><td>主瓶颈</td><td><strong>算力</strong></td><td><strong>带宽</strong></td></tr></tbody></table>
+<p>训练里的 K/V 就是普通激活值，跟着 <code>B×T×d×L</code> 走，用完就释放；<strong>推理里的 K/V 变成了一个必须跨越整个生成过程存活的&quot;状态&quot;</strong>——生命周期从&quot;一次前向&quot;变成&quot;整个请求&quot;。这就是为什么训练和推理需要完全不同的显存管理策略。</p>
+<h3 id="2-显存账单2-l-h_kv-d_head-t-bytes">2. 显存账单：2 × L × h_kv × d_head × T × bytes</h3>
+<p><strong>原理推导。</strong> 现在算账。设 <code>L</code> = 层数，<code>h_kv</code> = KV head 数，<code>d_head</code> = head 维度，<code>T</code> = 当前序列长度，<code>bytes</code> = 每元素字节（bf16=2，fp8=1）。单个序列、单层的 KV cache 有 <code>h_kv × T × d_head</code> 个元素，K 和 V 各一份，乘上层数和每元素字节：</p>
+<pre><code>KV_bytes(seq) = 2 × L × h_kv × d_head × T × bytes
+               ↑   ↑
+               │   └─ K 和 V 两份（那个 2 的来源）
+               └───── 层数，每层有独立的 K/V</code></pre>
+<p>拿 Llama-3.1-8B（<code>L=32, h_kv=8, d_head=128</code>）算，bf16：</p>
+<table><thead><tr><th>T</th><th>KV/seq (GQA h_kv=8)</th><th>同模型若是 MHA (h_kv=32)</th><th>GQA + fp8</th></tr></thead><tbody><tr><td>2048</td><td>0.25 GiB</td><td>1.00 GiB</td><td>0.12 GiB</td></tr><tr><td>8192</td><td>1.00 GiB</td><td>4.00 GiB</td><td>0.50 GiB</td></tr><tr><td>32768</td><td>4.00 GiB</td><td>16.00 GiB</td><td>2.00 GiB</td></tr><tr><td>131072</td><td><strong>16.00 GiB</strong></td><td>64.00 GiB</td><td>8.00 GiB</td></tr></tbody></table>
+<p><strong>128K 上下文单条序列 16 GiB，和权重一样重。</strong> 这是长上下文推理最反直觉的地方。注意 <code>h_kv × d_head</code> 这个乘积：8 × 128 = 1024，而 <code>d_model = 4096</code>——<strong>KV cache 的&quot;宽度&quot;只有模型隐藏维度的一半</strong>，因为 GQA 把 KV head 从 32 砍到了 8（见第 5 节）。</p>
+<p><strong>设计动机。</strong> 把公式拆开，每一项都对应一个可以下手的杠杆：</p>
+<pre><code>2 × L × h_kv × d_head × T × bytes
+│   │     │      │      │    └── 量化 KV cache（fp8 → 砍半）
+│   │     │      │      └────── 缩短上下文 / 滑动窗口 / 驱逐
+│   │     │      └───────────── d_head 通常不能动（模型架构决定）
+│   │     └──────────────────── GQA / MQA（直接砍 h_kv）
+│   └────────────────────────── 层数，动不了└──────────────────────────────── K 和 V 两份，动不了</code></pre>
+<p><strong>能自由下手的只有三个变量：<code>bytes</code>（量化）、<code>T</code>（上下文管理）、<code>h_kv</code>（GQA/MQA）。</strong> 这恰好就是业界三大 KV cache 优化技术的全部方向。</p>
+<p><strong>系统全局视角。</strong> 两笔容易被漏掉的账：<strong>① 公式里没有 batch size。</strong> <code>KV_bytes</code> 是<strong>每条序列</strong>的，batch 总量是 <code>B × KV_bytes(seq)</code>——而 batch 恰好是 decode 最重要的旋钮，两笔账天然纠缠。<strong>② 碎片（fragmentation）。</strong> <code>DynamicCache</code> 每生成一个 token 就 <code>torch.cat</code> 一次，长度 1、2、3、…、T 递增，在显存里留下一串大小不等的历史 buffer；caching allocator 无法把这些 block 合并回一块连续空间，<strong>reserved 显存可能比 allocated 大出一倍</strong>。这就是 vLLM 发明 PagedAttention 的直接动机。</p>
+<h3 id="3-核心矛盾prefill-是-compute-bounddecode-是-memory-bound">3. 核心矛盾：prefill 是 compute-bound，decode 是 memory-bound</h3>
+<p><strong>原理推导。</strong> 这本课最重要的内容，我们从 roofline 推一遍。判据是<strong>算术强度</strong> <code>AI = FLOPs / bytes_moved</code>。GPU 有两个天花板：算力和带宽，它们的比值叫<strong>机器平衡点（ridge point）</strong>：<code>A100 (bf16) 312 TFLOPS / 2.04 TB/s ≈ 153 FLOP/byte</code>，<code>H100 (bf16) 989 TFLOPS / 3.35 TB/s ≈ 295 FLOP/byte</code>。<code>AI &gt; ridge</code> → 算力受限；<code>AI &lt; ridge</code> → 带宽受限。以 8B 模型（7.5B 参数参与 matmul，bf16）为例：</p>
+<pre><code>Prefill (P=2048):   FLOPs = 2 × 7.5e9 × 2048 = 3.07e13
+                    bytes = 权重读一次 = 1.5e10
+                    AI    = 2048 FLOP/byte      → 2048 ≫ 153，算力受限
+
+Decode (batch=1):   FLOPs = 2 × 7.5e9 × 1 = 1.5e10
+                    bytes = 权重读一次 = 1.5e10
+                    AI    = 1 FLOP/byte         → 1 ≪ 153，带宽受限</code></pre>
+<p>prefill 之所以算力受限，是因为<strong>权重字节数被 2048 个 token 摊薄了</strong>：同一份 15 GB 权重服务了 2048 个 token 的计算。decode 则是<strong>每读 1 字节只做 1 次浮点运算</strong>，硬件需要 153 次才吃饱 Tensor Core——<strong>Tensor core 99.4% 的时间在空转等数据</strong>。<strong>这两个数字的差异，全部来自&quot;多少 token 共享同一次权重读取&quot;。</strong></p>
+<p><strong>设计动机。</strong> 因为这个矛盾<strong>决定了你该用什么技术</strong>：</p>
+<table><thead><tr><th></th><th>prefill（compute-bound）</th><th>decode（memory-bound）</th></tr></thead><tbody><tr><td>优化目标</td><td>提高算力利用率</td><td><strong>降低访存字节数</strong></td></tr><tr><td>有效技术</td><td>FlashAttention、更好的 GEMM、算子融合</td><td><strong>KV 量化</strong>、<strong>GQA</strong>、权重量化、<strong>speculative decoding</strong>、减少 kernel 数</td></tr><tr><td>无效技术</td><td>KV 量化（decode 才是瓶颈）</td><td>买更快的算力</td></tr><tr><td>延迟指标</td><td><strong>TTFT</strong>（首 token 延迟）</td><td><strong>TPOT / ITL</strong>（每输出 token 间隔）</td></tr></tbody></table>
+<p>强调最后一行：<strong>&quot;decode 阶段买算力没用&quot;</strong>。H100 的 bf16 算力是 A100 的 3.2 倍（989 vs 312 TFLOPS），HBM 带宽只有 1.64 倍（3.35 vs 2.04 TB/s）。<strong>算力翻三倍，decode 只快 1.6 倍。</strong></p>
+<p><strong>系统全局视角。</strong> 顺着这个还能推出一个硬数字——<strong>decode 的物理下限</strong>：</p>
+<pre><code>70B 模型 fp16 = 140 GB 权重；H100 SXM 带宽 = 3.35 TB/s
+→ 光搬一遍权重: 140e9 / 3.35e12 = 41.8 ms</code></pre>
+<p><strong>41.8 ms 出一个 token = 23.9 tok/s。</strong> 这是 70B 在单张 H100 上的吞吐天花板，与 batch size 无关、与 kernel 实现无关、与框架无关。<strong>硬件给定的上限。</strong></p>
+<h3 id="4-batch-size-为什么影响-decode-效率摊薄-vs-反噬">4. Batch size 为什么影响 decode 效率：摊薄 vs 反噬</h3>
+<p><strong>原理推导。</strong> 把 batch 加到 <code>B</code>：权重那一项<strong>不随 B 增长</strong>（每步读一次，所有 token 共享），KV cache 那一项<strong>随 B 线性增长</strong>。</p>
+<pre><code>FLOPs = 2 × params × B
+bytes = 2 × params + B × KV_bytes(seq)
+AI(B) ≈ B   （权重占主导时）</code></pre>
+<table><thead><tr><th>Batch</th><th>decode AI</th><th>相对 A100 ridge(153)</th><th>状态</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>0.7%</td><td>极度带宽受限</td></tr><tr><td>8</td><td>8</td><td>5%</td><td>仍带宽受限</td></tr><tr><td>64</td><td>64</td><td>42%</td><td>接近</td></tr><tr><td>256</td><td>256</td><td>&gt;100%</td><td>算力开始成为约束</td></tr></tbody></table>
+<p><strong>这就是 batch 提升 decode 效率的全部机制</strong>：AI 从 1 爬向 ridge，Tensor Core 从 1% 利用率爬到几十%。</p>
+<p><strong>设计动机。</strong> 但上面那张表有很强的误导性，因为它只看 AI。<strong>真实的 decode 阶段，attention kernel 的 AI 几乎不随 batch 增长。</strong> arXiv:2503.08311（<em>Mind the Memory Gap</em>）用 GPU 级分析给出结论：</p>
+<blockquote><p>While batching increases the arithmetic intensity of matrix multiplication kernels, the arithmetic intensity of both attention kernels remains nearly constant, leading to DRAM saturation.</p></blockquote>
+<blockquote><p>the primary performance bottleneck during decoding stems from the attention mechanism. Specifically, we identify DRAM bandwidth saturation as the main limiting factor, with over 50% of the attention kernel cycles stalled due to data access delays.</p></blockquote>
+<p>为什么？因为 decode 的 attention 是 <code>q(B,h,1,T) @ V(B,h,T,d)</code>——<strong>每个请求的 KV cache 都要各自读一遍</strong>，访存是<strong>无序、长序列、跨 head 分散</strong>的，<strong>DRAM 带宽在很小的 batch 就已经饱和</strong>。<strong>所以 decode 的真实瓶颈不是权重，是 KV cache 的访存。</strong> 这和第 2 节的账单闭环了：<strong>KV 越大 → 每步读的字节越多 → DRAM 越早饱和 → 加 batch 越不划算。</strong></p>
+<p><strong>系统全局视角。</strong> 把两节的账合起来，得到推理系统最核心的 trade-off：</p>
+<pre><code>        ↑ 加大 batch
+        │   ✅ 权重搬运被摊薄，AI 上升，Tensor Core 终于有活干
+        │   ❌ KV cache 显存 = B × KV_bytes(seq) 线性增长
+        │   ❌ attention kernel 的 DRAM 带宽更早饱和
+        ↓
+   甜蜜点：GPU 利用率最高 &amp; 显存还装得下的那个 B</code></pre>
+<p>而这个甜蜜点<strong>不是常数</strong>，它取决于模型大小、上下文长度、KV 精度。<strong>&quot;我该开多大 batch&quot;不是通用问题，而是针对 (模型, 上下文长度, 硬件) 三元组算出来的问题。</strong> 实践中答案是动态的：vLLM 之类的 continuous batching 每一步按队列里请求的实际 KV 占用决定能塞进多少请求。</p>
+<h3 id="5-gqa-与-prefix-caching两种省法">5. GQA 与 prefix caching：两种省法</h3>
+<p><strong>原理推导（架构手术）。</strong> 先看 MHA 有多浪费。<code>h</code> 个 query head 对应 <code>h</code> 个 key head，<strong>KV 宽度 = <code>h × d_head</code> = <code>d_model</code></strong>，和模型一样宽。</p>
+<p><strong>MQA</strong>（Shazeer 2019）的观察是：多个 query head 其实看的是同一份 K/V。极端一点，KV 只有 <code>1 × d_head</code>，<strong>窄了 h 倍</strong>。<strong>GQA</strong>（Ainslie et al. 2023）是中间态：<code>h</code> 个 query head 分成 <code>g</code> 组，每组共享一个 KV head，<strong>压缩比 = h/g</strong>。</p>
+<table><thead><tr><th></th><th>KV 宽度</th><th>压缩比</th><th>质量</th></tr></thead><tbody><tr><td>MHA</td><td><code>h × d_head</code></td><td>1×</td><td>基准</td></tr><tr><td><strong>MQA</strong> (g=1)</td><td><code>1 × d_head</code></td><td>h×</td><td>明显低于 MHA（head-specific 容量被彻底牺牲）</td></tr><tr><td><strong>GQA</strong> (1&lt;g&lt;h)</td><td><code>g × d_head</code></td><td>h/g</td><td>论文称&quot;在质量上能匹配 MHA&quot;</td></tr></tbody></table>
+<p>MQA 原始论文报告 KV 存储减少 <strong>10-100×</strong>、decoder 推理快 <strong>12×</strong>，但质量损失在后续实践中被证明是真实的。GQA 的办法是<strong>分阶段训练</strong>：先用 MHA 训练，再 up-train 成 GQA，避免质量崩塌。</p>
+<p><strong>这就是为什么现在的开放模型几乎全是 GQA</strong>：它给你一个<strong>连续的旋钮</strong>（h/g），让部署者按&quot;上下文多长、batch 能开多大&quot;来选。Llama-3.1-8B 选 <code>h=32, g=8</code> → 压缩 4×；Llama-3.1-70B 选 <code>h=64, g=8</code> → 压缩 8×。<strong>GQA 对推理有四个影响，性质完全不同：① 显存</strong>——KV cache 直接乘 <code>g/h</code>，无脑赚；<strong>② 带宽</strong>——每步要读的 KV 字节数同步减少，<strong>这是第 4 节那个&quot;真实瓶颈&quot;的直接解法</strong>；<strong>③ 计算</strong>——K/V 投影矩阵从 <code>d_model × d_model</code> 缩到 <code>d_model × (g×d_head)</code>，<strong>权重也小了</strong>（Llama-3.1-8B 少了约 0.8B 参数）；<strong>④ 质量</strong>——唯一有代价的部分，且<strong>必须在训练时决定</strong>，推理时无法把 MHA 模型&quot;变成&quot;GQA 模型。</p>
+<blockquote><p><strong>关键提醒</strong>：GQA 只能砍 KV head 的<strong>数量</strong>，不能砍 K/V 的<strong>维度</strong>。<code>d_head</code> 是架构决定的。所以 <code>h_kv × d_head = 1024</code> vs <code>d_model = 4096</code> 这 4× 差距<strong>全部来自 GQA</strong>。</p></blockquote>
+<p><strong>原理推导（工程复用）。</strong> prefix caching 利用另一个事实：<strong>KV cache 是内容的函数</strong>。同样的 token 前缀 + 同样的权重 → 第 <code>l</code> 层的 K/V 完全确定。于是 <code>请求 A: [系统提示词][长文档][问题 1]</code> 和 <code>请求 B: [系统提示词][长文档][问题 2]</code> 共享一段前缀，<strong>B 只需 prefill &quot;问题 2&quot; 部分</strong>。vLLM 的实现是<strong>基于哈希的 radix tree</strong>，块哈希由三部分组成：<strong>父块的哈希 + 本块的 tokens + 额外哈希</strong>（LoRA ID、多模态输入哈希、多租户隔离用的 cache salt）。注意&quot;父块哈希&quot;——它保证了<strong>只有前缀完全一致才能命中</strong>，从机制上杜绝了&quot;第 5 块相同但前 4 块不同&quot;时被错误复用。</p>
+<p><strong>版本时效性</strong>：vLLM 官方文档明确写道——</p>
+<blockquote><p>In previous versions, the hash key was not guaranteed to be collision-free. <strong>As of v0.11, the default hashing algorithm is <code>sha256</code></strong>, which addresses collision risks.</p></blockquote>
+<p>并且对 <code>xxhash</code> 给出明确警告：</p>
+<blockquote><p>IMPORTANT: Use of a hashing algorithm that is not considered cryptographically secure theoretically increases the risk of hash collisions, which can cause undefined behavior or even leak private information in multi-tenant environments.</p></blockquote>
+<p><strong>多租户部署下，哈希碰撞 = 跨用户的数据泄漏，这不是理论风险。</strong></p>
+<p><strong>设计动机。</strong> prefix caching 的收益边界必须划清楚。vLLM 官方说得很直白：</p>
+<blockquote><p>APC only reduces the time of processing the queries (<strong>the prefilling phase</strong>) and does not reduce the time of generating new tokens (<strong>the decoding phase</strong>).</p></blockquote>
+<p><strong>所以 prefix caching 只省 prefill，不省 decode。</strong> 用第 3 节的框架看：它省的是 prefill 的<strong>算力</strong>，而如果你的负载是&quot;短 prompt + 长输出&quot;（写代码、写文章），<strong>时间大头在 decode，它帮不上多少忙</strong>。反过来，&quot;长文档 + 短问题&quot;（RAG、文档问答）这类负载里，长文档 prefill 可能要几秒，复用后降到几百毫秒——<strong>prefix caching 是决定性的</strong>。</p>
+<p><strong>系统全局视角。</strong> 实践中最隐蔽的坑：<strong>prefix caching 要求&quot;共享前缀完全一致&quot;，包括 system prompt 在内的所有 token。</strong> 如果 system prompt 里带了随请求变化的 timestamp 或 request ID，<strong>缓存永远不命中</strong>。HuggingFace 的等价能力是 <code>StaticCache</code> + 手动预填充，配合 <code>Cache.crop()</code> 还能<strong>回滚</strong>（speculative decoding 拒绝候选 token、多轮对话撤销最后几个 token）。但 <code>crop()</code> 有个反直觉行为，官方专门标注了：</p>
+<blockquote><p><code>crop(0)</code> does not clear the cache. It removes no tokens from the cached sequence and is a no-op for full-attention layers. For sliding-window and linear-attention layers, it can discard cached information that the next model call will not use.</p></blockquote>
+<p><strong><code>crop(0)</code> 不是&quot;清空&quot;，对全注意力层是&quot;什么都不做&quot;</strong>——但对滑动窗口层它<strong>会</strong>释放下次用不到的状态。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「用了 KV cache，decode 该快 T 倍」</td><td>总 FLOPs 确实 O(T²)→O(T)，但 decode 的瓶颈是<strong>访存字节数</strong>，那部分没降反而升</td><td>KV cache 省的是计算不是搬运；decode 的病根在分母</td></tr><tr><td>「KV cache 只是激活值」</td><td>128K 上下文下 16 GiB/seq，<strong>和权重一样重</strong>，且随 batch 线性增长；训练里更是算完即弃</td><td>K/V 的生命周期在推理时从&quot;一次前向&quot;变成&quot;整个请求&quot;</td></tr><tr><td>「prefill 和 decode 是同一件事，调 batch 就行」</td><td>两个阶段瓶颈相反：prefill 缺算力，decode 缺带宽</td><td>TTFT 要往算力方向走，ITL 要往省带宽方向走</td></tr><tr><td>「prefix caching 是免费的午餐」</td><td>只省 prefill 不省 decode；多租户下哈希是<strong>安全边界</strong></td><td>v0.11 起默认 sha256，换 xxhash 有信息泄漏风险</td></tr><tr><td>「量化 KV cache 总是更快」</td><td>短上下文 + 显存够时<strong>纯亏</strong>（量化/反量化有开销）</td><td>先测瓶颈，再选工具</td></tr><tr><td>「GQA 是推理时能开的优化开关」</td><td>是<strong>架构决策</strong>，训练时就定死了</td><td>推理时无法把 MHA 模型变成 GQA 模型</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<p>先把原理落到 API 上。HuggingFace Transformers 给了一张 cache 形态速查表：</p>
+<table><thead><tr><th>Cache Type</th><th>支持滑动层</th><th>支持 offload</th><th>支持 torch.compile()</th><th>预期显存</th></tr></thead><tbody><tr><td><strong>Dynamic Cache</strong></td><td>Yes</td><td>Yes</td><td><strong>No</strong></td><td>Medium</td></tr><tr><td><strong>Static Cache</strong></td><td>Yes</td><td>Yes</td><td><strong>Yes</strong></td><td>High</td></tr><tr><td><strong>Quantized Cache</strong></td><td>No</td><td><strong>No</strong></td><td>No</td><td><strong>Low</strong></td></tr></tbody></table>
+<ul>
+<li><strong>DynamicCache（默认）</strong>：随生成动态增长。官方指出代价——<code>The default DynamicCache prevents you from taking advantage of most just-in-time (JIT) optimizations because the cache size isn&#x27;t fixed.</code> <strong>因果链方向要注意</strong>：cache 大小不固定 → 无法 JIT 预编译 → 每次形状变化都要重新选 kernel。<strong>这是&quot;内存效率&quot;和&quot;速度&quot;之间的直接取舍。</strong></li>
+<li><strong>StaticCache</strong>：预分配最大长度的 KV cache，形状固定，因此能做 JIT 编译（<code>cache_implementation=&quot;static&quot;</code> 会自动打开 decoding 阶段的编译）。代价是显存高——官方说 <code>having a fixed (usually large) size for the key/value states means that while generating, a lot of tokens will actually be masked as they should not take part in the attention</code>。<strong>静态 cache 的显存按 max_length 算，不按实际生成长度算</strong>：<code>max_new_tokens=20</code> 配 <code>max_length=128K</code>，你会<strong>立刻分配 16 GiB</strong>，即使只生成 20 个 token。这是 StaticCache 最容易踩的坑。</li>
+<li><strong>QuantizedCache</strong>：官方支持 <code>hqq</code>、<code>quanto</code>、<code>fp8</code> 三个 backend。这直接对应第 2 节公式里的 <code>bytes</code>——fp8 KV 让 <code>bytes</code> 从 2 变 1，<strong>KV 直接砍半</strong>。但官方警告：<code>Quantizing the cache can harm latency if the context length is short and there is enough GPU memory available for generation without enabling cache quantization.</code> ——<strong>短上下文 + 显存够 → 量化 KV 是纯亏</strong>，因为量化/反量化本身有开销。<strong>只在&quot;长上下文 + 显存紧张&quot;时才值得。</strong></li>
+<li><strong>Offloaded Cache</strong>：<code>cache_implementation=&quot;offloaded&quot;</code> / <code>&quot;offloaded_static&quot;</code>。判据很清晰：推理时每个 token 对 KV cache 只<strong>写一次、读一次</strong>，访问频率极低——<strong>完全符合&quot;offload 只对低频访问数据划算&quot;</strong>。这就是为什么 KV cache 能 offload 到 CPU，而 attention 内部的 score 矩阵（每层每步都要用）不能。官方还补了一句：<code>Since these layers are usually short anyway, it may be better to avoid offloading them, as offloading may incur a speed penalty.</code> ——滑窗层的 cache 本来就短，offload 它省不了多少显存，却要付 PCIe 传输的代价。</li>
+</ul>
+<blockquote><p>最小但完整：算 KV 账单 + 手写一个带 cache 的注意力层，验证「有 cache 和无 cache 逐位一致」——这是理解 KV cache 唯一可靠的办法。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> math
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">kv_bytes</span>(layers, kv_heads, head_dim, seq_len, batch<span class="tk-op">=</span><span class="tk-num">1</span>, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">2</span>):
+    <span class="tk-str">&quot;&quot;&quot;KV_bytes = 2 × L × h_kv × d_head × T × bytes（per batch 再乘 B）&quot;&quot;&quot;</span>
+    per_seq <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> layers <span class="tk-op">*</span> kv_heads <span class="tk-op">*</span> head_dim <span class="tk-op">*</span> seq_len <span class="tk-op">*</span> bytes_per_elem
+    <span class="tk-kw">return</span> per_seq, per_seq <span class="tk-op">*</span> batch
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">MiniAttention</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;极简注意力，带/不带 cache 两条路径，输出必须完全一致。&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d_model<span class="tk-op">=</span><span class="tk-num">64</span>, n_heads<span class="tk-op">=</span><span class="tk-num">4</span>, n_kv_heads<span class="tk-op">=</span><span class="tk-kw">None</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">n_heads</span>, <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span> <span class="tk-op">=</span> n_heads, n_kv_heads <span class="tk-kw">or</span> n_heads
+        <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span> <span class="tk-op">=</span> d_model <span class="tk-op">//</span> n_heads
+        <span class="tk-typ">self</span>.<span class="tk-attr">group</span> <span class="tk-op">=</span> n_heads <span class="tk-op">//</span> <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span>   <span class="tk-com"># GQA: 一个 KV head 服务几个 query head</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">q_proj</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_model, n_heads <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>, bias<span class="tk-op">=</span><span class="tk-kw">False</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">k_proj</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_model, <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>, bias<span class="tk-op">=</span><span class="tk-kw">False</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">v_proj</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d_model, <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span> <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>, bias<span class="tk-op">=</span><span class="tk-kw">False</span>)
+        <span class="tk-typ">self</span>.<span class="tk-attr">o_proj</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(n_heads <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>, d_model, bias<span class="tk-op">=</span><span class="tk-kw">False</span>)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x, cache<span class="tk-op">=</span><span class="tk-kw">None</span>):
+        <span class="tk-str">&quot;&quot;&quot;cache = (K, V)，形状 (B, n_kv_heads, T_past, d_head)&quot;&quot;&quot;</span>
+        B, T, _ <span class="tk-op">=</span> x.<span class="tk-attr">shape</span>
+        <span class="tk-kw">def</span> <span class="tk-fn">sh</span>(y, n): <span class="tk-kw">return</span> y.<span class="tk-attr">view</span>(B, T, n, <span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>).<span class="tk-attr">transpose</span>(<span class="tk-num">1</span>, <span class="tk-num">2</span>)
+        q, k, v <span class="tk-op">=</span> <span class="tk-fn">sh</span>(<span class="tk-typ">self</span>.<span class="tk-attr">q_proj</span>(x), <span class="tk-typ">self</span>.<span class="tk-attr">n_heads</span>), <span class="tk-fn">sh</span>(<span class="tk-typ">self</span>.<span class="tk-attr">k_proj</span>(x), <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span>), <span class="tk-fn">sh</span>(<span class="tk-typ">self</span>.<span class="tk-attr">v_proj</span>(x), <span class="tk-typ">self</span>.<span class="tk-attr">n_kv_heads</span>)
+        <span class="tk-kw">if</span> cache <span class="tk-kw">is</span> <span class="tk-kw">not</span> <span class="tk-kw">None</span>:
+            <span class="tk-com"># ★ 这一行就是 KV cache 的全部意义：历史 K/V 直接复用，不重算</span>
+            k <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cat</span>([cache[<span class="tk-num">0</span>], k], dim<span class="tk-op">=</span><span class="tk-num">2</span>)
+            v <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cat</span>([cache[<span class="tk-num">1</span>], v], dim<span class="tk-op">=</span><span class="tk-num">2</span>)
+        new_cache <span class="tk-op">=</span> (k, v)
+        <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">group</span> <span class="tk-op">&gt;</span> <span class="tk-num">1</span>:   <span class="tk-com"># GQA: 用 repeat_interleave 而非 repeat —— 分组必须对应</span>
+            k <span class="tk-op">=</span> k.<span class="tk-attr">repeat_interleave</span>(<span class="tk-typ">self</span>.<span class="tk-attr">group</span>, dim<span class="tk-op">=</span><span class="tk-num">1</span>)
+            v <span class="tk-op">=</span> v.<span class="tk-attr">repeat_interleave</span>(<span class="tk-typ">self</span>.<span class="tk-attr">group</span>, dim<span class="tk-op">=</span><span class="tk-num">1</span>)
+        scores <span class="tk-op">=</span> (q <span class="tk-op">@</span> k.<span class="tk-attr">transpose</span>(<span class="tk-op">-</span><span class="tk-num">2</span>, <span class="tk-op">-</span><span class="tk-num">1</span>)) <span class="tk-op">/</span> math.<span class="tk-attr">sqrt</span>(<span class="tk-typ">self</span>.<span class="tk-attr">d_head</span>)
+        T_past <span class="tk-op">=</span> k.<span class="tk-attr">shape</span>[<span class="tk-num">2</span>] <span class="tk-op">-</span> T   <span class="tk-com"># causal mask: 新 query 只能看最后 T 个位置</span>
+        mask <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">ones</span>(T, T_past <span class="tk-op">+</span> T, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bool</span>).<span class="tk-attr">tril</span>(diagonal<span class="tk-op">=</span>T_past)
+        attn <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(scores.<span class="tk-attr">masked_fill</span>(<span class="tk-op">~</span>mask, <span class="tk-fn">float</span>(<span class="tk-str">&quot;-inf&quot;</span>)), dim<span class="tk-op">=-</span><span class="tk-num">1</span>)
+        out <span class="tk-op">=</span> (attn <span class="tk-op">@</span> v).<span class="tk-attr">transpose</span>(<span class="tk-num">1</span>, <span class="tk-num">2</span>).<span class="tk-attr">contiguous</span>().<span class="tk-attr">view</span>(B, T, <span class="tk-op">-</span><span class="tk-num">1</span>)
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">o_proj</span>(out), new_cache
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">0</span>)
+    <span class="tk-com"># 1) 账单：Llama-3.1-8B，bf16。128K 时 KV(16 GiB) ≈ 权重(16 GB)</span>
+    L, H_KV, D_HEAD <span class="tk-op">=</span> <span class="tk-num">32</span>, <span class="tk-num">8</span>, <span class="tk-num">128</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{&#x27;T&#x27;:&gt;8} | {&#x27;GQA(h_kv=8)&#x27;:&gt;13} | {&#x27;MHA(h_kv=32)&#x27;:&gt;15} | {&#x27;GQA+fp8&#x27;:&gt;12}&quot;</span>)
+    <span class="tk-kw">for</span> T <span class="tk-kw">in</span> [<span class="tk-num">2048</span>, <span class="tk-num">8192</span>, <span class="tk-num">32768</span>, <span class="tk-num">131072</span>]:
+        _, gqa <span class="tk-op">=</span> <span class="tk-fn">kv_bytes</span>(L, H_KV, D_HEAD, T)
+        _, mha <span class="tk-op">=</span> <span class="tk-fn">kv_bytes</span>(L, <span class="tk-num">32</span>, D_HEAD, T)
+        _, fp8 <span class="tk-op">=</span> <span class="tk-fn">kv_bytes</span>(L, H_KV, D_HEAD, T, bytes_per_elem<span class="tk-op">=</span><span class="tk-num">1</span>)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;{T:&gt;8} | {gqa/2**30:&gt;10.2f} GiB | {mha/2**30:&gt;12.2f} GiB | {fp8/2**30:&gt;9.2f} GiB&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;→ GQA 省 4×，fp8 再省 2×，两个旋钮可叠加&quot;</span>)
+    <span class="tk-com"># 2) 正确性：无 cache 一次前向 vs 逐 token 有 cache，必须逐位一致</span>
+    attn <span class="tk-op">=</span> <span class="tk-fn">MiniAttention</span>(d_model<span class="tk-op">=</span><span class="tk-num">64</span>, n_heads<span class="tk-op">=</span><span class="tk-num">4</span>).<span class="tk-attr">eval</span>()   <span class="tk-com"># 先用 MHA 排除 GQA 变量</span>
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">1</span>, <span class="tk-num">6</span>, <span class="tk-num">64</span>)
+    <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">no_grad</span>():
+        out_full, _ <span class="tk-op">=</span> <span class="tk-fn">attn</span>(x)
+        cache, outs <span class="tk-op">=</span> <span class="tk-kw">None</span>, []
+        <span class="tk-kw">for</span> t <span class="tk-kw">in</span> <span class="tk-fn">range</span>(x.<span class="tk-attr">shape</span>[<span class="tk-num">1</span>]):
+            o, cache <span class="tk-op">=</span> <span class="tk-fn">attn</span>(x[:, t:t<span class="tk-op">+</span><span class="tk-num">1</span>], cache)
+            outs.<span class="tk-attr">append</span>(o)
+    diff <span class="tk-op">=</span> (out_full <span class="tk-op">-</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cat</span>(outs, dim<span class="tk-op">=</span><span class="tk-num">1</span>)).<span class="tk-attr">abs</span>().<span class="tk-attr">max</span>().<span class="tk-attr">item</span>()
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;\n=== KV cache 正确性 ===\n  max|diff| = {diff:.3e} → 应当 ≈ 0（浮点误差量级）&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  cache 形状: K{tuple(cache[0].shape)}, V{tuple(cache[1].shape)}&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 记忆 (B, n_kv_heads, T, d_head)：每 token 只增 n_kv_heads×d_head×2 个元素&quot;</span>)
+    <span class="tk-com"># 3) GQA 的形状验证：KV 宽度随 h_kv 线性收缩</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== GQA 前向形状 ===&quot;</span>)
+    <span class="tk-kw">for</span> h_kv <span class="tk-kw">in</span> [<span class="tk-num">4</span>, <span class="tk-num">2</span>, <span class="tk-num">1</span>]:
+        m <span class="tk-op">=</span> <span class="tk-fn">MiniAttention</span>(d_model<span class="tk-op">=</span><span class="tk-num">64</span>, n_heads<span class="tk-op">=</span><span class="tk-num">4</span>, n_kv_heads<span class="tk-op">=</span>h_kv).<span class="tk-attr">eval</span>()
+        <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">no_grad</span>():
+            out, c <span class="tk-op">=</span> <span class="tk-fn">m</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">2</span>, <span class="tk-num">5</span>, <span class="tk-num">64</span>))
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  h_kv={h_kv} (group={4//h_kv}): out{tuple(out.shape)}, K cache{tuple(c[0].shape)}&quot;</span>)</code></pre>
+<p><strong>真实 API（HuggingFace Transformers）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">from</span> transformers <span class="tk-kw">import</span> AutoModelForCausalLM, GenerationConfig
+
+model <span class="tk-op">=</span> AutoModelForCausalLM.<span class="tk-attr">from_pretrained</span>(
+    <span class="tk-str">&quot;meta-llama/Llama-3.1-8B-Instruct&quot;</span>, torch_dtype<span class="tk-op">=</span><span class="tk-str">&quot;auto&quot;</span>, device_map<span class="tk-op">=</span><span class="tk-str">&quot;auto&quot;</span>)
+
+<span class="tk-com"># DynamicCache（默认）：随生成增长，支持滑动层与 offload，但不支持 torch.compile</span>
+model.<span class="tk-attr">generate</span>(<span class="tk-str">&quot;hello&quot;</span>, cache_implementation<span class="tk-op">=</span><span class="tk-str">&quot;dynamic&quot;</span>)
+<span class="tk-com"># StaticCache：预分配 max_length → 可 JIT 编译，但显存按 max_length 算</span>
+model.<span class="tk-attr">generate</span>(<span class="tk-str">&quot;hello&quot;</span>, cache_implementation<span class="tk-op">=</span><span class="tk-str">&quot;static&quot;</span>,
+               generation_config<span class="tk-op">=</span><span class="tk-fn">GenerationConfig</span>(max_new_tokens<span class="tk-op">=</span><span class="tk-num">20</span>, max_length<span class="tk-op">=</span><span class="tk-num">131072</span>))
+<span class="tk-com"># QuantizedCache：KV 降到 fp8 → 显存砍半。短上下文下反而伤延迟，别无脑开</span>
+model.<span class="tk-attr">generate</span>(<span class="tk-str">&quot;hello&quot;</span>, cache_implementation<span class="tk-op">=</span><span class="tk-str">&quot;quantized&quot;</span>, cache_config<span class="tk-op">=</span>{<span class="tk-str">&quot;backend&quot;</span>: <span class="tk-str">&quot;fp8&quot;</span>})
+<span class="tk-com"># Offloaded Cache：KV 放 CPU。滑窗层别 offload（本来就短，只白付 PCIe 代价）</span>
+model.<span class="tk-attr">generate</span>(<span class="tk-str">&quot;hello&quot;</span>, cache_implementation<span class="tk-op">=</span><span class="tk-str">&quot;offloaded&quot;</span>)</code></pre>
+<blockquote><p><strong>踩坑提示</strong>：<code>StaticCache</code> 的显存<strong>按 <code>max_length</code> 预分配</strong>。<code>max_new_tokens=20</code> + <code>max_length=131072</code> 会<strong>立刻吃掉 16 GiB</strong>，哪怕你只生成 20 个 token。</p></blockquote>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>一个推理服务用 Llama-3.1-8B（<code>L=32, h_kv=8, d_head=128</code>），A100-80G，权重 16 GB，要同时服务 64 个用户、每人 8K 上下文。够用吗？不够的话按什么顺序开刀？</li>
+<li>用户抱怨&quot;首字出来得慢但之后就快了&quot;，另一个抱怨&quot;首字很快但后面像挤牙膏&quot;。分别对应什么瓶颈？各自该上什么技术？</li>
+<li>有人说&quot;我用了 KV cache，decode 只快了 1.2 倍，不是应该快 T 倍吗？&quot;错在哪？</li>
+<li>有人把 vLLM 的 prefix caching 哈希从 sha256 换成 xxhash 以&quot;提升性能&quot;。单用户和多租户场景的风险分别是什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>不够。</strong> KV/seq = <code>2 × 32 × 8 × 128 × 8192 × 2</code> = 1.00 GiB，B=64 → <strong>64 GiB</strong>，加上权重 16 GB 已超过 80 GB。开刀顺序：<strong>① fp8 KV 量化</strong>（砍半 → 32 GiB；8K 已算长，值得）；<strong>② 缩上下文 / 滑动窗口</strong>；<strong>③ 缩 batch</strong>（并发降、TTFT 变差）；<strong>④ KV offload 到 CPU</strong>（访问频率低，但要付 PCIe）；<strong>⑤ prefix caching</strong>（若 64 人共享同一长前缀，杠杆最大）。<strong>GQA 开不了</strong>——模型已是 GQA，架构训练时定死。</li>
+<li><strong>&quot;首字慢&quot;→ prefill 是瓶颈</strong>（compute-bound，AI≈2048 ≫ 153）：往算力走——更好的 GEMM/算子融合、prefill 批量化，prompt 常重复就用 <strong>prefix caching</strong>。<strong>&quot;挤牙膏&quot;→ decode 是瓶颈</strong>（memory-bound，AI≈1）：往省带宽走——<strong>KV 量化、GQA、权重量化、speculative decoding</strong>、减少 kernel 数。<strong>关键判断</strong>：换 H100 对前者有效（算力 ×3.2），对后者几乎无效（带宽只 ×1.64）。</li>
+<li><strong>KV cache 省的是计算量，不是访存量。</strong> decode 每步的权重读取完全没变，KV cache 反而<strong>增加</strong>了访存（每步多读一遍历史 KV），AI 从 1 爬到 2，离 153 还差两个数量级。它真正的巨大收益在 <strong>prefill</strong>（O(T²)→O(T)，直接决定 TTFT）。</li>
+<li><strong>单用户场景</strong>：碰撞概率低到可忽略。<strong>多租户场景</strong>：哈希是<strong>安全边界</strong>——两个前缀撞到同一 key，vLLM 会把 A 的 KV 当 B 的用，<strong>等于把用户 A 的私有上下文喂给用户 B</strong>。官方警告非密码学安全哈希 &quot;can cause undefined behavior or even leak private information in multi-tenant environments&quot;。v0.11 起默认已改 sha256。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>主题 A（推荐，最贴今天的核心）：vLLM 的 PagedAttention 设计文档 + 论文</strong></p>
+<p>读 <code>https://docs.vllm.ai/en/stable/design/paged_attention</code> 和论文 <em>vLLM / PagedAttention: Efficient Memory Management for Large Language Model Serving</em>（<code>https://arxiv.org/abs/2309.06180</code>）。记 3 条：<strong>①</strong> 论文 §3.2 里&quot;现有系统 KV cache 浪费了多少显存&quot;的<strong>具体数字</strong>，以及和它们 block table / 分页方案的对比；<strong>②</strong> <strong>block size</strong>（默认 16 token）怎么选——太小和太大的 trade-off 分别是什么；<strong>③</strong> <strong>copy-on-write</strong> 怎么让多个请求共享同一段前缀而不复制 KV。</p>
+<p><strong>主题 B：GQA 论文（Ainslie et al. 2023）</strong> —— 读 <code>https://arxiv.org/abs/2305.13245</code>。记 3 条：<strong>① up-training</strong> 的具体流程（从 MHA 初始化后怎么转成 GQA，为什么不直接训 GQA）；<strong>②</strong> MHA / MQA / GQA 三者在<strong>质量指标</strong>上的具体差距；<strong>③</strong> KV cache <strong>显存</strong>和<strong>显存带宽</strong>（不只是容量）的改善数据——两者都要降才是 decode 提速的关键。 <strong>主题 C：HuggingFace Transformers 的 Cache 策略文档</strong> —— 读 <code>https://huggingface.co/docs/transformers/main/en/kv_cache</code>。记 3 条：<strong>①</strong> <code>DynamicCache</code> / <code>StaticCache</code> / <code>QuantizedCache</code> 对比表里 &quot;Supports torch.compile()&quot; 那一列为什么是这个形状；<strong>②</strong> <code>QuantizedCache</code> 的官方 WARNING 原文，以及&quot;短上下文时量化反而伤延迟&quot;的原因；<strong>③</strong> <code>crop(0)</code> 对 full-attention 层和 sliding-window 层的行为差异（为什么不是&quot;清空&quot;）。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天反复出现一个模式：<strong>推理的瓶颈是带宽，所以&quot;同样的计算、少搬字节&quot;就是赢</strong>。KV cache 量化（fp8）只是这个模式的一个特例。明天讲量化基础（INT8 / INT4）：为什么 INT8 能让 decode 直接提速近 2 倍（<code>AI ≈ 2B/dtype_bytes</code>：bf16 是 <code>AI ≈ B</code>，INT8 是 <code>AI ≈ 2B</code>），为什么量化会改变&quot;算术受限还是带宽受限&quot;的判据，以及 <strong>group-wise 量化</strong>为什么是 INT4 能落地的前提。今天的 KV 账单会变成明天量化收益的<strong>分母</strong>——把 <code>bytes</code> 砍半，账单直接减半。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-14-kv-cache.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

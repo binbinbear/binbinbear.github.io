@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 02：钱怎么变成公司的一部分</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 02：钱怎么变成公司的一部分</h1>
+  <span class="meta">Day 2 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-2钱怎么变成公司的一部分">Day 2：钱怎么变成公司的一部分</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-1">本课依赖的前课（Day 1）</a>
+    <a class="lvl3" href="#先回答上一课留的题">先回答上一课留的题</a>
+    <a class="lvl3" href="#主线一家面馆钱进公司的四次机会">主线：一家面馆，钱进公司的四次机会</a>
+    <a class="lvl3" href="#插一段-同样叫卖股份其实有两种完全不同的卖法">插一段 · 同样叫「卖股份」，其实有两种完全不同的卖法</a>
+    <a class="lvl3" href="#第-5-步-最关键的一段你在-app-上买股票钱去哪了">第 5 步 · 最关键的一段：你在 App 上买股票，钱去哪了？</a>
+    <a class="lvl3" href="#今天的一行小结">今天的一行小结</a>
+    <a class="lvl3" href="#顺着问一句为什么公司非要上市不可">顺着问一句：为什么公司非要上市不可？</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl3" href="#①-注册资本">① 注册资本</a>
+    <a class="lvl3" href="#②-增资">② 增资</a>
+    <a class="lvl3" href="#③-融资股权融资">③ 融资（股权融资）</a>
+    <a class="lvl3" href="#④-ipo">④ IPO</a>
+    <a class="lvl3" href="#⑤-上市-挂牌">⑤ 上市 / 挂牌</a>
+    <a class="lvl3" href="#⑥-募资-注意毛额和净额">⑥ 募资（ 注意毛额和净额 ）</a>
+    <a class="lvl3" href="#⑦-一级市场">⑦ 一级市场</a>
+    <a class="lvl3" href="#⑧-二级市场">⑧ 二级市场</a>
+    <a class="lvl3" href="#⑨-稀释">⑨ 稀释</a>
+    <a class="lvl3" href="#⑩-回购">⑩ 回购</a>
+    <a class="lvl3" href="#⑪-承销商-券商-投行">⑪ 承销商（ 券商 / 投行 ）</a>
+    <a class="lvl3" href="#⑫-战略投资者">⑫ 战略投资者</a>
+    <a class="lvl3" href="#⑬-老股转让-vs-新股发行">⑬ 老股转让 vs 新股发行</a>
+    <a class="lvl3" href="#⑭-限售股">⑭ 限售股</a>
+    <a class="lvl3" href="#⑮-股东权益-净资产">⑮ 股东权益 / 净资产</a>
+    <a class="lvl3" href="#⑯-优先股">⑯ 优先股</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-完整资金链路-全课只讲一遍">3.1 完整资金链路（ 全课只讲一遍 ）</a>
+    <a class="lvl3" href="#32-一次-ipo-的账-全部是假设数字">3.2 一次 IPO 的账（ 全部是假设数字 ）</a>
+    <a class="lvl3" href="#33-一级市场的价格和二级市场的价格是两套东西">3.3 一级市场的价格，和二级市场的价格，是两套东西</a>
+    <a class="lvl3" href="#34-上市之后公司还能怎么拿钱">3.4 上市之后，公司还能怎么拿钱？</a>
+    <a class="lvl3" href="#35-融资的两种口味股权和债权">3.5 融资的两种口味：股权和债权</a>
+    <a class="lvl3" href="#36-为什么-ipo-之后老股东反而急着卖">3.6 为什么 IPO 之后老股东反而急着卖？</a>
+    <a class="lvl3" href="#37-一个补充股份是怎么记账的">3.7 一个补充：股份是怎么记账的</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1我在-app-上买股票钱是给这家公司的">✗ 误解 1：「我在 App 上买股票，钱是给这家公司的」</a>
+    <a class="lvl3" href="#误解-2公司上市了说明这家公司被市场认可了">✗ 误解 2：「公司上市了，说明这家公司被市场认可了」</a>
+    <a class="lvl3" href="#误解-3公司融资了就是借了公司的钱以后得还">✗ 误解 3：「公司融资了，就是借了公司的钱，以后得还」</a>
+    <a class="lvl3" href="#误解-4ipo-募了-10-亿说明这家公司值-10-亿">✗ 误解 4：「IPO 募了 10 亿，说明这家公司值 10 亿」</a>
+    <a class="lvl3" href="#误解-5我的持股比例被稀释了我吃亏了">✗ 误解 5：「我的持股比例被稀释了，我吃亏了」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#一句话">一句话</a>
+    <a class="lvl3" href="#你现在能跟人讲明白">你现在能跟人讲明白</a>
+    <a class="lvl3" href="#今天必须记住的-5-个词">今天必须记住的 5 个词</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-2钱怎么变成公司的一部分">Day 2：钱怎么变成公司的一部分</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 你在券商 App 上买股票，钱进的是卖股票那个人的口袋，不是公司的口袋。真正把钱变成公司股份的，只有三条路：设立、增资、上市发行。</strong> <strong>2. 公司每融一次资，你的持股比例就被稀释一次 —— 但只要融来的钱赚得比稀释掉的更值钱，你手上的绝对收益反而是增加的。</strong> <strong>3. 上市不是给公司「贴金」，而是给公司装了一个公开的抽水口：从此不用挨家挨户找投资人，也能一次募到一大笔钱。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-1">本课依赖的前课（Day 1）</h3>
+<p>Day 1 我们搭了三块地基，今天全靠它们走路：</p>
+<table><thead><tr><th>Day 1 建立的</th><th>今天的用途</th></tr></thead><tbody><tr><td><strong>股票 = 公司所有权的一小份</strong></td><td><strong>所有「钱 → 股份」的机制，都围绕这一条展开</strong></td></tr><tr><td><strong>股价 = 最新一笔成交价</strong></td><td><strong>今天是第一次讲清：这个价格是「市场给的」还是「公司定的」</strong></td></tr><tr><td><strong>你的买入价与未来涨跌无关</strong></td><td><strong>今天会看到一个反直觉的推论：公司在 App 上根本收不到你的钱</strong></td></tr></tbody></table>
+<p><strong>   今天要补的那块：</strong> <strong> Day 1 说「买股票 = 买公司的一部分」，  这句话有两层含义 ——</strong> <strong> 一层是【 所有权 】：  你是这家公司的小股东。</strong> <strong> 一层是【 钱往哪去 】：  你掏的那笔钱，  到底进了公司，  还是进了另一个股东的口袋。</strong> <strong>  Day 1 没细讲第二层，   今天补上 ——   而且它比第一层更容易被误解。</strong></p>
+<h3 id="先回答上一课留的题">先回答上一课留的题</h3>
+<blockquote><p><strong><strong>Day 1 的预告问： 「如果一家公司很好，但一直不分红，也不上市 —— 它的股东能拿到什么？」</strong></strong></p></blockquote>
+<p>答案分三层，一层比一层薄：</p>
+<ol>
+<li><strong>拿不到现金</strong> ——  不分红，就没有现金到手。</li>
+<li><strong>拿得到「账面上更值钱了」</strong> ——  公司生意好，你那 10% 对应的价值确实涨了。<strong>但这笔钱变不出来。</strong></li>
+<li><strong>拿得到「说了算权」</strong> ——  你有投票权，能决定这钱怎么花。</li>
+</ol>
+<p><strong> 类比：</strong> <strong> 你手里有一张纸条，上面写着「10」。    有一天它改成了「50」，    你确实更富了 ——     但你没法拿这张纸条去超市买菜。</strong></p>
+<p><strong> ⇒ 所以「好公司 + 不分红 + 不上市」的股东，   拿到的是【   一笔没有出口的财富 】 。</strong> <strong> 这就是「为什么要上市」这个问题的一半答案。    另一半在下一节。</strong></p>
+<h3 id="主线一家面馆钱进公司的四次机会">主线：一家面馆，钱进公司的四次机会</h3>
+<p>我们拿一家<strong> 假设的</strong>「李记面馆」把整条链路走一遍。</p>
+<p><strong>  先说清楚一件容易绕晕的事：</strong> <strong> 下面要走四步，   但它们其实是【  三类动作 】——   ① 设立（   公司第一次出现  ）；  ② 增资（   之后再往里注钱，    包含上市前找投资人那一轮  ）；  ③ 上市发行（    向不特定的公众卖  ）。</strong> <strong>  之所以拆成四步讲，    是因为【  上市前那一轮 】是很多人最容易忽略的一环。</strong></p>
+<h4 id="第-1-步-设立几个人凑钱开店">第 1 步 · 设立：几个人凑钱开店</h4>
+<table><thead><tr><th>谁</th><th>出多少</th><th>占多少</th></tr></thead><tbody><tr><td>李三</td><td>50 万</td><td><strong>50%</strong></td></tr><tr><td>王五</td><td>30 万</td><td>30%</td></tr><tr><td>赵六</td><td>20 万</td><td>20%</td></tr></tbody></table>
+<p>每人把钱交给公司，<strong>公司拿到 100 万现金，  每人拿到对应比例的股份。</strong></p>
+<p><strong>  这一步的关键词只有一个：</strong> <strong> 【   钱一次性进公司，   换来所有权。 】</strong></p>
+<p><strong> 类比（ 第一个）：</strong> <strong> 三个合伙人合租一套房子，   每人按比例出房租，   房子就按这个比例归你们。    房租进的是「共同持有」，   不是「各买各的那间」。</strong></p>
+<h4 id="第-2-步-增资生意好了要开第二家店">第 2 步 · 增资：生意好了，要开第二家店</h4>
+<p>面馆火了，想再开一家分店，<strong>账上钱不够。</strong></p>
+<p>怎么办？<strong> 找新合伙人出 50 万。   这 50 万进公司，   换给他一部分股份。</strong></p>
+<p>现在公司总共收了 150 万，<strong>李三原来占 50%，  现在变成 50/150 ≈ 33%。</strong></p>
+<p><strong>  这个 50% → 33% 的变化，   就是【 稀释 】。</strong></p>
+<p><strong>  类比（ 第二个）：</strong> <strong> ① 拼单买冰箱：</strong> <strong> 三个人凑 3000 元合买一台冰箱，   冰箱是三人的共同财产，   但你们没有一家「公司」，   也没有「股份」这个概念。</strong> <strong> ② 入股：</strong> <strong> 同样的 3000 元，   如果投给一家公司而不是一台冰箱，   你拿到的是【   份额 】——    冰箱会折旧、会坏，   份额会随整家店的价值一起变。</strong> <strong> ⇒ 「合买一个东西」和「入股一家公司」，   差的是【   有没有一个会长大、会赚钱的主体 】 。</strong></p>
+<p><strong>  而「稀释」这个事，   在日常生活里你也遇到过：</strong> <strong> 你和朋友开的小店，   你俩各占一半；   后来第三个朋友投钱进来，   你俩的比例都降了 ——     但店还是变大了。</strong></p>
+<h4 id="第-3-步-上市前的融资找特定的人买股份">第 3 步 · 上市前的融资：找「特定的人」买股份</h4>
+<p>面馆想开第五家店，<strong>这一次的钱不来自熟人，   而来自「有钱、有经验、愿意投一家公司」的人。</strong></p>
+<p><strong> 比如某产业方投 300 万，   但要求：   第一，我要看你的账本；   第二，我可能要坐董事会；</strong> <strong>  第三，   我投的这部分股份，   将来要能转让出去。</strong></p>
+<p><strong> 这就是【 融资 】——    公司向特定对象卖股份，  换来钱。</strong> <strong> 这一步发生在公司还没上市的时候，   买卖双方是【  一对一谈出来的 】 ，  没什么公开价格。</strong></p>
+<h4 id="第-4-步-ipo-上市第一次向不特定的人卖股份">第 4 步 · IPO 上市：第一次向「不特定的人」卖股份</h4>
+<p>现在李记面馆要做成连锁，<strong>想一口气开 50 家店，需要 5 个亿。</strong></p>
+<p>找 50 个人？<strong>不可能。</strong> <strong>  所以要「上市」——    把股份拿到公开市场，   让不特定的公众都能买。</strong></p>
+<p><strong>  这里有三条硬指标，   缺一条就不叫 IPO：</strong></p>
+<ol>
+<li><strong>向不特定多数人出售</strong>（   不是熟人之间私下转手  ）</li>
+<li><strong>经过监管审核</strong>（   招股书要披露，    监管要问询  ）</li>
+<li><strong>股份统一登记</strong>（   有专门的登记机构，    记录谁持多少股  ）</li>
+</ol>
+<p><strong> 类比（ 第三个）：</strong> <strong> 众筹一个「改造厨房」的项目。</strong> <strong> 你在众筹平台上写清楚：  做什么、预算多少、钱花在哪、   失败了怎么算。</strong> <strong> 平台审核 → 达到目标金额 → 项目开工 →    每一份支持对应一份权益记录。</strong> <strong> IPO 就是这件事的【   正规版、放大版 】 ——   区别在于：   金额大得多、   披露要求严格得多、   股份可以在公开市场自由转让。</strong></p>
+<p>这次一共卖出 5 个亿（<strong> 假设数字</strong>），<strong>就叫【 募资 】。</strong></p>
+<h3 id="插一段-同样叫卖股份其实有两种完全不同的卖法">插一段 · 同样叫「卖股份」，其实有两种完全不同的卖法</h3>
+<p><strong>  这是今天最容易被财经新闻搞混的一组概念。    搞清楚它，   你就看懂了大半的融资新闻。</strong></p>
+<p>情况一：<strong>老股转让</strong> ——<strong>老股东把自己手里已有的股份卖给新买家。</strong> 情况二：<strong>新股发行</strong> ——<strong>公司发行一批全新的股票，卖给新买家。</strong></p>
+<table><thead><tr><th></th><th><strong>老股转让</strong></th><th><strong>新股发行</strong></th></tr></thead><tbody><tr><td><strong>卖的是什么</strong></td><td><strong>别人已经有的股份</strong></td><td><strong>公司新造出来的股份</strong></td></tr><tr><td><strong>钱进了谁的口袋</strong></td><td><strong>原股东</strong></td><td><strong>公司账户</strong></td></tr><tr><td><strong>公司总股本</strong></td><td><strong>不变</strong></td><td><strong>变大</strong></td></tr><tr><td><strong>像什么</strong></td><td><strong>二手房</strong></td><td><strong>一手房</strong></td></tr></tbody></table>
+<p><strong>  类比（ 第七个）：</strong> <strong> 朋友开的面店，你要入伙 —— 有两条路：</strong> <strong> ① 转让老股：  朋友把自己那份转给你，   面店账上一分钱没多，   他的比例少了、你的比例多了。</strong> <strong> ② 认缴新股：  你的钱直接打进面店账上，   面店拿这笔钱再开第二个门面，   你俩的比例都变小了，   但店变大了。</strong> <strong>  同样一句「我入股了面店」，   到底有没有钱进这个店，   结果完全不同。</strong></p>
+<p><strong>  所以下次看到「某公司完成 X 亿元融资」，    第一件事就是分辨：   这笔是【 新股发行（钱进公司） 】还是【 老股转让（钱进老股东） 】？</strong> <strong>  这也是为什么「某公司上市，老股东一夜暴富」   和「某公司融资，公司拿到钱」   是两句完全不同的话。</strong></p>
+<h3 id="第-5-步-最关键的一段你在-app-上买股票钱去哪了">第 5 步 · 最关键的一段：你在 App 上买股票，钱去哪了？</h3>
+<p><strong>   这是今天全课最该记住的一段：</strong></p>
+<p>你打开券商 App，<strong>看到李记面馆（假设已经上市）股价 20 元，   你买了 1000 股，   付了 2 万。</strong></p>
+<p><strong>  这 2 万块，    进了李记面馆的公司账户吗？</strong></p>
+<p><strong>   【   没有。    一分钱都没有。 】</strong> <strong>  因为你是从【   另一个股东 】手里买的，    这 2 万块进了【  那个股东的口袋】。</strong></p>
+<p><strong>  类比（ 第四个）：   二手房</strong> <strong> 你买一套二手房，   房款给了卖房的原业主，   中介只负责撮合，   房款不会先进中介的口袋。</strong> <strong>  类比：  一手房</strong> <strong> 而「一手房」——    开发商直接卖给你，   房款【  进了开发商 】，   变成它盖下一栋楼的本钱。</strong> <strong>  ⇒ 【   一手房 ≈ 公司卖新股；   二手房 ≈ 股东之间转让。 】</strong> <strong>  这就是【 一级市场 】和【 二级市场 】的区别。</strong></p>
+<p><strong>   那公司在哪赚钱？   它怎么继续拿钱？</strong> <strong>  答案：    上市那一次（IPO）它拿了一笔；   上市之后如果还想拿钱，   要么【 增发 】—— 再卖一批新股给市场，   要么【 发债 】—— 发债券借钱。</strong></p>
+<h3 id="今天的一行小结">今天的一行小结</h3>
+<table><thead><tr><th>场景</th><th>钱从谁到谁</th><th>公司拿到了吗</th></tr></thead><tbody><tr><td><strong>设立 / 增资 / 上市发行</strong></td><td><strong>投资人 → 公司</strong></td><td><strong>拿到了（ 现金入账 ）</strong></td></tr><tr><td><strong>一级市场转让</strong></td><td><strong>特定买家 → 原股东</strong></td><td><strong>没有</strong></td></tr><tr><td><strong>二级市场买卖（你在 App 上做的）</strong></td><td><strong>你 → 另一个股东</strong></td><td><strong>没有</strong></td></tr></tbody></table>
+<p><strong> ⇒ 记住这条就够用了：</strong> <strong> 【   钱变股份只有三条路：  设立、 增资、 上市发行。   你在 App 上买卖走的是第四条路 ——     那条路上公司不参与。 】</strong></p>
+<h3 id="顺着问一句为什么公司非要上市不可">顺着问一句：为什么公司非要上市不可？</h3>
+<p><strong>  上市这么麻烦 ——  要审计、 要披露、 要请券商，    还要被监管一直盯着。   那为什么不干脆一直不开？</strong></p>
+<p>公司上市，图的是四样东西：</p>
+<table><thead><tr><th>图什么</th><th>大白话</th><th>类比</th></tr></thead><tbody><tr><td><strong>① 一次拿到一大笔钱</strong></td><td><strong>一次融到几亿、几十亿，   不用一家一家谈</strong></td><td><strong>银行一次给你授信 100 万，   比挨家挨户借 100 次强</strong></td></tr><tr><td><strong>② 让股东能随时走人</strong></td><td><strong>股份有了公开报价，   不想持有的人能卖掉换现金</strong></td><td><strong>合伙生意散伙很难；   上市公司股份随时能转手</strong></td></tr><tr><td><strong>③ 用规矩约束管理层</strong></td><td><strong>上市后账目必须公开、要接受审计，   治理被套上缰绳</strong></td><td><strong>没监管的小饭馆，   老板说赚多少就是多少</strong></td></tr><tr><td><strong>④ 一张公开的信用名片</strong></td><td><strong>「上市公司」这四个字，   招人、谈客户、找银行都更好用</strong></td><td><strong>老字号的招牌，   不影响菜的味道，   但别人更愿意来</strong></td></tr></tbody></table>
+<p><strong>  第 ④ 条最容易被低估。   一家公司招人、   跟供应商谈账期、   跟银行谈授信，   「我们是上市公司」往往比「我们利润很高」更管用。</strong> <strong>  而第 ② 条，正好回答了上一课留的题 ——     不上市，   股东的「纸面财富」就真的没有出口。</strong></p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<p><strong> 这一节是全课的地基。   后面 28 课会反复用到这些词。</strong></p>
+<h3 id="①-注册资本">① 注册资本</h3>
+<p><strong> 注册资本 = 公司成立时，法律要求股东认缴的出资总额。</strong> 你写 100 万，就是你承诺拿出 100 万来支撑这家公司。<strong>它不是「公司值多少钱」，   也不是「公司账上现在有多少钱」。</strong></p>
+<h3 id="②-增资">② 增资</h3>
+<p><strong> 增资 = 公司已经成立了，再往里注入新的钱，换取新的股份。</strong> 昨天 100 万变今天 150 万，<strong>新增的那 50 万就是增资。</strong></p>
+<h3 id="③-融资股权融资">③ 融资（股权融资）</h3>
+<p><strong> 融资 = 公司通过出让股份，从外部拿到钱。</strong> 注意：<strong>「融资」和「借钱」不是一回事。</strong></p>
+<p><strong> 类比：  借钱给朋友开店，  写好借条，   到期还本付息，   赚了钱也不分你。</strong> <strong> 而入股：  钱不用还，   但赚的钱要分你一份，   而且你要一起承担亏的风险。</strong> <strong> ⇒ 融资 = 让别人当你股东；   借款 = 让别人当你债主。</strong></p>
+<h3 id="④-ipo">④ IPO</h3>
+<p><strong> IPO = 首次公开发行，   公司第一次把股票拿到公开市场上去卖。</strong> 全称 Initial Public Offering。<strong> 一家公司的 IPO 只有一次。</strong></p>
+<h3 id="⑤-上市-挂牌">⑤ 上市 / 挂牌</h3>
+<p><strong> 上市 = 公司的股票被允许在公开市场持续买卖。</strong> 严格说，<strong>「上市」是一种资格，   「IPO」是取得这个资格的那一次动作。</strong> 类比：<strong>上市 = 拿到营业执照、开门营业；  IPO = 开业那天的第一次营业流水。</strong></p>
+<h3 id="⑥-募资-注意毛额和净额">⑥ 募资（ 注意毛额和净额 ）</h3>
+<p><strong> 募资 = 这次发行一共融到多少钱。</strong> 有两个数，<strong>别搞混：</strong></p>
+<ul>
+<li><strong>募资总额（毛额）</strong> = 发行价 × 发行数量</li>
+<li><strong>募资净额</strong> = 毛额 − 承销费、律师费、审计费、发行手续费<strong>（ 这些钱也是公司出的 ）</strong></li>
+</ul>
+<p>所以新闻里说「某公司 IPO 募资 X 亿」，<strong> 要先问一句：  那是毛额还是净额？</strong></p>
+<h3 id="⑦-一级市场">⑦ 一级市场</h3>
+<p><strong> 一级市场 = 公司直接卖股份给特定对象的市场。</strong> 特点：<strong>公司是卖方，   钱进了公司；   价格是一对一谈出来的，   没有公开行情。</strong></p>
+<h3 id="⑧-二级市场">⑧ 二级市场</h3>
+<p><strong> 二级市场 = 股东之间互相转让股份的市场，就是你在券商 App 上买卖的地方。</strong> 特点：<strong>公司不参与，   钱在股东之间转，   价格由所有买卖双方共同形成。</strong></p>
+<h3 id="⑨-稀释">⑨ 稀释</h3>
+<p><strong> 稀释 = 公司总股本变大后，你所占的比例变小。</strong> 你还是那个 50%，<strong>但分母变大了。</strong> 类比：<strong>一杯水里加更多的水，   浓度就低了 ——   糖没少，   只是占比降了。</strong></p>
+<h3 id="⑩-回购">⑩ 回购</h3>
+<p><strong> 回购 = 公司自己花钱买回自己的股份（通常在公开市场买）。</strong> <strong> 类比：  房东把自己出租的房子收回来自己住，   房子总数不变，   但在租的房子变少了，   你的「占比」反而变高了。</strong> <strong> 回购和稀释是反着来的：   增发稀释股东，   回购反哺股东。</strong></p>
+<h3 id="⑪-承销商-券商-投行">⑪ 承销商（ 券商 / 投行 ）</h3>
+<p><strong> 承销商 = 负责帮公司把股票卖出去、   并从中收取费用的机构。</strong> 它的工作包括：<strong>帮公司准备上市材料、   向监管申报、    陪公司路演找买家、    以及设计发行价格。</strong> <strong> 类比：  演唱会的主办方 ——     它负责场地、审批、售票，    顺便抽成。</strong></p>
+<h3 id="⑫-战略投资者">⑫ 战略投资者</h3>
+<p><strong> 战略投资者 = 不只投钱，还带着订单、   渠道或技术来的投资人。</strong> 对比财务投资者：<strong>财务投资者只看钱能不能回来；   战略投资者要的是「我们是一伙的」。</strong></p>
+<h3 id="⑬-老股转让-vs-新股发行">⑬ 老股转让 vs 新股发行</h3>
+<p><strong> 老股转让 = 老股东把手里已有的股份卖给新买家（   钱进老股东口袋  ）。</strong> <strong> 新股发行 = 公司新造一批股票卖出去（   钱进公司口袋  ）。</strong> 一句话判断：<strong>看「卖东西的人是谁」。</strong></p>
+<h3 id="⑭-限售股">⑭ 限售股</h3>
+<p><strong> 限售股 = 暂时不能卖的股票，   到规定时间才解禁可以卖。</strong> 为什么要有？<strong> 因为如果一上市就能随便卖，    大股东和管理层可能会马上套现走人，   股价会很难看。</strong></p>
+<h3 id="⑮-股东权益-净资产">⑮ 股东权益 / 净资产</h3>
+<p><strong> 股东权益 = 公司资产减掉所有负债后，剩下的、归股东的那部分。</strong> <strong> 也就是：  「公司卖光了所有东西、还清所有欠款之后，    还剩多少，那是股东的」。</strong></p>
+<h3 id="⑯-优先股">⑯ 优先股</h3>
+<p><strong> 优先股 = 分红和清算时排在普通股前面的股份。</strong> 类比：<strong>优先股股东像是「有优先取件权的人」——    东西不多的时候先给他拿。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<h3 id="31-完整资金链路-全课只讲一遍">3.1 完整资金链路（ 全课只讲一遍 ）</h3>
+<pre><code>① 几个人凑钱开公司              →  股份公司，股东 = 创始人
+② 公司要扩大，需要更多钱        →  增资 / 一级市场融资（找特定的人）
+③ 发展不错，想让股东能兑现      →  找投行辅导、做 IPO
+④ 交易所审核通过                →  挂牌上市（募资，钱进公司）
+⑤ 上市之后                    →  股东之间自由转让（二级市场）
+⑥ 公司还想再要钱                →  增发（再卖新股）/ 发债（借钱）</code></pre>
+<p><strong>   【   第 ④ 步和第 ⑤ 步的差别，    是本课唯一需要你「用耳朵记住」的分界线：</strong> <strong>  第 ④ 步公司是卖方，   第 ⑤ 步公司不是买卖双方。</strong></p>
+<h3 id="32-一次-ipo-的账-全部是假设数字">3.2 一次 IPO 的账（ 全部是假设数字 ）</h3>
+<p>假设李记面馆上市前：<strong>总股本 1 亿股，  老股东合计 100%。</strong></p>
+<p>IPO 方案：<strong>发行 2000 万新股，  发行价 10 元。</strong></p>
+<pre><code>募资总额 = 10 元 × 2000 万股 = 2 亿元
+发行费用（假设 5%）        = 1000 万元
+募资净额                  = 1.9 亿元
+发行后总股本 = 1 亿 + 2000 万 = 1.2 亿股</code></pre>
+<p><strong> 老股东还剩多少？</strong></p>
+<pre><code>1 亿 ÷ 1.2 亿 = 83.3%</code></pre>
+<p>某个老股东上市前持 1000 万股（占 10%），<strong>上市后：</strong></p>
+<pre><code>1000 万 ÷ 1.2 亿 = 8.33%</code></pre>
+<p><strong>   【   稀释了，    但绝对值可能更值钱。 】</strong> <strong> 假设上市后股价 12 元，   他那 1000 万股值 1.2 亿；</strong> <strong> 稀释之前，同样这 1000 万股在 10 元发行价下只值 1 亿。</strong> <strong> ⇒ 【   比例降了 16.7%，    但每股涨了 20%，    绝对值上升了。 】</strong></p>
+<p><strong>  关键判断标准：</strong> <strong> 【   稀释本身不是坏事也不是好事，    全看【  融来的钱赚得够不够 】 。</strong> <strong>  募 2 亿只赚了 100 万 → 稀释你、拖累你；   募 2 亿赚了 2 亿 → 稀释你、但你分到的更多。</strong></p>
+<h3 id="33-一级市场的价格和二级市场的价格是两套东西">3.3 一级市场的价格，和二级市场的价格，是两套东西</h3>
+<p><strong> 上市前融一轮，   投资人给的价格是【   谈出来的一口价 】 ——   当时没有公开市场，没人能告诉你「这公司该值多少」。</strong></p>
+<p><strong> 上市后，   每一秒都有人在报价，   价格由【   所有想买和想卖的人共同形成 】。</strong></p>
+<p><strong>  类比（ 第五个）：   二手房定价</strong> <strong> 同一个小区，   你跟房东私下谈，可能谈出一个价；   挂到平台上，   周边成交价会给你一个参考。</strong> <strong>  ⇒ 【  上市前的价格是【 一口价 】，   上市后的价格是【  市场价 】。</strong></p>
+<p><strong>  这也解释了为什么很多公司会追求「尽早上市」：   上市前每一轮融资的定价，   都可能明显低于上市后的公开价格。</strong> <strong>  但注意 ——    反过来也成立：   上市后的价格完全可能低于某轮融资价。</strong></p>
+<h3 id="34-上市之后公司还能怎么拿钱">3.4 上市之后，公司还能怎么拿钱？</h3>
+<table><thead><tr><th>方式</th><th>机制</th><th>对老股东的影响</th></tr></thead><tbody><tr><td><strong>增发</strong></td><td>再卖一批新股给市场</td><td><strong>被稀释</strong></td></tr><tr><td><strong>发债</strong></td><td>发行债券借钱，要还本付息</td><td><strong>不稀释，但多了还债压力</strong></td></tr><tr><td><strong>回购</strong></td><td>公司用钱买回自己的股票</td><td><strong>反稀释（股份变少）</strong></td></tr></tbody></table>
+<p><strong>  一句话记住取舍：</strong> <strong> 【  想要钱、不想被稀释 → 发债；   想要钱、能接受稀释 → 增发；</strong> <strong> 【   想要提高每股含金量 → 回购。 】</strong></p>
+<p><strong>  类比（ 第六个）：   房子</strong> <strong> 房子想扩建 → 【 找银行按揭（借钱，  不分你，但也得出利息）</strong>；   想扩建但不想让现有房东分走新盖那部分 → 【 卖新股给新股东（ 稀释 ）<strong>。</strong></p>
+<h3 id="35-融资的两种口味股权和债权">3.5 融资的两种口味：股权和债权</h3>
+<p><strong>  公司要钱只有两个方向，   区别大到不能混着说。</strong></p>
+<table><thead><tr><th></th><th><strong>股权融资（入股）</strong></th><th><strong>债权融资（借钱）</strong></th></tr></thead><tbody><tr><td><strong>拿到的钱要不要还</strong></td><td><strong>不用还</strong></td><td><strong>要还本金 + 利息</strong></td></tr><tr><td><strong>公司赚了就怎么分</strong></td><td><strong>分给股东一部分</strong></td><td><strong>利息照付，剩下的全归股东</strong></td></tr><tr><td><strong>公司亏了谁承担</strong></td><td><strong>股东一起承担亏损</strong></td><td><strong>本金照还，利息照付</strong></td></tr><tr><td><strong>老股东被稀释吗</strong></td><td><strong>会</strong></td><td><strong>不会</strong></td></tr><tr><td><strong>一句话</strong></td><td><strong>让对方成为你的一部分</strong></td><td><strong>让对方成为你的债主</strong></td></tr></tbody></table>
+<p><strong>  类比：   借钱 vs 入股</strong> <strong> 借钱给朋友开店：   写好借条，到期还钱，    赚了钱也不分他一分。</strong> <strong> 入股朋友开店：   赚了一起分，亏了一起扛，    但从此他有权管你的账。</strong> <strong>  ⇒ 融资的两种口味，    差别不在钱，    而在【  拿钱的人要不要跟你共担风险 】。</strong></p>
+<h3 id="36-为什么-ipo-之后老股东反而急着卖">3.6 为什么 IPO 之后老股东反而急着卖？</h3>
+<p><strong>  这是一个反直觉但很实在的现象。</strong> <strong> 原因很简单：    上市之前，老股东的股份【   卖不掉 】—— 没有市场，没人接盘。</strong> <strong> 上市之后，    股份有了公开报价、    随时可以换成现金。</strong></p>
+<p><strong>  所以「上市」对老股东来说，    本质上是【   装了一个逃生出口 】 。</strong> <strong>   而这个出口一旦打开，    就一定会有人走 ——     不走不正常的反而是少数。</strong></p>
+<p><strong>   顺便记住这条：</strong> <strong> 【   上市当天「一字涨停」，    说明【 买盘一时找不到卖盘 】，   不是说明这家公司被所有人一致看好。</strong></p>
+<h3 id="37-一个补充股份是怎么记账的">3.7 一个补充：股份是怎么记账的</h3>
+<p><strong>  不用会算，但要知道有这回事：</strong> <strong> 公司账上会写「股本」这一栏，    记的是【  总股本 × 面值 】；   而公司实际收到的钱，    记在「资本公积」里。</strong> <strong>  所以【   募到 2 亿，    股本那一栏可能只写了 2000 万 】——      剩下的 1.8 亿在资本公积里。</strong></p>
+<p><strong>  类比：</strong> <strong> 就像你去银行换钱：   你拿到 100 张 100 元，    但这 100 张只是「凭证」；    账户里记的是总额。</strong> <strong>   你要是看到账本上「股本 2000 万」    就以为公司只融了 2000 万，    那就大错特错了。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1我在-app-上买股票钱是给这家公司的">✗ 误解 1：「我在 App 上买股票，钱是给这家公司的」</h3>
+<p><strong> 为什么错： 二级市场里公司根本不参与交易。</strong> <strong> 你的钱进了【 卖方股东 】的口袋，   公司账上一分没多。</strong></p>
+<p><strong>  所以「这家公司有 10 万股东，每天成交很活跃」这句话，    隐含的信息量远低于听起来。</strong> <strong>  股东数多不代表有 10 万人在给公司打钱，    只代表有 10 万个人【  互相之间在转手 】。</strong></p>
+<h3 id="误解-2公司上市了说明这家公司被市场认可了">✗ 误解 2：「公司上市了，说明这家公司被市场认可了」</h3>
+<p><strong> 为什么错： 上市只是取得了一个【 公开融资的资格 】，   是一种能力，不是一张成绩单。</strong> 而且 IPO 定价是<strong>谈出来的</strong>，<strong>不是市场竞价出来的 —— 谈高了，   上市后价格低于发行价的情况并不罕见。</strong></p>
+<p><strong>  而且时间上也要注意：   「公司好」和「公司被市场发现」   是两件不同的事，   中间隔着信息传播的速度。</strong></p>
+<h3 id="误解-3公司融资了就是借了公司的钱以后得还">✗ 误解 3：「公司融资了，就是借了公司的钱，以后得还」</h3>
+<p><strong> 为什么错： 股权融资的钱【 不需要还 】，   公司不用还你本金。</strong> <strong> 但你换来的代价是【  分享利润 + 承担风险 + 让渡部分话语权 】。</strong></p>
+<p><strong>  真正需要还本付息的是【 发债 】和【 银行贷款 】，   那才是「借钱」。</strong> <strong>  看到「某公司完成融资」，   你该问的第一个问题是：</strong> <strong>  【   这是股权还是债权？    稀释了谁？ 】</strong></p>
+<h3 id="误解-4ipo-募了-10-亿说明这家公司值-10-亿">✗ 误解 4：「IPO 募了 10 亿，说明这家公司值 10 亿」</h3>
+<p><strong> 为什么错： 募资额是【 这次卖出去多少股、卖了个什么价 】，</strong> <strong> 跟公司整体价值完全是两码事。   一家上市前估值 100 亿的公司，   完全可能只募 10 亿。</strong></p>
+<p>简单算一下就明白：<strong>一家公司总股本 1 亿股，   如果其中 1000 万股以 10 元卖出，   募资 1 亿 ——   但这 1000 万股只占 1%，   剩下 99% 的股份怎么算？</strong></p>
+<p><strong>  【   募资额 ≠ 估值，    募资额只是「一块小拼图的卖价」。 】</strong></p>
+<h3 id="误解-5我的持股比例被稀释了我吃亏了">✗ 误解 5：「我的持股比例被稀释了，我吃亏了」</h3>
+<p><strong> 为什么错： 稀释是【 中性动作 】，   单独看它既不是好事也不是坏事。</strong> <strong> 真正要看的是：【  融来的钱，   产生的价值有没有超过被稀释掉的那部分 】</strong></p>
+<p>举两个极端：<strong>（假设）</strong></p>
+<ul>
+<li>公司募 2 亿，<strong>三年后这 2 亿赚回 2.5 亿</strong> —— 你的比例从 10% 降到 8.3%，<strong>但你分到的绝对金额变多了。</strong></li>
+<li>公司募 2 亿，<strong>三年后这 2 亿还在原地，   主业反而被拖累</strong> ——<strong>这时候稀释就真的伤到你了。</strong></li>
+</ul>
+<p><strong>  所以看到「某公司完成 X 亿元融资」，   真正该问的问题是：</strong> <strong>  【   这笔钱要花在哪儿？    投进去能赚回多少？    拿什么判断？ 】</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="一句话">一句话</h3>
+<p><strong> 【   钱变成公司股份只有三条路：  设立、 增资、 上市发行；   你在券商 App 上买卖走的是第四条路 ——     那条路上公司不参与，钱在股东之间转。 】</strong></p>
+<h3 id="你现在能跟人讲明白">你现在能跟人讲明白</h3>
+<ul>
+<li>为什么「我在 App 上买股票」公司一分钱也收不到</li>
+<li>一手房和二手房的区别，<strong>等于</strong> 一级市场和二级市场的区别</li>
+<li>IPO 和上市到底差在哪（<strong>一次动作 vs 一种资格</strong>）</li>
+<li>募资总额和募资净额为什么经常被混着说</li>
+<li>增资、增发、回购，<strong>分别对老股东做了什么</strong></li>
+<li>为什么「被稀释」不一定就是吃亏</li>
+<li>「融资」和「借款」的根本区别</li>
+</ul>
+<h3 id="今天必须记住的-5-个词">今天必须记住的 5 个词</h3>
+<table><thead><tr><th>词</th><th>一句话</th></tr></thead><tbody><tr><td><strong>增资</strong></td><td>公司成立后往里注新钱，换新股，总股本变大</td></tr><tr><td><strong>融资</strong></td><td>出让股份换钱，不用还本金，但要和股东分利担险</td></tr><tr><td><strong>IPO</strong></td><td>首次公开发行，一家公司的 IPO 只有一次</td></tr><tr><td><strong>募资</strong></td><td>这次发行一共融到多少，注意毛额和净额</td></tr><tr><td><strong>稀释</strong></td><td>总股本变大，你占的比例变小；中性动作，看钱用得好不好</td></tr></tbody></table>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Day 3：股价为什么天天变</strong></p>
+<p>今天我们把「钱怎么变成公司的一部分」讲完了。<strong>但公司一直好好开着，   股价为什么天天不一样？</strong> 明天我们讲：<strong>供需、预期、情绪、流动性</strong> ——<strong> 四个变量，   以及为什么「公司经营没变，价格也能变」。</strong></p>
+<p><strong>   想提前想想的一个问题：</strong></p>
+<blockquote><p><strong>同一家面馆，同样的生意、同样的利润率，   为什么股价可以是 3 元，   也可以是 300 元？</strong> <strong>（  差价不在店里，   而在「有多少人想要它」上。    明天你会看到那个变量长什么样。  ）</strong></p></blockquote>
+<hr>
+<p><strong>   免责说明：    本课只讲机制和常识，    不构成任何投资建议，    不含具体标的推荐。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-02-how-money-flows.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

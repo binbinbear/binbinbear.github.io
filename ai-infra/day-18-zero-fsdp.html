@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 18: ZeRO 与 FSDP —— 分片策略、通信时机与流水线气泡</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 18: ZeRO 与 FSDP —— 分片策略、通信时机与流水线气泡</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-18-zero-与-fsdp-分片策略通信时机与流水线气泡">Day 18: ZeRO 与 FSDP —— 分片策略、通信时机与流水线气泡</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-一笔账省显存要不要多付通信">1. 一笔账：省显存要不要多付通信</a>
+    <a class="lvl3" href="#2-bucket通信效率与显存峰值的同一个旋钮">2. Bucket：通信效率与显存峰值的同一个旋钮</a>
+    <a class="lvl3" href="#3-三种分片策略与-wrap-粒度通信发生在哪一刻">3. 三种分片策略与 wrap 粒度：通信发生在哪一刻</a>
+    <a class="lvl3" href="#4-fsdp1-vs-fsdp2以及整条因果链">4. FSDP1 vs FSDP2，以及整条因果链</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-18-zero-与-fsdp-分片策略通信时机与流水线气泡">Day 18: ZeRO 与 FSDP —— 分片策略、通信时机与流水线气泡</h1>
+<blockquote><p>先看一个具体的困境：你要微调一个 70B 模型，AdamW + bf16，模型状态大约 <strong>1.26 TB</strong>。手里只有 8 张 80 GB 的卡，总共 640 GB。<strong>差了整整一倍，怎么都塞不进去。</strong></p>
+<p>ZeRO / FSDP 的答案是&quot;分片&quot;：每个卡只存 1/8，1260/8 ≈ 158 GB……还是超了。但方向是对的：<strong>卡不够就加卡，显存不够就分片，分片不够就叠 TP。</strong></p>
+<p>真正的问题在后面：<strong>分片省下显存，代价是通信量涨 50%</strong>。然后你发现 8 卡跑得比 1 卡还慢。今天要讲透的就是这条因果链——<strong>分片策略决定通信发生在什么时刻，通信时刻决定它能不能被计算掩盖，盖不住的部分就是流水线气泡</strong>。搞懂这条链，你就能判断&quot;什么时候不该用 FSDP&quot;。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：ZeRO 与 FSDP —— 三种分片策略、通信发生在哪一刻、wrap 粒度怎么选、流水线气泡从哪来。这一课把「省显存」和「多付通信」这笔账算到底，并解释 FSDP1 到 FSDP2 的整条因果链。</p>
+<p><strong>对应 JD 哪一条</strong>：<strong>直接命中 JD 加分项第 5 条</strong>（JD 原文把 &quot;FDSP&quot; 写成了 &quot;FDSP&quot;，指的就是 FSDP）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>B5</strong></td><td>Deep understanding of ... optimizations, like ... <strong>FDSP</strong> [FSDP]</td><td>JD 原文点名的第四项。分片策略的取舍（省多少显存 / 多付多少通信）就是这一课的主线</td></tr><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency, and memory efficiency</td><td>分片换显存 = 拿通信时间换显存空间。这正是「数据搬运优化」在训练侧的形态</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries</td><td>bucket 大小、wrap 粒度、通信时机 —— 这三个旋钮在 NCCL 层面就是 channel 数和 buffer 大小</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：FSDP 是 JD 明确点名的四项之一，也是<strong>分布式训练里最常被面到的实现细节</strong>。能讲清「ZeRO-3 为什么通信量还是 2Ψ」，基本就过了这一轮的深度门槛。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>参数、梯度、优化器状态三类数据分别是什么</li>
+<li>显存账单：模型参数本身占多少</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>看到一个训练场景（模型大小、卡数、网络带宽），能判断该用 <code>FULL_SHARD</code> / <code>SHARD_GRAD_OP</code> / 还是干脆用 DDP，并说清每种选择的显存与通信账。</li>
+<li>能解释「ZeRO-1/2 的通信量为什么和纯 DDP 一样（<code>2Ψ</code>），ZeRO-3 却是 <code>3Ψ</code>」，并说出 <code>all-reduce = reduce-scatter + all-gather</code> 这个恒等式背后的物理原因。</li>
+<li>能判断一段 FSDP2 代码的 wrap 粒度是否合理，解释「为什么只在 root 上调一次 <code>fully_shard</code> 几乎总是错的」——它同时损失了重叠和显存。</li>
+<li>能说清 FSDP1 的 <code>FlatParameter</code> 和 FSDP2 的 per-parameter sharding 差在哪、各自付出了什么代价，以及新代码该选哪个。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-一笔账省显存要不要多付通信">1. 一笔账：省显存要不要多付通信</h3>
+<p><strong>原理推导。</strong> 先把账算清楚，因为后面所有决策都是这张表的推论。</p>
+<p>ZeRO 论文把数据并行里的冗余拆成三类东西——参数、梯度、optimizer state。数据并行的本质问题是：<strong>N 个 rank 每个都存了完整的一份模型状态</strong>，而这三样东西里只有&quot;梯度&quot;需要跨卡汇总，参数和 optimizer state 在每个 rank 上都是一模一样的副本。ZeRO 的做法是把这三类东西<strong>分片</strong>：</p>
+<table><thead><tr><th>档位</th><th>分片了什么</th><th>每卡显存（N 个 rank）</th><th>每步通信量</th></tr></thead><tbody><tr><td><strong>ZeRO-1</strong></td><td>optimizer state</td><td><code>4Ψ + 12Ψ/N</code></td><td><code>2Ψ</code>（与 DDP 相同）</td></tr><tr><td><strong>ZeRO-2</strong></td><td>+ 梯度</td><td><code>2Ψ + 14Ψ/N</code></td><td><code>2Ψ</code>（与 DDP 相同）</td></tr><tr><td><strong>ZeRO-3</strong></td><td>+ 参数</td><td><code>Ψ + 15Ψ/N</code></td><td><strong><code>3Ψ</code>（+50%）</strong></td></tr></tbody></table>
+<p>（<code>Ψ</code> = 参数量按字节算。取 AMP + AdamW 的 <code>18 bytes/param</code> 口径：参数 2 + 梯度 4 + master 4 + m 4 + v 4 = 18。）</p>
+<p><strong>通信量这一列才是今天的主角。</strong> 为什么 ZeRO-1/2 不涨、ZeRO-3 涨 50%？答案藏在一个恒等式里。ZeRO 论文 §7.1 把基线 DP 的 all-reduce 拆开看：</p>
+<blockquote><p>&quot;The result of these two steps is an all-reduce.&quot; […] the standard DP incurs <code>2 × (N-1)/N × S</code> data movement during each training step. (ZeRO §7.1)</p></blockquote>
+<p>翻译：<strong>all-reduce 本来就长得像&quot;reduce-scatter + all-gather&quot;</strong>，因为 NCCL 的 ring 实现就是这么干的。每个阶段搬 <code>(N-1)/N × S</code>。</p>
+<pre><code>基线 DP / DDP (all-reduce)  :  2 × (N-1)/N × Ψ   ≈  2Ψ
+ZeRO-1 / ZeRO-2 (RS + AG)    :  (N-1)/N×Ψ + (N-1)/N×Ψ = 2(N-1)/N × Ψ   ← 一模一样
+ZeRO-3 (再加一次参数 AG)     :  2(N-1)/N×Ψ + 2(N-1)/N×Ψ = 3(N-1)/N × Ψ   ≈ 1.5 × 基线</code></pre>
+<p><strong>ZeRO-1/2 的漂亮之处在于：通信量一个字节没多，但 optimizer state 从 <code>12Ψ</code> 变成 <code>12Ψ/N</code>。</strong> 关键操作只有一个——把 optimizer update 塞进 RS 和 AG 之间：</p>
+<pre><code>[DDP]   all-reduce(Ψ) → 每个 rank 持有完整梯度 → 每个 rank 更新完整的 12Ψ
+[ZeRO-1] reduce-scatter(Ψ) → 每个 rank 只持有 1/N 梯度 → 只更新 12Ψ/N → all-gather(参数)</code></pre>
+<p><strong>ZeRO-3 多出来的通信是一次参数 all-gather</strong>——参数现在也是分片的，用之前得先凑齐。ZeRO++ 论文把它拆得很干净：<strong>每次迭代三个 collective，各搬 M（模型大小）</strong>——forward 的参数 AG、backward 的参数 AG、backward 的梯度 RS。<strong>总计 3M。</strong></p>
+<p><strong>设计动机。</strong> 那为什么不用一个更省通信的方案？比如&quot;参数永远不释放，只在 optimizer step 之后换一次&quot;？因为那等于放弃参数分片——显存又回到 <code>Ψ + 15Ψ/N</code> 的固定成本里，ZeRO-3 的全部意义就没了。<strong>ZeRO-3 是一次明确的交易：用 50% 的通信量换&quot;显存随卡数线性下降&quot;。</strong> 这笔交易只有在&quot;显存是硬约束&quot;时才划算。</p>
+<p><strong>系统全局视角。</strong> 这张表预告了一个反直觉结论：<strong>ZeRO-2 的收益会饱和，ZeRO-3 不会。</strong> ZeRO-2 省的是 <code>14Ψ/N</code>，但 <code>2Ψ</code>（参数 + 梯度）<strong>完全不随 N 缩小</strong>：</p>
+<pre><code>ZeRO-2 相对 DDP 的收益 = (4Ψ + 12Ψ/N) / (2Ψ + 14Ψ/N)
+  N=8  →  (4 + 1.5) / (2 + 1.75) = 1.47 倍    ← 远不是 8 倍
+  N=64 →  (4 + 0.19) / (2 + 0.22) = 1.89 倍</code></pre>
+<p><strong>&quot;ZeRO-2 能省 8 倍&quot;是个错误直觉</strong>——它只在 N 极大时才逼近。而 ZeRO-3 省的是全部 <code>18Ψ/N</code>，<strong>N=8 就已经省 9 倍，N=64 省 72 倍，没有上限</strong>。这是选型的第一个分叉点：<strong>卡少的时候，ZeRO-2 救不了你，ZeRO-3 才能。</strong></p>
+<blockquote><p><strong>误区</strong>：「分片 = 免费的」 —— ZeRO-1/2 通信量确实不变，<strong>ZeRO-3 不是</strong>：多出的那次参数 all-gather 是真金白银的带宽和时间。</p></blockquote>
+<h3 id="2-bucket通信效率与显存峰值的同一个旋钮">2. Bucket：通信效率与显存峰值的同一个旋钮</h3>
+<p><strong>原理推导。</strong> 上面全是理论下限——它假设所有 rank 同时发起一个大 collective。现实不行，两个硬约束：<strong>带宽</strong>（大消息 NCCL 利用率高，小消息被延迟吃掉，论文 §6.2）和<strong>峰值显存</strong>（一个大 collective 要求所有参与者的数据同时在飞）。</p>
+<p>ZeRO 的解法是<strong>桶化（bucketization）</strong>。论文 §5.2 原文：</p>
+<blockquote><p>&quot;we use a <strong>bucketization strategy</strong> […] and perform reduction on the entire bucket at once. This is similar in spirit to how NVIDIA&#x27;s AMP optimizer bucketizes the all-reduce gradient computation to <strong>overlap communication and computation</strong>.&quot; (ZeRO §5.2)</p></blockquote>
+<p>这句话里藏着<strong>两个独立的作用</strong>，必须分开看：</p>
+<ul>
+<li><strong>效率作用</strong>：凑够一个桶再发一次，减少 collective 次数、提高消息尺寸。</li>
+<li><strong>重叠作用</strong>：<strong>桶是重叠的最小单位</strong>。桶小 → 通信窗口短 → 更容易塞进计算间隙；但桶大 → 一次通信能盖住更多计算，代价是<strong>峰值显存更高</strong>。</li>
+</ul>
+<p><strong>设计动机（为什么不能&quot;全模型一个大桶&quot;）。</strong> ZeRO-3 的参数 all-gather 有个特殊约束：<strong>它必须在该层 forward 之前完成——参数不用完就不能扔。</strong> 如果整个模型的参数做成一个桶，就等于 all-gather 全部 <code>Ψ</code> 字节再开始算 forward，显存和 DDP 没区别了。<strong>ZeRO-3 的桶必须是&quot;计算单元&quot;级别的，不是&quot;模型&quot;级别的。</strong></p>
+<p>论文 §5.3 的措辞是整篇论文的实现哲学：</p>
+<blockquote><p>&quot;<strong>we reschedule the parameter all-gather by spreading it across the entire forward propagation</strong>, and discarding the parameters once they have been used.&quot; (ZeRO §5.3)</p></blockquote>
+<p><strong>&quot;重调度&quot;</strong>——把一次巨大的通信拆成很多次小的通信，插在计算流里，让通信被计算掩盖，<strong>而不是让计算等通信</strong>。</p>
+<p><strong>系统全局视角。</strong> 峰值显存因此不是&quot;严格 <code>16Ψ/N</code>&quot;：</p>
+<pre><code>DDP:      Ψ + Ψ + 12Ψ              = 14Ψ        ← 全部同时在
+ZeRO-2:   Ψ + Ψ/N + 12Ψ/N                        ← 省了梯度和 opt state
+ZeRO-3:   Ψ/N + Ψ/N + 12Ψ/N + max_param_block  ← 全部分片，但多一块&quot;正在算的层&quot;</code></pre>
+<p>最后那个 <code>max_param_block</code> <strong>就是桶大小的直接体现</strong>。这也是 wrap 粒度如此关键的原因：wrap 越细，<code>max_param_block</code> 越小、峰值越低；但通信次数越多，小 collective 的效率损失越大。<strong>同一个旋钮的两端，没有免费的午餐。</strong></p>
+<p>PyTorch FSDP2 官方文档把这个旋钮暴露得最直接：</p>
+<blockquote><p>Unlike DDP, FSDP2 has <strong>no <code>bucket_cap_mb</code> parameter</strong> — the communication boundaries are determined entirely by which modules you apply <code>fully_shard</code> to.</p></blockquote>
+<p><strong>对比一下：</strong> DDP 用一个数值参数（<code>bucket_cap_mb</code>，默认 25 MiB）控制通信粒度；<strong>FSDP2 把它变成了&quot;你的模型结构本身&quot;</strong>——粒度不再是你调参的数，而是写模型时顺手决定的事。</p>
+<h3 id="3-三种分片策略与-wrap-粒度通信发生在哪一刻">3. 三种分片策略与 wrap 粒度：通信发生在哪一刻</h3>
+<p><strong>原理推导。</strong> 前面给的是显存账，这里要看<strong>执行时序</strong>——三种策略在 forward/backward 里到底什么时候 all-gather、什么时候释放。</p>
+<table><thead><tr><th>策略</th><th>forward 前</th><th>forward 后</th><th>backward 前</th><th>梯度处理</th><th>峰值显存</th><th>每步通信量</th></tr></thead><tbody><tr><td><code>NO_SHARD</code>（= DDP）</td><td>无</td><td>无</td><td>无</td><td>all-reduce</td><td><code>14Ψ</code></td><td><code>2Ψ</code></td></tr><tr><td><code>SHARD_GRAD_OP</code>（= ZeRO-2）</td><td>无</td><td><strong>不释放</strong></td><td><strong>不需要重新 AG</strong></td><td>reduce-scatter</td><td><code>2Ψ + 14Ψ/N</code></td><td><code>2Ψ</code></td></tr><tr><td><code>FULL_SHARD</code>（= ZeRO-3）</td><td><strong>all-gather</strong></td><td><strong>释放（reshard）</strong></td><td><strong>再次 all-gather</strong></td><td>reduce-scatter</td><td><code>Ψ + 15Ψ/N</code></td><td><code>3Ψ</code></td></tr></tbody></table>
+<p><strong><code>SHARD_GRAD_OP</code> 的核心机制是&quot;forward 之后不释放参数&quot;。</strong> backward 时参数还在本地，<strong>省掉了一次 all-gather</strong>——这是它通信量能停在 <code>2Ψ</code> 的原因。代价是那份 unsharded 参数<strong>一直占着显存直到 backward 结束</strong>。</p>
+<p><strong>设计动机（<code>SHARD_GRAD_OP</code> 存在的意义）。</strong> 它是&quot;显存和通信&quot;的中间档，适用场景明确：<strong>跨节点、网络慢，但显存还够</strong>——用 <code>FULL_SHARD</code> 要多付 50% 通信量换一点显存，通常不划算。<code>NO_SHARD</code> 看着没用，但它是<strong>基准线</strong>：测 FSDP 加速比时必须先有它的数字，否则你不知道分片本身贡献了多少、hook 开销吃掉了多少。</p>
+<p><strong>ZeRO 论文自己划的边界</strong>（§1）也值得记住：ZeRO 的核心价值之一是&quot;<strong>不用改模型代码</strong>&quot;，但同一节也划了模型并行的保留区——MP 可以降低<strong>激活值</strong>显存，而且在&quot;<strong>只用 DP 导致聚合 batch 太大</strong>&quot;时对收敛有益。<strong>ZeRO 解决&quot;模型状态&quot;显存，MP/TP 解决&quot;激活值&quot;显存和&quot;聚合 batch 过大&quot;。选型时先判断你的瓶颈属于哪一类。</strong></p>
+<p><strong>FSDP2 把这一切收敛成一个布尔。</strong> FSDP1 的 <code>sharding_strategy</code> 是四值枚举，FSDP2 压成 <code>reshard_after_forward</code>：</p>
+<table><thead><tr><th>FSDP1</th><th>FSDP2</th><th>DeepSpeed</th></tr></thead><tbody><tr><td>1 PG + <code>FULL_SHARD</code></td><td>1D <code>mesh</code> + <code>reshard_after_forward=True</code></td><td>ZeRO-3</td></tr><tr><td>1 PG + <code>SHARD_GRAD_OP</code></td><td>1D <code>mesh</code> + <code>reshard_after_forward=False</code></td><td>ZeRO-2</td></tr><tr><td>2 PG + <code>HYBRID_SHARD</code></td><td>2D <code>mesh</code> + <code>reshard_after_forward=True</code></td><td>MiCS / HSDP</td></tr><tr><td>—</td><td><code>reshard_after_forward=8</code>（int，节点内重分片）</td><td>ZeRO++ hpZ</td></tr></tbody></table>
+<p><strong>关键：<code>reshard_after_forward=False</code> 就是 ZeRO-2。</strong> 它是 FSDP2 里唯一需要你手动调的策略开关。官方文档对默认值的规定很细，别记错：</p>
+<blockquote><p>&quot;If <code>None</code>, it is set to <code>True</code> for non-root modules and <code>False</code> for root modules. […] we usually set <code>False</code> for the root module, because the root module is typically required immediately when the backward pass begins.&quot;</p></blockquote>
+<p><strong>注意 <code>None</code> 的默认不是&quot;全 True&quot;</strong>——root 模块默认 <code>False</code>（root 的参数通常包含 embedding / output projection，backward 一开始就要用，别来回搬），非 root 默认 <code>True</code>。这个设计比&quot;全 True&quot;聪明，因为 root 那组本来就是&quot;边角料&quot;。</p>
+<p><code>reshard_after_forward</code> 也可以是 <strong>int</strong>：</p>
+<blockquote><p>&quot;If an <code>int</code>, then this represents the world size to reshard to after forward. […] A choice may be the intra-node size (e.g. <code>torch.cuda.device_count()</code>). This allows the all-gather in backward to be over a smaller world size <strong>at the cost of higher memory usage</strong>.&quot;</p></blockquote>
+<p>这是 <strong>ZeRO++ 的 hpZ</strong>：<strong>forward 后只重分片到节点内（8 卡），backward 时的 all-gather 就只在 NVLink 域内发生</strong>。代价是那 8 卡上要各自留一份完整参数。<strong>这是&quot;通信慢时用显存换带宽&quot;的直接 API 化。</strong></p>
+<blockquote><p><strong>踩坑提示</strong>：<code>reshard_after_forward=int</code> 仍标注为实验特性，且 PyTorch 已知 issue（pytorch#153302）：每个 <code>fully_shard</code> 调用会新建一个 device mesh / process group，<strong>每个 PG 约占 1 GB 显存</strong>。</p></blockquote>
+<p><strong>系统全局视角（wrap 粒度 = 通信组粒度）。</strong> FSDP2 官方文档一句话点破：</p>
+<blockquote><p>Each call to <code>fully_shard</code> creates one <strong>communication group</strong> containing all parameters in the module that are not already assigned to a group from an earlier call on a submodule.</p></blockquote>
+<p><strong>通信组不是自动生成的，它</strong>就是你调 <code>fully_shard</code> 的粒度。官方随即给了反例（模型有 m1/m2/m3/m4 四个子模块，参数量分别是 a/b/c/d）：</p>
+<blockquote><p>If you only call <code>fully_shard(model)</code> (root only), all parameters are in a single group. This means the entire forward and backward look like: <code>all-gather(a+b+c+d) -&gt; forward(m1,m2,m3,m4) -&gt; backward(m4,m3,m2,m1) -&gt; reduce-scatter(a+b+c+d)</code> All communication happens as two large blocking operations with no overlap with compute. <strong>This is almost never what you want.</strong></p></blockquote>
+<p><strong>这就是&quot;几乎总是错的&quot;的完整含义</strong>：两次阻塞通信中间夹一整段计算（零重叠），而且全模型参数同时 unsharded（显存退化到接近 DDP）。<strong>它既不快也不省显存。</strong> 正确做法是<strong>自底向上逐层切</strong>，让每个 block 一个通信组，forward 时就能流水重叠。</p>
+<p>官方描述的重叠机制：</p>
+<blockquote><p>&quot;all-gathers run on a separate CUDA stream, so the next module&#x27;s all-gather can overlap with the current module&#x27;s forward compute. […] <strong>Because the CPU typically runs ahead of the GPU</strong>, the next module&#x27;s all-gather is issued on the AG stream while the current module&#x27;s forward is still executing on the compute stream.&quot;</p></blockquote>
+<p><strong>这里有一个关键前提被激活了：CPU 跑在 GPU 前面（CPU runs ahead）。</strong> 因为 CUDA 异步，CPU 已经把 block i+1 的 all-gather 发到 <strong>AG stream</strong> 上了，而 GPU 还在 compute stream 上算 block i。<strong>两个 stream 并行 → 通信被计算掩盖。</strong> 官方因此建议用 <code>set_modules_to_forward_prefetch</code> 把下一个 all-gather <strong>提前到当前模块的 pre-forward hook 里发起</strong>——否则 CPU 要等当前模块 forward <strong>结束</strong>才能发，浪费了领先量。<strong>&quot;CPU 领先量就是重叠预算&quot;。</strong></p>
+<p><strong>选粒度判据。</strong> 太粗（一个巨大的组）→ 通信暴露、显存高；太细（wrap 到每个 <code>nn.Linear</code>）→ 通信次数爆炸、小消息带宽利用率低，还会累积 kernel launch 开销（~5-10 μs）。<strong>经验法则：对 Transformer，wrap 到 transformer block 是甜点</strong>——一个 block 的计算量（几毫秒量级的 GEMM）足够盖住一次 block 参数的 all-gather。</p>
+<h3 id="4-fsdp1-vs-fsdp2以及整条因果链">4. FSDP1 vs FSDP2，以及整条因果链</h3>
+<p><strong>原理推导。</strong> FSDP1 的核心数据结构叫 <strong><code>FlatParameter</code></strong>：把一组参数 flatten 成一个一维大 buffer，再对这块 buffer 做分片。FSDP2 把这个概念整个删掉了，改成<strong>逐参数（per-parameter）沿 dim-0 分片</strong>：</p>
+<blockquote><p>&quot;FSDP2 <strong>chunks each parameter on dim-0</strong> across the data parallel workers (using <code>torch.chunk(dim=0)</code>), whereas FSDP1 <strong>flattens, concatenates, and chunks</strong> a group of tensors together, making reasoning about what data is present on each worker and resharding to different parallelisms complex.&quot;</p></blockquote>
+<p><strong>设计动机（FlatParameter 的三个具体代价）。</strong></p>
+<ol>
+<li><strong>可组合性。</strong> <code>FlatParameter</code> 把一组异构参数压成一个不可分割的整体——没法只冻结其中一个、没法只对它做特定 dtype 转换。torchtitan 说它&quot;<strong>complicates applying different behaviors to individual parameters</strong> […] <strong>hurting composability</strong>&quot;，并让 state dict 逻辑膨胀到几千行、&quot;<strong>requiring additional communications</strong>&quot;。FSDP2 保留每个参数的独立性，于是<strong>冻结参数和非冻结参数可以待在同一个通信组里</strong>；<code>DTensor</code> 是 tensor subclass，可以给 all-gather 挂扩展点——<strong>fp8 all-gather</strong> 和 <strong>NF4 / QLoRA</strong> 就是这么接进来的。</li>
+<li><strong>state dict 的额外通信。</strong> FSDP1 的 <code>state_dict()</code> 默认要 all-gather 成完整参数才能返回；FSDP2 里 <code>model.state_dict()</code> 直接返回 <strong>DTensor 的分片 state dict，零额外通信</strong>，要完整版自己调 <code>DTensor.full_tensor()</code>。</li>
+<li><strong>显存管理的确定性。</strong> 官方：&quot;FSDP2 implements a different memory management approach to handle the multi-stream usages that avoids <code>torch.Tensor.recordStream</code>. This ensures <strong>deterministic and expected memory usage</strong> and does not require blocking the CPU like in FSDP1&#x27;s <code>limit_all_gathers=True</code>.&quot; —— 两个反直觉的点：<strong><code>recordStream</code> 为什么有问题？</strong> 多 stream 下 allocator 无法知道 B 何时读完 A 的数据，只能保守地推迟回收，<strong>显存峰值变得不确定</strong>。<strong><code>limit_all_gathers=True</code> 为什么要&quot;阻塞 CPU&quot;？</strong> CPU 侧引入同步点，<strong>直接打破&quot;CPU 跑在 GPU 前面&quot;这个重叠前提</strong>——直接伤害第 3 节讲的重叠。</li>
+</ol>
+<p><strong>系统全局视角（FSDP2 的实测收益）。</strong> torchtitan 的文档给了具体数字：&quot;on some Llama-7B runs on 8x H100s, FSDP2 achieves <strong>higher MFU with 7% lower peak memory than FSDP1</strong>, matching the same loss curve.&quot;——三个维度同时改善，说明这不是等价替换。FSDP2 还有一个独有能力：<strong>meta device 初始化</strong>（整个模型在 <code>meta</code> 上建好 → <code>fully_shard</code> → <code>to_empty(device=&quot;cuda&quot;)</code>），<strong>&quot;超大模型在 CPU 上都建不出来&quot;的问题消失了</strong>。</p>
+<p><strong>FSDP2 移除了哪些 FSDP1 的参数？</strong>（torchtitan 对照表）</p>
+<pre><code>移除:  auto_wrap_policy, backward_prefetch, param_init_fn, device_id,
+       sync_module_states, limit_all_gathers, use_orig_params
+改名:  mixed_precision → mp_policy,  cpu_offload → offload_policy,
+       sharding_strategy + process_group → mesh + reshard_after_forward,
+       no_sync → set_requires_gradient_sync</code></pre>
+<p><code>auto_wrap_policy</code> 被移除——<strong>这正是第 3 节讲的&quot;粒度由你的代码结构决定&quot;</strong>。另外 <code>backward_prefetch</code> <strong>被硬编码成 <code>BACKWARD_PRE</code></strong>：&quot;FSDP2 always follows <code>backward_prefetch=BACKWARD_PRE</code> without option since this is the only way to overlap collectives in backward correctly.&quot;</p>
+<p><strong>什么时候 FSDP1 反而更合适？</strong>（a）已有大量 FSDP1 代码，迁移成本高于收益；（b）需要 <code>summon_full_params()</code> 这类&quot;临时物化完整参数&quot;的语义；（c）依赖 FSDP1 特有的 <code>ShardedGradScaler</code>。注意官方教程已标注 <strong>&quot;FSDP1 is deprecated&quot;</strong>——新代码应该直接写 FSDP2。</p>
+<p><strong>现在把整条因果链串起来：分片策略 → 通信时机 → 流水线气泡。</strong> 分片策略决定通信发生在什么时刻，通信时刻决定它能否被计算掩盖，<strong>掩盖不掉的部分就是气泡</strong>。</p>
+<pre><code>Ψ        = 参数量        N = DP degree（分片数）
+t_comp   = 每层计算时间（ms）
+t_comm   = 一次 all-gather 的时间（ms）= 参数块字节数 / 有效带宽</code></pre>
+<p><strong>forward 流水线稳态：</strong> <code>[AG(blk0)] [compute blk0][AG(blk1)] [compute blk1] ...</code>，AG 跑在独立 stream 上。<strong>理想情况</strong> <code>t_comm(blk_{i+1}) ≤ t_comp(blk_i)</code> → 通信完全被掩盖，bubble ≈ 0。<strong>如果 <code>t_comm &gt; t_comp</code></strong>：每个 block 都要等自己的 all-gather → <strong>bubble = (t_comm − t_comp) × num_blocks</strong>。这就是&quot;分片越细、单块越小，通信越难被掩盖&quot;的原因——<strong>wrap 粒度和通信粒度是绑在一起的，你没法只调一个。</strong></p>
+<p><strong>backward 更糟</strong>，因为每个 block 要叠两次通信（AG 参数 + RS 梯度），而 forward 只有一次：</p>
+<pre><code>compute: [ bwd(m4,m3) | bwd(m2) | bwd(m1) ]
+AG   :  [AG(c)] [ AG(b) | AG(a,d) ]
+RS   :  |[RS(c)] [ RS(b)| RS(a,d) ]</code></pre>
+<p><strong>但这里有一个极其反直觉的坑。</strong> 官方原文：</p>
+<blockquote><p>&quot;FSDP runs all-gather and reduce-scatter on separate CUDA streams but through the <strong>same</strong> process group — one NCCL communicator, which processes one collective at a time and <strong>so serializes them on the wire</strong>.&quot;</p></blockquote>
+<p><strong>&quot;用两个 stream&quot;看起来是并行的，但因为共用一个 NCCL communicator，而 NCCL 一次只处理一个 collective，在&quot;线上&quot;它们其实是串行的。</strong> 必须<strong>另开一个 process group</strong> 才能真正并行——典型的&quot;软件层并行 ≠ 硬件层并行&quot;。</p>
+<p><strong>选型决策树（把前面的东西收成可执行的判断）：</strong></p>
+<table><thead><tr><th>场景</th><th>症状</th><th>选择</th><th>理由</th></tr></thead><tbody><tr><td>模型太大，显存不够，卡够多</td><td>OOM</td><td><strong>FSDP2 <code>FULL_SHARD</code></strong></td><td>唯一能让显存随 N 线性下降的方案</td></tr><tr><td>模型太大，且<strong>网络很慢</strong></td><td>通信占 step 时间 &gt; 30%</td><td><strong><code>reshard_after_forward=8</code></strong></td><td>backward 的 AG 只在 NVLink 域内</td></tr><tr><td>模型适中，显存有点紧</td><td><code>2Ψ + 14Ψ/N</code> 就够</td><td><strong><code>reshard_after_forward=False</code></strong></td><td>通信量与 DDP 相同，显存省近 2 倍</td></tr><tr><td>模型很小，卡很多</td><td>通信开销 &gt; 计算</td><td><strong>DDP（<code>NO_SHARD</code>）</strong></td><td>分片收益 &lt; 通信代价</td></tr><tr><td>显存不够，且<strong>卡很少</strong>（N ≤ 4）</td><td><code>Ψ/N</code> 还是太大</td><td><strong>FSDP + TP</strong></td><td>TP 切的是层内，不受 DP 度限制</td></tr><tr><td>激活值是瓶颈（长序列）</td><td>model state 只占一小部分</td><td><strong>FSDP + 梯度检查点 + FlashAttention</strong></td><td>ZeRO 不管激活值</td></tr><tr><td>聚合 batch 太大影响收敛</td><td>loss 曲线异常</td><td><strong>FSDP + TP</strong></td><td>论文 §1 (ii) 明确指出 MP 的这个作用</td></tr></tbody></table>
+<p><strong>&quot;什么时候 FSDP 不如 ZeRO-3&quot;</strong> 的准确答案是：<strong>FSDP2 就是 ZeRO-3 的 PyTorch 实现，它们是同一个东西。</strong> 真正有区别的是这三组：</p>
+<ul>
+<li><strong>FSDP <code>FULL_SHARD</code> vs <code>SHARD_GRAD_OP</code></strong>：后者通信量少 50%、显存多 <code>Ψ</code>。<strong>慢网络下 <code>SHARD_GRAD_OP</code> 更好。</strong></li>
+<li><strong>FSDP2 vs DeepSpeed ZeRO-3</strong>：DeepSpeed 提供 <code>reduce_bucket_size</code> / <code>allgather_bucket_size</code> 等更细的通信调参（默认 5e8 元素），ZeRO++ 的通信优化更成熟；FSDP2 则在<strong>与 TP/PP 的组合</strong>上更自然（<code>DeviceMesh</code> + <code>DTensor</code> 可直接组成 2D/3D mesh）。<strong>要训千亿级、需要 3D 并行的场景，Megatron-Core 系成熟度更高。</strong></li>
+<li><strong>FSDP vs 纯 TP（Megatron）</strong>：TP 的通信在层内、量小但<strong>同步阻塞</strong>；FSDP 通信量大但可重叠。<strong>能用 FSDP 就别用 TP</strong>——TP 要求改模型代码，且通信在关键路径上。</li>
+</ul>
+<p><strong>还有一个必须知道的规模拐点。</strong> 当 <code>N</code> 很大时，<code>Ψ/N</code> 已经小于单个 block 的大小，<strong>继续加卡只会加通信不省显存</strong>；同时 <code>N</code> 越大，每次 all-gather 的参与者越多，ring 的延迟项 <code>O((N-1) × latency)</code> 越明显。<strong>FSDP 的甜点区间通常是 8-64 卡。</strong></p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「ZeRO-2 一定比 DDP 省 8 倍」</td><td>N=8 时只省约 <strong>1.5 倍</strong></td><td><code>2Ψ</code>（参数+梯度）不随 N 缩小，是固定成本</td></tr><tr><td>「ZeRO-3 只是多一次 all-gather，影响不大」</td><td>通信量 <strong>+50%</strong>，慢网络上可能直接翻倍</td><td>3 次 collective 各搬 M：forward AG + backward AG + backward RS</td></tr><tr><td>「分片策略只影响显存」</td><td><code>FULL_SHARD</code> vs <code>SHARD_GRAD_OP</code> 通信量差 <strong>50%</strong></td><td>后者 forward 后不释放参数，backward 省掉一次 AG</td></tr><tr><td>「只在 root 上 <code>fully_shard</code> 就行」</td><td><strong>既不快也不省显存</strong></td><td>一个通信组 = 两次阻塞通信，中间夹整段计算，零重叠</td></tr><tr><td>「两个 CUDA stream = 通信并行」</td><td>默认共用一个 NCCL communicator，<strong>线上仍串行</strong></td><td>NCCL 一个 communicator 一次只处理一个 collective</td></tr><tr><td>「FSDP2 就是 FSDP1 换个名字」</td><td>per-parameter sharding，三个维度同时改善</td><td>去掉 <code>FlatParameter</code> 后可组合性、state dict、显存确定性都变好</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>⚠️ <strong>运行环境</strong>：本课的 <code>fully_shard</code> / <code>init_device_mesh</code> 需要 <strong>CUDA</strong>（多卡）。 在 macOS 上 <code>torch.distributed</code> 会因为 <code>torch.mps</code> 的接口差异而报错 （<code>module &#x27;torch.mps&#x27; has no attribute &#x27;is_initialized&#x27;</code>）—— <strong>这不是代码写错了，是 PyTorch 的 MPS 后端还没跟上</strong>。要在 Mac 上看逻辑， 用 <code>gloo</code> backend + CPU + <code>WORLD_SIZE=1</code>；要真跑 FSDP，得有 Linux + NVIDIA 卡。 最小但完整：演示今天最核心的机制——<strong>wrap 粒度如何决定通信组</strong>——再给出真实 API 用法。</p></blockquote>
+<p><strong>块 1：wrap 粒度 → 通信组（纯 CPU 可跑）</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;把&quot;通信组 = 一次 fully_shard 调用&quot;这件事可视化。不需要分布式环境。&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span>.<span class="tk-attr">fsdp</span> <span class="tk-kw">import</span> fully_shard
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">Block</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d<span class="tk-op">=</span><span class="tk-num">64</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc1</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d, <span class="tk-num">4</span> <span class="tk-op">*</span> d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span> <span class="tk-op">*</span> d, d)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">gelu</span>(<span class="tk-typ">self</span>.<span class="tk-attr">fc1</span>(x)))
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">Model</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d<span class="tk-op">=</span><span class="tk-num">64</span>, n_layers<span class="tk-op">=</span><span class="tk-num">4</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">embed</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Embedding</span>(<span class="tk-num">128</span>, d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">layers</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">ModuleList</span>([<span class="tk-fn">Block</span>(d) <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(n_layers)])
+        <span class="tk-typ">self</span>.<span class="tk-attr">head</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d, <span class="tk-num">128</span>)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, ids):
+        x <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">embed</span>(ids)
+        <span class="tk-kw">for</span> layer <span class="tk-kw">in</span> <span class="tk-typ">self</span>.<span class="tk-attr">layers</span>:
+            x <span class="tk-op">=</span> <span class="tk-fn">layer</span>(x)
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">head</span>(x)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">groups_of</span>(model):
+    <span class="tk-str">&quot;&quot;&quot;列出通信组：每个组 = 一次 fully_shard 覆盖的参数集合。&quot;&quot;&quot;</span>
+    groups <span class="tk-op">=</span> {}
+    <span class="tk-kw">for</span> name, _ <span class="tk-kw">in</span> model.<span class="tk-attr">named_parameters</span>():
+        <span class="tk-com"># 按参数名归属近似展示分组：layers.N.* 各自一组，其余归 root 组</span>
+        owner <span class="tk-op">=</span> (<span class="tk-str">&quot;layers.&quot;</span> <span class="tk-op">+</span> name.<span class="tk-attr">split</span>(<span class="tk-str">&quot;.&quot;</span>)[<span class="tk-num">1</span>]) <span class="tk-kw">if</span> name.<span class="tk-attr">startswith</span>(<span class="tk-str">&quot;layers.&quot;</span>) \
+            <span class="tk-kw">else</span> <span class="tk-str">&quot;root(embed/head)&quot;</span>
+        groups.<span class="tk-attr">setdefault</span>(owner, []).<span class="tk-attr">append</span>(name)
+    <span class="tk-kw">return</span> groups
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">compare_wrap_strategies</span>():
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 策略 A：只在 root 上 fully_shard ===&quot;</span>)
+    model <span class="tk-op">=</span> <span class="tk-fn">Model</span>()
+    <span class="tk-fn">fully_shard</span>(model)
+    <span class="tk-kw">for</span> k, v <span class="tk-kw">in</span> <span class="tk-fn">groups_of</span>(model).<span class="tk-attr">items</span>():
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    {k:16s} {len(v):2d} 个参数&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 1 个组覆盖全模型 = 2 次阻塞通信，零重叠，显存退化到接近 DDP&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 策略 B：bottom-up 逐层 fully_shard ===&quot;</span>)
+    model2 <span class="tk-op">=</span> <span class="tk-fn">Model</span>()
+    <span class="tk-kw">for</span> layer <span class="tk-kw">in</span> model2.<span class="tk-attr">layers</span>:
+        <span class="tk-fn">fully_shard</span>(layer)   <span class="tk-com"># 每个 block 一个通信组</span>
+    <span class="tk-fn">fully_shard</span>(model2)     <span class="tk-com"># root 组只剩 embedding / head 等边角料</span>
+    <span class="tk-kw">for</span> k, v <span class="tk-kw">in</span> <span class="tk-fn">groups_of</span>(model2).<span class="tk-attr">items</span>():
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;    {k:16s} {len(v):2d} 个参数&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 每组独立 all-gather，可与下一组的计算流水重叠&quot;</span>)
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">compare_wrap_strategies</span>()</code></pre>
+<p><strong>块 2：真实 FSDP2 API</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> os
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span>.<span class="tk-attr">device_mesh</span> <span class="tk-kw">import</span> init_device_mesh
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span>.<span class="tk-attr">fsdp</span> <span class="tk-kw">import</span> fully_shard, MixedPrecisionPolicy
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">Block</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;最小的 transformer block —— 只需要有 .layers 结构和 forward。
+
+    FSDP 的切分单位是「block 级通信组」, 所以这里必须有可被 fully_shard
+    包裹的子模块. 用 LayerNorm + Linear 模拟即可 —— 真实模型里的
+    Attention/MLP 换成什么都行, FSDP 只关心「哪些参数属于同一个通信组」。
+    &quot;&quot;&quot;</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">norm</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">LayerNorm</span>(d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc1</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Linear</span>(d, <span class="tk-num">4</span> <span class="tk-op">*</span> d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">4</span> <span class="tk-op">*</span> d, d)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-kw">return</span> x <span class="tk-op">+</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc2</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">gelu</span>(<span class="tk-typ">self</span>.<span class="tk-attr">fc1</span>(<span class="tk-typ">self</span>.<span class="tk-attr">norm</span>(x))))
+
+
+<span class="tk-kw">class</span> <span class="tk-fn">Model</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;4 层的小 transformer 骨架。&quot;&quot;&quot;</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d<span class="tk-op">=</span><span class="tk-num">1024</span>, n_layers<span class="tk-op">=</span><span class="tk-num">4</span>, vocab<span class="tk-op">=</span><span class="tk-num">4096</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">embed</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Embedding</span>(vocab, d)
+        <span class="tk-typ">self</span>.<span class="tk-attr">layers</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">ModuleList</span>([<span class="tk-fn">Block</span>(d) <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(n_layers)])
+        <span class="tk-typ">self</span>.<span class="tk-attr">head</span> <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Linear</span>(d, vocab)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, ids):
+        x <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">embed</span>(ids)
+        <span class="tk-kw">for</span> layer <span class="tk-kw">in</span> <span class="tk-typ">self</span>.<span class="tk-attr">layers</span>:
+            x <span class="tk-op">=</span> <span class="tk-fn">layer</span>(x)
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">head</span>(x)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">build_mesh</span>():
+    <span class="tk-str">&quot;&quot;&quot;1D mesh = 纯 FSDP；2D mesh = HSDP（节点内分片 + 节点间复制）。&quot;&quot;&quot;</span>
+    backend <span class="tk-op">=</span> <span class="tk-str">&quot;nccl&quot;</span> <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>() <span class="tk-kw">else</span> <span class="tk-str">&quot;gloo&quot;</span>
+    <span class="tk-kw">if</span> <span class="tk-kw">not</span> dist.<span class="tk-attr">is_initialized</span>():
+        os.<span class="tk-attr">environ</span>.<span class="tk-attr">setdefault</span>(<span class="tk-str">&quot;MASTER_ADDR&quot;</span>, <span class="tk-str">&quot;127.0.0.1&quot;</span>)
+        os.<span class="tk-attr">environ</span>.<span class="tk-attr">setdefault</span>(<span class="tk-str">&quot;MASTER_PORT&quot;</span>, <span class="tk-str">&quot;29513&quot;</span>)
+        dist.<span class="tk-attr">init_process_group</span>(
+            backend<span class="tk-op">=</span>backend,
+            rank<span class="tk-op">=</span><span class="tk-fn">int</span>(os.<span class="tk-attr">environ</span>.<span class="tk-attr">get</span>(<span class="tk-str">&quot;RANK&quot;</span>, <span class="tk-str">&quot;0&quot;</span>)),
+            world_size<span class="tk-op">=</span><span class="tk-fn">int</span>(os.<span class="tk-attr">environ</span>.<span class="tk-attr">get</span>(<span class="tk-str">&quot;WORLD_SIZE&quot;</span>, <span class="tk-str">&quot;1&quot;</span>)),
+        )
+    device <span class="tk-op">=</span> <span class="tk-str">&quot;cuda&quot;</span> <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>() <span class="tk-kw">else</span> <span class="tk-str">&quot;cpu&quot;</span>
+    <span class="tk-kw">return</span> <span class="tk-fn">init_device_mesh</span>(device, (dist.<span class="tk-attr">get_world_size</span>(),),
+                            mesh_dim_names<span class="tk-op">=</span>(<span class="tk-str">&quot;shard&quot;</span>,)), device
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">apply_fsdp</span>(model, mesh, reshard_after_forward<span class="tk-op">=</span><span class="tk-kw">True</span>):
+    <span class="tk-str">&quot;&quot;&quot;关键：bottom-up 逐层 fully_shard，粒度 = 通信组 = 重叠单位。&quot;&quot;&quot;</span>
+    mp_policy <span class="tk-op">=</span> <span class="tk-fn">MixedPrecisionPolicy</span>(
+        param_dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>,   <span class="tk-com"># all-gather 出来的是 bf16（用于计算）</span>
+        reduce_dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float32</span>,   <span class="tk-com"># reduce-scatter 用 fp32（数值稳定）</span>
+    )
+    <span class="tk-kw">for</span> layer <span class="tk-kw">in</span> model.<span class="tk-attr">layers</span>:       <span class="tk-com"># 逐层切：block 级通信组</span>
+        <span class="tk-fn">fully_shard</span>(layer, mesh<span class="tk-op">=</span>mesh, mp_policy<span class="tk-op">=</span>mp_policy,
+                    reshard_after_forward<span class="tk-op">=</span>reshard_after_forward)
+    <span class="tk-fn">fully_shard</span>(model, mesh<span class="tk-op">=</span>mesh, mp_policy<span class="tk-op">=</span>mp_policy,
+                reshard_after_forward<span class="tk-op">=</span>reshard_after_forward)
+    <span class="tk-kw">return</span> model
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">main</span>():
+    mesh, device <span class="tk-op">=</span> <span class="tk-fn">build_mesh</span>()
+    model <span class="tk-op">=</span> <span class="tk-fn">Model</span>(d<span class="tk-op">=</span><span class="tk-num">1024</span>, n_layers<span class="tk-op">=</span><span class="tk-num">4</span>).<span class="tk-attr">to</span>(device)
+
+    <span class="tk-com"># 顺序很重要：先 fully_shard，再建 optimizer。</span>
+    <span class="tk-com"># 官方原话：&quot;Note the optimizer is constructed after applying fully_shard.&quot;</span>
+    <span class="tk-com"># 顺序反了 → optimizer 拿到普通 Tensor 而不是 DTensor，梯度同步语义就错了。</span>
+    model <span class="tk-op">=</span> <span class="tk-fn">apply_fsdp</span>(model, mesh, reshard_after_forward<span class="tk-op">=</span><span class="tk-kw">True</span>)
+    optim <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">optim</span>.<span class="tk-attr">AdamW</span>(model.<span class="tk-attr">parameters</span>(), lr<span class="tk-op">=</span><span class="tk-num">1e-4</span>)
+
+    <span class="tk-kw">if</span> <span class="tk-typ">torch</span>.<span class="tk-attr">cuda</span>.<span class="tk-attr">is_available</span>():
+        ids <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randint</span>(<span class="tk-num">0</span>, <span class="tk-num">4096</span>, (<span class="tk-num">4</span>, <span class="tk-num">128</span>), device<span class="tk-op">=</span>device)
+        <span class="tk-kw">for</span> _ <span class="tk-kw">in</span> <span class="tk-fn">range</span>(<span class="tk-num">3</span>):
+            loss <span class="tk-op">=</span> <span class="tk-fn">model</span>(ids).<span class="tk-attr">float</span>().<span class="tk-attr">pow</span>(<span class="tk-num">2</span>).<span class="tk-attr">mean</span>()
+            loss.<span class="tk-attr">backward</span>()
+            <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">clip_grad_norm_</span>(model.<span class="tk-attr">parameters</span>(), <span class="tk-num">1.0</span>)  <span class="tk-com"># DTensor 开箱即用</span>
+            optim.<span class="tk-attr">step</span>()
+            optim.<span class="tk-attr">zero_grad</span>(set_to_none<span class="tk-op">=</span><span class="tk-kw">True</span>)
+        <span class="tk-kw">if</span> dist.<span class="tk-attr">get_rank</span>() <span class="tk-op">==</span> <span class="tk-num">0</span>:
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;3 步训练完成, loss = {loss.item():.4f}&quot;</span>)
+
+    dist.<span class="tk-attr">destroy_process_group</span>()
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">main</span>()</code></pre>
+<blockquote><p><strong>两个容易踩的坑</strong>： 1. <strong>optimizer 必须在 <code>fully_shard</code> 之后建</strong>——顺序反了，optimizer 拿到的是普通 Tensor 而不是 DTensor，梯度同步语义直接错掉。 2. <strong><code>model(input)</code> 而不是 <code>model.forward(input)</code></strong>——FSDP2 靠 pre-forward hook 触发 all-gather，绕过去就等于没分片（要直接调 <code>forward</code>，得用 <code>register_fsdp_forward_method</code>）。</p></blockquote>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 7B 模型用 <code>FULL_SHARD</code> 跑 8 卡，每步通信量是多少？如果换成 <code>reshard_after_forward=False</code>，显存和通信各怎么变？<strong>在 100 GbE 跨节点的网络上你会选哪个？</strong></li>
+</ol>
+<ol>
+<li>官方文档说只在 root 上 <code>fully_shard</code> 是 &quot;almost never what you want&quot;。照这么写会同时损失哪两样东西？为什么&quot;多次 <code>fully_shard</code> 调用&quot;比&quot;一个大 <code>bucket_cap_mb</code>&quot;更好？</li>
+</ol>
+<ol>
+<li>FSDP2 的 <code>reshard_after_forward</code> 取 <code>True</code> / <code>False</code> / <code>8</code>（int）分别对应什么语义？什么时候该用 int 形态？</li>
+</ol>
+<ol>
+<li>FSDP2 里 all-gather 和 reduce-scatter 跑在两个 CUDA stream 上，为什么官方还说它们&quot;在 wire 上是串行的&quot;？要怎么修？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><code>FULL_SHARD</code> 8 卡：每步 3 次 collective（forward 参数 AG、backward 参数 AG、backward 梯度 RS），各搬 <code>Ψ</code>，共 <strong><code>3Ψ</code></strong>。改 <code>False</code>（= <code>SHARD_GRAD_OP</code>）：通信降到 <strong><code>2Ψ</code></strong>（省掉 backward 那次参数 AG），显存从 <code>Ψ + 15Ψ/N</code> 涨到 <code>2Ψ + 14Ψ/N</code>。<strong>100 GbE 跨节点选 <code>False</code></strong>——用显存换带宽，因为跨节点带宽比显存紧张得多，而且省下的 33% 通信量直接落在关键路径上。</li>
+</ol>
+<ol>
+<li>同时损失<strong>重叠</strong>和<strong>显存</strong>。<strong>重叠</strong>：通信组 = 一次 <code>fully_shard</code> 覆盖的参数集合，只切 root 就得到一个覆盖全模型的巨大组，执行序列退化成 <code>all-gather(全部) → forward → backward → reduce-scatter</code>，两次阻塞通信中间夹整段计算，零流水。<strong>显存</strong>：全模型参数同时 unsharded，峰值退化到接近 DDP。<strong>多次调用更好</strong>，是因为它把&quot;通信粒度&quot;这个旋钮从<strong>一个数值参数</strong>变成了<strong>你的模型结构</strong>——粒度更细 = 通信组更小 = 更可重叠，同时每组参数更少 = 峰值显存更低。</li>
+</ol>
+<ol>
+<li><code>True</code> = forward 后释放 unsharded 参数，backward 重新 all-gather（= <code>FULL_SHARD</code> / ZeRO-3，通信 <code>3Ψ</code>）；<code>False</code> = forward 后<strong>保持</strong> unsharded，backward 不需要重新 AG（= <code>SHARD_GRAD_OP</code> / ZeRO-2，通信 <code>2Ψ</code>，显存多 <code>Ψ</code>）；<code>8</code> = forward 后<strong>重分片到 8 个 rank</strong>（通常节点内），backward 的 AG 只在节点内发生（= ZeRO++ 的 hpZ）。<strong>该用 int 的场景：跨节点网络慢而节点内是 NVLink</strong>——<code>True</code> 会让 backward 的参数 AG 走跨节点链路，<code>8</code> 把这一步钉在 NVLink 域内。默认 <code>None</code> 的语义是：非 root <code>True</code>，root <code>False</code>。</li>
+</ol>
+<ol>
+<li>因为默认<strong>共用同一个 NCCL communicator</strong>，而 NCCL 一个 communicator 一次只处理一个 collective——两个 stream 只是让 CPU 能交错下发，collective 在链路/总线上的执行仍然排队。修法是给 reduce-scatter 单独开一个 process group（<code>dist.new_group(..., use_local_synchronization=True)</code>）。这是&quot;软件层并行 ≠ 硬件层并行&quot;的典型陷阱。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>ZeRO++ 论文</strong>（arXiv:2306.10209）的 §2 &quot;Communication Characterization for ZeRO&quot; 和 §3.2 &quot;Hierarchical Partitioning&quot;，记 3 条：</p>
+<ol>
+<li>论文把 ZeRO-3 的通信拆成哪三次 collective、各搬多少？记下这张表，并对照今天第 1 节算出的 <code>3Ψ</code>。</li>
+<li><code>hpZ</code> 是怎么用&quot;每个节点留一份二级参数副本&quot;把 backward 的跨节点 all-gather 降到 <strong>0</strong> 的？代价是什么？（提示：这就是 <code>reshard_after_forward=8</code> 的思想）</li>
+<li><code>qwZ</code> 和 <code>qgZ</code> 分别压的是哪一次 collective？论文声称总通信量从 <code>3M</code> 降到 <code>0.75M</code>，<strong>这 4 倍里每一项各贡献了多少</strong>？</li>
+</ol>
+<p><strong>再可选</strong>：PyTorch FSDP2 官方文档（<code>https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html</code>）的 &quot;Communication Grouping and Scheduling&quot; 一节——那里有 forward 和 backward 两张重叠时序图，还有 <code>reshard_after_forward</code> 的完整语义表。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把&quot;分片&quot;这件事讲透了：<strong>ZeRO 切的是层与层之间</strong>（每个 rank 负责不同的层，通信发生在层与层的边界，可以和计算重叠）。</p>
+<p>但如果模型大到<strong>单层都放不下</strong>呢？那就必须切层<strong>内部</strong>——把一个 <code>nn.Linear</code> 的输出通道切成几份，各卡算一部分，再 all-reduce 起来。<strong>这是两种完全不同的切法</strong>：ZeRO 的通信在&quot;层外&quot;，能重叠；TP 的通信在&quot;层内&quot;，<strong>在关键路径上，无法重叠</strong>。</p>
+<p>明天我们算清这笔账，并解释为什么业界的标准答案是 <strong>TP 放在节点内（NVLink 快 + 通信量小）、ZeRO 放在节点间（通信量大但可重叠）</strong>。</p>
+<blockquote><p>今天的坑留给明天：<strong>FSDP2 的 <code>reshard_after_forward=8</code> 已经在做&quot;限制通信范围&quot;这件事了</strong>，而 TP 更是把整张通信图钉死在节点内——明天你会看到，这两件事背后的直觉是同一个：<strong>通信范围越小越好，前提是这个范围内带宽够高。</strong></p></blockquote>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-18-zero-fsdp.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

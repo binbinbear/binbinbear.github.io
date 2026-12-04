@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 22：大股东、减持与解禁</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 22：大股东、减持与解禁</h1>
+  <span class="meta">Day 22 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-22大股东减持与解禁">Day 22：大股东、减持与解禁</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-21">本课依赖的前课（Day 21）</a>
+    <a class="lvl3" href="#类比-1整栋楼的主人-什么是大股东">类比 1：整栋楼的主人 —— 什么是「大股东」</a>
+    <a class="lvl3" href="#类比-2预售商品的发货期-什么是限售股和解禁">类比 2：预售商品的发货期 —— 什么是「限售股」和「解禁」</a>
+    <a class="lvl3" href="#类比-3餐馆老板卖铺面-减持背后有好几种动机">类比 3：餐馆老板卖铺面 —— 减持背后有好几种动机</a>
+    <a class="lvl3" href="#类比-4拼单群里的凑够人数才能发货-解禁的规模感">类比 4：拼单群里的「凑够人数才能发货」 —— 解禁的规模感</a>
+    <a class="lvl3" href="#想知道一条股东消息值不值得琢磨先过三道筛">想知道一条股东消息值不值得琢磨，先过三道筛</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#一句话把这一节串起来-1">一句话把这一节串起来</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-为什么公司要设锁定期让价格先被市场发现">3.1 为什么公司要设锁定期：让价格先被市场发现</a>
+    <a class="lvl3" href="#32-解禁冲击到底有多大看三个数字不看日期">3.2 解禁冲击到底有多大：看三个数字，不看日期</a>
+    <a class="lvl3" href="#33-减持的三条通道和一条提前打招呼的规矩">3.3 减持的三条通道，和一条「提前打招呼」的规矩</a>
+    <a class="lvl3" href="#34-股权质押一个下跌可能引发的连锁反应">3.4 股权质押：一个下跌可能引发的连锁反应</a>
+    <a class="lvl3" href="#35-回购把蛋糕切得更细不等于蛋糕变大">3.5 回购：把蛋糕切得更细，不等于蛋糕变大</a>
+    <a class="lvl3" href="#一句话把这一节串起来-2">一句话把这一节串起来</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1大股东减持说明公司要完">误解 1：「大股东减持，说明公司要完。」</a>
+    <a class="lvl3" href="#误解-2解禁就是一批股票要砸下来所以是利空">误解 2：「解禁就是一批股票要砸下来，所以是利空。」</a>
+    <a class="lvl3" href="#误解-3大股东减持是利空那他反过来买回来就是利多吧">误解 3：「大股东减持是利空，那他反过来买回来就是利多吧？」</a>
+    <a class="lvl3" href="#误解-4只要大股东在减持股价跌的时候就别碰等他卖完了就稳了">误解 4：「只要大股东在减持，股价跌的时候就别碰，等他卖完了就稳了。」</a>
+    <a class="lvl3" href="#误解-5股权质押比例高说明大股东很缺钱公司肯定有问题">误解 5：「股权质押比例高，说明大股东很缺钱，公司肯定有问题。」</a>
+    <a class="lvl3" href="#误解-6回购说明公司很有信心股价要涨了">误解 6：「回购说明公司很有信心，股价要涨了。」</a>
+    <a class="lvl3" href="#一句话把误解收口">一句话把误解收口</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡听到一条股东消息过这-5-个问题">一张口袋卡：听到一条股东消息，过这 5 个问题</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-22大股东减持与解禁">Day 22：大股东、减持与解禁</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 大股东卖股票这件事本身不传递任何方向，它传递的是信息：他为什么卖，比他卖了更值得读。</strong> <strong>2. 解禁不是「利空」，解禁只是「一批股票从不能卖变成可以卖」；决定影响大小的是这批股票的规模、想卖的人数，以及同期公司本身在发生什么。</strong> <strong>3. 读股东行为要看三个维度：谁在卖（身份）、卖多少（比例）、什么时候卖（时点）；只看「某某股东减持了」这几个字，你拿到的不是结论，是一句没有信息量的话。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-21">本课依赖的前课（Day 21）</h3>
+<p>昨天我们讲内幕信息：什么算内幕信息、为什么拿它去交易违法。今天这一课要用的，是昨天留下的那条界线的另一半。</p>
+<p>昨天那条线的关键结论是：<strong>「内部人知道公司的事」本身不违法，违法的是「用还没公开的重大信息去做交易」。</strong> 大股东正好站在这条线的起点上 —— 他知道公司的事，比外面任何人都早、都多。但他的股份交易几乎全部发生在<strong>信息已经公开之后</strong>，因为规则要求他做交易之前先公告。</p>
+<p>所以今天这一课的主角，是一个<strong>合法地知道很多事、并且被要求在行动前先说一声</strong>的人。他做的每一个动作，性质上和昨天那个「偷偷知道内幕然后抢跑」的人完全相反。</p>
+<p>顺带回指 Day 19（市场参与者）：那天我们把市场里的人按动机分了类。大股东属于那天说的<strong>产业资本</strong>那一类 —— 他不是来炒价的，他是因为「这家公司跟我有关」才在场。<strong>这是理解他一切行为的前提。</strong></p>
+<h3 id="类比-1整栋楼的主人-什么是大股东">类比 1：整栋楼的主人 —— 什么是「大股东」</h3>
+<p>想象一栋临街的商业楼，共 100 个铺面。</p>
+<ul>
+<li>一个路人买下其中 1 个铺面，他是<strong>小股东</strong>。</li>
+<li>一个人买下 5 个铺面，规则要求他必须公开登记：他是谁、买了多少、打算干什么。他是<strong>大股东</strong>。</li>
+<li>如果一个人买下 60 个铺面，并且整栋楼的经营、装修、租约都他说了算，他就不只是「大股东」了，他是<strong>控股股东</strong>。</li>
+</ul>
+<p>在这个类比里，「持股比例」就是「你手里有多少铺面」。<strong>市值 100 亿的公司，你持股 0.001%，对应的是一平米都不到的铺面；你持股 30%，对应的是三十个铺面。</strong> 股价高低和你的份额完全是两件事 —— 这正是 Day 3 讲过的「市值与股价的区别」，今天会在股东行为上重新撞见一次。</p>
+<p>关键是：<strong>大股东和普通股东买的是同一种东西，但「占比」不一样，导致他对这件事的利害关系不一样。</strong> 一整栋楼的涨跌，房东关心的是资产总额；租客关心的是自己那 30 平米。同一栋楼，两种视角。</p>
+<h3 id="类比-2预售商品的发货期-什么是限售股和解禁">类比 2：预售商品的发货期 —— 什么是「限售股」和「解禁」</h3>
+<p>再换一个场景：一件新商品在出厂前要经过质检、备货、铺货渠道。厂家说：<strong>「这批货我先压在仓库里，三个月后才上架卖。」</strong> 这三个月里，货是厂家的，但消费者买不到。</p>
+<p>股票里的<strong>限售股</strong>就是这么回事。一部分股份在某个时间点之前，不能转让给市场之外的任何人 —— 相当于仓库里压着的货，不能流通。</p>
+<p><strong>解禁</strong>，就是那个「可以上架」的时间点到了。解禁不等于货立刻被抢购，也不等于没人要 —— 它只是<strong>允许流通</strong>这件事从「不允许」变成了「允许」。</p>
+<p>这个类比特别重要，因为它顺手拆掉一个误解：<strong>解禁是「权限变化」，不是「行为变化」。</strong> 钥匙交到人手上，跟人立刻推门进去，是两件事。</p>
+<h3 id="类比-3餐馆老板卖铺面-减持背后有好几种动机">类比 3：餐馆老板卖铺面 —— 减持背后有好几种动机</h3>
+<p>张老板开了一家餐馆，开了 12 年，生意一直不错。他手里有这家店 60% 的股份，另外 40% 在几个合伙人手上。</p>
+<p>现在张老板做了一个动作：他把他手上 60% 里的一部分卖掉，换成现金。</p>
+<p><strong>这个动作本身，能告诉你「餐馆明天就不开了」吗？</strong> 不能。他至少有五个完全不同的理由：</p>
+<ol>
+<li>他要退休了，想把资产变成现金养老（跟餐馆生意无关）。</li>
+<li>他看上了另一个项目，想把钱投进去（餐馆照样开）。</li>
+<li>餐馆要扩张，他要去银行抵押贷款，而银行不接受股权抵押，只接受现金（他在做的是「给公司融资」，方向甚至是扩张）。</li>
+<li>他的个人资产太集中在一家餐馆上，想分散风险（这是理性行为，不是看衰）。</li>
+<li>餐馆确实出了问题，他在把能拿回来的钱拿回来。</li>
+</ol>
+<p><strong>同一个动作，五种可能，而且只有第 5 种跟「公司变差了」有关。</strong> 这就是为什么「某某股东减持」这几个字本身几乎不含信息量 —— 它把五种截然不同的故事压缩成了一句话。</p>
+<h3 id="类比-4拼单群里的凑够人数才能发货-解禁的规模感">类比 4：拼单群里的「凑够人数才能发货」 —— 解禁的规模感</h3>
+<p>拼过单的人都知道：人数不够，商家不发货，只能等着。人数够了，一次性发出去。</p>
+<p>股票里的解禁有点像这个，但更精确一点：<strong>一批货到了可以上架的时间点，而「想要这批货的人」早就在等着了。</strong> 关键数字不是「有多少货解禁了」，而是「这批货相对于平时每天在市场上流通的量，有多大」。</p>
+<p>假设（这是假设的数字，不是真实数据）：某公司总共 10 亿股，这次解禁 1 亿股。如果它原来每天在市场上换手的量是 500 万股，那这 1 亿股相当于 200 天的日常换手量 —— 这是个很大的数字。如果这家公司总股本是 100 亿股，同样解禁 1 亿股，那只相当于 20 天日常换手量 —— 小得多。</p>
+<p><strong>同样「解禁 1 亿股」这条新闻，落在两家公司身上，分量完全不同。</strong> 所以下次看到「某某公司即将解禁」，第一个该问的不是「这是不是利空」，而是「相对于它平时的成交量，这批货大不大」。</p>
+<h3 id="想知道一条股东消息值不值得琢磨先过三道筛">想知道一条股东消息值不值得琢磨，先过三道筛</h3>
+<p>到这里，我们已经把机制讲完了，但真正拿到一条新闻时，你面对的还是一堆散乱的事实。<strong>所以在第 1 节末尾，先给一个可以立刻上手的框架 —— 以后每看到一条股东相关的消息，过这三道筛就够了。</strong></p>
+<p><strong>第一道：他是谁。</strong> 是创始人、是财务投资人、是员工持股、还是某种特殊身份的股东？<strong>身份决定了动机，而动机决定了这件事跟公司经营有没有关系。</strong> 一个拿了 3 年期回报、准备退出的财务投资人，和一个把公司当成自己孩子的大股东，做同一个动作，含义完全相反。</p>
+<p><strong>第二道：卖多少。</strong> 相对总股本、相对流通盘、相对每天的成交量，<strong>这三个分母缺一不可</strong>。<strong>「卖 1%」在没有分母的数字里没有意义 —— 1% 可能是一周就能被消化掉的量，也可能是几十天的成交量。</strong></p>
+<p><strong>第三道：什么时候。</strong> 是公司刚公布了好消息之后的常规兑现？是股价跌到某个位置之后的被动动作（比如股权质押被触发）？还是根本就在一个什么特别的日子？<strong>时点往往比动作本身更能说明动机。</strong></p>
+<p><strong>这三道筛筛完，剩下的才是「跟公司经营有关」的那部分信息 —— 而且那部分，通常只占全部事实的一小半。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>大股东是一个「知道得多、并且被要求先公告」的人；减持是他的一个动作，动机可以有五种；解禁是「从不能卖到可以卖」的权限变化，规模要相对成交量来看。</strong> 三件事合起来就一句话：<strong>股东行为提供的是信息，不是结论；你必须自己去读那个信息里的变量。</strong></p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面 9 个词，是你以后在任何财经新闻里都会遇见的。每个词先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 大股东（substantial shareholder）</strong></p>
+<p>一句话：<strong>持股比例达到规定门槛（内地一般是 5%）以上、并且有义务公开披露自己动向的股东。</strong></p>
+<p>类比回扣：整栋楼里买下 5 个以上铺面、必须去登记处备案的那位老板。<strong>注意门槛是「规则定的」，不是「他最大」</strong> —— 一家 100 亿市值的公司，5% 是 5 亿；一家 20 亿的公司，5% 是 1 亿。<strong>同样的比例，在不同公司里是不同的分量。</strong></p>
+<p><strong>② 限售股（restricted share）</strong></p>
+<p>一句话：<strong>暂时不能自由卖给市场、必须等一段时间才能流通的股份。</strong></p>
+<p>类比回扣：仓库里压着的那批货。<strong>它的内容和普通股完全一样，同一张股权、同一个分红权、同一个投票权 —— 唯一的区别是「现在能不能转手」。</strong> 这一点特别重要：<strong>限售股不是「次等股」，它只是被锁住了一段。</strong></p>
+<p><strong>③ 锁定期（lock-up period）</strong></p>
+<p>一句话：<strong>限售股必须等待的那段时间，通常是 1 年、2 年或 3 年。</strong></p>
+<p>类比回扣：预售商品压在仓库里的那三个月。<strong>锁定期的长短，通常由当初上市的规则和公司股东的承诺共同决定。</strong></p>
+<p><strong>④ 解禁（lifting of restrictions）</strong></p>
+<p>一句话：<strong>锁定期结束的那一刻，限售股变成可以自由流通的普通股。</strong></p>
+<p>类比回扣：厂家说「三个月后上架」，三个月到了。<strong>解禁是一个日期，不是一个动作</strong> —— 它本身什么都没做，只是把一扇门打开。</p>
+<p><strong>⑤ 减持（reducing one&#x27;s holdings）</strong></p>
+<p>一句话：<strong>持股比例较高的股东把自己手里的股票卖出去，让自己的持股比例下降。</strong></p>
+<p>类比回扣：餐馆老板卖掉一部分铺面。<strong>它是已经在发生或已经公告的事实，不是一个对谁的建议。</strong></p>
+<p><strong>⑥ 预披露（prior disclosure）</strong></p>
+<p>一句话：<strong>大股东想卖股票，必须先把「我打算在什么时间范围、大约卖多少」公告出来，然后才能动手。</strong></p>
+<p>类比回扣：整栋楼的房东要转手铺面，得先在物业备案、写明挂牌时间和价格。<strong>这条规则是今天这一课最重要的制度基础 —— 它把「悄悄跑掉」这个可能性，从大股东的行为清单里删掉了。</strong></p>
+<p><strong>⑦ 大宗交易（block trade）</strong></p>
+<p>一句话：<strong>在正常集中竞价之外，一次性大额成交的通道，通常有一定折价，交易双方在场外先谈好。</strong></p>
+<p>类比回扣：批发商跟渠道商私下谈好一整批货的价格，直接走仓库，不在零售货架上卖。<strong>它的好处是量大、不冲击实时价格；代价是价格通常不如零售价。</strong></p>
+<p><strong>⑧ 股权质押（share pledging）</strong></p>
+<p>一句话：<strong>股东把自己的股票抵押给金融机构换取资金，股价跌到某个程度可能被强制处置。</strong></p>
+<p>类比回扣：拿铺面去抵押贷款。<strong>这是大股东「为什么需要卖股票」的一个非常实际的答案，而且它跟公司经营好坏没关系。</strong></p>
+<p><strong>⑨ 回购（share buyback）</strong></p>
+<p>一句话：<strong>公司用自己账上的钱买回自己的股票。</strong></p>
+<p>类比回扣：餐馆老板自己掏钱把铺面买回来。<strong>回购和减持方向完全相反 —— 一个是把股票从市场上收回来放进公司，一个是从股东手里拿走放进市场。</strong></p>
+<h3 id="一句话把这一节串起来-1">一句话把这一节串起来</h3>
+<p><strong>这些词串起来是一条完整的因果链：锁定期让一部分股份暂时不能卖，解禁让它们可以卖，解禁后如果有人要离场就得走减持，而减持因为有预披露规则，所以你会提前知道。</strong> 你看到的每一条新闻，都是这条链上的一环。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-为什么公司要设锁定期让价格先被市场发现">3.1 为什么公司要设锁定期：让价格先被市场发现</h3>
+<h4 id="类比-5新楼盘的限售期-为什么不能让你拿到钥匙就倒手">类比 5：新楼盘的限售期 —— 为什么不能让你拿到钥匙就倒手</h4>
+<p>有些城市的新房有「限售期」：你花几成首付抢到了房，合同里写着两年内不能转让、不能出租。开发商和监管为什么这么规定？两个理由：</p>
+<ol>
+<li><strong>房子本身还没交付</strong>，产权、配套、质量都还可能出问题，先锁一段时间是对买家的保护。</li>
+<li><strong>更关键的是让价格被市场发现</strong>。如果一个刚开盘就允许所有人立刻转手，那么最早拿到房、拿到成本最低、信息最全的那批人，可以先把房子推高再卖掉；而接盘的是那些刚被「开盘热销」气氛带动、还没来得及看清情况的人。<strong>价格里装的就不再是「所有人对房子的判断」，而是「谁离信息源更近」。</strong></li>
+</ol>
+<p>股票锁定期防的正是后面这件事。<strong>一家公司上市时，发行价是定出来的；而老股东、创始人、员工对公司的了解，远远超过买新股的人。</strong> 如果上市当天他们就能全部卖光，新股价格里就掺进了「内部人随时可以走」的水分，而承担这个水分的是二级市场上所有普通投资者。</p>
+<p>所以锁定期不是「为难大股东」，是<strong>给市场留出一段时间，让价格自己找位置</strong>。这一点跟 Day 21 讲的「价格发现」是同一件事的两个侧面：Day 21 讲的是内幕交易破坏价格发现，这里的锁定期是防止破坏发生的前置安排。</p>
+<h3 id="32-解禁冲击到底有多大看三个数字不看日期">3.2 解禁冲击到底有多大：看三个数字，不看日期</h3>
+<p>一个解禁事件的影响，取决于三个可以算出来的量。假设一家公司总股本 20 亿股、流通股 8 亿股，最近一次解禁 1 亿股，过去 60 个交易日平均每天成交 4000 万股（<strong>以下数字全部是假设，用来演示算法，不是任何真实公司的情况</strong>）：</p>
+<table><thead><tr><th>要算的量</th><th>怎么算</th><th>这个例子里</th><th>它说明什么</th></tr></thead><tbody><tr><td>占总股本的比例</td><td>解禁股数 ÷ 总股本</td><td>1 亿 ÷ 20 亿 = 5%</td><td>这批股份在「公司有多大」这个尺子上的分量</td></tr><tr><td>占流通盘的比例</td><td>解禁股数 ÷ 流通股</td><td>1 亿 ÷ 8 亿 = 12.5%</td><td>这批股份在「平时真正在市场上换手的部分」里的分量</td></tr><tr><td>相当于多少天成交量</td><td>解禁股数 ÷ 日均成交量</td><td>1 亿 ÷ 4000 万 = 25 天</td><td>如果这批股票想在正常节奏里被消化掉，需要多长</td></tr></tbody></table>
+<p><strong>三个数字要一起看。</strong> 5% 听起来不小，但如果是 12.5% 的流通盘、相当于 25 天的成交量，那市场完全有时间慢慢消化；反过来，一个只占总股本 1% 的解禁，如果公司平时一天只成交 100 万股，那它相当于 100 天成交量，反而更值得留意。</p>
+<p><strong>这就是为什么「解禁」这个新闻本身信息量很低，「解禁占流通盘多少、相当于多少天成交量」才有信息量。</strong> 前者是日历，后者才是账。</p>
+<p>还有第四个更重要的变量，而且它根本不在公告里：<strong>这批股票的主人是谁，愿不愿意卖。</strong> 有些持股是战略性的、长期的（创始人、员工激励、战略投资者），解禁只是解除了时间限制，人根本没打算走；有些是财务投资人，锁定期一过本来就等着走。<strong>同一批解禁股份，两种完全不同的含义。</strong></p>
+<h3 id="33-减持的三条通道和一条提前打招呼的规矩">3.3 减持的三条通道，和一条「提前打招呼」的规矩</h3>
+<h4 id="类比-6批发市场的走量单-三种卖法三种代价">类比 6：批发市场的走量单 —— 三种卖法，三种代价</h4>
+<p>同样一批 1000 件货，商家有三种出手方式：</p>
+<ol>
+<li><strong>摆在零售货架上卖</strong> —— 卖得贵，但一件一件来，量大就压时间，而且会占用店员和摊位。</li>
+<li><strong>走批发市场整批出</strong> —— 一次出手，价格让一让，但省时间省地方。</li>
+<li><strong>跟老客户私下谈好直接拉走</strong> —— 双方都省事，但价格只有这两个谈的人知道。</li>
+</ol>
+<p>股东卖出股份，通道大致也是这三类：</p>
+<table><thead><tr><th>通道</th><th>通俗说法</th><th>特点</th></tr></thead><tbody><tr><td>集中竞价</td><td>摆在零售货架上卖</td><td>挂在公开市场逐笔成交，价格实时体现，卖方不指定对象</td></tr><tr><td>大宗交易</td><td>走批发市场整批出</td><td>场外协商成交，通常有一定折价，一次量大，对盘面冲击小</td></tr><tr><td>协议转让</td><td>跟老客户私下拉货</td><td>直接卖给特定对象，通常涉及控制权或大比例持股转让</td></tr></tbody></table>
+<p><strong>同一个人、同一个动机、同一批股票，换条通道卖，成本和信号意义完全不同。</strong> 所以看一条减持新闻，通道本身就是信息：走大宗交易的，往往说明股东在意的是「尽快拿到钱」而不是「卖个好价」；走协议转让的，往往涉及持股结构的整体安排。</p>
+<h4 id="那条提前打招呼的规矩就是预披露">那条「提前打招呼」的规矩，就是预披露</h4>
+<p>正因为大股东卖的是「公司的一部分」，监管要求他在动手之前先公开：<strong>打算在什么时间范围内、大约卖多少股。</strong> 这条规矩的实际后果有三个：</p>
+<ul>
+<li><strong>你有机会提前知道。</strong> 新闻里说「某某股东拟减持不超过 X%」，意思是他<strong>打算</strong>，不是<strong>已经</strong>。</li>
+<li><strong>他不能一口气全卖完。</strong> 规则对减持的比例和频率有上限，通常按滚动周期计算。这意味着即便解禁了 12.5% 的流通盘，他也不可能在几天之内全倒出来。</li>
+<li><strong>窗口期不能动。</strong> 在定期报告披露前后、重大事项期间，减持是被限制或禁止的。</li>
+</ul>
+<p><strong>这三点合起来，把「解禁」和「砸盘」之间的时间关系拉长了。</strong> 解禁是「门开了」，减持是「有人开始走」，而门开了之后走多快、走多少，取决于那一堆约束条件 ——<strong>而中间最难的那一段，公告不会告诉你。</strong></p>
+<h3 id="34-股权质押一个下跌可能引发的连锁反应">3.4 股权质押：一个下跌可能引发的连锁反应</h3>
+<h4 id="类比-7连锁抵押-为什么跌下去会有踩踏">类比 7：连锁抵押 —— 为什么跌下去会有踩踏</h4>
+<p>老王有一套房子，价值 100 万。他拿去做抵押，贷了 60 万。现在房价跌到 80 万。</p>
+<ul>
+<li>银行不会马上收房，先会打电话：补 10 万现金进来，别让我动手。</li>
+<li>老王手上没有 10 万。</li>
+<li>他只能把房子挂出去卖，或者把房子让出去。</li>
+<li>而他让出去的时候，价格往往比刚才那个 80 万还低。</li>
+</ul>
+<p><strong>这就是股权质押的机制。</strong> 股东质押融资，股价跌到某个比例，银行要求补充担保（追加质押、还款），股东如果拿不出钱，股份就可能被处置卖出；卖出本身又压低股价，触发更多质押账户的警戒线。<strong>这不是「有人看空」，这是一个由规则自动推进的机械过程。</strong></p>
+<p>所以看股权质押比例高不高，真正该看的不是「比例高 = 公司要出事」，而是：<strong>这家公司的股价如果再跌一段，最先扛不住的是谁。</strong> 这是判断风险传导路径的问题，跟判断公司经营是两回事。</p>
+<h3 id="35-回购把蛋糕切得更细不等于蛋糕变大">3.5 回购：把蛋糕切得更细，不等于蛋糕变大</h3>
+<h4 id="类比-8十个人分-100-块钱老板收回自己那份">类比 8：十个人分 100 块钱，老板收回自己那份</h4>
+<p>十个人分 100 块钱，每人 10 块。老板说：我出 10 块，把我那份收回来。</p>
+<ul>
+<li>池子里还是 100 块（老板的钱进来了）。</li>
+<li>但现在只剩 9 个人分，每人分到 11.1 块。</li>
+<li><strong>每个人的份额确实变大了。</strong></li>
+</ul>
+<p>这就是回购在做的事：公司用现金买回股份，流通在外的股份变少，<strong>每股对应的权益变大</strong>（这就是为什么很多分析里会提「每股收益被增厚」）。</p>
+<p><strong>但类比也顺手拆掉一个误解：份额变大，不等于每个人都变富了。</strong> 老板收回来那 10 块钱进了池子，所以公司账上的现金少了。<strong>回购把「公司少了一块现金」换成了「你手上那块占比更大」</strong> —— 这是两件事，只看后面那件会得出片面结论。</p>
+<p><strong>所以回购本身并不等于强烈的看好信号。</strong> 它可能确实是管理层认为股价被低估了，也可能只是公司现金太多、找不到比还钱给股东更好的用途（Day 9 讲过的「筹资现金流」那一套）。<strong>判断回购的含金量，看三个东西：回购的钱从哪来（经营赚的还是借的）、回购的规模相对公司市值多大、回购之后公司账上还剩多少现金。</strong> 这三个问题的答案，比「公司宣布回购了」这句话本身有信息量得多。</p>
+<h3 id="一句话把这一节串起来-2">一句话把这一节串起来</h3>
+<p><strong>锁定期是为了让价格先被市场发现；解禁的影响要换算成占总股本、占流通盘、相当于多少天成交量；减持分三条通道、且必须提前公告、还要受比例和窗口期限制；股权质押会让下跌自己往下滚；回购是把现金换成更大的份额，不是凭空多出价值。</strong> 五个机制，共同点是：<strong>它们都不直接告诉你价格往哪走，它们只告诉你「有哪些东西正在动」。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1大股东减持说明公司要完">误解 1：「大股东减持，说明公司要完。」</h3>
+<p><strong>为什么错：因为「减持」和「看衰公司」完全是两件事，而且这个动作可能压根跟公司没关系。</strong></p>
+<p>回想类比 3：餐馆老板卖铺面，有五种理由，其中四种跟餐馆明天还在不在开毫无关系。<strong>大股东的处境也一样</strong> —— 他可能是在还自己的债、可能要给自己养老、可能要把钱投到别的项目、可能是当年那笔投资到期要收回，只有一种才跟公司经营直接相关。</p>
+<p>更关键的是：<strong>大股东比外面任何人都更了解这家公司，所以他卖的真实原因你多半永远不知道。</strong> 你能观察到的只有「他卖了」这个动作，看不到他卖之前脑子里的账。<strong>一个信息不完整的动作，不能直接翻译成对公司的判断。</strong></p>
+<p>而且方向上还有一层反直觉：<strong>一个真正了解公司的人，他的卖出行为本身是有信息量的，但那个信息的方向你猜不出来</strong> —— 他卖可能是因为公司变好了（他要拿钱去做别的更好的机会），也可能是变差了。<strong>你只有猜错的可能，没有猜对的把握。</strong></p>
+<h3 id="误解-2解禁就是一批股票要砸下来所以是利空">误解 2：「解禁就是一批股票要砸下来，所以是利空。」</h3>
+<p><strong>为什么错：因为「可以卖」和「要卖」之间隔着一大堆条件，而新闻标题只讲了前半句。</strong></p>
+<p>拆开看，解禁那天真正发生的事只有一件：<strong>一批股票从「不能自由转让」变成了「可以自由转让」。</strong> 就像仓库的门开了。门开了之后，有多少人推门出去、走多快、一次走多少，取决于：</p>
+<ul>
+<li>这批股票的主人是<strong>长期持有者</strong>（锁定期是形式，压根不打算卖）还是<strong>财务投资人</strong>（等的就是这一天）；</li>
+<li>有没有<strong>减持的比例和频率上限</strong>；</li>
+<li><strong>窗口期</strong>是不是恰好拦住了；</li>
+<li>大宗交易能消化掉多少。</li>
+</ul>
+<p><strong>所以「解禁」这个词本身，不构成任何方向性判断。</strong> 它是一个<strong>日历事件</strong>，不是一个<strong>结论</strong>。把它当结论用，是把「发生了变化」误当成「变化的方向是坏的」。</p>
+<p>正确的用法是：解禁日到了，你会知道一批股票的<strong>属性变了</strong>（从不可流通变成可流通），于是<strong>流通盘的计算需要更新</strong>，而更新之后的数字，会影响你之前算过的所有估值指标。<strong>这是它真正的作用 —— 让你重算，不是让你下判断。</strong></p>
+<h3 id="误解-3大股东减持是利空那他反过来买回来就是利多吧">误解 3：「大股东减持是利空，那他反过来买回来就是利多吧？」</h3>
+<p><strong>为什么错：因为大股东买回自己的股份，和公司回购一样，背后都有一堆非价格性的理由。</strong></p>
+<p>他买回自己的股份，动机可能是：公司确实被低估了；也可能是股价跌到了他用来抵押的警戒线附近，他需要买一点回来稳住抵押品（股权质押里的常见操作）；也可能是他在履行某种承诺；也可能是纯粹的资产配置调整。<strong>这四条你从公告里都看不出来。</strong></p>
+<p><strong>更根本的问题是：这些行为的信息含量，本来就不是价格方向。</strong> Day 21 讲过，价格里应该包含的是「所有人对同一信息的判断」。而一个股东的买卖动作，<strong>只包含他一个人的判断，而且是你看不到他判断依据的那一面</strong>。<strong>你把一个人的局部判断，当成整个市场的共识，这是把样本当全集。</strong></p>
+<h3 id="误解-4只要大股东在减持股价跌的时候就别碰等他卖完了就稳了">误解 4：「只要大股东在减持，股价跌的时候就别碰，等他卖完了就稳了。」</h3>
+<p><strong>为什么错：这个说法同时犯了三个错，而且每一个都很贵。</strong></p>
+<ol>
+<li><strong>它是变相的择时建议</strong>，而且基于一个说不清的变量。「等他卖完」—— 卖完是哪一天？公告里没有这个日期，因为减持本来就可以分批、可以暂停、可以只卖一部分。<strong>你等的那个「稳」，没有一个客观的到达标志。</strong></li>
+<li><strong>它假设了「大股东卖 = 有人在卖 = 股价跌」这条链。</strong> 但真正决定价格的是所有参与者的合力，一个人的卖出可能完全被其他人的买入吸收掉。<strong>你把一个次要变量当成了主要变量。</strong></li>
+<li><strong>它忽略了一整类情况</strong>：股权质押、限售股解禁、大股东出售，<strong>有时候恰恰是股价下跌的原因，而不是结果。</strong> 顺序反过来时，「等他卖完」等来的是下一轮下跌。</li>
+</ol>
+<p><strong>这一条误解值得特别说</strong>：它是这一课最容易被用出来的形态 —— 因为它长得很像「谨慎」，很像「不冲动」。<strong>但一个建立在「我等得到那个信号」上的策略，前提是你真的能观测到那个信号。观测不到的时候，「等」就变成了「一直不行动」，而这不是谨慎，是把决策权交给了一个不存在的时间表。</strong></p>
+<h3 id="误解-5股权质押比例高说明大股东很缺钱公司肯定有问题">误解 5：「股权质押比例高，说明大股东很缺钱，公司肯定有问题。」</h3>
+<p><strong>为什么错：因为质押高说明的是大股东个人的财务状况，不是公司的经营状况 —— 这两件事说的是两个不同的问题。</strong></p>
+<p>用类比 7 的框架：老王拿房子抵押了 60 万，他缺钱，是因为他自己的生意周转出了问题，不是因为他的房子变差了。<strong>公司可以是这栋楼里最值钱的那一栋，而老王依然很缺钱。</strong></p>
+<p>那质押高真正说明什么？<strong>说明如果价格继续跌，这件事会自己往下滚。</strong> 补担保、卖股票、压低价格、触发更多账户警戒线 ——<strong>这是一条机械的传导链，跟公司基本面无关，但它会在特定的价格区间里真实地发生。</strong></p>
+<p><strong>这是这一课最实用的一条工具，因为它把「公司好不好」和「出事的时候会怎样」彻底分开了。</strong> 前者你要看财报（Day 7 到 Day 12 那一整套），后者你要看结构。<strong>两个问题，两套工具。</strong></p>
+<h3 id="误解-6回购说明公司很有信心股价要涨了">误解 6：「回购说明公司很有信心，股价要涨了。」</h3>
+<p><strong>为什么错：因为回购的钱从哪来，回购之后账上还剩多少，这两个问题不问清楚，回购就只是一个好看的动作。</strong></p>
+<p>回到类比 8：十个人分 100 块钱，老板收回自己那份 —— 每个人分到的确实变多了，但<strong>池子里的钱没变，而且老板还往里塞了一份现金</strong>。<strong>如果这份现金本来可以拿去做一件回报更高的事，那这笔交易未必划算。</strong></p>
+<p>所以看回购公告，要问三件事：</p>
+<ul>
+<li><strong>钱从哪来？</strong> 经营赚来的现金、账上原有的闲钱、还是借来的钱？<strong>借来的钱做回购，性质完全不同</strong>（这是 Day 13 讲的利率问题在起作用）。</li>
+<li><strong>规模多大？</strong> 相对于公司市值和现金储备，这笔钱是「象征性表态」还是「认真的」？</li>
+<li><strong>做完还剩什么？</strong> 回购之后公司账上的现金和负债结构变成什么样？<strong>一家把现金花光的公司，回购之后就没有缓冲了。</strong></li>
+</ul>
+<p><strong>回购是一个动作，不是投票。</strong> 它说明公司选择把现金用在这个方向上，而不是别的方向上。<strong>这个信息本身有用，但它离「价格的方向」还差好几步。</strong></p>
+<h3 id="一句话把误解收口">一句话把误解收口</h3>
+<p><strong>这六条误解背后是同一个毛病：把「一个可观察的动作」当成「一个可推断的结论」。</strong> 大股东减持了、解禁了、质押了、回购了 —— 这些都是事实。<strong>事实只告诉你世界变了一点点，它不告诉你往哪边变。</strong> 要变成结论，中间还差三样东西：<strong>规模（相对什么）、动机（从哪来）、背景（同期还有什么在发生）。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>大股东的买卖动作是信息，不是结论；解禁是权限变化，不是抛压；回购是现金换成更大的份额，不是凭空多出价值。</strong> 看到任何一条股东相关的消息，先问三句：他是谁、卖多少、什么时候。 <strong>记住这五个词就够了：大股东、限售股、解禁、减持、流通盘。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面 8 件事：</p>
+<ol>
+<li><strong>大股东是谁，为什么他的一举一动值得你多看一眼。</strong> 他持股比例高、他的钱和这家公司绑在一起、而且他比外面任何人都更早知道公司的状况。</li>
+<li><strong>什么是限售股，什么是解禁。</strong> 一部分股份暂时不能自由转让，锁定期一到自动变成可以自由转让的普通股 ——<strong>解禁是一个日期，不是一个动作。</strong></li>
+<li><strong>为什么「解禁」不等于「砸盘」。</strong> 解禁只是让一批股票变成可流通状态；卖不卖、卖多少、卖多快，取决于股东是谁、有没有减持上限、窗口期在不在。</li>
+<li><strong>怎么判断一次解禁的分量。</strong> 换算成占总股本、占流通盘的比例，以及相当于多少天的成交量 ——<strong>三个分母缺一不可。</strong></li>
+<li><strong>「预披露」这个制度为什么重要。</strong> 大股东减持必须先公告计划，所以新闻里说的是「打算」而不是「已经在」，而且比例和频率都有上限。</li>
+<li><strong>大股东减持为什么不等于公司要完。</strong> 至少有五种动机，其中四种跟公司经营无关；而且他的真实动机你多半看不到。</li>
+<li><strong>股权质押和回购分别意味着什么。</strong> 质押高说明的是股东个人的财务状况，以及价格再跌时会触发的连锁反应；回购是把现金换成更大的份额，得追问钱从哪来、规模多大、做完还剩什么。</li>
+<li><strong>面对一条股东消息该问哪三个问题。</strong> 他是谁、卖多少、什么时候。</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong>大股东、限售股、解禁、减持、流通盘</strong></p>
+<p><strong>其中最值钱的是最后一个：流通盘。</strong> 因为它是唯一一个能让你把一条新闻立刻换算成比例的量 —— 只要拿到「解禁了多少股」和「这家公司平时一天成交多少股」，你当场就能算出「这批货相当于多少天的成交量」。<strong>有了这个数，新闻就从一句情绪变成了一道可以算的题。</strong></p>
+<h3 id="一张口袋卡听到一条股东消息过这-5-个问题">一张口袋卡：听到一条股东消息，过这 5 个问题</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>它在挡掉什么</th></tr></thead><tbody><tr><td>1</td><td>他是谁？</td><td>把「创始人」和「财务投资人」当成同一种人</td></tr><tr><td>2</td><td>卖多少？占总股本、占流通盘、相当于几天成交量？</td><td>被一个没有分母的百分号唬住</td></tr><tr><td>3</td><td>什么时候？为什么是现在？</td><td>把时点当巧合</td></tr><tr><td>4</td><td>这事是「打算」还是「已经在做」？</td><td>把预披露公告当成已经成交</td></tr><tr><td>5</td><td>同期公司还发生了什么？财报、公告、行业</td><td>孤立地看一个动作</td></tr></tbody></table>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>一家公司公告「大股东拟减持不超过 2%」，你至少还需要知道哪三个数字，才好判断这件事的分量？</li>
+<li>「解禁 5000 万股」这个说法，为什么单独看没有意义？</li>
+<li>大股东说他要「改善个人资金安排」，这属于你能不能读出来的信息？</li>
+<li>公司宣布用自有现金回购 2 亿元，怎么判断这是不是个好信号？</li>
+<li>如果一个股东的持股比例在持续下降，你怎么判断他是「不看好」还是「到期退出」？</li>
+</ol>
+<p><strong>第 1 题</strong>：答案是总股本、流通盘、日均成交量（外加他想卖多久）。<strong>第 3 题</strong>：读不出来 —— 这条新闻的信息量本身就低，不该被当成信号。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Phase 4 的重头戏之一：<strong>牛市、熊市与危机</strong>（Day 23）。</p>
+<p>今天我们学的是「在公司好的时候，谁在做什么」。明天要学的是「在公司不好的时候，市场怎么反应，以及为什么反应会过头」。</p>
+<p>留一个悬念问题给你：<strong>假设你同时盯着两家公司的股票，一家 PE 估值 15 倍，一家 PE 估值 60 倍，行业、增长、现金流都差不多。市场情绪逆转时，第一家一定更抗跌吗？</strong></p>
+<p>提示：直觉会说「估值低的更安全」。<strong>但答案取决于一件我们在 Day 6 讲过、却在真实市场里经常被忽略的事 —— 决定股价短期方向的不是「便宜还是贵」，而是「愿意买的人还在不在」。</strong> 明天我们把这条线索拉直。</p>
+<p><strong>再往后预告两课</strong>：Day 23 讲完牛熊与危机，Day 24 是 Phase 4 的阶段小结（把这 6 课见过的参与者拼成一张地图，看清自己站在哪）；<strong>再往后 Phase 5 进入「读懂一家公司」</strong> —— 从三张表出发，把前面 24 天的零件装进一台机器。<strong>回头看 Day 7 到 Day 12 那几张表，每一张都在为这一天做准备。</strong></p>
+<hr>
+<p><strong>本课声明</strong></p>
+<p><strong>本课程是投资常识课，不是投资建议课。</strong> 只讲机制、逻辑和陷阱，不涉及具体标的，不预测行情，不提供买卖时点或仓位建议；<strong>所有结论由你自己得出。本课数字均为教学假设，不是真实数据。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-22-shareholders-stakes.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

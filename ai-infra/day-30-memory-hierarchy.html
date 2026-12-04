@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 30: 显存层次与 HBM 带宽</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 30: 显存层次与 HBM 带宽</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-30-显存层次与-hbm-带宽">Day 30: 显存层次与 HBM 带宽</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-显存层次五个数量级的断崖">1. 显存层次：五个数量级的断崖</a>
+    <a class="lvl3" href="#2-延迟-vs-带宽两个独立维度">2. 延迟 vs 带宽：两个独立维度</a>
+    <a class="lvl3" href="#3-算术强度与-roofline把-kernel-放到坐标系里">3. 算术强度与 Roofline：把 kernel 放到坐标系里</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-30-显存层次与-hbm-带宽">Day 30: 显存层次与 HBM 带宽</h1>
+<blockquote><p>同一张 H100 上，一个 4096³ 的 bf16 矩阵乘，数据只有 96 MiB。硬件已经替你算好了这个 kernel 的最短时间：<strong>0.139 ms</strong>——由算力决定。同样大小的一次逐元素加法，<strong>最短 0.030 ms</strong>——由带宽决定。<strong>差 4.6 倍，差别不在 GPU，在&quot;每搬一个字节能榨出多少次浮点运算&quot;。</strong></p>
+<p>而整台 H100 从寄存器到 HBM，容量跨越 <strong>5 个数量级</strong>（64 KB → 80 GB）。哪些数据放在哪一层，决定了你只能拿到峰值算力的百分之几。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给出一张 GPU 显存层次的<strong>量化地图</strong>（每层多少容量、多少延迟、多大带宽、什么作用域），加一把判断工具——<strong>roofline 模型</strong>。今天你要拿到的是：<strong>看到一个 kernel，能在纸上算出算术强度，判断它卡在算力线还是带宽线上，然后决定该优化什么</strong>。这不是&quot;性能优化技巧&quot;，是<strong>架构师的诊断基本功</strong>：带宽受限的 kernel 买算力无效，算力受限的 kernel 省带宽无效。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中 JD 硬性要求第 5 条（R5），与职责第 2 条（D2）的三个优化轴完全对应。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R5</strong></td><td>Deep understanding of <strong>performance profiling</strong> and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>JD 原文点名的两项能力，缺一不可。今天补第二项的一半：<strong>用硬件特性（内存层次、HBM 带宽）做判断</strong>。Day 10 教&quot;怎么测出慢在哪&quot;，今天教&quot;测完之后<strong>按什么规则</strong>决定改哪里&quot;</td></tr><tr><td><strong>D2</strong></td><td>...accelerate data movement - focusing on <strong>throughput, latency, and memory efficiency</strong></td><td>&quot;throughput&quot; 和 &quot;latency&quot; 在物理上是<strong>两个独立维度</strong>，今天用数字把它们拆开；&quot;memory efficiency&quot; 的前提是先知道 HBM 带宽这个硬天花板有多高</td></tr><tr><td><strong>B2</strong></td><td>Have experience and passion for system architecture, <strong>CPU/GPU/memory</strong>/storage/networking</td><td>显存层次是 CPU/GPU 架构交汇处。主机内存 → PCIe → HBM → L2 → SMEM → 寄存器，<strong>每一跳都是一次带宽与延迟的断崖</strong>，这张图是 NIXL / UCX 做数据搬运优化的物理底图</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 里 &quot;<strong>defining and using hardware features</strong>&quot; 这半句很少有人答得好——大多数候选人只能说&quot;我知道 Tensor Core&quot;，但说不出<strong>哪个 kernel 该被搬进共享内存、为什么 softmax 一定带宽受限</strong>。典型场景：&quot;attention kernel 只跑到 30% 峰值算力，是不是 H100 不够用？&quot; 差的回答是&quot;换个更贵的卡&quot;；好的回答是：&quot;先算算术强度——若 &lt; 295 FLOP/byte（H100 的 ridge point），它就在带宽受限区，换卡只会让带宽涨 64%、算力涨 3 倍，问题不变；该做的是减少 HBM 往返。&quot;</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>参数和激活值在显存里</li>
+<li>显存占用的基本单位</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能画出 H100 的完整显存层次，并<strong>说出每层的容量、延迟、带宽、作用域</strong>四个数字。</li>
+<li>掌握<strong>算术强度</strong>（<code>AI = FLOPs / bytes</code>），能对任意算子手算：逐元素加法、softmax、GEMM、decode 的 GEMV。</li>
+<li>会用 <strong>roofline 模型</strong>判断 kernel 是<strong>算力受限</strong>还是<strong>带宽受限</strong>，并算出 H100 的机器平衡点 <strong>≈ 295 FLOP/byte</strong>。</li>
+<li>理解<strong>延迟和带宽是两个独立维度</strong>：L2 延迟只有 HBM 的 1/2~1/3，但带宽低一个数量级——所以&quot;缓存命中&quot;同时省延迟<strong>和</strong>省带宽，不是二选一。</li>
+<li>知道 <strong>occupancy 高 ≠ kernel 快</strong>（带宽受限 kernel 提 occupancy 通常无收益，反而可能因 L2 污染变慢），以及<strong>多级 roofline</strong>（区分 L2 命中与 HBM 访问）与实测 TFLOPs 为何远低于峰值（大 GEMM 也只有 71-81%）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-显存层次五个数量级的断崖">1. 显存层次：五个数量级的断崖</h3>
+<p><strong>原理推导。</strong> GPU 的访存不是&quot;一个显存 + 一个缓存&quot;，而是一条<strong>五级金字塔</strong>。先看 H100 SXM5 的真实数字：</p>
+<table><thead><tr><th>层级</th><th>容量（H100 SXM5）</th><th>延迟（cycle / ns）</th><th>带宽</th><th>作用域</th><th>控制者</th></tr></thead><tbody><tr><td><strong>寄存器</strong></td><td>256 KB/SM（65536 个 32-bit）</td><td>~1 / &lt;1 ns</td><td>极高（SM 内）</td><td>单线程</td><td>编译器</td></tr><tr><td><strong>共享内存 SMEM</strong></td><td>228 KB/SM（可配 0-228 KB）</td><td>~30 / ~17 ns</td><td>~十几 TB/s 聚合</td><td>线程块</td><td>程序员</td></tr><tr><td><strong>L1 / 纹理缓存</strong></td><td>与 SMEM <strong>共享同一块 256 KB</strong></td><td>~30 / ~17 ns</td><td>同上</td><td>单 SM</td><td>运行时切分</td></tr><tr><td><strong>L2</strong></td><td><strong>50 MB</strong>（A100 40 MB）</td><td>~200 / ~114 ns</td><td>~5-7 TB/s</td><td>全 GPU</td><td>程序员（persistence）</td></tr><tr><td><strong>HBM3</strong></td><td><strong>80 GB</strong>（5 个 stack）</td><td>~400-600 / ~230-340 ns</td><td><strong>3.35 TB/s</strong></td><td>全 GPU + 主机</td><td>改访问模式</td></tr><tr><td><strong>主机内存</strong></td><td>数百 GB ~ TB</td><td>~1000+ / ~500+ ns</td><td>PCIe Gen5 双向 ~128 GB/s</td><td>主机</td><td>改访问模式</td></tr></tbody></table>
+<p><strong>版本时效</strong>：A100 有两个 SKU——40GB（HBM2，<strong>1.555 TB/s</strong>）和 80GB（HBM2e，<strong>2.039 TB/s</strong>）；H100 SXM 升到 HBM3 的 <strong>3.35 TB/s</strong>，H200 换 HBM3e 到 <strong>4.8 TB/s</strong>，Blackwell（B200）再到 <strong>~7.7 TB/s</strong>。<strong>代际趋势很清楚：算力涨得比带宽快</strong>（H100 的 BF16 峰值是 A100 的 3.2 倍，带宽只有 1.64 倍），所以<strong>每代新卡的 ridge point 都更高，同一个 kernel 更容易从算力受限滑向带宽受限</strong>——这就是&quot;换卡救不了带宽受限 kernel&quot;的硬件根据。</p>
+<p>注意 <strong>L1 和 SMEM 不是两块存储</strong>——它们是<strong>同一块 256 KB 片上 SRAM 的两种切分方式</strong>。CUDA C Programming Guide 原文：</p>
+<blockquote><p>Each SM has its own register file and shared memory. These memories are part of the SM and can be accessed extremely quickly from threads executing within the SM, but they are not accessible to threads running in other SMs. The register file stores thread local variables which are usually allocated by the compiler. The shared memory is accessible by all threads within a thread block or cluster.</p>
+<p>—— <em>CUDA C++ Programming Guide, &quot;GPU Memory&quot; 一节</em></p></blockquote>
+<p>同一段还给出了统一存储的机制——<strong>片上 SRAM 在运行时可配置地切分给 L1 和 SMEM</strong>：H100 上你可以设 228 KB 全给 SMEM（剩 28 KB 给 L1），也可以反过来。这就是 <code>cudaFuncAttributePreferredSharedMemoryCarveout</code> 存在的理由。</p>
+<p><strong>设计动机。</strong> 为什么每一层都要有？因为<strong>延迟和容量在芯片上是一对死敌</strong>。寄存器文件用最快的 SRAM，面积昂贵，只有 256 KB；HBM 用 DRAM 工艺，面积便宜但要穿过封装、穿过 I/O 通路，延迟高出两个数量级。<strong>整条层次结构就是&quot;用面积换延迟&quot;的连续谱。</strong></p>
+<p>从 L2（50 MB）到 HBM（80 GB），容量跳 1600 倍，带宽只差约 2 倍；而从 SMEM（228 KB）到 L2（50 MB），容量跳 220 倍，<strong>带宽也差一个数量级</strong>。这个不对称性决定了优化方向：<strong>要么减少 HBM 往返（软件分块），要么把数据搬到 SMEM——而后者治不了 HBM 往返，数据还是得先从 HBM 读上来。</strong></p>
+<p><strong>反直觉陷阱：<code>local memory</code> 不在片上。</strong> 名字骗人。CUDA 文档明确说 local memory &quot;is actually the global memory that is used for this purpose&quot;——<strong>它是 HBM 里给线程私有变量分配的地址空间</strong>，只是对单个线程可写。触发条件是<strong>寄存器不够用</strong>：每线程 255 个 32-bit 寄存器是硬上限（<code>65536 / 255 ≈ 257</code> 线程/SM，occupancy 掉到 12.5%）。<strong>数组索引不静态、寄存器压力过大</strong>——这两个常见写法会静默把 kernel 推进 200+ ns 的 HBM 延迟地狱，代码上看不出来。</p>
+<p><strong>系统全局视角。</strong> 这张表对 Day 10 的诊断是<strong>升级</strong>：Day 10 说&quot;memory-bound&quot;，今天能回答&quot;<strong>memory-bound 到哪一层</strong>&quot;。处方完全不同：<strong>卡在 HBM</strong> → 减少 HBM 往返（融合、FlashAttention、量化、改布局）；<strong>卡在 L2</strong> → 提高命中率（block 调度顺序、tile 大小、<strong>L2 persistence</strong>）；<strong>卡在 SMEM/L1</strong> → bank conflict（Day 31）、向量化加载。</p>
+<p>跨节点再加一跳：<strong>HBM → NVLink/IB → 对端 HBM</strong>——这就是 NIXL / UCX / GPUnetIO 的物理战场。NVLink 4.0 单卡 900 GB/s（双向）是<strong>卡间</strong>带宽，<strong>卡内 HBM 是 3.35 TB/s</strong>。<strong>搬一次 80 GB 权重到对端，NVLink 要 89 ms，HBM 读一遍只要 24 ms。</strong> 跨节点永远比本地贵一个数量级——&quot;哪些数据该留在本地&quot;是推理引擎的第一个问题。</p>
+<h3 id="2-延迟-vs-带宽两个独立维度">2. 延迟 vs 带宽：两个独立维度</h3>
+<p><strong>原理推导。</strong> 这是本课最重要、也最容易被跳过的一节。<strong>延迟（latency）= 取一次数据要等多久；带宽（bandwidth）= 单位时间能搬多少数据。</strong> 很多人把它们混为一谈，于是得出&quot;加缓存就能提速&quot;这种不完整结论。</p>
+<p>用一个具体 kernel 来拆：<code>out[i] = a[i] + b[i]</code>，bf16，数组 4096 个元素（共 16 KB）：</p>
+<p><strong>情形 A：数据在 HBM。</strong></p>
+<pre><code>延迟模型：读 a → 等 ~500 cycle → 读 b → 等 ~500 cycle → 写 out → 等 ~500 cycle
+总延迟 ≈ 1500 cycle ≈ 855 ns（按 1.755 GHz）
+带宽模型：3 数组 × 16 KB = 48 KB → 48e3 / 3.35e12 = 14.3 ns</code></pre>
+<p><strong>必须记住的事实：单次访存时，延迟远大于带宽时间（855 ns vs 14.3 ns，60 倍）。</strong> <strong>只做一次操作，你 100% 是延迟受限的，加多少带宽都没用。</strong> 唯一解法是<strong>并发</strong>：让很多 warp 同时发起各自的访存，用延迟被掩盖。</p>
+<p><strong>情形 B：数据在 L2 命中。</strong> 延迟 ≈ 3 × 200 cycle ≈ 114 ns（快 7.5 倍）；带宽 ~5-7 TB/s（快约 2 倍）。 <strong>情形 C：数据在 SMEM（同 block 复用）。</strong> 延迟 ≈ 3 × 30 cycle ≈ 17 ns（快 50 倍）。</p>
+<p>横着看，得到本课最该记住的一张对照：</p>
+<table><thead><tr><th></th><th>延迟降低</th><th>带宽提高</th><th>同时受益？</th></tr></thead><tbody><tr><td>L2 命中 vs HBM</td><td><strong>~2.5-3×</strong></td><td><strong>~1.7-2×</strong></td><td><strong>是，两个维度同时改善</strong></td></tr><tr><td>SMEM vs HBM</td><td><strong>~15-25×</strong></td><td><strong>~10×</strong></td><td><strong>是</strong></td></tr><tr><td>更高 occupancy</td><td>降低（更多 warp 并发掩盖延迟）</td><td><strong>不变</strong></td><td>只改善延迟维度</td></tr></tbody></table>
+<p><strong>设计动机。</strong> 这张表解释了为什么&quot;缓存&quot;这个直觉对但常不够用。<strong>L2 命中同时改善两个维度</strong>，是最划算的优化。而 <strong>occupancy 只改善延迟维度，不改善带宽</strong>。于是立刻得到一个反直觉结论：</p>
+<blockquote><p><strong>对一个带宽受限的 kernel，提高 occupancy 几乎不产生任何收益。</strong> 因为带宽受限意味着 SM 已在满负荷搬数据——Tensor Core 闲着不是 warp 不够多，而是<strong>数据到得不够快</strong>。塞进更多 warp 只会排队等同一份 HBM 数据，还可能互相踩 L2。</p></blockquote>
+<p><strong>系统全局视角。</strong> 这解释了 Day 29 那个坑的物理原因。上一课讲 SM / warp 调度时会看到&quot;occupancy 高 = 性能好&quot;的直觉，今天它被限定了：<strong>occupancy 高是&quot;延迟受限型 kernel&quot;的优化目标，对带宽受限型 kernel 无效甚至有害</strong>。</p>
+<p>具体到推理 decode：权重矩阵 16 GB，每生成一个 token 要把整个权重读一遍，此时 <code>AI ≈ 1 FLOP/byte</code>，<strong>远在带宽受限区</strong>。提高 occupancy 只会让更多 warp 挤在 SM 里等数据。<strong>真正该做的是减少要读的字节数</strong>——权重量化（bf16 → int8），或用 speculative decoding 让一次权重读取服务多个 token（AI 从 1 提到 2-4）。<strong>这就是&quot;省字节&quot;和&quot;提并发&quot;的分界线。</strong></p>
+<p><strong>还有一个必须记住的量：访存合并（coalescing）。</strong> 上面的&quot;带宽&quot;是<strong>峰值</strong>带宽，不是有效带宽。真实 HBM 带宽只有在<strong>连续地址访问</strong>时才能接近峰值——warp 的 32 个线程访问 32 个连续的 128-bit 段（512 B）是满效率；访问 32 个分散的 4 字节则是 <strong>1/32 的效率</strong>（32 次独立事务，每次只搬 4 字节有效载荷却占 32 字节扇区）。<strong>同样的指令，效率差 32 倍。</strong> 这是 Day 31 写 kernel 时第一个要处理的东西。</p>
+<h3 id="3-算术强度与-roofline把-kernel-放到坐标系里">3. 算术强度与 Roofline：把 kernel 放到坐标系里</h3>
+<p><strong>原理推导。</strong> 前面两节给了物理量。现在把一个 kernel 的<strong>特征</strong>也量化：<strong>算术强度（arithmetic intensity, AI）= 浮点运算次数 ÷ 必须从显存层次搬运的字节数</strong>，单位 FLOP/byte——正是第 2 节那句&quot;每搬一个字节能榨出多少次浮点运算&quot;。</p>
+<p>硬件有两条天花板：<strong>算力</strong> = H100 SXM5 的 BF16 Tensor Core 峰值 <strong>989.5 TFLOP/s</strong>（稠密；官方 1,979 是含 2:4 结构化稀疏的值）；<strong>带宽</strong> = HBM3 <strong>3.35 TB/s</strong>。两者之比就是<strong>机器平衡点（ridge point）</strong>：</p>
+<pre><code>ridge_point = peak_FLOPS / peak_bandwidth
+            = 989.5e12 / 3.35e12
+            = 295 FLOP/byte          (H100 SXM5, BF16)</code></pre>
+<p>含义很硬：<strong>每读 1 字节，硬件要做 295 次浮点运算才能吃饱 Tensor Core。</strong> 做不到，就永远在等数据。</p>
+<p>Roofline 模型的可达性能就是两条线的<strong>最小值</strong>：</p>
+<pre><code>可达性能 (TFLOP/s) = min( 峰值算力 , AI × 峰值带宽 )</code></pre>
+<p><code>AI &gt; ridge</code> → <strong>算力受限区</strong>（右上），上限 = 峰值算力；<code>AI &lt; ridge</code> → <strong>带宽受限区</strong>（右下斜线），上限 = <code>AI × 峰值带宽</code>。斜线的斜率就是带宽本身——<strong>斜线以下完全由带宽决定</strong>。</p>
+<p><strong>现在手算几个。</strong> 全部用 bf16（2 bytes），机器按 H100 SXM5（ridge = 295）。</p>
+<p><strong>① 逐元素加法 <code>out = a + b</code></strong>：<code>FLOPs = N</code> 次加法；<code>bytes = (读 2N + 写 1N) × 2 = 6N bytes</code>；所以 <strong><code>AI = N / 6N = 0.17 FLOP/byte</code></strong>。<strong>0.17 ≪ 295 → 严重带宽受限。</strong> 可达性能 = <code>0.17 × 3.35 = 0.56 TFLOP/s</code>，<strong>只用了峰值的 0.06%</strong>。</p>
+<p><strong>② Softmax（沿最后一维）</strong>：每元素约 5 次运算（减 max、exp、求和、除），读一遍写一遍，<code>AI ≈ 5/6 ≈ 0.83 FLOP/byte</code>。<strong>同样深度带宽受限。</strong> 这就是 FlashAttention 有效的原因——它把 softmax 变成&quot;在 SMEM 里分块做&quot;，<strong>AI 没变高，但 HBM 往返减少了 1/T</strong>。</p>
+<p><strong>③ GEMM <code>C[M,N] = A[M,K] @ B[K,N]</code></strong>：<code>FLOPs = 2MNK</code>；<code>bytes = 2 bytes × (MK + KN + MN)</code>（读 A、读 B、<strong>写 C</strong>）。</p>
+<table><thead><tr><th>规模</th><th>AI (FLOP/byte)</th><th>相对 ridge=295</th><th>结论</th></tr></thead><tbody><tr><td>8192³</td><td><strong>2731</strong></td><td>9.3×</td><td>算力受限</td></tr><tr><td>4096³</td><td><strong>1365</strong></td><td>4.6×</td><td><strong>算力受限</strong></td></tr><tr><td>1024³</td><td><strong>341</strong></td><td>1.16×</td><td>勉强算力受限</td></tr><tr><td>256³</td><td><strong>85</strong></td><td>0.29×</td><td><strong>带宽受限</strong></td></tr><tr><td><strong>GEMV</strong>（M=1, K=N=4096）</td><td><strong>1.0</strong></td><td>0.003×</td><td><strong>极度带宽受限</strong></td></tr></tbody></table>
+<p><strong>这个表就是本课的结论。</strong> 注意 4096³ 的 AI 是 1365 而不是 683——字节数里<strong>必须包含输出 C</strong>（<code>MN</code> 项），漏掉会虚高一倍。</p>
+<p>再算 4096³ 在 H100 上的<strong>理论最短时间</strong>：</p>
+<pre><code>带宽下界：bytes = 2×3×4096²×2 = 201.3 MB → 201.3e6 / 3.35e12 = 60.1 μs
+算力下界：FLOPs = 1.374e11        → 1.374e11 / 989.5e12 = 138.9 μs
+可达性能 = min(...) → 取算力下界 → 138.9 μs</code></pre>
+<p><strong>带宽下界 60.1 μs 意味着纯带宽极限下还能跑出 229 TFLOP/s，远超峰值算力——所以这个 kernel 100% 算力受限。</strong> 而 4096³ GEMM 在 H100 实测通常 <strong>700-800 TFLOP/s</strong>，即峰值的 <strong>71-81%</strong>。</p>
+<p><strong>④ Decode 的 GEMV</strong>（<code>M=1</code>）：<code>AI = 1 FLOP/byte</code>，可达性能 <strong>3.35 TFLOP/s（峰值的 0.34%）</strong>，最短 0.010 ms（读 32 MB 权重的物理下限）。</p>
+<p><strong>设计动机。</strong> Roofline 的价值不是&quot;给个分数&quot;，而是<strong>它把优化方向唯一化</strong>：</p>
+<table><thead><tr><th>你的位置</th><th>唯一有效的优化</th><th>无效的优化</th></tr></thead><tbody><tr><td>带宽受限（斜线以下）</td><td><strong>减少搬运字节数</strong>：融合、量化、IO-aware tiling、cache 复用</td><td>换更快的 GPU、提高 occupancy、买更多算力</td></tr><tr><td>算力受限（竖线右侧）</td><td><strong>提高算力利用率</strong>：更好的 tiling、更大 tile、Tensor Core 指令、融合 epilogue</td><td>省带宽（搬得再少也不会更快）</td></tr></tbody></table>
+<p><strong>&quot;无效的优化&quot;那一列才是 roofline 的价值。</strong> 它告诉你<strong>哪些优化不要做</strong>——实践中比&quot;该做什么&quot;更值钱，因为大多数人会本能地去优化 occupancy 和 kernel 数量，而这两样在带宽受限区都是白干。</p>
+<p><strong>系统全局视角。</strong> 三层呼应：<strong>对 Day 14（KV cache）</strong>：decode 的 GEMV <code>AI = 1</code>，prefill 的 GEMM <code>AI = 2048</code>，<strong>同一份权重，两种阶段的性能上限差 2048 倍</strong>——这就是&quot;prefill 算力受限、decode 带宽受限&quot;的物理根源。<strong>对 Day 10（profiler）</strong>：profiler 说&quot;这个 kernel 慢&quot;，roofline 说&quot;<strong>它慢在斜线下面还是上面</strong>&quot;，合起来才是完整诊断链。<strong>对 Day 12 / Day 13（融合、FlashAttention）</strong>：本质都是<strong>减少 HBM 往返</strong>。</p>
+<p><strong>两个必须知道的补充。</strong></p>
+<p><strong>① 为什么实测 TFLOPs 达不到峰值。</strong> 峰值 989.5 TFLOP/s 是在<strong>假设 Tensor Core 每周期满负荷发射、访存完全被掩盖</strong>的理想条件下算出的。真实损耗有四：① tile 边界浪费（wave quantization——最后一个 wave 只填了一半）；② epilogue（bias、激活、累加器写回）占 5-15%；③ 冷启动的 cuBLAS heuristics（Day 10 那个 227 μs 死窗）；④ 真实负载里 kernel 太小、batch 不够，Tensor Core 吃不饱。<strong>大 GEMM 达到峰值的 70-85% 正常；小 GEMM 或 decode 只能到 5-30% 也正常。</strong> <strong>看到&quot;利用率只有 20%&quot;别急着报错——先看它在 roofline 的哪一边。</strong></p>
+<p><strong>② 多级 roofline。</strong> 经典 roofline 只有一个带宽上限（HBM）。但 H100 的 L2 有 50 MB，<strong>工作集装得进 L2，L2 的带宽（~5-7 TB/s）就是新的上限</strong>。实用做法是画<strong>多级 roofline</strong>：一条 HBM 斜率，一条 L2 斜率。<strong>一个 AI = 100 的 kernel，装不下 L2 时上限 <code>100 × 3.35 = 335 TFLOP/s</code>；装得下 L2 时上限 <code>100 × 6 = 600 TFLOP/s</code>。</strong> <strong>同一份代码，数据放不放得进 L2，性能差近 2 倍。</strong> 这就是 <code>cudaAccessPolicyWindow</code> / L2 persistence 的意义——<strong>显式告诉硬件&quot;这块数据留在 L2 里别冲掉&quot;</strong>。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>这段代码把 roofline 变成可执行的工具：<strong>给定一个 kernel 的 FLOPs 和访存字节数，自动判断它落在哪条线上，并给出硬件给出的最短时间</strong>。它还演示了&quot;latency vs bandwidth 是两个维度&quot;——同一份数据驻留在不同层级时延迟差多少。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;
+Day 30 综合示例：Roofline 判断器 + 显存层次延迟模型
+
+设计意图：
+  1) roofline_verdict() 把「算术强度 → 瓶颈类型 → 最短时间」三步固化成函数，
+     避免每次优化前重推一遍（最容易出错的部分）。
+  2) latency_model() 把「延迟」和「带宽」拆成两个独立数字，解释为什么
+     提高 occupancy 对带宽受限 kernel 无效。
+&quot;&quot;&quot;</span>
+H100 <span class="tk-op">=</span> {<span class="tk-str">&quot;name&quot;</span>: <span class="tk-str">&quot;H100 SXM5&quot;</span>, <span class="tk-str">&quot;peak_bf16_tflops&quot;</span>: <span class="tk-num">989.5</span>, <span class="tk-str">&quot;hbm_tb_s&quot;</span>: <span class="tk-num">3.35</span>,
+        <span class="tk-str">&quot;regfile_kb_per_sm&quot;</span>: <span class="tk-num">256</span>, <span class="tk-str">&quot;smem_kb_per_sm&quot;</span>: <span class="tk-num">228</span>, <span class="tk-str">&quot;clock_ghz&quot;</span>: <span class="tk-num">1.755</span>}
+A100 <span class="tk-op">=</span> {<span class="tk-str">&quot;name&quot;</span>: <span class="tk-str">&quot;A100 80GB SXM&quot;</span>, <span class="tk-str">&quot;peak_bf16_tflops&quot;</span>: <span class="tk-num">312.0</span>, <span class="tk-str">&quot;hbm_tb_s&quot;</span>: <span class="tk-num">2.039</span>}
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">roofline_verdict</span>(flops, bytes_moved, hw<span class="tk-op">=</span>H100):
+    <span class="tk-str">&quot;&quot;&quot;给定 kernel 的 FLOPs 和访存字节数，判断它卡在算力线还是带宽线上。
+
+    优化前先调用它，免得花两周优化一个「买算力也救不了」的带宽受限 kernel。
+    &quot;&quot;&quot;</span>
+    peak, bw <span class="tk-op">=</span> hw[<span class="tk-str">&quot;peak_bf16_tflops&quot;</span>], hw[<span class="tk-str">&quot;hbm_tb_s&quot;</span>]
+    ridge <span class="tk-op">=</span> peak <span class="tk-op">/</span> bw              <span class="tk-com"># 机器平衡点：每读 1 字节要做几次浮点运算</span>
+    ai <span class="tk-op">=</span> flops <span class="tk-op">/</span> bytes_moved       <span class="tk-com"># 算术强度</span>
+    perf <span class="tk-op">=</span> <span class="tk-fn">min</span>(peak, ai <span class="tk-op">*</span> bw)      <span class="tk-com"># 可达性能 = min(峰值算力, AI × 峰值带宽)</span>
+    t_comp <span class="tk-op">=</span> flops <span class="tk-op">/</span> (peak <span class="tk-op">*</span> <span class="tk-num">1e12</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>          <span class="tk-com"># 两种物理下界各给一个最短时间</span>
+    t_bw <span class="tk-op">=</span> bytes_moved <span class="tk-op">/</span> (bw <span class="tk-op">*</span> <span class="tk-num">1e12</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    kind <span class="tk-op">=</span> <span class="tk-str">&quot;算力受限&quot;</span> <span class="tk-kw">if</span> ai <span class="tk-op">&gt;=</span> ridge <span class="tk-kw">else</span> <span class="tk-str">&quot;带宽受限&quot;</span>
+    advice <span class="tk-op">=</span> (<span class="tk-str">&quot;提高算力利用率：更大 tile / Tensor Core / 融合 epilogue&quot;</span> <span class="tk-kw">if</span> ai <span class="tk-op">&gt;=</span> ridge
+              <span class="tk-kw">else</span> <span class="tk-str">&quot;减少搬运字节数：算子融合 / 量化 / IO-aware tiling&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  AI = {ai:&gt;9.2f} FLOP/byte (ridge {ridge:.0f}) → {kind}&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  时间下界: 算力 {t_comp:.4f} ms | 带宽 {t_bw:.4f} ms → 取 {max(t_comp, t_bw):.4f} ms&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  可达性能 = min({peak:.1f}, {ai:.2f}×{bw}) = {perf:.2f} TFLOP/s &quot;</span>
+          f<span class="tk-str">&quot;({perf/peak*100:.1f}% 峰值)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  处方: {advice}&quot;</span>)
+    <span class="tk-kw">return</span> ai, kind
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">matmul_ai</span>(M, N, K, dtype_bytes<span class="tk-op">=</span><span class="tk-num">2</span>):
+    <span class="tk-str">&quot;&quot;&quot;GEMM C[M,N] = A[M,K] @ B[K,N] 的算术强度。
+
+    bytes 里必须包含输出 C (M*N) —— 漏掉它会让 AI 虚高一倍，最常见的手算错误。
+    &quot;&quot;&quot;</span>
+    <span class="tk-kw">return</span> <span class="tk-num">2</span> <span class="tk-op">*</span> M <span class="tk-op">*</span> N <span class="tk-op">*</span> K, dtype_bytes <span class="tk-op">*</span> (M <span class="tk-op">*</span> K <span class="tk-op">+</span> K <span class="tk-op">*</span> N <span class="tk-op">+</span> M <span class="tk-op">*</span> N)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">latency_model</span>(size_bytes, level, hw<span class="tk-op">=</span>H100):
+    <span class="tk-str">&quot;&quot;&quot;同一份数据驻留在不同层级：延迟差多少、带宽够不够。
+
+    带宽模型给「数据多大会塞满带宽」，延迟模型给「要等多久」——
+    两者独立，这就是为什么 cache 命中同时改善两者。
+    &quot;&quot;&quot;</span>
+    lat_cyc, bw_tb_s <span class="tk-op">=</span> {<span class="tk-str">&quot;smem&quot;</span>: (<span class="tk-num">30</span>, <span class="tk-num">15.0</span>), <span class="tk-str">&quot;l2&quot;</span>: (<span class="tk-num">200</span>, <span class="tk-num">6.0</span>), <span class="tk-str">&quot;hbm&quot;</span>: (<span class="tk-num">500</span>, hw[<span class="tk-str">&quot;hbm_tb_s&quot;</span>]),
+                        <span class="tk-str">&quot;host&quot;</span>: (<span class="tk-num">1500</span>, <span class="tk-num">0.064</span>)}[level]   <span class="tk-com"># PCIe Gen5 双向 ~128 GB/s</span>
+    lat_ns <span class="tk-op">=</span> lat_cyc <span class="tk-op">/</span> hw[<span class="tk-str">&quot;clock_ghz&quot;</span>]
+    t_lat <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> lat_ns <span class="tk-op">*</span> <span class="tk-num">1e-6</span>                        <span class="tk-com"># 读一次 + 写一次，各等一次</span>
+    t_bw <span class="tk-op">=</span> size_bytes <span class="tk-op">/</span> (bw_tb_s <span class="tk-op">*</span> <span class="tk-num">1e12</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    regime <span class="tk-op">=</span> <span class="tk-str">&quot;延迟受限&quot;</span> <span class="tk-kw">if</span> t_lat <span class="tk-op">&gt;</span> t_bw <span class="tk-kw">else</span> <span class="tk-str">&quot;带宽受限&quot;</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {level:5s} 延迟 {lat_ns:6.1f} ns | 搬运 {size_bytes/1024:7.1f} KB &quot;</span>
+          f<span class="tk-str">&quot;用时 {t_bw*1e3:7.1f} ns → {regime}&quot;</span>)
+    <span class="tk-kw">return</span> t_lat, t_bw, regime
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-kw">for</span> hw <span class="tk-fn">in</span> (H100, A100):
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {hw[&#x27;name&#x27;]:14s} ridge = {hw[&#x27;peak_bf16_tflops&#x27;]/hw[&#x27;hbm_tb_s&#x27;]:6.1f} FLOP/byte&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → H100 的 ridge 是 A100 的 1.9 倍：换 H100 后同一 kernel 更偏带宽受限&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== ① 4096³ GEMM（算力受限）vs ② decode GEMV M=1（带宽受限）===&quot;</span>)
+    <span class="tk-kw">for</span> label, (M, N, K) <span class="tk-kw">in</span> [(<span class="tk-str">&quot;GEMM 4096³&quot;</span>, (<span class="tk-num">4096</span>, <span class="tk-num">4096</span>, <span class="tk-num">4096</span>)), (<span class="tk-str">&quot;GEMV M=1&quot;</span>, (<span class="tk-num">1</span>, <span class="tk-num">4096</span>, <span class="tk-num">4096</span>))]:
+        f, b <span class="tk-op">=</span> <span class="tk-fn">matmul_ai</span>(M, N, K)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  [{label}] FLOPs={f/1e12:.3f}T bytes={b/2**20:.1f}MiB&quot;</span>)
+        <span class="tk-fn">roofline_verdict</span>(f, b)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== ③ 逐元素加法 AI=0.17  ④ 16 KB 数据驻留在不同层级 ===&quot;</span>)
+    <span class="tk-fn">roofline_verdict</span>(<span class="tk-num">4096</span>, <span class="tk-num">3</span> <span class="tk-op">*</span> <span class="tk-num">4096</span> <span class="tk-op">*</span> <span class="tk-num">2</span>)
+    <span class="tk-kw">for</span> level <span class="tk-fn">in</span> (<span class="tk-str">&quot;smem&quot;</span>, <span class="tk-str">&quot;l2&quot;</span>, <span class="tk-str">&quot;hbm&quot;</span>, <span class="tk-str">&quot;host&quot;</span>):
+        <span class="tk-fn">latency_model</span>(<span class="tk-num">16</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>, level)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== ⑤ 寄存器 → occupancy 的硬约束 ===&quot;</span>)
+    regs <span class="tk-op">=</span> H100[<span class="tk-str">&quot;regfile_kb_per_sm&quot;</span>] <span class="tk-op">*</span> <span class="tk-num">1024</span> <span class="tk-op">//</span> <span class="tk-num">4</span>       <span class="tk-com"># 256 KB / 4 B = 65536 个 32-bit</span>
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  每线程 255 个寄存器 → 最多 {regs//255} 线程/SM (occupancy {regs//255/2048*100:.1f}%)；&quot;</span>
+          f<span class="tk-str">&quot;32 个 → 满 occupancy 2048 线程刚好用满 256 KB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  L1+SMEM 统一: {H100[&#x27;smem_kb_per_sm&#x27;]} KB 给 SMEM + &quot;</span>
+          f<span class="tk-str">&quot;{256 - H100[&#x27;smem_kb_per_sm&#x27;]} KB 给 L1（运行时可配）&quot;</span>)</code></pre>
+<p><strong>运行结果要点</strong>（CPU 即可跑，全是纯算术）：H100 ridge = <strong>295.4</strong>、A100 80GB ridge = <strong>153.0</strong> FLOP/byte；4096³ GEMM <code>AI = 1365</code> → <strong>算力受限</strong>，最短 <strong>0.1389 ms</strong>；decode GEMV <code>AI = 1.0</code> → <strong>带宽受限</strong>，可达 <strong>3.35 TFLOP/s</strong>（峰值 0.34%），最短 <strong>0.010 ms</strong>；逐元素加法 <code>AI = 0.167</code> → 可达 <strong>0.56 TFLOP/s</strong>。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>原理</th></tr></thead><tbody><tr><td>「算力峰值 = 实际性能」</td><td>H100 BF16 峰值 989.5 TFLOP/s，大 GEMM 实测 700-800（71-81%）；decode 只能到 0.3%</td><td>峰值忽略了 wave quantization、epilogue、冷启动——以及最关键的：<strong>你的 kernel 可能根本不在算力受限区</strong></td></tr><tr><td>「带宽瓶颈时提高 occupancy 有用」</td><td><strong>无用，通常还有害</strong></td><td>带宽受限意味着 SM 已在满负荷搬数据，Tensor Core 闲着是<strong>数据到得不够快</strong>，不是 warp 不够多；occupancy 只改善延迟维度，还可能造成 L2 互相踩踏</td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看要点。</p>
+<ol>
+<li>一个 kernel 在 H100 上实测 120 TFLOP/s，开发者说&quot;换张更强的卡&quot;。先做两个检查，然后给出优化方向。</li>
+<li>有人把 GEMM 的 tile 从 128×128 改成 64×64，性能下降 15%，但他说&quot;我的 AI 没变啊&quot;。他漏算了什么？</li>
+<li>为什么&quot;提高 occupancy 能掩盖访存延迟&quot;，但对带宽受限的 kernel 提 occupancy 却可能让性能变差？</li>
+<li>一个算子 profiler 显示 <code>self_cuda_time_total</code> 很大，Nsight Compute 的 roofline 显示它落在斜线下方很远。此时最该做什么？若有人提议&quot;把 occupancy 从 50% 提到 90%&quot;，你怎么回？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>先算 AI。</strong> 假设是 GEMM <code>AI = 1365</code>（算力受限），120 TFLOP/s 只到峰值的 12%——<strong>问题在 kernel 实现</strong>（tile 太小、epilogue 太重、没走 Tensor Core 指令、occupancy 不足导致 wave 浪费），换卡无效。若 AI &lt; 295（带宽受限），120 TFLOP/s 甚至可能已超过 <code>AI × 3.35 TB/s</code> 的上限——<strong>说明实测数字有问题</strong>（AI 算漏访存，或 profiler 统计不准）。<strong>关键回答是&quot;先做 roofline 判断，再谈换卡&quot;</strong>。</li>
+<li><strong>他漏算了输出 C 的访存，和 tile 变小导致的 L2 复用率下降。</strong> 第一层：<code>bytes = 2(MK + KN + MN)</code> 里的 <code>MN</code> 项——tile 变小要写更多中间 tile 到 HBM，<strong>字节数上升而 FLOPs 不变，AI 下降</strong>。第二层更根本：tile 从 128 缩到 64，单 tile 复用次数从 <code>128×2</code> 降到 <code>64×2</code>，<strong>数据从 L2 被重读的次数翻倍</strong>——他实际上是从&quot;L2 斜率&quot;掉回&quot;HBM 斜率&quot;。<strong>&quot;AI 没变&quot;是错的，AI 变了，只是变的是分母。</strong></li>
+<li><strong>因为 occupancy 提升只增加并发 warp 数，不增加任何带宽。</strong> 延迟被掩盖的前提是&quot;有足够多的独立访存可以并发&quot;——这在延迟受限（数据已在 SMEM/L2、单次操作远小于带宽时间）成立。但带宽受限下 HBM 已饱和：多塞进来的 warp 只是<strong>排在同一条 HBM 队列后面</strong>（排队延迟被拉长），同时占用的 L1/shared memory 会挤掉别人的工作集，<strong>造成 L2 命中率下降</strong>。表现就是 occupancy 从 60% 提到 90%，实测反而掉 5%。<strong>正确诊断：先跑 roofline，AI 在斜线下面就别碰 occupancy。</strong></li>
+<li><strong>该做的是减少访存字节数。</strong> 落在斜线下方 = 带宽受限，上限 = <code>AI × 3.35 TB/s</code>，离峰值算力差一个数量级——<strong>再高的 occupancy 也填不满这个差距</strong>。手段按优先级：①<strong>算子融合</strong>（少写一次中间结果，少读一次）；②<strong>量化</strong>（bf16 → fp8，字节砍半，AI 翻倍）；③<strong>IO-aware tiling / L2 复用</strong>；④改布局提升访存合并度。回那位同事：<strong>&quot;你这 kernel 的上限是 <code>AI × 3.35 TB/s</code>，不是 989 TFLOP/s。occupancy 提升只在延迟受限区有用，这里提上去只会挤占 L1/SMEM 让命中率更差。&quot;</strong> 关键是能<strong>当场算出那个 <code>AI</code></strong>。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>主题：NVIDIA Hopper Tuning Guide —— &quot;Memory Hierarchy&quot; 与 &quot;Occupancy&quot; 两节</strong> 读 <code>https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html</code>，记 3 条：</p>
+<ol>
+<li><strong>L2 cache 的延迟和带宽</strong>具体数字是多少（官方给的是实测区间，比如 &quot;~200 cycle&quot; 和 &quot;~5-7 TB/s&quot;）。填进今天那张层次表——<strong>表里那些数字是从哪来的、官方给的是区间还是单点</strong>。</li>
+<li><strong>&quot;Shared Memory Capacity&quot; 一节</strong>：H100 的 SMEM 是怎么从 A100 的 164 KB 变成 228 KB 的？<code>cudaFuncAttributeMaxDynamicSharedMemorySize</code> 的上限，以及 <strong>SMEM 占用如何限制 occupancy</strong>（每 SM 驻留几个 block = <code>SMEM_per_SM / SMEM_per_block</code>）。</li>
+<li><strong>&quot;L2 Cache Control&quot; / <code>cudaAccessPolicyWindow</code></strong>：L2 persistence 的 <code>hitRatio</code> 怎么工作，官方建议的 <strong>persisting L2 carve-out</strong> 上限是多少（H100 的 50 MB 最多能划多少给 persistence）。</li>
+</ol>
+<blockquote><p><strong>延伸（可选）</strong>：想看 roofline 原始出处，读 Williams et al. 2008 的 <em>&quot;Roofline: An Insightful Visual Performance Model for Multicore Architectures&quot;</em>（<code>https://cse.wustl.edu/~mcfarland/papers/roofline.pdf</code>），重点看 <strong>§3 ridge point 定义</strong>和 <strong>§4 的 empirical vs attainable ceiling</strong>——&quot;为什么实测达不到上限&quot;的理论解释。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>今天把&quot;该不该省字节&quot;算清楚了，但<strong>省下来的字节要放到哪里去</strong>？明天进入 <strong>Day 31: CUDA kernel 基础</strong>——第一次真正写 CUDA C++：<code>__global__</code> kernel 怎么启动、<code>__shared__</code> 数组怎么用、<strong>为什么 32 个线程同时读 <code>smem[threadIdx.x]</code> 快，但读 <code>smem[threadIdx.x * 32]</code> 会慢 32 倍</strong>（bank conflict）、<code>__syncthreads()</code> 到底在同步什么。</p>
+<p>今天的层次表会变成明天每个优化决策的依据：<strong>把数据放进 shared memory 是因为它比 HBM 快 50 倍延迟；但如果访问模式全在同一个 bank 上，这 50 倍会立刻变成 1.5 倍。</strong> 另埋一个坑：<strong>Day 31 写出的第一个 kernel 几乎一定会比 cuBLAS 慢 5-10 倍</strong>——原因不在你写错了，而在 cuBLAS 内部有大量你还没学到的机器级优化。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-30-memory-hierarchy.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

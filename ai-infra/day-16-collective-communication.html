@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 16: 集合通信原语（Collective Communication）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 16: 集合通信原语（Collective Communication）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-16-集合通信原语collective-communication">Day 16: 集合通信原语（Collective Communication）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-五个原语的语义谁产出什么">1. 五个原语的语义：谁产出什么</a>
+    <a class="lvl3" href="#2-成本模型通信量到底怎么算">2. 成本模型：通信量到底怎么算</a>
+    <a class="lvl3" href="#3-ring-vs-tree延迟与带宽的取舍">3. Ring vs Tree：延迟与带宽的取舍</a>
+    <a class="lvl3" href="#4-latency-hiding把通信藏进计算里">4. Latency hiding：把通信藏进计算里</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-16-集合通信原语collective-communication">Day 16: 集合通信原语（Collective Communication）</h1>
+<blockquote><p>先看一个数：你要用 8 张卡训练一个 7B 模型。每个 step 结束时，7B 参数的梯度（bf16）要在 8 张卡之间同步——<strong>每张卡要发 14 GB、收 14 GB</strong>。假设卡间是 NVLink（300 GB/s），光这一下就是 <strong>约 93 ms</strong>。而这个 step 的前向+反向可能只要 200 ms。<strong>一半的时间在等网络。</strong></p>
+<p>这就是为什么&quot;多卡一定更快&quot;是个错觉，也是为什么今天要学的东西直接决定你的训练能不能跑得动。</p>
+<p>Day 9 那张显存账单里还藏着一笔没算完的账：ZeRO 用 <strong>reduce-scatter + all-gather</strong> 换来了省显存，通信量却和 all-reduce 一样是 <code>2Ψ</code>——&quot;同样的通信量，换来了省显存&quot;，这句话当时只是结论，今天要把它<strong>变成能算的式子</strong>。</p>
+<p>核心认知只有一句：<strong>集合通信不是&quot;一次传输&quot;，而是&quot;一段算法&quot;</strong>。今天学的是这些算法的<strong>语义与成本模型</strong>——每个原语搬多少字节、几步、什么时候被延迟吃掉、什么时候被带宽吃掉。有了这把尺子，Day 17 的 DDP 和 Day 18 的 FSDP 就只是&quot;选哪把刀&quot;。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一把<strong>量通信开销的尺子</strong>。集合通信不是「传一次数据」，而是一段有步数、有字节数、有延迟结构的算法。今天把五个原语的语义、每个原语搬多少字节、以及 <code>α/β</code> 成本模型讲透，让你以后看到一个通信调用，能算出它是延迟受限还是带宽受限。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中职责第 1、4、5 条和加分项第 4 条。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D1 / D4 / D5</strong></td><td>Enhance NVIDIA&#x27;s GPU Networking offerings (Dynamo, NIXL, UCX) / Develop and evaluate innovative features with respect to runtime systems, <strong>communication libraries</strong></td><td>通信库的<strong>语义抽象层</strong> —— UCX/NIXL 要暴露的正是「谁产出什么、搬多少字节」这套原语。你不掌握原语语义，就设计不出库接口</td></tr><tr><td><strong>B4</strong></td><td>Knowledge in ... AI communication libraries (<strong>NCCL, UCX, MPI</strong>)</td><td>NCCL/UCX 背后就是这些原语的组合实现。<strong>原语语义 → 算法选择 → 库实现</strong>，同一条链</td></tr><tr><td><strong>D2</strong></td><td>Design ... optimizations ... focusing on throughput, latency</td><td>成本模型就是吞吐/延迟权衡的量化语言</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 D5 说的是「<strong>Develop and evaluate</strong> enhancements to communication libraries」—— 不是使用它们，是<strong>改造</strong>它们。而任何改造的前提是：你能算出当前实现的开销在哪儿。今天的 <code>t = α·步数 + β·字节数/带宽</code> 就是那把尺子。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>训练时每一步都要同步梯度 —— 这是为什么需要集合通信</li>
+<li>数据并行的基本形态：每卡算局部梯度再求和</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能默写五个核心原语的<strong>语义</strong>（all-reduce / all-gather / reduce-scatter / broadcast / all-to-all），并说清每个原语&quot;谁产出什么、谁最终持有多少数据&quot;——这是选错原语的根源。</li>
+<li>掌握<strong>通信量成本模型</strong>：每 rank 视角的字节数 <code>S</code> 与总线视角的 <code>2(n-1)/n · S</code>，说清为什么 all-reduce 是 <code>2×</code> 数据量、而 reduce-scatter + all-gather 加起来<strong>也是</strong> <code>2×</code>。</li>
+<li>理解 <strong>ring vs tree</strong> 的根本取舍：ring 的步数是 <code>2(n-1)</code>（延迟线性），tree 是 <code>2·log₂n</code>（延迟对数），并能算出<strong>拐点</strong>（crossover）落在哪个消息大小上。</li>
+<li>建立 <strong>α/β 成本模型</strong>：<code>t = α·步数 + β·字节数/带宽</code>，能用它判断&quot;这次通信是延迟受限还是带宽受限&quot;，并解释为什么<strong>小消息 + 高频次</strong>的场景（推理解码期 TP 的 all-reduce）必须选 tree。</li>
+<li>找到<strong>latency hiding 的机会在哪</strong>：集合通信为什么必须&quot;分桶 + 预取 + 异步&quot;，以及 <code>async_op=True</code> 到底异步了什么（<strong>不</strong>异步 GPU 执行）。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-五个原语的语义谁产出什么">1. 五个原语的语义：谁产出什么</h3>
+<p><strong>原理推导。</strong> 集合通信（collective communication）是指<strong>一组 rank 共同参与</strong>的通信操作，PyTorch 里对应 <code>torch.distributed</code> 的这一组函数。它们的共同点是：所有 rank 必须以<strong>完全相同的顺序、相同的 count、相同的 dtype</strong> 调用同一个操作，否则行为未定义。</p>
+<p>先看语义，这是选错原语的根源。设 <code>n</code> 个 rank，每个持有 <code>S</code> 字节：</p>
+<table><thead><tr><th>原语</th><th>输入</th><th>输出</th><th>每个 rank 最终持有</th><th>典型用途</th></tr></thead><tbody><tr><td><strong>all-reduce</strong></td><td>每 rank 一份 <code>[S]</code></td><td>归约后的 <code>[S]</code></td><td><strong>完整的一份</strong>（<code>S</code>）</td><td>梯度同步</td></tr><tr><td><strong>reduce-scatter</strong></td><td>每 rank 一份 <code>[n·S]</code></td><td>归约后的分片 <code>[S/n]</code></td><td><strong>只有 1/n</strong></td><td>ZeRO-1/2 的梯度分片</td></tr><tr><td><strong>all-gather</strong></td><td>每 rank 一份 <code>[S/n]</code></td><td>拼接后的 <code>[S]</code></td><td><strong>完整的一份</strong>（<code>S</code>）</td><td>ZeRO-3 的参数收集</td></tr><tr><td><strong>broadcast</strong></td><td>rank 0 一份 <code>[S]</code></td><td>复制到所有 rank</td><td><strong>完整的一份</strong>（<code>S</code>）</td><td>初始化权重</td></tr><tr><td><strong>all-to-all</strong></td><td>每 rank 一份 <code>[n·S]</code></td><td>交换后每 rank <code>[S]</code></td><td><strong>每 rank 一份 <code>[S]</code></strong>（但内容来自各方）</td><td>MoE 的 token 分发</td></tr></tbody></table>
+<p><strong>注意 reduce-scatter 和 all-gather 的输入输出是不对称的</strong> —— 这就是 ZeRO 的秘密：</p>
+<pre><code>all-reduce:        输入 [S]     → 输出 [S]     每个 rank 都有完整结果
+reduce-scatter:    输入 [n·S]   → 输出 [S/n]   每个 rank 只有 1/n
+all-gather:        输入 [S/n]   → 输出 [S]     每个 rank 又有完整结果</code></pre>
+<p><strong>设计动机。</strong> 为什么 ZeRO-1 要用 reduce-scatter + all-gather 而不是直接 all-reduce？</p>
+<p>因为在数据并行里，梯度是<strong>分片</strong>的（每张卡只负责自己那部分 batch 的梯度）。梯度同步的真正需求是：<strong>每张卡最终都要有完整的梯度</strong>（才能各自更新参数）—— 看起来这就是 all-reduce。但 ZeRO 的洞察是：<strong>如果每张卡只存 1/N 的 optimizer state，那它就不需要完整的梯度</strong> —— 它只需要自己那 1/N 的<strong>分片梯度</strong>。</p>
+<p>于是：reduce-scatter 把梯度归约成分片（每卡拿 1/N），all-gather 把更新后的参数再收集回来。<strong>同样的通信量，但每卡只需保留 1/N 的梯度。</strong></p>
+<p><strong>系统全局视角。</strong> 这张表是 Day 17/15 的字典。看到一个通信操作，先问三件事：<strong>输入多大、输出多大、每个 rank 最终留多少</strong>。三者对不上，多半是选错了原语。</p>
+<h3 id="2-成本模型通信量到底怎么算">2. 成本模型：通信量到底怎么算</h3>
+<p><strong>原理推导。</strong> 这是本课最有价值的一段——<strong>一张能算的表</strong>。它比任何 API 文档都重要，因为它决定你该用哪把刀。</p>
+<p>有两个视角，容易混：</p>
+<ul>
+<li><strong>每 rank 视角</strong>：这个 rank 自己发出去多少字节、收进来多少字节</li>
+<li><strong>总线视角</strong>：链路上总共流过多少字节（对 ring 这类算法更重要）</li>
+</ul>
+<p>对于 <code>n</code> 个 rank、每个 rank 持有 <code>S</code> 字节的操作：</p>
+<table><thead><tr><th>原语</th><th>每 rank 发出</th><th>每 rank 收到</th><th>总线流量</th><th>延迟步数（ring）</th></tr></thead><tbody><tr><td>all-reduce</td><td><code>2S(n-1)/n</code></td><td><code>2S(n-1)/n</code></td><td><code>2S(n-1)/n</code></td><td><code>2(n-1)</code></td></tr><tr><td>reduce-scatter</td><td><code>S(n-1)/n</code></td><td><code>S(n-1)/n</code></td><td><code>S(n-1)/n</code></td><td><code>n-1</code></td></tr><tr><td>all-gather</td><td><code>S(n-1)/n</code></td><td><code>S(n-1)/n</code></td><td><code>S(n-1)/n</code></td><td><code>n-1</code></td></tr><tr><td>all-to-all</td><td><code>S</code></td><td><code>S</code></td><td><code>S</code></td><td><code>2(n-1)</code></td></tr></tbody></table>
+<p><strong>关键等式：all-reduce = reduce-scatter + all-gather。</strong></p>
+<pre><code>all-reduce 总线流量  = 2S(n-1)/n
+reduce-scatter        = S(n-1)/n
+all-gather            = S(n-1)/n
+两者相加              = 2S(n-1)/n   ← 完全相等 ✅</code></pre>
+<p><strong>这个等式不是巧合，而是有物理原因的。</strong> all-reduce 在数学上就是&quot;先归约再广播&quot;——reduce-scatter 完成了归约，all-gather 完成了广播。<strong>任何实现都不可能比这个分解更省</strong>（因为归约和广播这两个动作本身就需要这么多数据流过链路）。</p>
+<blockquote><p><strong>误区</strong>：「reduce-scatter 比 all-reduce 便宜一半」 —— 只对了一半。<strong>单独的 reduce-scatter 确实便宜一半，但它不完整</strong>（每个 rank 只有 1/N 的结果）。要凑出完整结果就得加 all-gather，总量又回来了。<strong>省的不是通信量，是显存</strong>。</p></blockquote>
+<p><strong>设计动机。</strong> 那 ZeRO 为什么不直接用 all-reduce？回到第 1 节那个洞察：<strong>因为它省的是&quot;每 rank 需要保留多少数据&quot;，不是&quot;链路要传多少字节&quot;</strong>。</p>
+<pre><code>all-reduce:                通信量 2Ψ，显存 4Ψ（参数+梯度+optimizer 都要全量）
+reduce-scatter + all-gather: 通信量 2Ψ，显存 4Ψ/N  ← 同样的通信，换来 N 倍的显存节省</code></pre>
+<p><strong>同样的通信量，换来了省显存</strong> —— 这就是 Day 9 那个结论的完整解释。</p>
+<p><strong>系统全局视角。</strong> 回到开头那个数：8 卡训练 7B，bf16 梯度 <code>S = 14 GB</code>：</p>
+<pre><code>每 rank 发出 = 2 × 14 GB × 7/8 = 24.5 GB
+NVLink 300 GB/s → 24.5 / 300 ≈ 82 ms</code></pre>
+<p><strong>再把延迟项算进来</strong>（NVLink 延迟约 1-2 μs，ring 需要 <code>2(n-1) = 14</code> 步）：</p>
+<pre><code>延迟项 = 14 × 2 μs = 28 μs   ← 相比 82 ms 几乎可以忽略</code></pre>
+<p><strong>这个对比很重要</strong>：8 卡时通信是<strong>带宽受限</strong>的。但换成 64 卡（<code>2(n-1) = 126</code> 步，延迟项 252 μs，而带宽项因为 <code>n</code> 增大而摊薄），情况就变了。<strong>卡数越多，越容易从&quot;带宽受限&quot;滑向&quot;延迟受限&quot;</strong>，算法选择也跟着变（见下一节）。</p>
+<h3 id="3-ring-vs-tree延迟与带宽的取舍">3. Ring vs Tree：延迟与带宽的取舍</h3>
+<p><strong>原理推导。</strong> 两个经典算法，同一个目标，不同的代价结构。</p>
+<p><strong>Ring（环形）</strong>：每个 rank 把数据切成 <code>n</code> 块，依次传给下一个 rank，转 <code>n-1</code> 圈。</p>
+<pre><code>步数      = 2(n-1)      （reduce-scatter 阶段 n-1 步 + all-gather 阶段 n-1 步）
+每步流量  = S/n         （每步只发 1/n 的数据）
+总流量    = 2(n-1) · S/n
+延迟项    = 2(n-1) · α
+带宽项    = 2(n-1)/n · S / B</code></pre>
+<p><strong>Tree（树形）</strong>：数据往根节点汇聚，在根上归约，再往下发。</p>
+<pre><code>步数      = 2·log₂n      （延迟是对数级）
+延迟项    = 2·log₂n · α
+总线流量  = log₂n · S    ← 每层 n 个 rank 各发 S/n, 该层流量就是 S, 共 log₂n 层
+带宽项    = log₂n · S / B</code></pre>
+<p><strong>注意两者的带宽项不同 —— 这正是 tree 在大消息时吃亏的原因。</strong> ring 的总线流量是 <code>2(n-1)/n · S ≈ 1.75S</code>（n=8）；tree 是 <code>log₂n · S = 3S</code>。 <strong>tree 的总线流量是 ring 的 1.71 倍</strong>（n=8）—— 数据要在 <code>log₂n</code> 层之间反复转发， 而且汇聚到根的那段链路要承担 <code>n</code> 份数据，产生拥塞。 实际实现里会用更聪明的结构（<code>CollNet</code>、<code>NVLS</code>）缓解。</p>
+<p><strong>α/β 成本模型</strong> 把两者放一起：</p>
+<pre><code>t_ring = 2(n-1)·α + 2(n-1)/n · S·β
+t_tree = 2·log₂n·α + log₂n · S·β</code></pre>
+<p><strong>crossover（拐点）</strong>：让两者相等，解出消息大小 <code>S*</code>：</p>
+<pre><code>(2(n-1) - 2·log₂n)·α = (log₂n - 2(n-1)/n) · S·β
+
+S* = [2(n-1) - 2·log₂n] · α · B / (log₂n - 2(n-1)/n)</code></pre>
+<p>代入 8 卡、NVLink（α ≈ 2 μs，B = 300 GB/s）：</p>
+<pre><code>延迟差 = (14 - 6) × 2 μs = 16 μs
+带宽差 = (3.0 - 1.75) / 300 GB/s = 4.17 ns/GB
+S* = 16 μs / 4.17 ns/GB ≈ 3.84 MB</code></pre>
+<p><strong>读这个数的含义</strong>：8 卡下，<strong>小于 3.84 MB 的消息用 tree 更快</strong>（延迟项主导）， 大于则用 ring（带宽项主导）。</p>
+<p><strong>这个量级对不对？</strong> NCCL 的实际经验是 <strong>1-10 MB 量级</strong> —— 模型给出的 3.84 MB 落在区间内 ✅。 <strong>带宽越快，拐点越大</strong>：450 GB/s 时 <code>S* ≈ 5.76 MB</code>。</p>
+<p><strong>设计动机。</strong> 这直接解释了生产里的两个选择：</p>
+<ul>
+<li><strong>训练时的梯度 all-reduce</strong>（7B 模型 14 GB）→ <strong>远超拐点三个数量级</strong>，ring 完胜（tree 的总线流量是 ring 的 1.71 倍，大消息下这是硬伤）</li>
+<li><strong>推理解码期的 TP all-reduce</strong>（每层几 MB，但<strong>每一层都要来一次</strong>）→ <strong>在拐点附近，两者几乎持平</strong>。真正让 tree 占优的是<strong>频率</strong>：tree 少走 8 步（16 μs），每秒几百次调用就累积成可观的差异。这就是为什么 NCCL 有专门的 <code>NCCL_ALGO=Tree</code> 选项，也是为什么 vLLM 这类引擎会强制指定算法。</li>
+</ul>
+<p><strong>系统全局视角。</strong> <strong>NCCL 提供的环境变量是调试利器，但不该进生产脚本</strong>（不同版本、不同拓扑行为会变）：</p>
+<table><thead><tr><th>变量</th><th>作用</th><th>什么时候用</th></tr></thead><tbody><tr><td><code>NCCL_ALGO</code></td><td>强制算法（<code>Ring</code>/<code>Tree</code>/<code>CollNet</code>/<code>NVLS</code>）</td><td>诊断&quot;为什么这次通信慢&quot;</td></tr><tr><td><code>NCCL_PROTO</code></td><td>强制协议（<code>LL</code>/<code>LL128</code>/<code>Simple</code>）</td><td>调大消息的带宽利用率</td></tr><tr><td><code>NCCL_DEBUG=INFO</code></td><td>打印 channel 划分、算法选择</td><td>看 NCCL 到底选了什么</td></tr><tr><td><code>NCCL_P2P_LEVEL</code></td><td>禁用 P2P / 走 SHM</td><td>多机 NVLink 故障时绕过</td></tr></tbody></table>
+<h3 id="4-latency-hiding把通信藏进计算里">4. Latency hiding：把通信藏进计算里</h3>
+<p><strong>原理推导。</strong> 知道成本模型之后，问题变成：<strong>这次通信能不能藏起来？</strong></p>
+<p>答案是<strong>看它和计算的重叠度</strong>。DDP 的做法是把梯度切成<strong>桶（bucket）</strong>：累积到 25 MB 就立刻发起异步 all-reduce，同时继续算下一部分。</p>
+<pre><code>朴素做法（通信完全串行）：
+  [forward+backward] → [all-reduce 全部梯度] → [optimizer step]
+  通信时间 = 100% 暴露
+
+DDP 做法（分桶 + 异步）：
+  [forward+backward 段1] → 桶1 异步发出
+  [forward+backward 段2] → 桶2 异步发出   ← 桶1 的通信在这里被掩盖
+  ...
+  [收集所有桶] → [optimizer step]
+  暴露的只有最后一段</code></pre>
+<p><strong>设计动机。</strong> 为什么必须分桶，不能一次发完？因为 all-reduce 有一个<strong>内在的串行依赖</strong>——它要等所有 rank 都参与。分桶后，<strong>桶 1 的通信可以和桶 2 的计算重叠</strong>，这才是重叠的来源。</p>
+<p><strong>这里有个必须知道的细节</strong>：<code>async_op=True</code> <strong>只表示&quot;操作被 enqueue 了&quot;</strong>，不表示&quot;GPU 已经算完了&quot;。</p>
+<pre><span class="lang">python</span><code><span class="tk-com"># 官方注释的原话（torch.distributed 文档）：</span>
+<span class="tk-com"># Wait ensures the operation is enqueued, but not necessarily complete.</span>
+<span class="tk-com"># Using result on non-default stream.</span></code></pre>
+<p>要真正等结果，必须 <code>work.wait()</code>，而 <code>wait()</code> 默认会<strong>阻塞当前 stream</strong>。真正的异步用法是：把结果放到<strong>另一个 stream</strong> 上消费，让主 stream 继续算。</p>
+<p><strong>系统全局视角。</strong> <strong>集合通信的分桶 + 预取 + 异步，不是优化技巧，是必选项。</strong> 因为通信是同步阻塞的，不藏起来就等于白等。</p>
+<blockquote><p><strong>误区</strong>：「<code>async_op=True</code> 就是异步执行」 —— 错。它异步的是<strong>CPU 侧的 enqueue</strong>，GPU 侧还是同步的。想真异步，得配 <code>wait()</code> + 独立 stream。</p></blockquote>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「reduce-scatter 比 all-reduce 便宜一半」</td><td>单独的 reduce-scatter 便宜一半，但<strong>它不完整</strong></td><td>加回 all-gather，通信量回到一样；省的是显存不是带宽</td></tr><tr><td>「all-reduce 的通信量是 <code>S</code>」</td><td>是 <code>2S(n-1)/n</code></td><td>归约 + 广播两个动作，各要过一遍链路</td></tr><tr><td>「<code>async_op=True</code> 就是异步执行」</td><td>异步的是 <strong>CPU enqueue</strong></td><td>GPU 侧仍同步；<code>wait()</code> 默认还阻塞当前 stream</td></tr><tr><td>「卡越多通信越划算」</td><td>卡越多越容易从带宽受限滑向延迟受限</td><td>ring 步数 <code>2(n-1)</code> 线性增长，延迟项占比上升</td></tr><tr><td>「集合通信是&quot;一次传输&quot;」</td><td>是<strong>一段算法</strong></td><td>步数、算法（ring/tree）、协议都会影响实际耗时</td></tr><tr><td>「NCCL_ALGO 可以写进生产脚本」</td><td>会因版本/拓扑变化而行为漂移</td><td>只在诊断时用，生产让 NCCL 自动选</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>两块：先给成本模型计算器（能算你场景的通信开销），再给 DDP 里最常见的分桶异步用法。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> math
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">distributed</span> <span class="tk-kw">as</span> dist
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">collective_cost</span>(n_ranks, s_bytes, alpha_us<span class="tk-op">=</span><span class="tk-num">2.0</span>, beta_gbs<span class="tk-op">=</span><span class="tk-num">300.0</span>):
+    <span class="tk-str">&quot;&quot;&quot;算通信成本。alpha: 延迟(μs), beta: 带宽(GB/s)。
+
+    返回每种方案的总时间(ms) 和它是延迟受限还是带宽受限。
+    &quot;&quot;&quot;</span>
+    log2n <span class="tk-op">=</span> math.<span class="tk-attr">log2</span>(n_ranks)
+    ring_steps, tree_steps <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>), <span class="tk-num">2</span> <span class="tk-op">*</span> <span class="tk-fn">int</span>(log2n)
+
+    <span class="tk-com"># 总线流量系数: ring 每 rank 发 S*(n-1)/n 两次 -&gt; 2(n-1)/n * S</span>
+    <span class="tk-com">#                tree 每层流量 S, 共 log2(n) 层 -&gt; log2(n) * S</span>
+    <span class="tk-com"># tree 的总线流量更大(8 卡时 3S vs 1.75S), 这是它在大消息时吃亏的原因。</span>
+    ring_traffic <span class="tk-op">=</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> n_ranks <span class="tk-op">*</span> s_bytes
+    tree_traffic <span class="tk-op">=</span> log2n <span class="tk-op">*</span> s_bytes
+    ring_bw <span class="tk-op">=</span> ring_traffic <span class="tk-op">/</span> (beta_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+    tree_bw <span class="tk-op">=</span> tree_traffic <span class="tk-op">/</span> (beta_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>) <span class="tk-op">*</span> <span class="tk-num">1e3</span>
+
+    ring_lat <span class="tk-op">=</span> ring_steps <span class="tk-op">*</span> alpha_us <span class="tk-op">/</span> <span class="tk-num">1e3</span>
+    tree_lat <span class="tk-op">=</span> tree_steps <span class="tk-op">*</span> alpha_us <span class="tk-op">/</span> <span class="tk-num">1e3</span>
+
+    <span class="tk-com"># 交叉点: 让两个时间模型相等, 解出 S*</span>
+    <span class="tk-com">#   (ring_steps - tree_steps)*alpha = (tree_coef - ring_coef)*S/BW</span>
+    denom <span class="tk-op">=</span> log2n <span class="tk-op">-</span> <span class="tk-num">2</span> <span class="tk-op">*</span> (n_ranks <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">/</span> n_ranks
+    crossover <span class="tk-op">=</span> ((ring_steps <span class="tk-op">-</span> tree_steps) <span class="tk-op">*</span> alpha_us <span class="tk-op">*</span> <span class="tk-num">1e-6</span>
+                 <span class="tk-op">/</span> denom <span class="tk-op">*</span> (beta_gbs <span class="tk-op">*</span> <span class="tk-num">1e9</span>)) <span class="tk-kw">if</span> denom <span class="tk-op">&gt;</span> <span class="tk-num">0</span> <span class="tk-kw">else</span> <span class="tk-fn">float</span>(<span class="tk-str">&quot;inf&quot;</span>)
+
+    <span class="tk-kw">return</span> {
+        <span class="tk-str">&quot;ring&quot;</span>: (ring_lat <span class="tk-op">+</span> ring_bw, <span class="tk-str">&quot;latency&quot;</span> <span class="tk-kw">if</span> ring_lat <span class="tk-op">&gt;</span> ring_bw <span class="tk-kw">else</span> <span class="tk-str">&quot;bandwidth&quot;</span>),
+        <span class="tk-str">&quot;tree&quot;</span>: (tree_lat <span class="tk-op">+</span> tree_bw, <span class="tk-str">&quot;latency&quot;</span> <span class="tk-kw">if</span> tree_lat <span class="tk-op">&gt;</span> tree_bw <span class="tk-kw">else</span> <span class="tk-str">&quot;bandwidth&quot;</span>),
+        <span class="tk-str">&quot;traffic_GB&quot;</span>: ring_traffic <span class="tk-op">/</span> <span class="tk-num">1e9</span>,
+        <span class="tk-str">&quot;tree_traffic_GB&quot;</span>: tree_traffic <span class="tk-op">/</span> <span class="tk-num">1e9</span>,
+        <span class="tk-str">&quot;crossover_MB&quot;</span>: crossover <span class="tk-op">/</span> <span class="tk-num">1e6</span>,
+    }
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    n, model_bytes <span class="tk-op">=</span> <span class="tk-num">8</span>, <span class="tk-num">7e9</span> <span class="tk-op">*</span> <span class="tk-num">2</span>          <span class="tk-com"># 8 卡, 7B bf16 梯度</span>
+    c <span class="tk-op">=</span> <span class="tk-fn">collective_cost</span>(n, model_bytes)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;8 卡 all-reduce 7B 梯度:&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  总线流量  {c[&#x27;traffic_GB&#x27;]:.1f} GB&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  ring      {c[&#x27;ring&#x27;][0]:.1f} ms  ({c[&#x27;ring&#x27;][1]}-bound)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  tree      {c[&#x27;tree&#x27;][0]:.1f} ms  ({c[&#x27;tree&#x27;][1]}-bound)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  tree 总线流量 {c[&#x27;tree_traffic_GB&#x27;]:.1f} GB (ring 的 {c[&#x27;tree_traffic_GB&#x27;]/c[&#x27;traffic_GB&#x27;]:.2f}x)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  拐点      {c[&#x27;crossover_MB&#x27;]:.2f} MB  ← 消息大小超过它就用 ring&quot;</span>)
+    <span class="tk-fn">print</span>()
+    <span class="tk-com"># 小消息（推理解码期 TP all-reduce）：延迟主导，必须 tree</span>
+    c2 <span class="tk-op">=</span> <span class="tk-fn">collective_cost</span>(n, <span class="tk-num">4</span> <span class="tk-op">*</span> <span class="tk-num">1024</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;4 MB 小消息 (推理解码期):&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  ring      {c2[&#x27;ring&#x27;][0]:.3f} ms  ({c2[&#x27;ring&#x27;][1]}-bound)&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  tree      {c2[&#x27;tree&#x27;][0]:.3f} ms  ({c2[&#x27;tree&#x27;][1]}-bound)&quot;</span>)</code></pre>
+<p><strong>分桶异步（生产里最常见的形态）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-com"># PyTorch DDP 内部就是这个模式；手写时用 async_op=True</span>
+<span class="tk-kw">def</span> <span class="tk-fn">bucketed_all_reduce</span>(grad_buckets, stream):
+    <span class="tk-str">&quot;&quot;&quot;把梯度分桶异步发出去，让通信和下一段计算重叠。&quot;&quot;&quot;</span>
+    works <span class="tk-op">=</span> []
+    <span class="tk-kw">for</span> bucket <span class="tk-kw">in</span> grad_buckets:              <span class="tk-com"># 每个 bucket ~25 MB</span>
+        works.<span class="tk-attr">append</span>(dist.<span class="tk-attr">all_reduce</span>(bucket, async_op<span class="tk-op">=</span><span class="tk-kw">True</span>))
+    <span class="tk-com"># 关键: 不立刻 wait, 先继续算下一段</span>
+    <span class="tk-kw">return</span> works                            <span class="tk-com"># 用到时再 work.wait()</span></code></pre>
+<blockquote><p><strong>坑</strong>：<code>async_op=True</code> 后<strong>不能立刻拿结果用</strong>。要 <code>work.wait()</code>，而且 <code>wait()</code> 默认阻塞当前 stream——想真重叠得把计算放到独立 stream 上。另外 <code>dist.all_reduce</code> 要求所有 rank 以<strong>相同顺序、相同 dtype、相同 count</strong> 调用，否则会挂死。</p></blockquote>
+<h2 id="自测">自测</h2>
+<ol>
+<li>8 卡训练一个 7B 模型（bf16）。梯度 all-reduce 的<strong>每 rank 发出字节数</strong>是多少？如果换成 reduce-scatter + all-gather，这个数字会变吗？<strong>总</strong>通信量会变吗？</li>
+<li>你的推理服务用 TP=8，解码时每层要做一次 all-reduce，消息只有 4 MB，但每秒要做几百次。应该用 ring 还是 tree？为什么？</li>
+<li>一个 64 卡的任务，ring 的延迟项开始和带宽项持平。说明什么？该怎么调整？</li>
+<li><code>dist.all_reduce(t, async_op=True)</code> 之后立刻 <code>print(t.sum())</code>，为什么可能拿到旧值？正确做法是什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>每 rank 发出 <code>2S(n-1)/n</code>，<code>S = 14 GB</code> → <code>24.5 GB</code>。<strong>换成 reduce-scatter + all-gather，每 rank 发出的字节数不变</strong>（各 <code>S(n-1)/n</code>），<strong>总通信量也不变</strong>（<code>2S(n-1)/n</code> 两者相等）。<strong>变的是显存</strong>：梯度只需保留 1/N。</li>
+<li><strong>接近临界，两者几乎持平 —— 略偏向 tree。</strong> 8 卡的 crossover ≈ <strong>3.84 MB</strong>，4 MB 刚过一点点。此时 ring 的总线流量是 <code>1.75S</code>、tree 是 <code>3S</code>，tree 在带宽上吃亏，但延迟少 8 步（<code>16 μs</code>）。算一下：ring ≈ <code>0.052 ms</code>，tree ≈ <code>0.054 ms</code> —— <strong>在这个规模上几乎无差别</strong>。真正让 tree 占优的是<strong>频率</strong>：推理解码时每层一次、每秒几百次，tree 少的那 8 步延迟会在调用次数上累积。<strong>所以工程结论不是「4 MB 就用 tree」，而是「这个尺寸两者都行，别为它调参」。</strong></li>
+<li>说明<strong>从带宽受限转向延迟受限</strong>了。64 卡时 ring 步数是 <code>2×63 = 126</code> 步，延迟项 = <code>126 × α</code>，而带宽项因为 <code>n</code> 增大被摊薄。此时该换 tree（<code>2·log₂64 = 12</code> 步），或者用 NCCL 的其他算法。</li>
+<li><code>async_op=True</code> 只保证<strong>操作被 enqueue</strong>，不保证 GPU 算完。<code>print(t.sum())</code> 若在默认 stream 上，会被插入的 wait 隐式同步，但如果你用了<strong>独立 stream</strong> 消费结果，就可能读到旧值。正确做法是 <code>work.wait()</code> 后再读，或确保在同一个 stream 上按序访问。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 NCCL 的官方文档，<strong>选一篇</strong>精读，记 3 条 ≤30 字：</p>
+<p><strong>主题 A（推荐，成本模型）</strong>：nccl-tests 的 <code>PERFORMANCE.md</code> 读 https://github.com/NVIDIA/nccl-tests/blob/master/docs/PERFORMANCE.md，重点看 AllReduce 的 busbw 推导：</p>
+<ol>
+<li>为什么 busbw 要乘修正因子 <code>2(n-1)/n</code>？它对应的是哪个视角的流量？</li>
+<li>AllGather 的 busbw 公式里为什么是 <code>n/(n-1)</code> 而不是 <code>2(n-1)/n</code>？</li>
+<li>文档里说&quot;算法在 2016 年就基本定型了&quot;——你从公式里能看出为什么吗？</li>
+</ol>
+<p><strong>主题 B（实现）</strong>：NCCL 的 <code>Ring</code> 算法实现 读 https://github.com/NVIDIA/nccl/blob/main/src/transport/ring.cc 的开头注释：</p>
+<ol>
+<li>它怎么把&quot;归约&quot;和&quot;广播&quot;拆进同一个 ring 里？（提示：看 <code>connStep</code> 的调用序列）</li>
+<li><code>CHUNKSIZE</code> 的选择依据是什么？</li>
+<li>代码里的 <code>recvCount</code>/<code>sendCount</code> 不对称是为了支持什么？</li>
+</ol>
+<p><strong>主题 C（环境变量）</strong>：NCCL 环境变量总览 读 https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html：</p>
+<ol>
+<li><code>NCCL_ALGO</code> 的可选值有几个？哪个是默认？</li>
+<li><code>NCCL_PROTO</code> 的 <code>LL128</code> 相比 <code>LL</code> 多了什么？</li>
+<li>哪些变量会<strong>显著影响小消息性能</strong>（这解释了上面第 2 题的答案）？</li>
+</ol>
+<h2 id="明日预告">明日预告</h2>
+<p>今天学了原语和成本模型，明天看<strong>第一个真实用例</strong>：DDP。</p>
+<p>核心问题：为什么 DDP 的通信量是 <code>2Ψ</code> 而不是 <code>Ψ</code>？为什么它<strong>不</strong>用 reduce-scatter（明明那样能省显存）？梯度累积时通信该怎么和 step 对齐？以及那个著名的坑——为什么 <code>find_unused_parameters=True</code> 会让训练慢到不可接受？</p>
+<p>有了今天的尺子，明天这些就都是&quot;选哪把刀&quot;的问题了。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-16-collective-communication.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

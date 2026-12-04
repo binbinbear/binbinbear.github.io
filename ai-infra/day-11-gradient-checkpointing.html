@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 11: 梯度检查点 —— 用算力换显存的那笔交易</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 11: 梯度检查点 —— 用算力换显存的那笔交易</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-11-梯度检查点-用算力换显存的那笔交易">Day 11: 梯度检查点 —— 用算力换显存的那笔交易</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-l-是怎么来的两项叠加的直觉">1. √L 是怎么来的：两项叠加的直觉</a>
+    <a class="lvl3" href="#2-pytorch-的两套实现use_reentrant-到底差在哪">2. PyTorch 的两套实现：use_reentrant 到底差在哪</a>
+    <a class="lvl3" href="#3-最危险的坑梯度静默错误">3. 最危险的坑：梯度静默错误</a>
+    <a class="lvl3" href="#4-rng-状态与决策两个决定生死的细节">4. RNG 状态与决策：两个决定生死的细节</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-11-梯度检查点-用算力换显存的那笔交易">Day 11: 梯度检查点 —— 用算力换显存的那笔交易</h1>
+<blockquote><p>先看一个具体场景。你在 8×80GB 的卡上微调一个 70B 模型，序列长度 8192。前向跑起来了，反向直接 OOM。有人建议&quot;开 gradient checkpointing&quot;，你照做了——还是 OOM，只是慢了三成。</p>
+<p><strong>梯度检查点不是&quot;显存不够时的万能药&quot;，它是一笔固定价格的交易：用 +33% 的算力，换掉激活值里 <code>L - 2√L</code> 那一份。</strong> 盈亏取决于你的显存账单长什么样。今天把这笔账算清楚，把 PyTorch 两套实现的差异搞清楚，把两个<strong>不报错但梯度是错的</strong>陷阱亲手复现一遍。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：梯度检查点 —— 显存与算力的那笔交易，怎么用「多算一遍」换「少存激活值」。这一课同时讲两个<strong>会咬人的坑</strong>：<code>use_reentrant</code> 的语义差异、以及梯度静默错误。</p>
+<p><strong>对应 JD 哪一条</strong>：命中职责第 2 条（memory efficiency），但更重要的关联是<strong>它示范了「优化是有代价的交换」这种思维</strong>。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>典型案例：省显存 = 多花算力。<strong>架构师的工作产出大多数是这种 trade-off，不是免费的午餐</strong></td></tr><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques</td><td>实测开销 1.40× 而非教科书的 1.33× —— 这种「理论 vs 实测」的差距，只有真跑过才知道。NVIDIA 团队天天在做这种校准</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：候选人如果只会说「用 checkpoint 省显存」，面试官会问「代价是什么」。<strong>能立刻给出代价的量级和它为什么优化不掉</strong>，就是这一课要练的能力。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>反向传播必须保留前向激活</li>
+<li>激活值是什么、在哪一段被用掉</li>
+<li>计算图用完即弃的生命周期</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能解释「为什么最优切分段数是 √L 而不是别的数」——用「常驻段边界 + 段内重算」两项叠加的直觉说清楚，而不是背结论。</li>
+<li>拿到一个训练场景，能算出开 checkpoint 后显存变成原来的百分之几、时间多付百分之几，并判断<strong>这笔交易划不划算</strong>。</li>
+<li>能分辨 <code>use_reentrant=True/False</code> 在五个维度上的差异，并解释<strong>为什么官方推荐 <code>False</code>、以及不传它从哪个版本起会直接抛异常</strong>。</li>
+<li>能识别两类<strong>静默错误梯度</strong>（<code>self.training</code> 依赖、全局变量依赖）的触发条件与修法，并解释非重入版为何只免疫前者。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-l-是怎么来的两项叠加的直觉">1. √L 是怎么来的：两项叠加的直觉</h3>
+<p><strong>原理推导。</strong> 先看量级：一个 32 层 transformer，batch=4、序列 2048、隐层 4096，每层要存的中间激活大约几百 MB。 <strong>32 层乘起来就是几十 GB</strong>——这就是模型显存失控的源头，因为激活随层数 <code>L</code> <strong>线性增长</strong>。</p>
+<p>梯度检查点的交易很简单：<strong>不存中间激活，反向时重算一遍。</strong> 把网络切成若干<strong>段</strong>，每段 <code>s</code> 层。关键问题是：<strong>一个训练 step 里，任意时刻显存里同时住着多少激活？</strong> 两个来源叠加：</p>
+<pre><code>① 常驻的段边界激活：L/s 个段，每段存一个&quot;进入该段的输入&quot;   → (L/s) × a
+② 重算时的段内激活：段内 s 层的中间激活同时存在            → s × a
+
+峰值激活显存 ≈ (L/s + s) × a</code></pre>
+<p><strong>两项一降一升</strong>：段越长（<code>s</code> 大），常驻的段边界越少，但每次重算时同时存在的段内激活越多；段越短则反过来。 这是一条<strong>单峰曲线</strong>，必然有内部最优解。取极值 <code>d/ds [(L/s) + s] = 0</code> → <strong><code>s = √L</code></strong>。代回去：</p>
+<pre><code>峰值 = 2√L × a          （不开 checkpoint 是 L × a）
+压缩比 = L / (2√L) = √L / 2</code></pre>
+<table><thead><tr><th>层数 <code>L</code></th><th>最优段长 <code>s=√L</code></th><th>不开 checkpoint</th><th>最优峰值</th><th>省了几倍</th></tr></thead><tbody><tr><td>8</td><td>2.83</td><td>8a</td><td>5.66a</td><td>1.41×</td></tr><tr><td>32</td><td>5.66</td><td>32a</td><td>11.3a</td><td><strong>2.82×</strong></td></tr><tr><td>80</td><td>8.94</td><td>80a</td><td>17.9a</td><td>4.47×</td></tr><tr><td>1000</td><td>31.6</td><td>1000a</td><td>63.2a</td><td><strong>15.8×</strong></td></tr></tbody></table>
+<p>Chen et al. 2016（<em>Training Deep Nets with Sublinear Memory Cost</em>，arXiv:1604.06174）的实测印证了这个量级：<strong>1000 层残差网络从 48G 降到 7G，额外运行时间只有 +30%</strong>。7/48 ≈ 0.146，与理论值 <code>2√1000/1000 = 0.063</code> 同量级（论文额外算了梯度）。</p>
+<p><strong>为什么&quot;重算一遍&quot;比&quot;存着&quot;划算？</strong> 因为<strong>一条 transformer 层的 forward 算力成本，远低于它要保存的激活的显存成本</strong>。 典型比例是 forward ≈ 1 单位算力、backward ≈ 2 单位算力：全存是 3 单位算力 + <code>L × a</code> 显存，重算是 4 单位算力 + <code>2√L × a</code> 显存——<strong>多付的 1 单位算力是常数，换掉的显存随 L 增长</strong>，所以 L 越大越划算。这就是全部理由。</p>
+<p><strong>一个必须记住的反直觉推论：重算的计算量与 checkpoint 数量无关。</strong> 每一层的 forward 在一个 step 里<strong>最多被算两次</strong>（原始一次，backward 时重算一次），切成 1 段还是 1000 段都一样——实测 8 层模型每个 block 的 forward 计数，开 checkpoint 是 <strong>16 次 = 8 + 8</strong>，不多不少。 既然算力代价恒定，<strong>就该一路压到 <code>s = √L</code></strong>，否则既没省够显存，又没省回时间。</p>
+<p><strong>设计动机。</strong> 这条规则假设<strong>层是均匀的</strong>。真实的 transformer 层激活量大致均匀（每层都存 QKV / attn 输出 / MLP 中间层 / LayerNorm 输入输出），按层数均分是好的近似。两个例外：</p>
+<ul>
+<li><strong>Embedding 层</strong>几乎不产生活化（只查表），算进 <code>L</code> 会让最优 <code>s</code> 偏大</li>
+<li><strong>MoE 层</strong>激活量可能远大于稠密层，按层数均分会低估峰值</li>
+</ul>
+<p>所以更稳的做法是<strong>按&quot;激活字节数&quot;而不是&quot;层数&quot;来切</strong>——<code>checkpoint_sequential</code> 按模块个数切，HF 的 <code>gradient_checkpointing_enable()</code> 按 decoder layer 切。</p>
+<p><strong>系统全局视角。</strong> 这条规则顺带解释了<strong>为什么长上下文训练必须开 checkpointing</strong>：<code>L</code> 固定时激活随 <code>B × T</code> 线性增长，序列长度翻倍 → 峰值里的 <code>a</code> 翻倍。 这时唯一能救的是<strong>减小 <code>s</code></strong>，但 <code>s</code> 已经是最优——所以只能靠 FlashAttention 把 <code>T²</code> 那项从账本上划掉（第 4 节展开）。</p>
+<h3 id="2-pytorch-的两套实现use_reentrant-到底差在哪">2. PyTorch 的两套实现：<code>use_reentrant</code> 到底差在哪</h3>
+<p><strong>原理推导。</strong> <code>torch.utils.checkpoint.checkpoint(function, *args, use_reentrant=None, ...)</code> 的核心区别一句话：</p>
+<ul>
+<li><strong>重入版（<code>use_reentrant=True</code>）</strong>：forward 在 <code>torch.no_grad()</code> 下跑，<strong>不记录 autograd graph</strong>；backward 时用 <code>torch.autograd.Function</code> 的 backward 触发<strong>整段重算</strong>，重算时才建图。</li>
+<li><strong>非重入版（<code>use_reentrant=False</code>）</strong>：forward <strong>正常记录 autograd graph</strong>；backward 时重算到&quot;所有需要的中间量都齐了&quot;就<strong>提前停止</strong>（early stop）。</li>
+</ul>
+<p>这个差异不是实现细节，它决定了很多实际行为。下表每一行都是实测的（torch 2.8.0）：</p>
+<table><thead><tr><th>维度</th><th><code>use_reentrant=True</code></th><th><code>use_reentrant=False</code></th></tr></thead><tbody><tr><td>forward 是否记 graph</td><td>否（<code>torch.no_grad()</code>）</td><td><strong>是</strong></td></tr><tr><td>重算范围</td><td><strong>整段</strong>跑完</td><td><strong>算完所需即停</strong>（early stop）</td></tr><tr><td>区域内调 <code>backward()</code></td><td>✗ <code>RuntimeError</code></td><td>✓ 支持</td></tr><tr><td>关键字参数 <code>scale=3.0</code></td><td>✗ <code>ValueError</code></td><td>✓ 支持</td></tr><tr><td>dict / list 嵌套输入</td><td>✗ 不参与 autograd</td><td>✓ 支持</td></tr><tr><td>输入全都不 <code>requires_grad</code></td><td>✗ <code>RuntimeError</code> + <code>UserWarning</code></td><td>✓ 正常</td></tr></tbody></table>
+<p>官方推荐语是原话：<strong>&quot;It is recommended that you use <code>use_reentrant=False</code>.&quot;</strong>（不传 <code>use_reentrant</code> 时默认落到 <code>True</code>，并持续警告）</p>
+<p><strong>early stop 是一个可观测的加速。</strong> 官方说非重入版会在&quot;所有需要的中间激活都重算完&quot;时<strong>立刻停止重算</strong>——三段式模块实测的调用序列是 <code>[&#x27;a&#x27;,&#x27;b&#x27;,&#x27;c&#x27;,&#x27;a&#x27;,&#x27;b&#x27;]</code>（early_stop=True，只重算到 b）vs <code>[&#x27;a&#x27;,&#x27;b&#x27;,&#x27;c&#x27;,&#x27;a&#x27;,&#x27;b&#x27;,&#x27;c&#x27;]</code>（False，整段重算）。少算掉的正是<strong>离输入最远的那几层</strong>，而它们往往最贵。所以非重入版比重入版<strong>更快</strong>。</p>
+<p><strong>设计动机：为什么要做两套？</strong> 因为<strong>重入版是历史包袱</strong>——它诞生于 PyTorch 1.x，那时 <code>torch.autograd.Function</code> 是唯一的自定义 backward 机制。 &quot;重入&quot;指 backward <strong>重新进入</strong> forward 执行用户代码，所以 forward 必须在 <code>no_grad</code> 下跑，天然丢掉了 graph 信息、kwargs 支持、嵌套结构处理。</p>
+<p>非重入版改用 <code>saved_tensors_hooks</code> 这个更底层的钩子&quot;截获&quot;哪些张量被保存了，能在<strong>不重新进入 forward</strong> 的前提下精确控制重算范围——所有额外能力都是这么来的。代价是它<strong>多占一点显存来记账</strong>，现代 PyTorch 上可忽略，所以<strong>没有理由用重入版</strong>。</p>
+<p><strong>选择性 checkpoint（SAC）。</strong> 非重入版的 <code>context_fn</code> 参数解锁了<strong>Selective Activation Checkpointing</strong>——不按&quot;段&quot;决定存不存，而是<strong>按算子</strong>决定（策略四个：<code>MUST_SAVE</code> / <code>PREFER_SAVE</code> / <code>MUST_RECOMPUTE</code> / <code>PREFER_RECOMPUTE</code>）。动机是<strong>重算的代价极不均匀</strong>：attention 的 <code>matmul</code> 重算很贵（一次大 GEMM），<code>sigmoid</code> 这类逐元素算子重算几乎免费（但输出小，存下来也不占多少显存）——SAC 把<strong>贵的、小的</strong>存下来、<strong>便宜的、大的</strong>扔掉重算，<strong>打破了&quot;整段一起存或一起扔&quot;的二元约束</strong>。</p>
+<p>两个坑：<code>context_fn</code> 要的是<strong>返回 tuple 的 callable</strong>，所以 <code>create_selective_checkpoint_contexts(...)</code> 的返回值必须包一层 <code>lambda: ctx</code>；以及官方警告 <code>PREFER_SAVE</code> 每次都返回<strong>并不等价于不开 checkpoint</strong>——它把<strong>所有</strong>算子的输出都存下来，反而更费显存。所以 SAC 必须<strong>区分 <code>MUST_*</code>（必须存）和 <code>PREFER_*</code>（可以存）</strong>。</p>
+<p><strong>系统全局视角。</strong> 这套差异向下影响到：</p>
+<ul>
+<li><strong>分布式训练</strong>：重入版不支持嵌套结构和 kwargs，而 FSDP / DeepSpeed 的很多封装会把参数打包成 dict 传进去——直接踩雷。</li>
+<li><strong>梯度累积</strong>：非重入版支持 <code>retain_graph=True</code> 下多次 backward，重入版受限。</li>
+<li><strong><code>torch.compile</code></strong>：Inductor 有专门的 checkpoint 处理路径，非重入版是它的原生路径。</li>
+<li><strong>未来版本</strong>：不传 <code>use_reentrant</code> 会警告并默认落到 <code>True</code>（2.4 起警告，2.9 的措辞变成&quot;即将抛异常&quot;）——<strong>这不是&quot;以后会变&quot;，是&quot;你现在就该显式写&quot;</strong>。</li>
+</ul>
+<h3 id="3-最危险的坑梯度静默错误">3. 最危险的坑：梯度静默错误</h3>
+<p><strong>原理推导。</strong> 官方文档有一条用加粗写的 Warning：如果 backward 期间的 <code>function</code> 调用与 forward 时不同（比如因为一个全局变量），checkpointed 版本可能不等价——要么报错，要么 <strong>silently incorrect gradients</strong>。</p>
+<p>意思是：<strong>checkpoint 的数学前提是&quot;forward 必须是纯函数&quot;</strong>。一旦 backward 时重算的环境变了，重算出的激活就<strong>不是</strong>原来那个激活，用它反推的梯度自然错。</p>
+<p>这个坑的可怕之处在于：<strong>它不报错</strong>。loss 曲线看起来正常下降，只是收敛得慢一点。你会以为是学习率没调好，去调 lr / warmup / 数据配比——<strong>都是在错误的方向上浪费时间</strong>。</p>
+<p><strong>陷阱 A：<code>self.training</code> 依赖 → 只有重入版会中招。</strong> 假设模型里有个分支：<code>self.training</code> 为真走 <code>fc(x) * 2.0</code>，否则走 <code>fc(x) * 0.5</code>。场景：forward 完切到 <code>eval()</code>（训练循环末尾做 validation 是标准写法），然后才 backward：</p>
+<pre><code>use_reentrant=True  + 切 eval: 比值 = 0.250  ❌ 梯度错了！
+use_reentrant=False + 切 eval: 比值 = 1.000  ✅ 梯度正确</code></pre>
+<p>比值正好是 <code>0.5 / 2.0</code>——重入版在 backward 时重跑 forward，读到的是<strong>当前</strong>的 <code>self.training</code>（eval），于是走了推理分支，梯度整体缩了 4 倍。 <strong>为什么非重入版免疫？</strong> 因为它在 forward 时就<strong>记录了 autograd graph</strong>——分支在 forward 时已经固化，重算只是&quot;重放&quot;已记录的算子序列；重入版则是在 backward 时<strong>重新进入</strong> forward 代码，分支会被重新判断。</p>
+<p><strong>陷阱 B：全局变量依赖 → 两种版本都会中招。</strong> 比如 checkpointed 函数读了一个模块级全局 <code>scale</code>（forward 时 <code>2.0</code>，backward 前被改成 <code>0.5</code>）——实测<strong>两种实现都</strong>给出 <code>grad = 0.500</code>（正确答案 <code>2.0</code>），因为两者重算时读的都是<strong>当前</strong>的 <code>scale</code>。</p>
+<p><strong>所以正确的自保规则是：</strong></p>
+<blockquote><p><strong>checkpointed 函数必须是纯函数</strong>：只依赖它的输入参数和模型的参数/buffer，不读任何 forward 之后可能变化的外部状态（全局变量、<code>self.training</code>、可变的配置对象、累加器等）。</p></blockquote>
+<p><strong>设计动机。</strong> 工程上怎么守住这条规则？三条：</p>
+<ol>
+<li><strong>不要把 <code>nn.Module</code> 直接传给 <code>checkpoint</code></strong>，而是包一层函数让依赖关系显式化。注意这<strong>防不住</strong>陷阱 A，真正防线是第 2、3 条。</li>
+<li><strong>保证 backward 期间模型状态不变</strong>。<code>model.train()</code> / <code>model.eval()</code> 的切换应该放在 <code>backward()</code> <strong>之后</strong>——很多框架的 <code>Trainer</code> 是这么做的。但<strong>梯度累积会打破这个顺序</strong>：累积 micro-batch 时 <code>backward()</code> 之后图还活着，下一轮 forward 可能已切了模式。<strong>所以梯度累积 + checkpoint 是这个陷阱的高发区。</strong></li>
+<li><strong>用 <code>use_reentrant=False</code> 把风险面砍掉一半</strong>。它免疫陷阱 A，对陷阱 B 无能为力——但陷阱 B 本身 rare 得多。</li>
+</ol>
+<p>还有一个更狠的检查手段：非重入版的 <strong><code>determinism_check</code></strong> 参数（默认 <code>&quot;default&quot;</code>）会在重算时比对张量的 shape / dtype / device，不一致就报错——查不出&quot;值不一样&quot;，但能抓住 forward 用了 <code>torch.cat</code> 之类操作导致 backward 时 shape 变了这类 bug。</p>
+<h3 id="4-rng-状态与决策两个决定生死的细节">4. RNG 状态与决策：两个决定生死的细节</h3>
+<p><strong>原理推导（RNG）。</strong> dropout 在 forward 时随机生成一个 mask <code>m</code>，输出是 <code>x * m / (1-p)</code>。backward 需要知道<strong>是哪个 mask</strong> 才能算出正确梯度。 而 checkpoint 的重算发生在 backward 期间——<strong>如果 RNG 状态已推进，重算出的 mask 就和原来不是同一个</strong>，梯度就错了。</p>
+<p>所以 <code>checkpoint</code> 默认 <code>preserve_rng_state=True</code>：forward 时把 <strong>CPU 和 CUDA 的 RNG 状态</strong>各存一份，backward 重算前恢复回去。官方说这样能让&quot;使用 RNG 的 checkpointed pass 与不开 checkpoint 时输出确定一致&quot;。实测（<code>True</code> vs <code>False</code>）：<code>max|grad diff| = 1.978e-02</code> ——<strong>不一致！重算用了不同的 dropout mask</strong>。</p>
+<p><strong>设计动机：代价是什么？</strong> 官方用了一个相当克制的词：存/恢复 RNG 状态会 incur <strong>&quot;a moderate performance hit&quot;</strong>。存 RNG 状态不是免费的：CUDA 的 RNG 状态是一个 Philox counter，<strong>每次存/恢复都要触发一次 GPU→CPU 同步</strong>。 这就是为什么&quot;moderate&quot;用得准——<strong>段越短（s 越小），存/恢复次数越多，固定开销被摊薄得越差</strong>。所以 <code>s = √L</code> 依然是<strong>显存最优</strong>，但<strong>时间最优的 <code>s</code> 可能比 √L 略大</strong>——多目标的优化问题。</p>
+<p>什么时候可以关掉？官方说：只要&quot;不要求与不开 checkpoint 时输出确定一致&quot;，就可以传 <code>preserve_rng_state=False</code>。判据：<strong>模型里有 dropout / 随机增强</strong>（vision 的 RandomResizedCrop、LLM 的 dropout）→ <strong>必须开</strong>，否则梯度错；<strong>没有随机性</strong>（纯 attention/MLP）→ <strong>可以关</strong>，省掉同步开销。</p>
+<p><strong>系统全局视角。</strong> 官方的 RNG 文档里还埋了两个容易被忽略的限制：其一，RNG 状态只对 <strong>CPU 和另一种 device type</strong> 保存——所以同时涉及 CPU 和 CUDA 之外第三种设备（XPU、NPU）时，那部分 RNG <strong>不会被保存</strong> → 梯度可能错；其二，在 <code>run_fn</code> 内部搬设备时，官方明说确定性<strong>&quot;never guaranteed&quot;</strong>，这条在多模态里很实际。</p>
+<p><strong><code>torch.compile</code> 下这个参数被强制为真。</strong> 官方明说 under <code>torch.compile</code> 这个 flag 不生效，一律 preserve RNG state。 原因很有意思：Inductor 把 dropout 编译成 fused kernel，随机性来自 <strong>Philox offset</strong>（而不是全局 RNG 状态）；重算时 Inductor 用同一个 offset，天然复现同一批随机数。<strong>净效果：<code>torch.compile</code> + checkpoint 反而消掉了 RNG 开销。</strong></p>
+<p><strong>原理推导（该不该用）。</strong> 收益是 <code>(L - 2√L) × a</code>（省下的激活字节数），成本是 <code>1 × forward</code> 的算力时间 ≈ <strong>总时间的 33%</strong>。</p>
+<p><strong>但 33% 是理论下界，不是你实测会看到的数字。</strong> 在 torch 2.8.0 上跑一个 8 层小模型（加 warmup，取 3 次最小值）实测是 <strong>1.40×</strong>，不是 1.33× —— <strong>多出来的约 7% 是 checkpoint 框架自身的开销</strong>（重算时的 hook 调度、autograd 记账、重入检测）。</p>
+<p>这个差值值得单独记住，因为它正是 Day 10 那条诊断框架的又一次应用：<strong>算出来的&quot;理论算力&quot;和实测&quot;墙钟时间&quot;之间的差，就是 overhead</strong>。别的开销能被优化掉（融合、省 launch），但 checkpoint 的 overhead 是<strong>结构性的</strong> —— 它必须重跑 forward，也就必须重新走一遍 autograd。所以<strong>估算收益时用 33%，做预算时按 40% 算</strong>。 决策的关键是问：<strong><code>a</code> 到底占显存账单的百分之几？</strong> 用 7B 模型算（B=4, T=2048, d=4096, L=32）：模型状态 <code>117 GiB</code>，激活 <code>≈ 48 GiB</code>，共 <code>≈ 165 GiB</code>。</p>
+<ul>
+<li><strong>大模型微调（短序列）</strong>：激活占 48/165 = <strong>29%</strong>。开了 checkpoint，激活峰值降到 <code>2√32/32 = 35%</code>，即省掉 29% × 65% ≈ <strong>19% 的总显存</strong>，代价是 <strong>+33% 的训练时间</strong>。<strong>换算一下：省下的 19% 够你多加一张卡吗？</strong> 有闲置卡就加卡更划算；没有、且时间不是约束，checkpoint 才有意义。</li>
+<li><strong>长序列预训练（T=32K）</strong>：激活按 T 线性涨 16 倍 → ≈ 768 GiB，<strong>直接 OOM，别的都谈不上</strong>。但 768 GiB × 35% = 269 GiB 还是超一张 80GB 卡——得上 FSDP 分片。</li>
+</ul>
+<p><strong>设计动机：一条容易忽略的否决规则。</strong> <strong>如果你的模型在 checkpoint 之后仍然 OOM，那 checkpoint 就白开了</strong>——+33% 算力白付。实用的判据是：<code>2√L/L × M_act + M_model_state &gt; 显存容量 → checkpoint 单独救不了你，必须叠 FSDP</code>。 反过来，<strong>如果模型状态是大头（<code>M_model_state &gt;&gt; M_act</code>），checkpoint 几乎不可能是瓶颈解</strong>——给 7B 微调开 checkpoint 而激活只占 10 GB，是纯亏本：<strong>省下的不够付 33% 的算力成本</strong>。<strong>&quot;选错工具是最贵的浪费&quot;，今天有了具体的价格标签。</strong></p>
+<p><strong>系统全局视角。</strong> 放进整个优化工具箱里：AMP 省激活且几乎零代价（总是开）→ FSDP / ZeRO 省模型状态但通信量 +50%（模型状态是大头时开）→ <strong>checkpoint 省激活 × √L/2 但要 +33% 算力（激活是大头时开）</strong> → FlashAttention 消灭 <code>T²</code> 项（长序列必开）→ offload 换 PCIe。</p>
+<p><strong>checkpoint 和 FlashAttention 是互补的，不是二选一</strong>：前者把 <code>B×T×d×L</code> 那项压到 <code>√L/2</code>，后者把 <code>B×h×T²</code> 那项<strong>从账本上划掉</strong>。 两个都开才能把长序列训练的激活账压到可接受范围。</p>
+<p>还有一个<strong>常被忽略的组合效应</strong>：checkpoint 让<strong>长命的段边界激活</strong>和<strong>短命的段内激活</strong>交替出现，是最糟糕的碎片模式——<code>memory_reserved</code> 与 <code>memory_allocated</code> 的差距可能<strong>变大</strong>；<code>expandable_segments:True</code> 或 FSDP 的 <code>MD</code> 能缓解。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「显存不够就开 checkpoint」</td><td>只在<strong>激活是大头</strong>时划算</td><td>模型状态是大头 → +33% 算力白付</td></tr><tr><td>「少开几个 checkpoint 能省时间」</td><td>不成立，代价恒定 <strong>+33%</strong></td><td>每层 forward 最多算两次，段数只影响显存</td></tr><tr><td>「<code>use_reentrant=True</code> 更省显存」</td><td>反而略费，能力还严格更弱</td><td>非重入版要额外记账保存了哪些张量</td></tr><tr><td>「checkpoint 一定会报错拦住你」</td><td>有一类<strong>不报错</strong>，只是梯度悄悄错了</td><td>forward 必须是纯函数</td></tr><tr><td>「层数少用 checkpoint 更划算」</td><td>压缩比 <code>√L/2</code> 小，换不动 33% 算力</td><td>8 层只有 1.41× 压缩</td></tr><tr><td>「代价就是教科书上的 33%」</td><td>实测约 <strong>1.40×</strong></td><td>多出的 7% 是 checkpoint 框架 overhead，结构性的、优化不掉</td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>最小但完整：复现两类静默错误梯度，CPU 可跑。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 11：梯度检查点 —— 复现两类静默错误梯度。CPU 可跑。&quot;&quot;&quot;</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">import</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span> <span class="tk-kw">as</span> <span class="tk-typ">nn</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">checkpoint</span> <span class="tk-kw">import</span> checkpoint
+
+<span class="tk-kw">class</span> <span class="tk-fn">SelfTrainingDependent</span>(<span class="tk-typ">nn</span>.<span class="tk-attr">Module</span>):
+    <span class="tk-str">&quot;&quot;&quot;故意在 forward 里读 self.training —— 训练/推理走不同分支。&quot;&quot;&quot;</span>
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, d<span class="tk-op">=</span><span class="tk-num">32</span>):
+        <span class="tk-fn">super</span>().<span class="tk-attr">__init__</span>()
+        <span class="tk-typ">self</span>.<span class="tk-attr">fc</span> <span class="tk-op">=</span> <span class="tk-typ">nn</span>.<span class="tk-attr">Linear</span>(d, d)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">forward</span>(<span class="tk-typ">self</span>, x):
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">fc</span>(x) <span class="tk-op">*</span> (<span class="tk-num">2.0</span> <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">training</span> <span class="tk-kw">else</span> <span class="tk-num">0.5</span>)
+
+<span class="tk-kw">def</span> <span class="tk-fn">grad_of</span>(m, x0, reentrant, flip_to_eval<span class="tk-op">=</span><span class="tk-kw">False</span>):
+    <span class="tk-str">&quot;&quot;&quot;forward(+可选切 eval) 再 backward，返回输入梯度。&quot;&quot;&quot;</span>
+    x <span class="tk-op">=</span> x0.<span class="tk-attr">clone</span>().<span class="tk-attr">requires_grad_</span>(<span class="tk-kw">True</span>)
+    m.<span class="tk-attr">train</span>()
+    out <span class="tk-op">=</span> <span class="tk-fn">checkpoint</span>(m, x, use_reentrant<span class="tk-op">=</span>reentrant)
+    <span class="tk-kw">if</span> flip_to_eval:
+        m.<span class="tk-attr">eval</span>()          <span class="tk-com"># 模拟&quot;训练循环末尾切 eval&quot;，此时才 backward</span>
+    out.<span class="tk-attr">sum</span>().<span class="tk-attr">backward</span>()
+    <span class="tk-kw">return</span> x.<span class="tk-attr">grad</span>.<span class="tk-attr">clone</span>()
+
+<span class="tk-kw">def</span> <span class="tk-fn">main</span>():
+    <span class="tk-typ">torch</span>.<span class="tk-attr">manual_seed</span>(<span class="tk-num">7</span>)
+    m <span class="tk-op">=</span> <span class="tk-fn">SelfTrainingDependent</span>()
+    x0 <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">32</span>)
+    g_ref <span class="tk-op">=</span> <span class="tk-fn">grad_of</span>(m, x0, <span class="tk-kw">False</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 陷阱 A：self.training 依赖 → 只有重入版中招 ===&quot;</span>)
+    <span class="tk-kw">for</span> r <span class="tk-fn">in</span> (<span class="tk-kw">True</span>, <span class="tk-kw">False</span>):
+        g <span class="tk-op">=</span> <span class="tk-fn">grad_of</span>(m, x0, r, flip_to_eval<span class="tk-op">=</span><span class="tk-kw">True</span>)
+        ratio <span class="tk-op">=</span> (g.<span class="tk-attr">abs</span>().<span class="tk-attr">sum</span>() <span class="tk-op">/</span> g_ref.<span class="tk-attr">abs</span>().<span class="tk-attr">sum</span>()).<span class="tk-attr">item</span>()
+        bad <span class="tk-op">=</span> <span class="tk-str">&quot;❌ 梯度错了！&quot;</span> <span class="tk-kw">if</span> <span class="tk-fn">abs</span>(ratio <span class="tk-op">-</span> <span class="tk-num">1.0</span>) <span class="tk-op">&gt;</span> <span class="tk-num">1e-6</span> <span class="tk-kw">else</span> <span class="tk-str">&quot;✅ 正确&quot;</span>
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  use_reentrant={r!s:5s} + 切 eval: 比值={ratio:.3f} {bad}&quot;</span>)
+
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== 陷阱 B：全局变量依赖 → 两种版本都静默算错 ===&quot;</span>)
+    <span class="tk-kw">for</span> r <span class="tk-fn">in</span> (<span class="tk-kw">True</span>, <span class="tk-kw">False</span>):
+        scale <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>(<span class="tk-num">2.0</span>)
+        <span class="tk-kw">def</span> <span class="tk-fn">fn</span>(x, s<span class="tk-op">=</span>scale):
+            <span class="tk-kw">return</span> x <span class="tk-op">*</span> s
+        x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">4</span>).<span class="tk-attr">requires_grad_</span>(<span class="tk-kw">True</span>)
+        out <span class="tk-op">=</span> <span class="tk-fn">checkpoint</span>(fn, x, use_reentrant<span class="tk-op">=</span>r)
+        scale <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">tensor</span>(<span class="tk-num">0.5</span>)    <span class="tk-com"># forward 之后改了全局变量</span>
+        out.<span class="tk-attr">sum</span>().<span class="tk-attr">backward</span>()
+        ok <span class="tk-op">=</span> <span class="tk-fn">abs</span>(x.<span class="tk-attr">grad</span>[<span class="tk-num">0</span>][<span class="tk-num">0</span>].<span class="tk-attr">item</span>() <span class="tk-op">-</span> <span class="tk-num">2.0</span>) <span class="tk-op">&lt;</span> <span class="tk-num">1e-6</span>
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  use_reentrant={r!s:5s}: grad={x.grad[0][0].item():.3f} &quot;</span>
+              f<span class="tk-str">&quot;(应为 2.0) {&#x27;✅&#x27; if ok else &#x27;❌ 静默错误&#x27;}&quot;</span>)
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;torch = {torch.__version__}&quot;</span>)
+    <span class="tk-fn">main</span>()</code></pre>
+<p><strong>真实 API（PyTorch 官方）：</strong> 段内 <code>checkpoint(fn, x, use_reentrant=False)</code>；按段切 <code>checkpoint_sequential(model, 4, x, use_reentrant=False)</code>；HF <code>model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={&quot;use_reentrant&quot;: False})</code>。</p>
+<blockquote><p><strong>踩坑提示</strong>：<code>checkpoint</code> 默认 <code>preserve_rng_state=True</code>，每次存/恢复 CUDA RNG 状态会触发一次 GPU→CPU 同步。没有随机性时可传 <code>preserve_rng_state=False</code> 省掉——但只要有随机性，关掉就是<strong>静默的梯度错误</strong>。</p></blockquote>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点——是「答题要点」，不是完整答案。</p>
+<ol>
+<li>一个 80 层 transformer，激活值占训练显存总额的 60%。开 checkpoint 后总显存变成原来的多少？训练时间变成多少？换成 8 层小模型（激活占比 5%）还值得吗？</li>
+<li><code>use_reentrant=True</code> 和 <code>use_reentrant=False</code> 在下面三个场景下分别会怎样？(a) checkpointed 函数接受关键字参数 <code>scale=3.0</code>；(b) 输入是一个 <code>dict</code>；(c) 函数内部对某个中间张量调用了 <code>.backward()</code>。</li>
+<li>你的训练脚本有 gradient accumulation（累积 4 个 micro-batch 再 step），模型里有 <code>nn.Dropout(0.1)</code>，训练循环末尾会 <code>model.eval()</code> 做 validation。现在要加 gradient checkpointing，请指出至少两个会让梯度出错（或慢很多）的隐患，并给出修法。</li>
+<li>你接手一个任务：70B 模型、8×80GB A100、序列长度 8192，前向已开 <code>torch.compile</code>，反向报 OOM。你会按什么顺序试这几招：gradient checkpointing / FSDP / FlashAttention / ZeRO-3？为什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>80 层 → <code>s = √80 ≈ 8.94</code>，峰值激活降到 <code>2√80/80 = 22.4%</code>；总显存 = <code>60% × 22.4% + 40% = 53.4%</code> → <strong>省 46.6%</strong>，时间 <strong>+33%</strong>（理论下界；<strong>实测约 1.40×</strong>，多出的 7% 是 checkpoint 框架开销，做预算时按 40% 算）。8 层小模型总显存 = <code>5% × 70.7% + 95% = 98.5%</code> → <strong>只省 1.5%</strong> 却付 +33% 时间 → <strong>不值得</strong>。追问「层数少为什么更不划算」→ 压缩比本身就是 <code>L</code> 的函数（8 层 1.41×、1000 层 15.8×），<strong>层数少 → 压缩比小 → 换不动 33% 的算力</strong>。</li>
+<li>(a) 重入版抛 <code>ValueError: Unexpected keyword arguments</code>；(b) 重入版报 <code>RuntimeError: element 0 of tensors does not have a grad_fn</code>；(c) 重入版报 <code>...does not require grad and does not have a grad_fn</code>——三者非重入版全部正常。<strong>同一结论：非重入版能力严格包含重入版</strong>，所以官方推荐 <code>False</code>，不传就会警告并默认落到重入版。</li>
+<li><strong>隐患一（梯度错误）</strong>：<code>model.eval()</code> 发生在 backward <strong>之前</strong> → 重入版读到 <code>self.training=False</code> 走错分支，梯度静默错误（实测比值 0.250）；修法是用 <code>use_reentrant=False</code>（实测 1.000），且模式切换永远放在<strong>所有 backward 完成之后</strong>。<strong>隐患二（梯度错误）</strong>：关掉 <code>preserve_rng_state</code> → dropout 重算用不同 mask → 梯度错（diff 1.978e-02）。<strong>隐患三（慢 + 污染）</strong>：梯度累积时同一张图多次 backward，<strong>每多一次就多一次重算</strong>（成本乘性）；validation 的 forward 会<strong>污染 RNG 状态</strong>。</li>
+<li><strong>先算账</strong>：70B × 18 bytes = 1173 GiB，FSDP 分到 8 卡是 <strong>147 GiB/卡</strong> &gt; 73 GiB（80GB 卡容量）——<strong>FSDP 是前提不是选项</strong>；即使分到 16 卡（<code>73 GiB/卡</code>），激活 <code>T=8192,L=80</code> 约 <strong>120 GiB</strong>，开 checkpoint 降到 22.4% → <strong>27 GiB</strong>，仍超——<strong>长序列必须降 batch 或上更多卡</strong>。卡数够时的顺序是 <strong>FSDP → FlashAttention → gradient checkpointing</strong>：FlashAttention <strong>几乎不花算力还省显存</strong>（<code>T²</code> 相对 <code>T</code> 是 8192 倍，唯一能救长序列的量级手段），checkpointing 只能给 <code>√L/2</code> 的常数倍压缩（32 层 → 2.82×），<strong>量级上比不过 <code>T²</code> 的消除</strong>；它排最后是因为<strong>成本最实在</strong>（+33% 算力，compile 只消 RNG 开销不消重算）。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>二选一，精读一篇英文原文，记 3 条 ≤30 字的加深点。</p>
+<p><strong>主题 A（推荐）：Chen et al. 2016, <em>Training Deep Nets with Sublinear Memory Cost</strong></em>（arXiv:1604.06174）</p>
+<p>读 <strong>§4 &quot;Memory-Efficient Algorithms for Differentiable Networks&quot;</strong>（<code>https://arxiv.org/html/1604.06174v2</code>），重点看 <strong>&quot;additional forward computation&quot;</strong> 那段和 <strong>Figure 4/5</strong>。记 3 条：</p>
+<ol>
+<li><code>g(n) = k + g(n/(k+1))</code> 怎么推出 <code>k log_k(n)</code>，为什么 <code>k=1</code> 时能到 <code>O(log n)</code> 显存（但算力代价 <code>O(n log n)</code>）</li>
+<li>实测 1000 层网络 48G → 7G 时，&quot;7G&quot; 里包含了什么（提示：不只是特征图，还有梯度）</li>
+<li>&quot;automatic in-place operation and memory sharing optimizations&quot; 做了什么，和今天的 checkpoint 是同一套方法论的两半</li>
+</ol>
+<p><strong>主题 B：PyTorch 官方 <code>torch.utils.checkpoint</code> 文档</strong>（<code>https://docs.pytorch.org/docs/stable/checkpoint.html</code>）</p>
+<p>读 <strong>&quot;the reentrant variant ... differ in the following ways&quot;</strong> 那段和顶部的 RNG 说明。记 3 条：六条差异里哪一条<strong>对工程影响最大</strong>（提示：FSDP / DeepSpeed 的封装方式）；&quot;another device type&quot; 覆盖哪几种设备、什么情况下覆盖不全；<code>context_fn</code> / <code>determinism_check</code> / <code>debug</code> / <code>early_stop</code> 各自在防什么错。</p>
+<blockquote><p>这段代码在 CPU 上能完整跑通，不需要 GPU 也能完成阅读任务。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>今天我们反复用同一个句式：<strong>「用算力换显存」</strong>。但还有一笔更便宜的交易——<strong>用访存次数换访存次数</strong>：LayerNorm 要读一遍算一遍写一遍，softmax 要读两遍（求 max、求 sum）再写一遍……这些<strong>中间结果完全不必进显存</strong>，融合成一个 kernel 就在寄存器/共享内存里算完。 今天的 checkpoint 是<strong>跨层</strong>的重算，明天的融合是<strong>层内</strong>的重排——<strong>同一思路的两个尺度</strong>：都是&quot;别把中间结果存下来&quot;。</p>
+<p>明天会解开一个反直觉的坑：<strong>为什么开了 <code>torch.compile</code> 之后显存反而可能涨</strong>——它为了生成 fused kernel 会<strong>占住中间 buffer 做 pattern matching</strong>，加上 CUDA Graph 的静态 shape 要求。 而它和 checkpoint 有个漂亮的组合：<code>torch.compile</code> 消掉了 checkpoint 的 RNG 开销，<strong><code>compile + checkpoint</code> 是长序列训练的标准配置</strong>。</p>
+<p>再往后是 <strong>FlashAttention</strong>——今天说过它和 checkpoint 互补而非替代。那篇会拆开那个&quot;划掉&quot;怎么做到：分块计算 + online softmax，让 <code>T×T</code> 矩阵<strong>从来没有完整存在过</strong>。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-11-gradient-checkpointing.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

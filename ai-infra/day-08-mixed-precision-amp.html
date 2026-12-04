@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 8: 混合精度训练（AMP）—— autocast 与 GradScaler</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 8: 混合精度训练（AMP）—— autocast 与 GradScaler</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-8-混合精度训练amp-autocast-与-gradscaler">Day 8: 混合精度训练（AMP）—— autocast 与 GradScaler</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-数值格式16-bit-怎么分">1. 数值格式：16 bit 怎么分</a>
+    <a class="lvl3" href="#2-autocast谁来决定每个算子的精度">2. autocast：谁来决定每个算子的精度</a>
+    <a class="lvl3" href="#3-gradscaler梯度下溢的救援">3. GradScaler：梯度下溢的救援</a>
+    <a class="lvl3" href="#4-fp16-vs-bf16工程选型">4. fp16 vs bf16：工程选型</a>
+    <a class="lvl3" href="#5-完整正确姿势与常见故障">5. 完整正确姿势与常见故障</a>
+    <a class="lvl3" href="#6-梯度累积场景下的-amp进阶">6. 梯度累积场景下的 AMP（进阶）</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl3" href="#练习-1验证-autocast-的算子白名单不需要-gpu">练习 1：验证 autocast 的算子白名单（不需要 GPU）</a>
+    <a class="lvl3" href="#练习-2手写一个-mini-gradscaler理解机制不依赖-pytorch-的类">练习 2：手写一个 mini GradScaler（理解机制，不依赖 PyTorch 的类）</a>
+    <a class="lvl2" href="#自测问题">自测问题</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-8-混合精度训练amp-autocast-与-gradscaler">Day 8: 混合精度训练（AMP）—— autocast 与 GradScaler</h1>
+<blockquote><p>Day 6 我们把模型写成了 <code>nn.Module</code>，Day 7 补上了数据管线。今天第一次触碰<strong>数值表示</strong>这一层：同样的数学公式，用 fp16 算还是 fp32 算？GPU 上为什么 fp16 反而更快？以及那个经典的&quot;训练突然不收敛了&quot;到底是怎么回事。我们会把 AMP 的三层机制拆开：<strong>数值格式</strong>（fp16/bf16 到底是什么）→ <strong>autocast</strong>（谁来决定每个算子用什么精度）→ <strong>GradScaler</strong>（谁来救梯度下溢）。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：混合精度训练 —— <code>autocast</code> 怎么决定每个算子的精度、<code>GradScaler</code> 为什么必须存在、fp16 和 bf16 怎么选。表面是数值格式，实际牵动三件事：<strong>显存</strong>（一半）、<strong>带宽</strong>（一半）、<strong>数值稳定性</strong>（要不要 GradScaler）。</p>
+<p><strong>对应 JD 哪一条</strong>：命中职责第 2 条（数据搬运与显存效率），并与职责第 5 条（通信库的数据类型语义）呼应。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D2</strong></td><td>... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>bf16 让权重和激活各减一半 → 直接减半显存占用和搬运字节数。<strong>「省字节」是 NVIDIA 栈从上到下都在追的东西</strong>（NCCL 的 fp16/bf16 通道、NIXL 的注册内存类型）</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries</td><td>通信库要处理不同 dtype 的缓冲区语义。今天理解「为什么传输侧要管 dtype」是前提</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 团队日常在做的「数据搬运优化」，第一个变量就是<strong>每次要搬多少字节</strong>。dtype 决定字节数。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>梯度在数值上为什么要小心（fp16 精度不够）</li>
+<li>学习率与数值尺度的关系</li>
+<li>参数、激活值、梯度的区别</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能从 IEEE 754 的位布局解释 fp32 / fp16 / bf16 的差异，明确&quot;<strong>指数位决定范围，尾数位决定精度</strong>&quot;这条主线，并记住 fp16 的最大正常数是 65504、fp16 最小正规数约 6.1e-5 这两个关键数字。</li>
+<li>理解 <code>torch.autocast</code> 的<strong>算子白名单机制</strong>：为什么 <code>matmul</code>/<code>conv</code> 走低精度、<code>softmax</code>/<code>layer_norm</code>/<code>sum</code> 强制留在 fp32，以及&quot;梯度下降方向必须准确、代价函数数值必须准确&quot;这个分工原则。</li>
+<li>掌握 <code>GradScaler</code> 的完整生命周期（<code>scale</code> → <code>backward</code> → <code>unscale_</code> → <code>step</code> → <code>update</code>），能口述&quot;为什么 fp16 会梯度下溢、loss scaling 如何解决、为什么必须 unscale 之后再交给 optimizer&quot;。</li>
+<li>掌握 fp16 vs bf16 的工程选型：两者在同一条 Tensor Core 上<strong>吞吐完全相同</strong>，区别只在&quot;范围 vs 精度&quot;的分配方式，从而理解为什么 A100 之后 bf16 成为默认选择、以及 fp16 为什么在某些模型上会 overflow。</li>
+<li>能识别两个高频工程坑：<code>scaler.step()</code> 会<strong>跳过</strong> optimizer.step()（不是报错），以及梯度裁剪必须在 <code>scaler.unscale_(optimizer)</code> <strong>之后</strong>做。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-数值格式16-bit-怎么分">1. 数值格式：16 bit 怎么分</h3>
+<p><strong>原理推导。</strong> 先看一个具体的矛盾。A100 上，fp32 的峰值吞吐是 <strong>19.5 TFLOPS</strong>，而 fp16 Tensor Core 是 <strong>312 TFLOPS</strong> —— <strong>16 倍的差距</strong>。你手上有 312 的算力却只能用到 19.5，这就是 AMP 要解决的第一个问题。</p>
+<p>那为什么不干脆全用 fp16？因为 fp16 会让<strong>梯度变成 0</strong>。原因藏在 IEEE 754 的位分配里。浮点数是三段式：</p>
+<pre><code>(-1)^S × 1.M × 2^(E-bias)
+ └┬┘   └┬┘   └────┬────┘
+  符号位  尾数位     指数位
+  1 bit  (精度)      (范围)</code></pre>
+<p><strong>16 bit 是硬预算，指数位和尾数位只能二选一。</strong> fp16 分配 <code>1/5/10</code> —— <strong>指数只有 5 位</strong>，能表示的最大数只有 <strong>65504</strong>，最小正规数约 <code>6.1e-5</code>；bf16 分配 <code>1/8/7</code> —— <strong>指数给满 8 位</strong>，范围和 fp32 一样（±3.4e38），但尾数只剩 7 位，精度掉到 fp16 水平。</p>
+<p><strong>一句话记住这个分工</strong>：</p>
+<ul>
+<li><strong>指数位决定&quot;能表示多大的数&quot;</strong>（动态范围）→ 梯度尺度差异巨大时，范围不够就<strong>下溢成 0</strong></li>
+<li><strong>尾数位决定&quot;能多精确地表示一个数&quot;</strong>（分辨率）→ 精度不够只是<strong>误差变大</strong></li>
+</ul>
+<p>fp16 的坑就在这：梯度里经常有 <code>1e-8</code> 量级的值，fp16 的最小正规数是 <code>6.1e-5</code> —— <strong>直接下溢成 0</strong>。bf16 因为指数位和 fp32 一样，<strong>永远不会溢出/下溢</strong>，只是精度掉到 ~3.9e-3 的相对误差。</p>
+<table><thead><tr><th>格式</th><th>符号/指数/尾数</th><th>最大正常数</th><th>最小正规数</th><th>机器精度</th><th>说明</th></tr></thead><tbody><tr><td>fp32</td><td>1/8/23</td><td>~3.4e38</td><td>~1.18e-38</td><td>~1.2e-7</td><td>基准</td></tr><tr><td>fp16</td><td>1/5/10</td><td><strong>65504</strong></td><td>~6.1e-5</td><td>~4.9e-4</td><td>范围窄、精度高</td></tr><tr><td>bf16</td><td>1/8/7</td><td>~3.4e38</td><td>~1.18e-38</td><td>~3.9e-3</td><td>范围同 fp32、精度低</td></tr><tr><td>tf32</td><td>1/8/10</td><td>~3.4e38</td><td>~1.18e-38</td><td>~4.9e-4</td><td>范围同 fp32、精度同 fp16</td></tr><tr><td>fp8 e4m3</td><td>1/4/3</td><td>448</td><td>~0.0156</td><td>~6.1e-2</td><td>推理向，范围极窄</td></tr></tbody></table>
+<p>看这张表你会发现一个关键事实：<strong>bf16 就是&quot;砍掉 fp32 的 16 个尾数位、保留全部 8 个指数位&quot;</strong>。所以 bf16 和 fp32 之间转换<strong>绝对不会溢出/下溢</strong>，只是精度掉到 fp16 水平（~3.9e-3 的相对误差）。</p>
+<p><strong>设计动机。</strong> 为什么硬件厂商不推一个&quot;两头都占&quot;的 16-bit 格式？因为 16 bit 是硬预算，指数位和尾数位只能二选一。NVIDIA 的选择是：<strong>给 bf16 完整的 8 位指数</strong>——理由是深度学习里&quot;数值范围&quot;是生死问题（梯度尺度差异巨大），而&quot;精度&quot;只是收敛速度问题。fp16 是历史包袱（Pascal 时代只有它能用），bf16 是面向未来的设计（Hopper/Ampere 起原生支持）。</p>
+<p><strong>系统全局视角。</strong> 从硬件看这个选择更清楚。Ampere 白皮书明确写着 &quot;<strong>BF16 Tensor Core instructions at the same throughput as FP16</strong>&quot;——在 A100 上 fp16 Tensor Core 和 bf16 Tensor Core 的峰值吞吐<strong>完全一样</strong>：</p>
+<table><thead><tr><th>格式</th><th>A100 SXM (dense)</th><th>H100 SXM (dense)</th><th>H100 (sparse)</th></tr></thead><tbody><tr><td>FP32</td><td>19.5 TFLOPS</td><td>67 TFLOPS</td><td>—</td></tr><tr><td>TF32 TC</td><td>156 TFLOPS</td><td>494 TFLOPS</td><td>989 TFLOPS</td></tr><tr><td>FP16 TC</td><td><strong>312 TFLOPS</strong></td><td><strong>989 TFLOPS</strong></td><td>1979 TFLOPS</td></tr><tr><td>BF16 TC</td><td><strong>312 TFLOPS</strong></td><td><strong>989 TFLOPS</strong></td><td>1979 TFLOPS</td></tr><tr><td>FP8 TC</td><td>—</td><td>989 TFLOPS</td><td>1979 TFLOPS</td></tr></tbody></table>
+<p>所以选 bf16 不损失任何算力，纯赚稳定性。而 fp16 相对 fp32 的加速比来自 Tensor Core：<strong>A100 fp32 是 19.5 TFLOPS，fp16 是 312 TFLOPS，16 倍</strong>。这就是 AMP 的全部经济基础——不是为了省显存（省显存只是副作用），而是为了<strong>吃满 Tensor Core 的吞吐</strong>。</p>
+<p>再补一个 AMP 真正想解决的问题：<strong>访存带宽</strong>。A100 HBM2e 带宽 ~2 TB/s，H100 HBM3 3.35 TB/s。模型前向时权重只读一次，但激活值要读写很多次（每层都存下来给 backward 用）。激活值从 fp32 变 fp16，<strong>显存占用和带宽需求直接减半</strong>——在 memory-bound 的场景里这才是真正的瓶颈缓解。</p>
+<h3 id="2-autocast谁来决定每个算子的精度">2. autocast：谁来决定每个算子的精度</h3>
+<p><strong>原理推导。</strong> <code>torch.autocast(device_type=&quot;cuda&quot;, dtype=torch.float16)</code> 是一个上下文管理器。进入它之后，PyTorch 在 <strong>dispatcher 层</strong>拦截每个算子调用，查一张&quot;算子 → 目标 dtype&quot;的表：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+    output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)   <span class="tk-com"># 内部 Linear 走 fp16，输出 fp16</span>
+    loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+    <span class="tk-com"># loss 是 fp32 —— mse_loss 在&quot;必须 fp32&quot;名单上</span></code></pre>
+<p>官方 recipe 里给的断言就是最好的证据：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+    output <span class="tk-op">=</span> <span class="tk-fn">net</span>(<span class="tk-typ">input</span>)
+    <span class="tk-kw">assert</span> output.<span class="tk-attr">dtype</span> <span class="tk-kw">is</span> <span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>   <span class="tk-com"># linear 层被 autocast 成 fp16</span>
+    loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+    <span class="tk-kw">assert</span> loss.<span class="tk-attr">dtype</span> <span class="tk-kw">is</span> <span class="tk-typ">torch</span>.<span class="tk-attr">float32</span>      <span class="tk-com"># mse_loss 被强制留在 fp32</span></code></pre>
+<p><strong>这两个 tensor 是什么关系？</strong> 它们是<strong>同一条计算链上前后相继的两个结果</strong>， 但 dtype <strong>各由自己的算子决定</strong> —— 不是「整条链统一降精度」：</p>
+<pre><code>input ──► net(...) ──► output ──► loss_fn(output, target) ──► loss
+          [Linear 等 GEMM 算子]   [fp16]   [mse_loss 在 fp32 名单]  [fp32]
+                                                  ↑
+                                            target 也是 fp32</code></pre>
+<ul>
+<li><code>output</code> 是 <strong>fp16</strong> —— 它由 <code>net</code> 内部的 <code>Linear</code>/<code>matmul</code> 产生，这些算子被 autocast <strong>降精度</strong>了</li>
+<li><code>loss</code> 是 <strong>fp32</strong> —— 它由 <code>loss_fn</code>（<code>mse_loss</code>）产生，这个算子在<strong>强制保留 fp32</strong> 的名单上</li>
+<li><code>target</code> 始终是 <strong>fp32</strong> —— 它是数据，本来就是 fp32，autocast 不碰它</li>
+</ul>
+<p><strong>关键点：<code>mse_loss</code> 拿到的输入是 fp16，但它的输出是 fp32。</strong> 算子会在内部做 cast（fp16 → fp32），因为「损失函数算错会带偏收敛方向」这件事不能容忍。</p>
+<p><strong>所以 autocast 的粒度是「算子」，不是「计算图」或「变量」。</strong> 同一个 <code>with</code> 块里，不同算子出来的 tensor dtype 可以不同 —— 这正是它叫 &quot;autocast&quot;（自动转换）而不是 &quot;half precision mode&quot; 的原因： <strong>它按需转换，每次转换都发生在算子边界上。</strong></p>
+<p><strong>哪些算子被&quot;降级&quot;到低精度（走 Tensor Core）：</strong> <code>matmul</code>、<code>mm</code>、<code>bmm</code>、<code>addmm</code>、<code>conv1d/2d/3d</code>、<code>linear</code>、<code>conv_transpose*</code>、<code>baddbmm</code>、<code>_convolution</code> 等——即<strong>所有 GEMM 类算子</strong>。这些是算力消耗的大头，降精度收益最大。</p>
+<p><strong>哪些算子被&quot;强制&quot;留在 fp32（数值敏感）：</strong> <code>softmax</code>、<code>log_softmax</code>、<code>layer_norm</code>、<code>log</code>、<code>sum</code>、<code>mean</code>（部分）、<code>nll_loss</code>、<code>kl_div</code>、<code>l1_loss</code>、<code>pow</code>、<code>reciprocal</code>、<code>rsqrt</code>、<code>soft_margin_loss</code>、<code>normalize</code>、<code>poisson_nll_loss</code>、<code>margin_ranking_loss</code> 等。</p>
+<p><strong>哪些算子根本不参与 autocast：</strong></p>
+<ul>
+<li>跑在 <code>float64</code> 或非浮点 dtype 的算子（autocast 不碰）</li>
+<li><strong>只有 out-of-place 版本和 Tensor method 参与</strong>；in-place 变体和显式传 <code>out=</code> 的调用不参与</li>
+<li><strong>显式传了 <code>dtype=</code> 参数的调用不参与</strong>（你的显式指定优先于 autocast）</li>
+</ul>
+<p><strong>设计动机。</strong> 这张白名单不是随便列的，它背后的判据是<strong>&quot;梯度下降方向是否必须准确&quot;</strong>：</p>
+<ul>
+<li><code>matmul</code>/<code>conv</code>——前向只是个加权求和，相对误差 1e-3 完全可接受；反向也只是把上游梯度按同样的权重矩阵再乘一遍，<strong>权重和梯度共享同一个相对误差</strong>，方向几乎不偏。而且 Tensor Core 是纯粹的乘加阵列，<strong>累加器（accumulator）本来就是 fp32</strong>——这是硬件保证的，不是软件补偿的。</li>
+<li><code>softmax</code>/<code>layer_norm</code>/<code>sum</code>——这些算子<strong>要跨大量元素累加</strong>。累加 N 个数，误差按 ~sqrt(N) 增长；N 很大时 fp16 的 1e-3 相对误差会放大到不可接受。更糟的是 <code>softmax</code> 的分母是 exp 的和，<code>exp</code> 本身对输入误差敏感——<strong>一旦这里算错，loss 曲面就被扭曲了</strong>。</li>
+</ul>
+<p>所以分工原则是：<strong>代价函数和归一化必须准确（fp32），否则收敛方向会被带偏；矩阵乘可以粗糙（fp16/bf16），因为误差在反向传播中会互相抵消</strong>。PyTorch 把这个判断固化成了白名单，你不用自己想。</p>
+<p><strong>设计动机（续）。</strong> 为什么是&quot;自动&quot;而不是让用户手动 cast？因为手动 cast 有两个问题：一是<strong>用户得知道每个算子的性质</strong>（认知负担），二是<strong>cast 本身有成本</strong>——每次 cast 都要跑一个独立的 cast kernel，在小算子上可能比省下来的还贵。autocast 在 dispatcher 层统一处理，cast 尽可能被融合进消费它的 kernel 里。</p>
+<p><strong>系统全局视角。</strong> 这套设计跟 NVIDIA Apex 的 <code>amp</code> 是同一思路，但 PyTorch 版本把&quot;白名单&quot;从 C++ 层搬到了 Python 可查的表里——你能查文档知道为什么某个算子没被降精度。另一个必须知道的细节：<strong>autocast 的范围只覆盖 forward</strong>。官方明确说 &quot;Backward passes under autocast are not recommended&quot;——backward 会用 forward 时记录的那个 dtype，不重新决策。所以标准写法是：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+    output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+    loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+<span class="tk-com"># 出了 context 再 backward</span>
+loss.<span class="tk-attr">backward</span>()</code></pre>
+<h3 id="3-gradscaler梯度下溢的救援">3. GradScaler：梯度下溢的救援</h3>
+<p><strong>原理推导。</strong> 这是 AMP 里最容易出错的一块，先把因果链讲清楚。</p>
+<p><strong>问题链条：</strong> 如果某个算子的 forward 输入是 fp16，那它的 backward 梯度也是 fp16。而 <strong>fp16 的最小正规数只有 6.1e-5</strong>——比它更小的数会下溢（underflow）成 0。深度学习里梯度普遍在 1e-8 ~ 1e-6 量级，<strong>在 fp16 里全部会变成 0</strong>。结果就是：参数梯度是 0，<code>optimizer.step()</code> 什么都没改，<strong>训练静默地不收敛</strong>——loss 不降也不 NaN，最难 debug 的一种故障。</p>
+<p><strong>解法：</strong> 在 backward 前把 loss 乘一个很大的系数 S（比如 65536），这样梯度也乘了 S：</p>
+<pre><code>真实梯度 g ≈ 1e-6  →  缩放后 S·g ≈ 6.5e-2  →  远在 fp16 范围内，精确表示</code></pre>
+<p>回传结束后再把梯度除以 S 还原。数学上 <code>∇(S·L) = S·∇L</code>，是线性的，不改变梯度方向。</p>
+<p><strong>但 scale 太大也可能溢出</strong>：如果 S·g 超过 65504 就变成 <code>inf</code>，<code>inf</code> 在反向传播中会传播成 NaN，污染整个模型。所以 GradScaler 做了一件事——<strong>动态调整 S</strong>：</p>
+<pre><span class="lang">python</span><code><span class="tk-typ">torch</span>.<span class="tk-attr">amp</span>.<span class="tk-attr">GradScaler</span>(<span class="tk-str">&quot;cuda&quot;</span>,
+    init_scale<span class="tk-op">=</span><span class="tk-num">65536.0</span>,    <span class="tk-com"># 初始 scale</span>
+    growth_factor<span class="tk-op">=</span><span class="tk-num">2.0</span>,    <span class="tk-com"># 连续成功 growth_interval 次 → scale × 2</span>
+    backoff_factor<span class="tk-op">=</span><span class="tk-num">0.5</span>,   <span class="tk-com"># 遇到 inf/NaN → scale × 0.5</span>
+    growth_interval<span class="tk-op">=</span><span class="tk-num">2000</span>, <span class="tk-com"># 连续成功多少次才涨</span>
+    enabled<span class="tk-op">=</span><span class="tk-kw">True</span>)</code></pre>
+<p><strong>更新逻辑（<code>scaler.update()</code>）：</strong></p>
+<pre><code>检查所有梯度是否含 inf/NaN
+  ├── 有 inf/NaN → scale *= backoff_factor (0.5)，并跳过本次 optimizer.step()
+  └── 无 inf/NaN →
+        若连续成功次数 &gt;= growth_interval (2000) → scale *= growth_factor (2.0)，计数清零
+        否则 → 保持 scale 不变</code></pre>
+<p><strong>关键设计：<code>scaler.step()</code> 不是一个普通的 step 包装，它做三件事：</strong></p>
+<ol>
+<li><strong>先 unscale</strong>：把梯度除回 S，还原成真实梯度（否则学习率被 S 污染了）</li>
+<li><strong>检查 inf/NaN</strong>：如果梯度里有 inf/NaN，<strong>跳过 <code>optimizer.step()</code></strong>（参数保持不变），不报错、不中断训练</li>
+<li>然后才调用 <code>optimizer.step()</code></li>
+</ol>
+<p>所以完整的 AMP 训练循环长这样：</p>
+<pre><span class="lang">python</span><code>scaler <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">amp</span>.<span class="tk-attr">GradScaler</span>(<span class="tk-str">&quot;cuda&quot;</span>)
+
+<span class="tk-kw">for</span> <span class="tk-typ">input</span>, target <span class="tk-kw">in</span> data:
+    optimizer.<span class="tk-attr">zero_grad</span>()
+
+    <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+        output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+        loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+
+    <span class="tk-com"># 1. loss × S，然后 backward，梯度被放大</span>
+    scaler.<span class="tk-attr">scale</span>(loss).<span class="tk-attr">backward</span>()
+
+    <span class="tk-com"># 2. unscale 回真实梯度 + 检查 inf/NaN，必要时跳过 step</span>
+    scaler.<span class="tk-attr">step</span>(optimizer)
+
+    <span class="tk-com"># 3. 根据本轮结果调整 scale</span>
+    scaler.<span class="tk-attr">update</span>()</code></pre>
+<p><strong>设计动机。</strong> 为什么要&quot;跳过 step&quot;而不是&quot;报错退出&quot;？因为偶发的 inf/NaN 是<strong>正常的</strong>——scale 稍微大一点点，某个 batch 就会溢出。此时正确的做法是丢掉这一个 batch 的更新（它的梯度不可信），把 scale 调小，继续训练。官方文档说得直白：&quot;step skipping occurs rarely (every several hundred iterations)&quot;。<strong>训练不中断、坏 batch 被静默丢弃</strong>，这就是 AMP 的稳态。</p>
+<p><strong>系统全局视角。</strong> 这里有一个极其容易踩的坑：<strong>梯度裁剪的顺序</strong>。</p>
+<pre><span class="lang">python</span><code>scaler.<span class="tk-attr">scale</span>(loss).<span class="tk-attr">backward</span>()
+
+<span class="tk-com"># ✅ 正确：先 unscale，再裁剪</span>
+scaler.<span class="tk-attr">unscale_</span>(optimizer)
+<span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">utils</span>.<span class="tk-attr">clip_grad_norm_</span>(model.<span class="tk-attr">parameters</span>(), max_norm)
+
+scaler.<span class="tk-attr">step</span>(optimizer)   <span class="tk-com"># 知道已经 unscale 过了，不会重复 unscale</span>
+scaler.<span class="tk-attr">update</span>()</code></pre>
+<p>如果不 unscale 就直接裁剪，裁剪的是 <strong>S 倍大的梯度</strong>——norm 会被放大 S 倍，裁剪阈值 <code>max_norm</code> 完全失效，梯度被裁到几乎为零，训练看起来&quot;不收敛&quot;。而且 <code>scaler.unscale_(optimizer)</code> <strong>同一个 optimizer 在两次 step 之间调用两次会直接抛 RuntimeError</strong>——scaler 内部记了状态来避免重复 unscale。</p>
+<p>另一个坑是 <strong>checkpoint 必须存 scaler 状态</strong>：</p>
+<pre><span class="lang">python</span><code>checkpoint <span class="tk-op">=</span> {
+    <span class="tk-str">&quot;model&quot;</span>: net.<span class="tk-attr">state_dict</span>(),
+    <span class="tk-str">&quot;optimizer&quot;</span>: opt.<span class="tk-attr">state_dict</span>(),
+    <span class="tk-str">&quot;scaler&quot;</span>: scaler.<span class="tk-attr">state_dict</span>(),   <span class="tk-com"># ← 少了这个，恢复训练时 scale 从 65536 重来</span>
+}</code></pre>
+<p>否则断点续训时 scale 复位，前几百步会疯狂跳过 step。</p>
+<h3 id="4-fp16-vs-bf16工程选型">4. fp16 vs bf16：工程选型</h3>
+<p><strong>原理推导。</strong> 把第 1 节的表和第 3 节的机制拼起来：</p>
+<table><thead><tr><th>维度</th><th>fp16</th><th>bf16</th></tr></thead><tbody><tr><td>最大值</td><td>65504（<strong>会溢出</strong>）</td><td>~3.4e38（同 fp32，<strong>不会溢出</strong>）</td></tr><tr><td>最小正规数</td><td>~6.1e-5（<strong>会下溢</strong>）</td><td>~1.18e-38（同 fp32，<strong>不会下溢</strong>）</td></tr><tr><td>相对精度</td><td>~4.9e-4（好）</td><td>~3.9e-3（差 8 倍）</td></tr><tr><td>Tensor Core 吞吐</td><td>与 bf16 <strong>完全相同</strong></td><td>与 fp16 <strong>完全相同</strong></td></tr><tr><td>需要 GradScaler？</td><td>需要</td><td><strong>不需要</strong></td></tr><tr><td>硬件支持</td><td>Pascal 起</td><td><strong>Ampere 起</strong></td></tr></tbody></table>
+<p><strong>设计动机。</strong> bf16 的&quot;范围 = fp32&quot;意味着：<strong>bf16 从来不会出现 overflow，也永远不会出现 underflow</strong>——所以 <code>bf16</code> 训练<strong>不需要 GradScaler</strong>，<code>scaler</code> 直接不启用即可。代价是尾数只有 7 bit，相对精度 ~3.9e-3，比 fp16 差 8 倍。实践上这个精度损失对训练收敛影响很小（因为优化器本身在做随机梯度下降，噪声容忍度高），但对<strong>小梯度场景</strong>和<strong>高精度回归任务</strong>会有影响。</p>
+<p><strong>bf16 的另一个隐性优势</strong>：<code>bf16 → fp32</code> 是纯左移（指数位不变，尾数补零），<code>fp32 → bf16</code> 只需要舍入尾数位。这意味着 <strong>bf16 和 fp32 转换几乎零成本</strong>，而 fp16 ↔ fp32 需要真正的数值转换指令。在混合精度的模型里（master weights 留在 fp32、计算走 bf16），这个差异会累积。</p>
+<p><strong>系统全局视角。</strong> 官方的推荐路径很清楚了：<strong>A100 之后（且模型不是 bf16 预训练）就用 bf16</strong>，代码上只需要改一个参数：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+    ...</code></pre>
+<p>GradScaler 可以整个省掉。但要注意官方的<strong>反向警告</strong>：</p>
+<blockquote><p>most bf16-pretrained models cannot operate in the fp16 numerical range of max 65504 and will cause gradients to overflow instead of underflow</p></blockquote>
+<p>反过来说也成立：<strong>大多数 fp32 预训练 / 从零训的模型切到 bf16 是安全的</strong>（bf16 范围覆盖 fp32）。但如果你接手一个 bf16 预训练模型却用 fp16 跑，会立刻 overflow。PyTorch 官方甚至专门加了一个 API 帮你在模型加载时检查这件事：</p>
+<pre><span class="lang">python</span><code><span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(..., dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>)  <span class="tk-com"># 前先确认</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">amp</span> <span class="tk-kw">import</span> autocast_mode
+<span class="tk-com"># PyTorch 提供了检查预训练模型 dtype 兼容性的辅助函数</span></code></pre>
+<p><strong>另外一个有意思的事实</strong>：<strong>CPU 上只支持 bf16</strong>。CPU 的 autocast 默认 dtype 就是 bf16，且<strong>不需要 GradScaler</strong>：</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+    output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+    loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+loss.<span class="tk-attr">backward</span>()   <span class="tk-com"># 不需要 scaler</span></code></pre>
+<p>原因是 CPU 上没有 fp16 的 Tensor Core 加速（AVX-512 有 bf16 指令但吞吐低），而且 CPU 训练场景对显存不敏感，本来就不需要 fp16 的那套救援机制。</p>
+<h3 id="5-完整正确姿势与常见故障">5. 完整正确姿势与常见故障</h3>
+<p><strong>标准模板（fp16 + GradScaler）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+<span class="tk-kw">from</span> <span class="tk-typ">torch</span>.<span class="tk-attr">amp</span> <span class="tk-kw">import</span> autocast, GradScaler
+
+device <span class="tk-op">=</span> <span class="tk-str">&quot;cuda&quot;</span>
+model <span class="tk-op">=</span> <span class="tk-fn">MyModel</span>().<span class="tk-attr">to</span>(device)
+optimizer <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">optim</span>.<span class="tk-attr">AdamW</span>(model.<span class="tk-attr">parameters</span>(), lr<span class="tk-op">=</span><span class="tk-num">1e-3</span>)
+scaler <span class="tk-op">=</span> <span class="tk-fn">GradScaler</span>(<span class="tk-str">&quot;cuda&quot;</span>, enabled<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+<span class="tk-kw">for</span> epoch <span class="tk-kw">in</span> <span class="tk-fn">range</span>(epochs):
+    <span class="tk-kw">for</span> <span class="tk-typ">input</span>, target <span class="tk-kw">in</span> loader:
+        optimizer.<span class="tk-attr">zero_grad</span>(set_to_none<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+        <span class="tk-kw">with</span> <span class="tk-fn">autocast</span>(device_type<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+            output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+            loss <span class="tk-op">=</span> <span class="tk-fn">criterion</span>(output, target)
+
+        scaler.<span class="tk-attr">scale</span>(loss).<span class="tk-attr">backward</span>()   <span class="tk-com"># loss × S，梯度被放大</span>
+        scaler.<span class="tk-attr">step</span>(optimizer)           <span class="tk-com"># unscale + inf/NaN 检查 + 可能跳过 step</span>
+        scaler.<span class="tk-attr">update</span>()                  <span class="tk-com"># 调整 S</span>
+
+        opt.<span class="tk-attr">zero_grad</span>()  <span class="tk-com"># ← 注意：scaler.step 之后再清零</span></code></pre>
+<p><strong>标准模板（bf16，无需 scaler）：</strong></p>
+<pre><span class="lang">python</span><code><span class="tk-kw">for</span> epoch <span class="tk-kw">in</span> <span class="tk-fn">range</span>(epochs):
+    <span class="tk-kw">for</span> <span class="tk-typ">input</span>, target <span class="tk-kw">in</span> loader:
+        optimizer.<span class="tk-attr">zero_grad</span>(set_to_none<span class="tk-op">=</span><span class="tk-kw">True</span>)
+
+        <span class="tk-kw">with</span> <span class="tk-fn">autocast</span>(device_type<span class="tk-op">=</span>device, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+            output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+            loss <span class="tk-op">=</span> <span class="tk-fn">criterion</span>(output, target)
+
+        loss.<span class="tk-attr">backward</span>()          <span class="tk-com"># 简洁得多，没有 scaler 三件套</span>
+        optimizer.<span class="tk-attr">step</span>()</code></pre>
+<p><strong>故障排查表：</strong></p>
+<table><thead><tr><th>症状</th><th>根因</th><th>修法</th></tr></thead><tbody><tr><td>loss 完全不变、不报错</td><td>fp16 梯度下溢全变 0</td><td>用 GradScaler；或直接换 bf16</td></tr><tr><td>loss 突然变 NaN</td><td>scale 过大导致梯度 overflow</td><td>GradScaler 会自动处理；若持续 NaN，把 <code>init_scale</code> 调小（如 2**10）</td></tr><tr><td>梯度裁剪后训练不动</td><td>裁剪了 S 倍大的梯度</td><td><code>scaler.unscale_(optimizer)</code> 后再裁剪</td></tr><tr><td><code>RuntimeError: unscale_</code></td><td>同一 optimizer 重复 unscale</td><td>每个 optimizer 每步只 unscale 一次</td></tr><tr><td>AMP 没加速</td><td>小模型 / CPU bound</td><td>加 batch、减 <code>.item()</code> 同步、matmul 维度对齐 8 的倍数</td></tr><tr><td><code>CUDNN_STATUS_BAD_PARAM</code></td><td>autocast 没覆盖某个 op</td><td>检查自定义 op 的 dtype；用 <code>export TORCH_SHOW_CPP_STACKTRACES=1</code> 定位</td></tr><tr><td>恢复训练后前几百步很慢</td><td>checkpoint 没存 scaler 状态</td><td>存 <code>scaler.state_dict()</code></td></tr></tbody></table>
+<p><strong>性能预期（官方 recipe 数据）：</strong> 在 Tensor Core 架构（Volta/Turing/Ampere）上，混合精度通常能带来 <strong>2-3 倍</strong>加速；老架构（Kepler/Maxwell/Pascal）只有温和提升。要吃满收益有两个前提：</p>
+<ol>
+<li><strong>GPU 要吃饱</strong>——网络太小 / batch 太小会变成 CPU bound，AMP 无效</li>
+<li><strong>matmul 维度要是 8 的倍数</strong>——否则 Tensor Core 用不上，AMP 甚至可能变慢</li>
+</ol>
+<h3 id="6-梯度累积场景下的-amp进阶">6. 梯度累积场景下的 AMP（进阶）</h3>
+<p>梯度累积 + AMP 有一个<strong>必须注意的顺序问题</strong>：</p>
+<pre><span class="lang">python</span><code>iters_to_accumulate <span class="tk-op">=</span> <span class="tk-num">4</span>
+scaler <span class="tk-op">=</span> <span class="tk-fn">GradScaler</span>(<span class="tk-str">&quot;cuda&quot;</span>)
+
+<span class="tk-kw">for</span> epoch <span class="tk-kw">in</span> epochs:
+    <span class="tk-kw">for</span> i, (<span class="tk-typ">input</span>, target) <span class="tk-kw">in</span> <span class="tk-fn">enumerate</span>(data):
+        optimizer.<span class="tk-attr">zero_grad</span>(set_to_none<span class="tk-op">=</span><span class="tk-kw">True</span>)   <span class="tk-com"># 只在累积开始时清零</span>
+
+        <span class="tk-kw">with</span> <span class="tk-fn">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cuda&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+            output <span class="tk-op">=</span> <span class="tk-fn">model</span>(<span class="tk-typ">input</span>)
+            loss <span class="tk-op">=</span> <span class="tk-fn">loss_fn</span>(output, target)
+            loss <span class="tk-op">=</span> loss <span class="tk-op">/</span> iters_to_accumulate   <span class="tk-com"># ← 除以累积步数，保持梯度尺度正确</span>
+
+        scaler.<span class="tk-attr">scale</span>(loss).<span class="tk-attr">backward</span>()           <span class="tk-com"># 累积的是 scaled 梯度</span>
+
+        <span class="tk-fn">if</span> (i <span class="tk-op">+</span> <span class="tk-num">1</span>) <span class="tk-op">%</span> iters_to_accumulate <span class="tk-op">==</span> <span class="tk-num">0</span>:
+            scaler.<span class="tk-attr">step</span>(optimizer)              <span class="tk-com"># 只在有效 batch 边界 step</span>
+            scaler.<span class="tk-attr">update</span>()</code></pre>
+<p><strong>关键点：</strong></p>
+<ul>
+<li><code>scaler.update()</code> 必须在 <strong>有效 batch 边界</strong>调用（不是每个 micro-batch）——因为 scale 是针对&quot;有效 batch&quot;校准的</li>
+<li><code>unscale_</code> 如果要调用（为了裁剪），必须在 <strong>step 之前、所有 micro-batch 累积完之后</strong></li>
+<li>梯度裁剪的是累积后的总梯度，尺度是 <code>loss/iters_to_accumulate × S</code>，unscale 后正好是真实的平均梯度</li>
+</ul>
+<h2 id="代码示例">代码示例</h2>
+<h3 id="练习-1验证-autocast-的算子白名单不需要-gpu">练习 1：验证 autocast 的算子白名单（不需要 GPU）</h3>
+<p><strong>目标</strong>：亲手观察不同算子在 autocast 下的 dtype 变化，建立&quot;白名单是分组的&quot;这个直觉。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+<span class="tk-com"># CPU 上 autocast 只支持 bf16，但白名单逻辑与 CUDA 完全一致</span>
+<span class="tk-kw">def</span> <span class="tk-fn">probe</span>(dtype):
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;=== autocast dtype={dtype} ===&quot;</span>)
+    x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">256</span>, <span class="tk-num">256</span>)
+    w <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">256</span>, <span class="tk-num">256</span>)
+    b <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">256</span>)
+
+    <span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span>dtype):
+        mm_out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">mm</span>(x, w)              <span class="tk-com"># GEMM 类 → 应该被降精度</span>
+        lin_out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">linear</span>(x, w, b)  <span class="tk-com"># linear → 应该被降精度</span>
+        sm_out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">softmax</span>(mm_out, dim<span class="tk-op">=-</span><span class="tk-num">1</span>)        <span class="tk-com"># softmax → 应该留在 fp32</span>
+        ln_out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">layer_norm</span>(mm_out, (<span class="tk-num">256</span>,))  <span class="tk-com"># layer_norm → fp32</span>
+        sum_out <span class="tk-op">=</span> mm_out.<span class="tk-attr">sum</span>()                        <span class="tk-com"># sum → fp32</span>
+        log_out <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">log</span>(mm_out)                   <span class="tk-com"># log → fp32</span>
+        idx_out <span class="tk-op">=</span> mm_out[<span class="tk-num">0</span>]                           <span class="tk-com"># index → 不参与 autocast</span>
+        add_out <span class="tk-op">=</span> mm_out <span class="tk-op">+</span> <span class="tk-num">1.0</span>                        <span class="tk-com"># add → 通常 fp32（&quot;promote&quot;类）</span>
+
+    <span class="tk-kw">for</span> name, t <span class="tk-kw">in</span> [(<span class="tk-str">&quot;mm&quot;</span>, mm_out), (<span class="tk-str">&quot;linear&quot;</span>, lin_out), (<span class="tk-str">&quot;softmax&quot;</span>, sm_out),
+                    (<span class="tk-str">&quot;layer_norm&quot;</span>, ln_out), (<span class="tk-str">&quot;sum&quot;</span>, sum_out), (<span class="tk-str">&quot;log&quot;</span>, log_out),
+                    (<span class="tk-str">&quot;index&quot;</span>, idx_out), (<span class="tk-str">&quot;add&quot;</span>, add_out)]:
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {name:12s} -&gt; {t.dtype}&quot;</span>)
+
+<span class="tk-fn">probe</span>(<span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>)
+
+<span class="tk-com"># 观察 in-place 不参与 autocast</span>
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">4</span>, <span class="tk-num">4</span>)
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+    y <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">mm</span>(x, x)          <span class="tk-com"># bf16</span>
+    z <span class="tk-op">=</span> y.<span class="tk-attr">relu_</span>()               <span class="tk-com"># in-place → 保持 bf16（不参与）</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;in-place relu_:&quot;</span>, z.<span class="tk-attr">dtype</span>)
+
+<span class="tk-com"># 观察显式 dtype= 优先</span>
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">bfloat16</span>):
+    w32 <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">mm</span>(x, x, out<span class="tk-op">=</span><span class="tk-kw">None</span>)  <span class="tk-com"># 常规</span>
+    forced <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">mm</span>(x.<span class="tk-attr">double</span>(), x.<span class="tk-attr">double</span>())  <span class="tk-com"># float64 输入 → 不参与 autocast</span>
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;float64 输入输出:&quot;</span>, forced.<span class="tk-attr">dtype</span>)</code></pre>
+<p><strong>思考</strong>：为什么 <code>add</code> 这类逐元素运算通常不在 fp16？逐元素加法本身数值上很安全（不累加），但它的输出 dtype 决定了<strong>下游算子的输入精度</strong>——如果 <code>add</code> 输出 fp16，下游的 <code>softmax</code> 收到 fp16 输入就不得不重新升到 fp32（多一次 cast）。PyTorch 选择了&quot;逐元素运算保持高精度&quot;的策略。</p>
+<h3 id="练习-2手写一个-mini-gradscaler理解机制不依赖-pytorch-的类">练习 2：手写一个 mini GradScaler（理解机制，不依赖 PyTorch 的类）</h3>
+<p><strong>目标</strong>：不用 <code>torch.amp.GradScaler</code>，用 20 行代码实现 scale / unscale / inf-check / 动态调 scale 的完整逻辑。</p>
+<pre><span class="lang">python</span><code><span class="tk-kw">import</span> <span class="tk-typ">torch</span>
+
+
+<span class="tk-kw">class</span> MiniGradScaler:
+    <span class="tk-str">&quot;&quot;&quot;教学版 GradScaler：只支持 fp16 训练的核心逻辑&quot;&quot;&quot;</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">__init__</span>(<span class="tk-typ">self</span>, init_scale<span class="tk-op">=</span><span class="tk-num">65536.0</span>, growth_factor<span class="tk-op">=</span><span class="tk-num">2.0</span>,
+                 backoff_factor<span class="tk-op">=</span><span class="tk-num">0.5</span>, growth_interval<span class="tk-op">=</span><span class="tk-num">2000</span>):
+        <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span> <span class="tk-op">=</span> init_scale
+        <span class="tk-typ">self</span>.<span class="tk-attr">_growth_factor</span> <span class="tk-op">=</span> growth_factor
+        <span class="tk-typ">self</span>.<span class="tk-attr">_backoff_factor</span> <span class="tk-op">=</span> backoff_factor
+        <span class="tk-typ">self</span>.<span class="tk-attr">_growth_interval</span> <span class="tk-op">=</span> growth_interval
+        <span class="tk-typ">self</span>.<span class="tk-attr">_growth_tracker</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">scale</span>(<span class="tk-typ">self</span>, loss):
+        <span class="tk-kw">return</span> loss <span class="tk-op">*</span> <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">unscale_</span>(<span class="tk-typ">self</span>, optimizer):
+        inv <span class="tk-op">=</span> <span class="tk-num">1.0</span> <span class="tk-op">/</span> <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span>
+        found_inf <span class="tk-op">=</span> <span class="tk-kw">False</span>
+        <span class="tk-kw">for</span> group <span class="tk-kw">in</span> optimizer.<span class="tk-attr">param_groups</span>:
+            <span class="tk-kw">for</span> p <span class="tk-kw">in</span> group[<span class="tk-str">&quot;params&quot;</span>]:
+                <span class="tk-kw">if</span> p.<span class="tk-attr">grad</span> <span class="tk-kw">is</span> <span class="tk-kw">None</span>:
+                    <span class="tk-kw">continue</span>
+                p.<span class="tk-attr">grad</span>.<span class="tk-attr">mul_</span>(inv)                       <span class="tk-com"># ← 还原真实梯度</span>
+                <span class="tk-kw">if</span> <span class="tk-kw">not</span> <span class="tk-typ">torch</span>.<span class="tk-attr">isfinite</span>(p.<span class="tk-attr">grad</span>).<span class="tk-attr">all</span>():   <span class="tk-com"># ← 检查 inf/NaN</span>
+                    found_inf <span class="tk-op">=</span> <span class="tk-kw">True</span>
+        <span class="tk-typ">self</span>.<span class="tk-attr">_found_inf</span> <span class="tk-op">=</span> found_inf
+        <span class="tk-kw">return</span> found_inf
+
+    <span class="tk-kw">def</span> <span class="tk-fn">step</span>(<span class="tk-typ">self</span>, optimizer):
+        found_inf <span class="tk-op">=</span> <span class="tk-typ">self</span>.<span class="tk-attr">unscale_</span>(optimizer)
+        <span class="tk-kw">if</span> <span class="tk-kw">not</span> found_inf:
+            optimizer.<span class="tk-attr">step</span>()
+        <span class="tk-kw">return</span> <span class="tk-kw">not</span> found_inf                          <span class="tk-com"># 返回本轮是否真的更新了参数</span>
+
+    <span class="tk-kw">def</span> <span class="tk-fn">update</span>(<span class="tk-typ">self</span>):
+        <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">_found_inf</span>:
+            <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span> <span class="tk-op">*=</span> <span class="tk-typ">self</span>.<span class="tk-attr">_backoff_factor</span>
+            <span class="tk-typ">self</span>.<span class="tk-attr">_growth_tracker</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+            <span class="tk-fn">print</span>(f<span class="tk-str">&quot;[scaler] 检测到 inf/NaN，跳过 step，scale → {self._scale}&quot;</span>)
+        <span class="tk-kw">else</span>:
+            <span class="tk-typ">self</span>.<span class="tk-attr">_growth_tracker</span> <span class="tk-op">+=</span> <span class="tk-num">1</span>
+            <span class="tk-kw">if</span> <span class="tk-typ">self</span>.<span class="tk-attr">_growth_tracker</span> <span class="tk-op">&gt;=</span> <span class="tk-typ">self</span>.<span class="tk-attr">_growth_interval</span>:
+                <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span> <span class="tk-op">*=</span> <span class="tk-typ">self</span>.<span class="tk-attr">_growth_factor</span>
+                <span class="tk-typ">self</span>.<span class="tk-attr">_growth_tracker</span> <span class="tk-op">=</span> <span class="tk-num">0</span>
+                <span class="tk-fn">print</span>(f<span class="tk-str">&quot;[scaler] 连续成功 {self._growth_interval} 次，scale → {self._scale}&quot;</span>)
+
+    <span class="tk-kw">def</span> <span class="tk-fn">get_scale</span>(<span class="tk-typ">self</span>):
+        <span class="tk-kw">return</span> <span class="tk-typ">self</span>.<span class="tk-attr">_scale</span>
+
+
+<span class="tk-com"># ---- 演示：手算 underflow 与 scaler 的救援 ----</span>
+model <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">Linear</span>(<span class="tk-num">64</span>, <span class="tk-num">64</span>)
+opt <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">optim</span>.<span class="tk-attr">SGD</span>(model.<span class="tk-attr">parameters</span>(), lr<span class="tk-op">=</span><span class="tk-num">1e-3</span>)
+scaler <span class="tk-op">=</span> <span class="tk-fn">MiniGradScaler</span>(init_scale<span class="tk-op">=</span><span class="tk-num">2.0</span> <span class="tk-op">**</span> <span class="tk-num">15</span>)
+
+x <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">8</span>, <span class="tk-num">64</span>) <span class="tk-op">*</span> <span class="tk-num">0.001</span>     <span class="tk-com"># 故意让输入极小 → 梯度极小</span>
+target <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">randn</span>(<span class="tk-num">8</span>, <span class="tk-num">64</span>) <span class="tk-op">*</span> <span class="tk-num">0.001</span>
+
+<span class="tk-com"># --- 场景 A: 不缩放，直接 fp16 backward ---</span>
+model.<span class="tk-attr">zero_grad</span>()
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+    out <span class="tk-op">=</span> <span class="tk-fn">model</span>(x)
+    loss <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">mse_loss</span>(out, target)
+loss.<span class="tk-attr">backward</span>()
+raw_grad_norm <span class="tk-op">=</span> model.<span class="tk-attr">weight</span>.<span class="tk-attr">grad</span>.<span class="tk-attr">norm</span>().<span class="tk-attr">item</span>()
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;[无 scaler] 梯度 norm = {raw_grad_norm:.3e}  (fp16 下溢 → 0 表示训练完全停滞)&quot;</span>)
+
+<span class="tk-com"># --- 场景 B: 用 scaler 放大后再 backward ---</span>
+model.<span class="tk-attr">zero_grad</span>()
+<span class="tk-kw">with</span> <span class="tk-typ">torch</span>.<span class="tk-attr">autocast</span>(device_type<span class="tk-op">=</span><span class="tk-str">&quot;cpu&quot;</span>, dtype<span class="tk-op">=</span><span class="tk-typ">torch</span>.<span class="tk-attr">float16</span>):
+    out <span class="tk-op">=</span> <span class="tk-fn">model</span>(x)
+    loss <span class="tk-op">=</span> <span class="tk-typ">torch</span>.<span class="tk-attr">nn</span>.<span class="tk-attr">functional</span>.<span class="tk-attr">mse_loss</span>(out, target)
+scaler.<span class="tk-attr">scale</span>(loss).<span class="tk-attr">backward</span>()
+scaled_norm <span class="tk-op">=</span> model.<span class="tk-attr">weight</span>.<span class="tk-attr">grad</span>.<span class="tk-attr">norm</span>().<span class="tk-attr">item</span>()
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;[有 scaler] 缩放后梯度 norm = {scaled_norm:.3e}  (scale={scaler.get_scale()})&quot;</span>)
+
+updated <span class="tk-op">=</span> scaler.<span class="tk-attr">step</span>(opt)
+scaler.<span class="tk-attr">update</span>()
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;[有 scaler] 本轮是否更新参数 = {updated}&quot;</span>)
+<span class="tk-fn">print</span>(f<span class="tk-str">&quot;[有 scaler] unscale 后真实梯度 norm = {model.weight.grad.norm().item():.3e}&quot;</span>)</code></pre>
+<p><strong>思考</strong>：</p>
+<ol>
+<li>为什么 <code>unscale_</code> 要<strong>原地</strong>（<code>p.grad.mul_(inv)</code>）而不是返回新梯度？因为 optimizer 拿到的是 <code>p.grad</code> 这个张量本身——如果不原地修改，optimizer 看到的还是 S 倍大的梯度。</li>
+<li>如果把 <code>MiniGradScaler.step</code> 里的 <code>unscale_</code> 去掉，训练会变成什么样？参数更新量会被放大 S 倍，等效学习率变成 <code>lr × S</code>——loss 可能瞬间发散。</li>
+<li>为什么 <code>update()</code> 要单独调用而不是塞进 <code>step()</code>？因为梯度累积场景下，一个有效 batch 里可能有多个 micro-step，<code>update()</code> 需要在有效 batch 边界才调一次。</li>
+</ol>
+<h2 id="自测问题">自测问题</h2>
+<ol>
+<li><strong>fp16 和 bf16 都是 16 bit，为什么硬件上吞吐完全一样？它们到底差在哪？</strong> 答：吞吐一样是因为它们映射到同一套 Tensor Core 指令硬件（Ampere 白皮书明确 &quot;BF16 Tensor Core instructions at the same throughput as FP16&quot;，A100 上两者都是 312 TFLOPS dense，H100 上都是 989 TFLOPS dense）。差别纯粹在<strong>位分配</strong>：fp16 是 <code>1/5/10</code>（5 位指数 + 10 位尾数），bf16 是 <code>1/8/7</code>（8 位指数 + 7 位尾数）。fp16 精度高（~4.9e-4）但范围窄（最大 65504，会 overflow；最小正规数 6.1e-5，梯度会 underflow）；bf16 范围与 fp32 相同（不会 overflow 也不会 underflow）但精度低（~3.9e-3，比 fp16 差 8 倍）。所以 bf16 <strong>不需要 GradScaler</strong>。</li>
+</ol>
+<ol>
+<li><strong><code>scaler.step(optimizer)</code> 到底做了哪几件事？如果梯度里有 inf 会怎样？</strong> 答：三件事——①把梯度 unscale（除回 scale 系数 S，还原成真实梯度）；②检查所有梯度是否含 inf/NaN；③若无 inf/NaN 则调用 <code>optimizer.step()</code>，<strong>若有则跳过它</strong>（参数保持不变，不报错、不中断训练）。跳过后 <code>scaler.update()</code> 会把 scale 乘以 <code>backoff_factor</code>（默认 0.5）调小。坏 batch 被静默丢弃是设计意图——偶发溢出是正常的，官方说&quot;step skipping occurs rarely (every several hundred iterations)&quot;。</li>
+</ol>
+<ol>
+<li><strong>为什么梯度裁剪必须在 <code>scaler.unscale_(optimizer)</code> 之后做？顺序反了会怎样？</strong> 答：因为 <code>scaler.scale(loss).backward()</code> 之后的梯度是 S 倍大的（S 默认 65536）。如果不 unscale 直接裁剪，梯度范数会被放大 S 倍，<code>max_norm</code> 阈值完全失效——梯度被裁到远小于预期的值，训练表现为&quot;loss 不降&quot;。正确顺序是 <code>scale → backward → unscale_ → clip_grad_norm_ → scaler.step</code>。另外 <code>unscale_</code> 对同一个 optimizer 在两次 step 之间调用两次会抛 <code>RuntimeError</code>（scaler 内部记状态避免重复 unscale）。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>挑一个主题精读 PyTorch 官方文档，记 3 条 ≤ 30 字的要点：</p>
+<ul>
+<li>主题 1（autocast 机制）：读 <code>https://docs.pytorch.org/docs/stable/amp.html#autocast-op-reference</code>，记 3 条关于&quot;哪些算子参与 / 不参与 autocast&quot;的规则（in-place、<code>out=</code>、显式 <code>dtype=</code>、float64 输入各是什么结果）</li>
+<li>主题 2（GradScaler 参数）：读 <code>https://docs.pytorch.org/docs/stable/amp.html#gradient-scaling</code>，记 3 条关于 <code>init_scale</code> / <code>growth_factor</code> / <code>backoff_factor</code> / <code>growth_interval</code> 各自作用</li>
+<li>主题 3（进阶坑）：读 <code>https://docs.pytorch.org/docs/stable/notes/amp_examples.html</code>，记 3 条关于梯度累积 / 梯度裁剪 / 多 optimizer 时 scaler 的调用顺序约束</li>
+</ul>
+<blockquote><p>今天不需要跑 GPU 代码。练习 1 在 CPU 上可以直接跑（用 bf16），练习 2 需要 PyTorch 安装即可。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>Day 9 进入 <strong>显存管理与显存优化</strong>。今天我们用 fp16 把激活值占用砍了一半，但真正的大头其实是 <strong>optimizer state</strong>——Adam 的 <code>exp_avg</code> + <code>exp_avg_sq</code> 是参数量的 <strong>2 倍</strong>，加上 fp32 master weights、梯度、激活值，一个 7B 模型按最朴素的算法要吃掉 100 GB+。明天我们会算清这笔账：为什么 Adam 比 SGD 吃显存 3 倍多、<code>fp32 master weights</code> 为什么不能省（经典的&quot;FP16 训练，权重却是 fp32&quot;的矛盾）、以及 ZeRO / 梯度检查点 / 激活重计算这几种省显存手段<strong>分别牺牲了什么</strong>——省显存和省时间是硬冲突，optimizer 状态 offload 到 CPU 是拿带宽换容量的典型交易。今天的 AMP 是&quot;少存一点&quot;，明天是&quot;存不起怎么办&quot;。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-08-mixed-precision-amp.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

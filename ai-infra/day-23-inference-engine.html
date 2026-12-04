@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 23: 推理引擎架构（Inference Engine Architecture）</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 23: 推理引擎架构（Inference Engine Architecture）</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-23-推理引擎架构inference-engine-architecture">Day 23: 推理引擎架构（Inference Engine Architecture）</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-解剖图推理引擎不是一套进程是一套进程拓扑">1. 解剖图：推理引擎不是一套进程，是一套进程拓扑</a>
+    <a class="lvl3" href="#2-一次请求的生命周期和generation-stall">2. 一次请求的生命周期，和&quot;generation stall&quot;</a>
+    <a class="lvl3" href="#3-调度器三个引擎的三种哲学以及-kv-cache-放在哪">3. 调度器、三个引擎的三种哲学、以及 KV cache 放在哪</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-23-推理引擎架构inference-engine-architecture">Day 23: 推理引擎架构（Inference Engine Architecture）</h1>
+<blockquote><p>先看一个数。你在 vLLM 上部署 Llama-3.1-8B（bf16），H100 80GB。引擎启动时要先按 <code>gpu_memory_utilization</code>（默认 0.9）预留显存：72 GB 里，权重占 16 GB，<strong>留给 KV cache 的只有 56 GB</strong>。按 Day 14 的账，KV 是 <strong>128 KiB / token / 请求</strong>，所以够放 <strong>约 42.7 万个 token</strong>。</p>
+<p>现在来点真实的：100 个请求，每个 prompt 2K token、要生成 500 token。第一个 token 什么时候出来？prefill 2K token 约 <strong>0.5 秒</strong>。之后每个 token 隔 <strong>约 5 毫秒</strong>——因为 decode 是 memory-bound，16 GB 权重 ÷ 3.35 TB/s = <strong>4.8 ms</strong>，理论上最快就是这个数。500 个 token = 2.5 秒。</p>
+<p><strong>总耗时 3 秒，而 GPU 有 96% 的时间在做&quot;只算 1 个 token&quot;的事。</strong> 推理引擎要解决的核心矛盾就在这里：<strong>训练是一次前向，推理是几十万次&quot;只算 1 个 token&quot;，而每次都要把 16 GB 权重完整读一遍。</strong></p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一张<strong>推理引擎的解剖图</strong>。推理引擎不是&quot;一个跑模型的库&quot;，它是一套<strong>多进程、以调度器为核心的运行时系统</strong>——请求怎么进来、怎么排队、怎么切批、KV cache 放哪、模型前向在哪个进程跑。读完这一课，你能看懂 vLLM / TensorRT-LLM / SGLang 的目录结构，能在日志里定位一次请求经过了哪些阶段，也能判断&quot;这个引擎慢&quot;到底是<strong>调度问题</strong>、<strong>显存问题</strong>还是<strong>通信问题</strong>。</p>
+<p><strong>对应 JD 哪一条</strong>：D4 是 runtime systems，D1 点名 Dynamo——<strong>推理运行时就是 Dynamo 那类系统的主体</strong>。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>D4</strong></td><td>Develop and evaluate innovative features with respect to <strong>runtime systems</strong>, communication libraries</td><td>推理引擎的<strong>分层结构</strong>（API Server / Engine Core / Worker）+ <strong>调度器与 KV 管理器</strong>的职责边界。你不掌握这层抽象，就无法评估 runtime 层的任何改动</td></tr><tr><td><strong>D1</strong></td><td>Enhance NVIDIA&#x27;s GPU Networking offerings ... such as <strong>NVIDIA Dynamo</strong></td><td>Dynamo 的核心是把 Engine Core 这一层<strong>再横向切开</strong>，让引擎间交换 KV cache——<strong>这正是 NIXL 的位置</strong>。今天讲的&quot;引擎边界&quot;就是 Dynamo 要跨过去的那条线</td></tr><tr><td><strong>D2</strong></td><td>...accelerate data movement... focusing on throughput, latency, and <strong>memory efficiency</strong></td><td>引擎的每个设计决策都在这三轴上做权衡：分页换显存效率、连续批处理换吞吐、chunked prefill 换延迟</td></tr><tr><td><strong>B5</strong></td><td>Deep understanding of <strong>Inference</strong> and Training workloads and optimizations</td><td>Day 14 给了矛盾（prefill compute-bound / decode memory-bound），今天给机制</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：JD 的 D4 说 &quot;runtime systems&quot;，D1 说 &quot;Dynamo&quot;。面试官问&quot;你了解 vLLM 的架构吗&quot;，差的回答是&quot;它用 PagedAttention 和 continuous batching，比 HF Transformers 快&quot;（这是<strong>特性清单</strong>，不是架构理解）；好的回答是：&quot;vLLM V1 是多进程架构——API Server 管 HTTP 和 tokenize，Engine Core 跑调度器和 KV cache 管理器，Worker 一进程一卡跑模型前向。调度器在<strong>每个 decode step</strong> 重新决定这一批跑谁。<strong>Dynamo 做的事是把 Engine Core 再拆开，让引擎间直接交换 KV cache——那正好是 NIXL 的位置。</strong>&quot; 最后这句，就是从&quot;知道 vLLM&quot;跨到&quot;知道 Dynamo&quot;的那一步。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 1（机器学习与深度学习是什么）读完再回来。</p>
+<ul>
+<li>训练 vs 推理的区别</li>
+<li>推理时显存账单和训练时不同</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能画出 vLLM V1 的<strong>进程拓扑</strong>（API Server / Engine Core / Worker / DP Coordinator 各几个、各干什么），并说清<strong>为什么 Worker 必须一进程一卡</strong>。</li>
+<li>说清一个请求的<strong>完整生命周期</strong>：从 HTTP 到 tokenize 到排队到 prefill 到多轮 decode 到 detokenize，<strong>每一步在哪个进程、跨了什么边界</strong>。</li>
+<li>用<strong>延迟分解公式</strong> <code>E2E = TTFT + (n-1) × TPOT</code> 判断引擎瓶颈：TTFT 高说明什么、TPOT 高说明什么、两者高但吞吐也高说明什么。</li>
+<li>掌握<strong>调度器的三个旋钮</strong>（KV 显存预算、每步 token 预算、prefill/decode 混合比例），并说清它们各自在<strong>吞吐 / 延迟 / 显存效率</strong>三轴上的代价。</li>
+<li>说清 <strong>vLLM / TensorRT-LLM / SGLang 三种设计哲学的差异</strong>，并解释 SGLang 的 RadixAttention 为什么专治多轮对话。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-解剖图推理引擎不是一套进程是一套进程拓扑">1. 解剖图：推理引擎不是一套进程，是一套进程拓扑</h3>
+<p><strong>原理推导。</strong> 生产级推理引擎要同时满足几个冲突的要求：<strong>并发接请求</strong>（HTTP 不能阻塞 GPU）、<strong>铺到多卡</strong>（需要 NCCL）、<strong>隔离故障</strong>（一个请求崩了不能整服务挂）、<strong>扩 CPU</strong>（tokenize/detokenize 在 CPU 上）。</p>
+<p>vLLM V1 的做法是<strong>按进程切职责</strong>。官方 Architecture Overview 的 Process Count Summary：</p>
+<table><thead><tr><th>进程类型</th><th>数量</th><th>职责</th></tr></thead><tbody><tr><td>API Server</td><td><code>A</code>（默认 = DP 数）</td><td>HTTP（OpenAI 兼容）、<strong>输入处理</strong>（tokenize、多模态加载）、流式返回</td></tr><tr><td>Engine Core</td><td><code>DP</code>（默认 1）</td><td><strong>调度器 + KV cache 管理</strong> + 输出处理</td></tr><tr><td>GPU Worker</td><td><code>N = DP × PP × TP</code></td><td><strong>一进程一卡</strong>，执行模型前向</td></tr><tr><td>DP Coordinator</td><td><code>DP &gt; 1</code> 时 1 个</td><td>跨 DP rank 负载均衡</td></tr></tbody></table>
+<p>官方例子：<code>vllm serve -tp=2 -dp=4</code>（8 卡）= 4 API + 4 Engine Core + 8 Worker + 1 Coordinator = <strong>17 个进程</strong>。Worker 一节的原文是：</p>
+<blockquote><p>&quot;vLLM follows the common practice of using <strong>one process to control one accelerator device</strong>, such as GPUs.&quot;</p></blockquote>
+<p><strong>为什么必须一进程一卡？</strong> 两个层面：<strong>NCCL 层</strong>——TP 的 all-reduce 需要同进程内同一个 communicator，跨进程就断了；<strong>CUDA context 层</strong>——一个进程挂多卡，每张卡的 context 吃掉几百 MB CPU 内存，且同进程多个 context 会争 GIL 和 CPU 调度，对延迟敏感的推理是致命的。<strong>推论：CPU 核数要按进程数规划</strong>，官方文档专门提示这一点。</p>
+<p><strong>设计动机。</strong> 为什么不做一个大进程 + 多线程？因为 <strong>GIL</strong>。tokenize、detokenize、采样后的字符串处理、HTTP 框架都在 CPU 上跑，放一个进程里会<strong>串行地</strong>阻塞其他请求的 CPU 工作，也阻塞 kernel launch。拆成多进程后每个进程有独立 GIL。<strong>而拆开之后，进程间通信就成了新的主角</strong>：</p>
+<table><thead><tr><th>边界</th><th>传什么</th><th>用什么</th></tr></thead><tbody><tr><td>API Server ↔ Engine Core</td><td>请求（token ids、采样参数）、输出 token</td><td><strong>ZMQ</strong>（many-to-many）</td></tr><tr><td>Engine Core ↔ Worker</td><td>本步的 batch（input_ids、block table）</td><td><strong>ZMQ</strong>（控制面）</td></tr><tr><td>Worker ↔ Worker</td><td>激活、KV、TP 的 all-reduce</td><td><strong>NCCL</strong>（数据面）</td></tr><tr><td>Worker ↔ Engine Core</td><td>本步生成的 token、状态</td><td><strong>ZMQ</strong></td></tr></tbody></table>
+<p><strong>系统全局视角。</strong> <strong>这张表就是 Dynamo 的切入点。</strong> Dynamo 想做的，是把 &quot;Engine Core&quot; 这一层<strong>再横向切开</strong>：让多个引擎实例共享 prefix cache，或让 prefill 在集群 A 做完、decode 在集群 B 继续——中间的 KV cache 要<strong>搬过去</strong>。vLLM 文档里已经出现 <code>NIXL KV Cache Lease Renewal</code> 和 <code>NIXL push-mode KV transfer</code> 两个设计页：<strong>引擎内部用 NIXL 搬 KV cache 了</strong>。所以今天讲的&quot;引擎边界&quot;，正是 Dynamo / NIXL 要跨过去的那条线——<strong>边界内侧是单引擎的调度与显存管理，边界外侧是跨引擎的数据搬运</strong>。你在投的这个团队，做的正是边界外侧的事。</p>
+<blockquote><p><strong>陷阱一</strong>：「vLLM 就是一个 Python 库，单进程跑模型。」错。V1 是多进程架构，17 个进程是常见配置。<strong>多进程是性能手段</strong>（绕 GIL、满足 NCCL 绑定、隔离故障），不是工程洁癖。</p></blockquote>
+<h3 id="2-一次请求的生命周期和generation-stall">2. 一次请求的生命周期，和&quot;generation stall&quot;</h3>
+<p><strong>原理推导。</strong> 拆开看，引擎里<strong>没有一个完整的 forward</strong>——它是很多次很短的前向加很多次进程间通信：</p>
+<pre><code>① HTTP → API Server：tokenize → prompt_token_ids
+② ZMQ → Engine Core：进 waiting 队列
+③ 调度器问：这一轮跑谁？分配 KV block、检查预算
+④ Worker 收到 batch → execute_model()
+     prefill（第一次：处理全部 prompt）/ decode（之后每轮每请求 1 token）
+⑤ logits → 采样（温度/top-p/penalty）→ 停止条件检查
+⑥ ZMQ 回 Engine Core → 回 API Server → detokenize → 流式返回</code></pre>
+<p>第 ⑤ 步藏着一个小陷阱：完整 vocab 的 logits 是 <code>[B, 128256]</code>，回传 CPU 是浪费。工程做法是<strong>先在 GPU 上做 top-k，只把 top-k 的分数和索引传回 CPU</strong>，再在 CPU 上做需要语义的部分（repetition penalty 要看历史 token，stop strings 要看字符串）。</p>
+<p><strong>为什么引擎要&quot;每一步&quot;重新调度？</strong> 因为<strong>请求长度差异是数量级的</strong>。静态批次里 8 个请求，最长的生成 2000 token、最短的 10 token——<strong>短的必须陪跑到 2000 步</strong>，GPU 后段利用率崩塌。vLLM 的答案是 <strong>iteration-level scheduling</strong>：每个 step 后重选批次成员，完成的立刻腾位。</p>
+<p>Sarathi-Serve 论文（OSDI&#x27;24）把这件事系统化了，定义了一个核心概念 <strong>generation stall</strong>：在两个 decode step 之间插入一个完整 prefill，那个 decode 请求就要等整个 prefill 算完——<strong>prefill 是 compute-bound 的，会抢走几百毫秒</strong>。</p>
+<p><strong>设计动机。</strong> Sarathi 的解法是 <strong>chunked prefill</strong>：把长 prefill 切成若干 chunk，每步只塞进一个。这让<strong>每步的计算量有上界</strong>，于是<strong>正在 decode 的请求不会被长时间 stall</strong>——论文称之为 <strong>stall-free batching</strong>。实测结论：</p>
+<blockquote><p>&quot;When used with pipeline parallelism on Falcon-180B, Sarathi-Serve provides up to <strong>5.6× gain in the end-to-end serving capacity</strong>.&quot; (OSDI&#x27;24)</p></blockquote>
+<p>注意措辞是 <strong>serving capacity（服务容量），不是 latency</strong>。<strong>chunked prefill 是用一点吞吐换延迟稳定性的交易。</strong></p>
+<p><strong>系统全局视角。</strong> 现在把延迟公式接上：</p>
+<pre><code>E2E_latency = TTFT + (n - 1) × TPOT</code></pre>
+<p><strong>TTFT</strong> = 排队 + prefill；<strong>TPOT</strong> = 每步 decode 的墙钟时间。两者由<strong>完全不同的机制</strong>决定，因此可以分开优化：</p>
+<table><thead><tr><th>现象</th><th>真正的病因</th><th>该动哪个旋钮</th></tr></thead><tbody><tr><td>TTFT 高</td><td>排队长 / prompt 长</td><td>KV 显存预算、每步 token 预算</td></tr><tr><td>TPOT 高</td><td>batch 小（GPU 饿）/ batch 大（步长）/ 混了 prefill（stall）</td><td>prefill/decode 混合比例</td></tr><tr><td>吞吐低但 GPU 利用率高</td><td>单步已经算满，问题在调度效率</td><td>连续批处理（Day 25）</td></tr></tbody></table>
+<blockquote><p><strong>陷阱二</strong>：「引擎慢 = 模型大 or kernel 慢。」第三种原因最常见：<strong>GPU 被调度器饿死了</strong>。排查顺序应该是：<strong>先看 GPU 利用率曲线 → 再看调度器日志里的每步 batch size → 最后才怀疑 kernel</strong>。vLLM 日志里的 <code>Avg generation throughput</code> 和 <code>Running: N reqs, Waiting: M reqs</code> 就是为这个排查设计的——<strong><code>Waiting</code> 长期不为 0 说明 GPU 满载（要加卡），<code>Running</code> 长期很小说明调度器在挨饿</strong>。</p></blockquote>
+<h3 id="3-调度器三个引擎的三种哲学以及-kv-cache-放在哪">3. 调度器、三个引擎的三种哲学、以及 KV cache 放在哪</h3>
+<p><strong>原理推导。</strong> 调度器每步做一次分配决策，手上只有三个旋钮：</p>
+<table><thead><tr><th>旋钮</th><th>作用</th><th>代价</th></tr></thead><tbody><tr><td><strong>KV 显存预算</strong></td><td>决定并发请求数上限（启动时定死）</td><td>给 KV 越多 → 并发少但 context 长</td></tr><tr><td><strong>每步 token 预算</strong>（<code>max_num_batched_tokens</code>）</td><td>决定这一步的 batch 形状</td><td>大 → 步长 → 单步延迟高；小 → GPU 吃不饱</td></tr><tr><td><strong>prefill/decode 混合比例</strong></td><td>决定延迟稳定性</td><td>chunked 换稳定，代价一点吞吐</td></tr></tbody></table>
+<p><strong>KV cache 放在哪，决定了架构形态。</strong> 四个位置：GPU HBM（~几百 ns）/ 同节点另一张卡（+NVLink）/ CPU DRAM（PCIe ~10-20 μs）/ 远端内存（ms 级）。</p>
+<ul>
+<li><strong>TP 组内切 KV</strong>：TP=8 时 head 维切 8 份，每卡天然只算自己那几个 head 的 K/V，<strong>每卡存 1/8 的 KV</strong>——和 Day 19 的 TP 同一套逻辑，推理侧不需要新概念。</li>
+<li><strong>跨节点切 KV</strong>：70B bf16 = 140 GB，单节点装不下。decode 时 attention 需要全部 head 的 K/V，要么每步 all-gather（通信在关键路径上），要么用 Day 21 讲的 <strong>prefill context parallel</strong>（K/V 分片 + Ring 交换）。</li>
+<li><strong>跨引擎转移 KV</strong>：<strong>这就是 NIXL 的主场。</strong></li>
+</ul>
+<p><strong>三种引擎，三种哲学。</strong> 这是今天最值得记住的对比：</p>
+<table><thead><tr><th></th><th>vLLM</th><th>TensorRT-LLM</th><th>SGLang</th></tr></thead><tbody><tr><td><strong>优先优化</strong></td><td><strong>KV cache 显存效率</strong></td><td><strong>编译后的 kernel 效率</strong></td><td><strong>前缀复用</strong></td></tr><tr><td>招牌机制</td><td>PagedAttention（Day 24）</td><td><code>trtllm-backend</code> 编译路径、in-flight batching</td><td><strong>RadixAttention</strong>（前缀树复用）</td></tr><tr><td>为什么</td><td>显存是并发上限，分页解决碎片+预留浪费</td><td>融合 kernel + 固定形状，最大化单步效率</td><td>多轮对话 / few-shot 时前缀完全相同</td></tr></tbody></table>
+<p><strong>SGLang 的 RadixAttention 为什么值钱？</strong> 因为<strong>多轮对话和 few-shot prompt 有大量重复前缀</strong>——第 2 轮请求的开头就是第 1 轮的全部内容 + 一句新问题。<strong>前缀树复用让第 2 轮只 prefill 新增的那一句</strong>。Day 14 讲的 vLLM prefix caching（基于哈希的 radix tree）也是这个思路，但 SGLang 把它做成了引擎级的一等公民。</p>
+<p><strong>设计动机。</strong> 为什么调度器只有这三个旋钮，而不是更多？因为<strong>别的旋钮都被上游的三个物理事实锁死了</strong>：显存总量是固定的（旋钮 1）、GPU 每步能算的 token 数有上界（旋钮 2，这是硬件的算力/带宽决定的）、prefill 和 decode 抢的是同一批 SM（旋钮 3）。<strong>任何&quot;更聪明&quot;的调度策略，最终都只能在这三者之间重新分配。</strong> 所以评估一个调度算法，问的问题永远是三个：<strong>它把预算从哪一项挪到了哪一项？代价是什么？</strong></p>
+<p>同理，<strong>为什么 KV 转移要用 NIXL 而不是 NCCL，也不是裸 socket？</strong> 因为 socket 只给你&quot;字节流&quot;——<strong>它不告诉你这块内存是谁的、能不能被别人读、传输期间能不能被覆写</strong>。NIXL 补的正是这层语义：<strong>注册内存 + 描述符 + 租约</strong>。<strong>这正是 Day 16 讲的&quot;通信库要暴露的正是&#x27;谁产出什么、搬多少字节&#x27;这套原语&quot;在推理侧的落地</strong>——只不过推理侧搬的不是梯度，是 KV cache，而且<strong>带着生命周期约束</strong>。</p>
+<p><strong>系统全局视角。</strong> 把 KV 转移和 JD 连起来：<strong>D5 说 &quot;Develop and evaluate enhancements to communication libraries such as NIXL, UCX, and GPUnetIO&quot;</strong>。KV cache 跨引擎转移是 NIXL 最核心的推理侧场景，它的难点一句话概括：</p>
+<blockquote><p><strong><strong>KV cache 转移是一次「有生命周期约束的大块数据传输」，不是一次普通 memcpy。</strong></strong></p></blockquote>
+<p>至少要处理四件事：①<strong>租约</strong>——B 在用这段 KV 时 A 不能释放或覆写（vLLM 那个页面名字就叫 <code>NIXL KV Cache Lease Renewal</code>，<strong>租约续期是分布式一致性问题</strong>）；②<strong>与计算重叠</strong>（不能阻塞 decode）；③<strong>失败恢复</strong>（传一半断了怎么办）；④<strong>内存注册开销</strong>（每块 buffer 要 pin，注册本身有成本）。</p>
+<p><strong>为什么 NCCL 做不了这件事？</strong> NCCL 是<strong>集合通信</strong>——要求所有 rank 同时参与，做 all-reduce/all-gather 这类规整对称操作；KV 转移是<strong>异步的、点对点的、不规则的</strong>，而且 <strong>NCCL 只认 device memory</strong>（KV 可能在 CPU 内存或另一台机器）。<strong>NIXL 提供的是「buffer + intent」抽象层</strong>——注册内存、描述符、传递意图、租约语义，底下才落到 GDR / CUDA IPC / IB verbs / TCP。这正好是 Day 16 讲的集合通信原语的对偶：<strong>NCCL 说&quot;一组 rank 做 all-reduce&quot;，NIXL 说&quot;A 的第 3 块 buffer 给 B&quot;</strong>。</p>
+<blockquote><p><strong>陷阱三</strong>：「NCCL 就能搬 KV cache。」见上——<strong>集合通信 vs 点对点传输是两回事</strong>。这也是 Day 16 和今天必须连着读的原因。</p></blockquote>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「KV cache 能压缩模型就能省显存」</td><td>KV 是<strong>随 sequence length 线性增长</strong>的，压缩模型不改变 KV 的量</td><td>省下的是权重那一份；KV 那份照涨，长上下文场景下 KV 才是大头</td></tr><tr><td>「调度器有更多旋钮就更智能」</td><td>能动的旋钮就三个：KV 预算 / 每步 token 预算 / prefill-decode 比例</td><td>显存总量、GPU 每步算力上界、prefill 与 decode 抢同一批 SM —— 三个物理事实把其他旋钮都锁死了</td></tr><tr><td>「NCCL 就能搬 KV cache」</td><td><strong>集合通信 ≠ 点对点传输</strong></td><td>NCCL 要所有 rank 同时参与规整对称操作、且只认 device memory；KV 转移是异步、不规则、可能带租约约束的</td></tr><tr><td>「prefill 和 decode 可以彻底分开跑」</td><td>混批时 decode 请求的延迟会被 prefill 拖住</td><td>两者抢同一批 SM；chunked prefill 是<strong>切分</strong>让出，不是<strong>隔离</strong></td></tr></tbody></table>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>一段<strong>迷你调度器</strong>，展示 iteration-level scheduling 如何消除静态批次的&quot;木桶效应&quot;。 纯 CPU 可跑，不需要 GPU。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-str">&quot;&quot;&quot;Day 23: 推理引擎架构 —— 延迟分解 / 迷你调度器 / KV 预算。
+运行: env -u PYTHONPATH python3 day-20-inference-engine.py
+&quot;&quot;&quot;</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">latency_breakdown</span>(ttft_s, tpot_s, out_tokens):
+    <span class="tk-str">&quot;&quot;&quot;TTFT = 排队 + prefill；TPOT = 每步 decode 墙钟。两者机制不同 → 可分开调。&quot;&quot;&quot;</span>
+    e2e <span class="tk-op">=</span> ttft_s <span class="tk-op">+</span> (out_tokens <span class="tk-op">-</span> <span class="tk-num">1</span>) <span class="tk-op">*</span> tpot_s
+    <span class="tk-kw">return</span> ttft_s <span class="tk-op">*</span> <span class="tk-num">1000</span>, tpot_s <span class="tk-op">*</span> <span class="tk-num">1000</span>, e2e <span class="tk-op">*</span> <span class="tk-num">1000</span>
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">run_scheduler</span>(reqs, budget_max<span class="tk-op">=</span><span class="tk-num">2048</span>, chunked<span class="tk-op">=</span><span class="tk-kw">True</span>):
+    <span class="tk-str">&quot;&quot;&quot;迷你推理引擎调度器 —— 只留真实引擎最核心的两件事：
+    1) iteration-level scheduling：每步重选批次成员（完成的立刻退出）
+    2) chunked prefill：长 prefill 切 chunk，避免 stall（decode 被抢）
+    reqs: [(rid, prompt_len, target_out)] → 返回 {rid: 完成的步号}
+    &quot;&quot;&quot;</span>
+    waiting <span class="tk-op">=</span> [{<span class="tk-str">&quot;rid&quot;</span>: r, <span class="tk-str">&quot;pre&quot;</span>: p, <span class="tk-str">&quot;out&quot;</span>: o, <span class="tk-str">&quot;gen&quot;</span>: <span class="tk-num">0</span>} <span class="tk-kw">for</span> r, p, o <span class="tk-kw">in</span> reqs]
+    running, finish_step, step <span class="tk-op">=</span> [], {}, <span class="tk-num">0</span>
+    <span class="tk-kw">while</span> waiting <span class="tk-kw">or</span> running:
+        step, budget <span class="tk-op">=</span> step <span class="tk-op">+</span> <span class="tk-num">1</span>, budget_max
+        <span class="tk-kw">for</span> req <span class="tk-kw">in</span> running:                  <span class="tk-com"># 规则 1：先喂 decode，保住 TPOT</span>
+            <span class="tk-kw">if</span> budget <span class="tk-op">&lt;=</span> <span class="tk-num">0</span>:
+                <span class="tk-kw">break</span>
+            budget, req[<span class="tk-str">&quot;gen&quot;</span>] <span class="tk-op">=</span> budget <span class="tk-op">-</span> <span class="tk-num">1</span>, req[<span class="tk-str">&quot;gen&quot;</span>] <span class="tk-op">+</span> <span class="tk-num">1</span>
+        <span class="tk-kw">while</span> budget <span class="tk-op">&gt;</span> <span class="tk-num">0</span> <span class="tk-kw">and</span> waiting:        <span class="tk-com"># 规则 2：剩余预算给 prefill</span>
+            req <span class="tk-op">=</span> waiting[<span class="tk-num">0</span>]
+            take <span class="tk-op">=</span> <span class="tk-fn">min</span>(req[<span class="tk-str">&quot;pre&quot;</span>], budget, budget_max <span class="tk-kw">if</span> chunked <span class="tk-kw">else</span> req[<span class="tk-str">&quot;pre&quot;</span>])
+            req[<span class="tk-str">&quot;pre&quot;</span>] <span class="tk-op">-=</span> take
+            budget <span class="tk-op">-=</span> take
+            <span class="tk-kw">if</span> req[<span class="tk-str">&quot;pre&quot;</span>] <span class="tk-op">==</span> <span class="tk-num">0</span>:
+                waiting.<span class="tk-attr">pop</span>(<span class="tk-num">0</span>)
+                running.<span class="tk-attr">append</span>(req)
+        <span class="tk-kw">for</span> req <span class="tk-kw">in</span> running:                  <span class="tk-com"># 完成的立刻退出，位子下轮空出来</span>
+            <span class="tk-kw">if</span> req[<span class="tk-str">&quot;gen&quot;</span>] <span class="tk-op">&gt;=</span> req[<span class="tk-str">&quot;out&quot;</span>]:
+                finish_step.<span class="tk-attr">setdefault</span>(req[<span class="tk-str">&quot;rid&quot;</span>], step)
+        running <span class="tk-op">=</span> [r <span class="tk-kw">for</span> r <span class="tk-kw">in</span> running <span class="tk-kw">if</span> r[<span class="tk-str">&quot;gen&quot;</span>] <span class="tk-op">&lt;</span> r[<span class="tk-str">&quot;out&quot;</span>]]
+    <span class="tk-kw">return</span> finish_step
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">kv_budget</span>(model_bytes, gpu_gb, util<span class="tk-op">=</span><span class="tk-num">0.9</span>, kv_per_token<span class="tk-op">=</span><span class="tk-num">128</span> <span class="tk-op">*</span> <span class="tk-num">1024</span>, avg_req_tokens<span class="tk-op">=</span><span class="tk-num">2548</span>):
+    <span class="tk-str">&quot;&quot;&quot;把显存翻译成并发请求数。kv_per_token = 128 KiB
+    = Llama-3.1-8B bf16: 2 × L(32) × h_kv(8) × d_head(128) × 2B&quot;&quot;&quot;</span>
+    kv_gb <span class="tk-op">=</span> gpu_gb <span class="tk-op">*</span> <span class="tk-num">1e9</span> <span class="tk-op">*</span> util <span class="tk-op">-</span> model_bytes
+    n_tokens <span class="tk-op">=</span> kv_gb <span class="tk-op">/</span> kv_per_token
+    <span class="tk-kw">return</span> kv_gb <span class="tk-op">/</span> <span class="tk-num">1e9</span>, n_tokens, n_tokens <span class="tk-op">/</span> avg_req_tokens
+
+
+<span class="tk-kw">if</span> __name__ <span class="tk-op">==</span> <span class="tk-str">&quot;__main__&quot;</span>:
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 延迟分解 ===&quot;</span>)
+    <span class="tk-kw">for</span> name, (ttft, tpot, n) <span class="tk-kw">in</span> {<span class="tk-str">&quot;短prompt+长生成&quot;</span>: (<span class="tk-num">0.05</span>, <span class="tk-num">0.005</span>, <span class="tk-num">500</span>),
+                                  <span class="tk-str">&quot;长prompt+短生成&quot;</span>: (<span class="tk-num">0.60</span>, <span class="tk-num">0.005</span>, <span class="tk-num">50</span>)}.<span class="tk-attr">items</span>():
+        a, b, e <span class="tk-op">=</span> <span class="tk-fn">latency_breakdown</span>(ttft, tpot, n)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {name}: TTFT {a:.0f}ms | TPOT {b:.0f}ms | E2E {e:.0f}ms&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== 迭代级调度 vs 静态批次（木桶效应）===&quot;</span>)
+    fs <span class="tk-op">=</span> <span class="tk-fn">run_scheduler</span>([(<span class="tk-num">1</span>, <span class="tk-num">10</span>, <span class="tk-num">5</span>), (<span class="tk-num">2</span>, <span class="tk-num">10</span>, <span class="tk-num">200</span>)])
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  静态批次短请求要等 200 步｜迭代级调度第 {fs[1]} 步就完成&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== chunked prefill 对 stall 的影响（8K prompt 与 decode 混批）===&quot;</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  不 chunked: stall {8192/2000:.2f} ms｜chunked: 分 4 步每步 {2048/2000:.2f} ms&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;=== KV 预算 → 并发数 ===&quot;</span>)
+    <span class="tk-kw">for</span> gpu <span class="tk-kw">in</span> [<span class="tk-num">24</span>, <span class="tk-num">80</span>]:
+        g, t, c <span class="tk-op">=</span> <span class="tk-fn">kv_budget</span>(<span class="tk-num">16e9</span>, gpu)
+        <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {gpu}GB 卡 util=0.9: KV {g:.1f} GB = {t:.0f} token → 并发 {c:.0f}&quot;</span>)
+    <span class="tk-fn">print</span>(<span class="tk-str">&quot;  → 80GB 与 24GB 并发差 10 倍：先算 KV 预算，再挑卡&quot;</span>)</code></pre>
+<h2 id="自测">自测</h2>
+<ol>
+<li>8 张 H100 跑 <code>vllm serve -tp=2 -dp=4</code>（Llama-3.1-8B，bf16）。① 一共多少个进程？② 为什么 Worker 必须&quot;一进程一卡&quot;，给两个<strong>不同层面</strong>的理由？③ CPU 核数不够时，最先出问题的是哪类进程的表现，为什么？</li>
+</ol>
+<ol>
+<li>某服务 P50 TTFT = 0.4 秒、P50 TPOT = 6 毫秒，用户抱怨&quot;首字慢&quot;。矛盾吗？该看 P99 还是别的？如果 TPOT 从 6 毫秒涨到 25 毫秒、TTFT 反而从 0.4 秒降到 0.15 秒，<strong>调度器做了什么取舍</strong>？</li>
+</ol>
+<ol>
+<li>有人说「把 <code>max_num_batched_tokens</code> 调到 8192，prefill 就不会被 chunk 了，延迟更好」。这句话有<strong>两个错误</strong>？在什么负载下&quot;不 chunk&quot;反而更差？</li>
+</ol>
+<ol>
+<li>多节点推理：prefill 在节点 A、decode 在节点 B，要传 2K token 的 KV cache（128 KiB/token，共 256 MiB）。① 为什么 NCCL 做不了而 NIXL 可以？② 至少说出<strong>三个</strong>这类传输必须处理、但普通 memcpy 不用处理的问题。</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>① <strong>4 API + 4 Engine Core + 8 Worker + 1 Coordinator = 17 个进程</strong>。② <strong>NCCL 层</strong>：TP 的 all-reduce 需要同进程同 communicator，跨进程就断；<strong>CUDA context 层</strong>：一进程挂多卡，每张卡 context 吃几百 MB CPU 内存，且同进程多 context 争 GIL 和 CPU 调度。③ <strong>API Server / Engine Core</strong> 最先出问题——tokenize、detokenize、采样后处理、HTTP 框架都在 CPU 上，核数不足直接体现为<strong>入队/出队延迟上升 → TTFT 变差</strong>；GPU 侧 Worker 只要核数够启动就行。</li>
+</ol>
+<ol>
+<li><strong>不矛盾，但要看的不是 P50</strong>——&quot;首字慢&quot;是尾部现象，该看 <strong>P99/P999 的 TTFT</strong>，并按 prompt 长度分桶（长 prompt 的 prefill 才是元凶）。第二问：TPOT 涨、TTFT 降 = 调度器<strong>把更多预算给了 prefill、减少了同批 decode 的请求数</strong>（或 batch 变小让每步更快）。<strong>代价是排队变长，收益是单步变快</strong>——这正是混合比例旋钮的本质：<strong>吞吐、TTFT、TPOT 三者只能保两个</strong>。</li>
+</ol>
+<ol>
+<li><strong>两个错误</strong>：① &quot;prefill 就不会被 chunk 了&quot;——<code>max_num_batched_tokens</code> <strong>就是</strong> chunk 的上限，调大等于加大单步预算，而 chunked prefill 保护的是&quot;<strong>每步时长有上界</strong>&quot;，不是&quot;prefill 不被切&quot;；② &quot;延迟更好&quot;——长 prompt + 多 decode 混批时恰恰相反：8K prompt 在 budget=8192 时<strong>独占一步</strong>，8 个 decode 全部 stall 一个长步，TPOT 的 P99 会爆；budget=2048 时分 4 步，stall 压到 1/4。<strong>不 chunk 只在&quot;prefill 独占、无 decode 混批&quot;或&quot;只关心 TTFT 完全不关心 TPOT&quot;时才划算。</strong></li>
+</ol>
+<ol>
+<li>① <strong>NCCL 是集合通信</strong>：要求所有 rank 同时参与、做规整对称操作；KV 转移是<strong>异步、点对点、不规则</strong>的，而且 NCCL <strong>只认 device memory</strong>（KV 可能在 CPU 内存或别的机器）。<strong>NIXL 提供「buffer + intent」抽象层</strong>（注册内存、描述符、意图、租约语义），底下才落到 GDR / CUDA IPC / IB verbs / TCP。② 至少三个：<strong>租约与所有权</strong>（B 在用时 A 不能释放/覆写，需租约续期协议）、<strong>传输与计算重叠</strong>（不能阻塞 decode）、<strong>失败恢复</strong>（传一半断了要能续传/回滚）、<strong>内存注册开销</strong>（每块 buffer 要 pin，注册本身有成本）。</li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p>读 <strong>vLLM 官方文档的 Architecture Overview</strong>（<code>https://docs.vllm.ai/en/latest/design/arch_overview.html</code>），<strong>重点看 &quot;V1 Process Architecture&quot; 和 &quot;Worker&quot; 两节</strong>，记 3 条：</p>
+<ol>
+<li><strong>Process Count Summary 那张表</strong>：把 <code>A + DP + N</code>（+1 if DP&gt;1）<strong>自己代入几个配置算一遍</strong>（<code>-tp=8 -dp=1</code>、<code>-tp=2 -dp=4</code>），并回答：<strong>为什么 API Server 的数量默认跟着 DP 走，而不是跟着 TP 走？</strong>（想想 API Server 和 Engine Core 是一对一还是多对一）</li>
+<li><strong>&quot;Class Hierarchy&quot; 一节列的三条设计原则</strong>（Extensibility / Uniformity / Sharding and Quantization at Initialization）：每条在解决什么<strong>架构耦合</strong>问题？为什么&quot;分片和量化必须在初始化时做&quot;而不是&quot;模型建好之后再改&quot;？</li>
+<li><strong>Worker 一节</strong>：&quot;one process to control one accelerator device&quot; 这个惯例是在<strong>哪个层面</strong>解决什么问题的？（对照 Day 16 的 NCCL 通信组，和 Day 10 讲的 CPU-bound kernel launch 瓶颈）</li>
+</ol>
+<p><strong>再可选（读调度的话）</strong>：Sarathi-Serve 论文（arXiv:2403.02310，OSDI&#x27;24）的 §3.2 &quot;Generation Stall&quot; 和 Figure 7。把 <strong>Orca（prefill 优先）/ FasterTransformer（decode 优先）/ Sarathi-Serve（stall-free）</strong> 画在同一张时间轴上，标出每条路线在哪里产生 stall。然后回答：<strong>为什么 Sarathi 说 &quot;uniform batches ... ameliorate the imbalance between iterations, resulting in minimal pipeline bubbles&quot;？</strong>（这句话把调度和 Day 20 的流水线气泡连起来了——<strong>同一个&quot;批次不均匀&quot;问题，在训练里是气泡，在推理里是 stall</strong>。想通这条，你就同时读懂了训练和推理的调度。）</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天我们把引擎拆成了进程、角色、生命周期、调度器、KV 位置——但有一个地方<strong>故意没展开</strong>：<strong>KV cache 到底怎么在显存里排布</strong>。</p>
+<p>Day 14 说&quot;128K 上下文一条请求要 16 GiB KV cache&quot;，今天说&quot;GPU 上留给 KV 的显存是固定的&quot;。但 <strong>16 GiB 是连续分配出来的吗</strong>？一条 500 token 的请求，凭什么占 16 GiB？如果每条请求都按最大长度预留，100 条就是 1.6 TiB——<strong>而它们实际上一条也才用几 MB</strong>。这就是连续内存分配在推理侧的根本困境：<strong>碎片 + 预留浪费</strong>。</p>
+<p>明天讲 <strong>PagedAttention</strong>：把 KV cache 像虚拟内存一样<strong>分页</strong>——固定大小的 block、请求的 token 序列映射到一串<strong>不连续</strong>的 block、用一张 block table 记录映射。这个机制<strong>同时</strong>解决碎片和预留浪费。</p>
+<blockquote><p>今天的坑留给明天：<strong>今天的调度器说&quot;每个请求要占 <code>长度 × 128 KiB</code> 的 KV 预算&quot;，这句话隐含了一个假设——KV cache 是连续分配的</strong>。明天你会看到 block table 把这个假设彻底打破：<strong>调度器的显存计算从&quot;给每条请求预留一整块&quot;变成&quot;按实际用掉的 block 数计费&quot;</strong>——而这直接改变了&quot;最大并发请求数&quot;这个数字的算法。<strong>推理引擎的每一个调度决策，最后都落在一张显存表上。那张表怎么排，明天讲。</strong></p></blockquote>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-23-inference-engine.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

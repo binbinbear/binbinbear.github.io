@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 29: GPU 架构：SM / warp / 调度</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 29: GPU 架构：SM / warp / 调度</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-29-gpu-架构sm-warp-调度">Day 29: GPU 架构：SM / warp / 调度</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-smgpu-的真正处理器warp-是它的调度单位">1. SM：GPU 的真正处理器，warp 是它的调度单位</a>
+    <a class="lvl3" href="#2-寄存器文件sm-独占的物理预算occupancy-的真正瓶颈">2. 寄存器文件：SM 独占的物理预算，occupancy 的真正瓶颈</a>
+    <a class="lvl3" href="#3-warp-divergencesimt-的税以及它到底损失多少">3. Warp divergence：SIMT 的税，以及它到底损失多少</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-29-gpu-架构sm-warp-调度">Day 29: GPU 架构：SM / warp / 调度</h1>
+<blockquote><p>你写的 kernel 跑在 H100 上，ncu 报告说 achieved occupancy 只有 22%。同事说&quot;把这四个 if 合并一下，别让线程发散&quot;。你照做了，occupancy 涨到 48%，吞吐反而<strong>掉了 15%</strong>。</p>
+<p>问题不在同事，在&quot;occupancy 越高越好&quot;这个直觉。今天把 GPU 内部的三个数字——<strong>SM、warp、寄存器</strong>——摊开算，你会知道 GPU 到底在等什么，以及为什么&quot;多线程&quot;不等于&quot;快&quot;。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给出 NVIDIA 硬件特性的<strong>具体清单和计算方法</strong> —— 一个 SM 有几个 warp scheduler、64K 寄存器怎么切、occupancy 上限怎么算、warp divergence 到底损失多少 cycle。学完你能对着 profiler 的 occupancy 数字做根因判断，而不是无脑调 block size。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中 R3（计算机架构）与 R5（defining and using hardware features）。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R5</strong></td><td>Deep understanding of performance profiling and optimization techniques, together with <strong>defining and using hardware features</strong></td><td>&quot;硬件特性&quot;在 NVIDIA 语境下的具体清单：warp size=32、64K reg/SM、255 reg/thread、64 warps/SM、228KB smem/SM。<strong>会算 occupancy 上限 = 会用硬件特性做优化决策</strong>，而不是背&quot;尽量提高 occupancy&quot;</td></tr><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, system programming, <strong>computer architecture</strong> and operating systems</td><td>SM/warp/scheduler/寄存器文件的分层模型，是计算机体系结构在 GPU 上的具体形态 —— 从&quot;知道 GPU 和 CPU 不一样&quot;升级到&quot;能说出差在哪个硬件部件&quot;</td></tr><tr><td><strong>B2</strong></td><td>Experience and passion for system architecture, <strong>CPU/GPU</strong>/memory/storage/networking</td><td>GPU 侧的架构直觉：为什么通信库（NIXL/UCX）要在 SM 粒度上做 pinning/NUMA 对齐 —— 因为一个 SM 的寄存器文件是独占的物理资源</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：面试官问&quot;你怎么优化一个 occupancy 只有 30% 的 kernel&quot;，差的回答是&quot;加大 batch、调 block size&quot;，好的回答是&quot;先看是寄存器限制还是共享内存限制，再判断 30% 够不够——<strong>有些 kernel 30% 就是最优</strong>，因为寄存器多意味着指令数少&quot;。后者需要真的懂 SM 的资源结构。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果读到这里卡住了， 先回 Day 2（神经网络与反向传播）读完再回来。</p>
+<ul>
+<li>矩阵乘是 GPU 上最主要的计算</li>
+<li>激活函数是逐元素操作</li>
+</ul>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>能说清 <strong>CPU 与 GPU 的延迟隐藏机制的根本差异</strong>，并解释为什么这个差异决定了 GPU 上&quot;分支少&quot;比&quot;线程多&quot;重要。</li>
+<li>能在纸上算出任意 kernel 在 A100/H100 上的<strong>理论 occupancy</strong>，说清是哪一项资源（寄存器/共享内存/块数/ warp 数）先撞墙。</li>
+<li>能算 warp divergence 的<strong>具体 cycle 代价</strong>，并判断一个分支写法是&quot;值不值得&quot;改。</li>
+<li>知道 Ampere / Hopper / Blackwell 在 SM 资源上的<strong>版本差异</strong>，以及为什么老代码迁到新卡上 occupancy 可能自动变化。</li>
+<li>能解释 <strong>occupancy 高不等于快</strong>，并给出一个&quot;低 occupancy 但更快&quot;的具体机制。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-smgpu-的真正处理器warp-是它的调度单位">1. SM：GPU 的真正处理器，warp 是它的调度单位</h3>
+<p><strong>原理推导。</strong> 先看两个数字。<strong>H100 有 132 个 SM</strong>（A100 是 108 个）。每个 SM 上有 <strong>128 个 FP32 core</strong> 和 <strong>4 个 warp scheduler</strong>。一个 scheduler 每周期从它管理的 warp 队列里挑 1 个 warp，发射 1 条指令。</p>
+<p>关键在&quot;挑 1 个&quot;：<strong>每个 scheduler 每周期只能发射一条指令给一个 warp</strong>。所以一个 SM 每周期最多发射 4 条 warp 指令（4 个 scheduler × 1），每条指令覆盖 32 个线程 → 每周期 128 次 FP32 运算。这就是&quot;128 FP32 core&quot;的来历。</p>
+<p>于是 GPU 的执行模型是这样的：<strong>一条指令 = 一个 warp 的一次操作 = 32 个线程的数据</strong>。线程之间靠&quot;编号相邻&quot;被硬件自动捆成 warp（CUDA Programming Guide：<em>&quot;Threads are grouped into warps of 32 parallel threads&quot;</em>）。warp 是<strong>调度单位</strong>，不是编程单位 —— 你写 <code>threadIdx.x</code>，硬件负责把它塞进某个 warp 的某条 lane。</p>
+<p><strong>设计动机。</strong> 为什么 warp 是 32 而不是 64？因为<strong>分支发散的成本和 warp 宽度成正比</strong>。warp 越宽，一次发散浪费的 lane 越多；同时 warp 越宽，取指和调度的开销摊得越薄。NVIDIA 选 32 是在这两者之间的折中，并且从 Kepler（CC 3.x）至今<strong>从未改过</strong> —— 这是一份长期稳定性合约，AMD 的 wavefront 64 就是另一条路线。</p>
+<p><strong>系统全局视角。</strong> GPU 靠什么藏内存延迟？CPU 靠 cache + 分支预测 + 乱序执行；<strong>GPU 靠 Massive Parallelism —— 让几千个线程同时在等内存，然后切换到别的 warp 干活</strong>。CUDA Programming Guide 把 SM 的 warp 上限说得很明确：Hopper 上 <em>&quot;The maximum number of concurrent warps per SM remains the same as in NVIDIA Ampere GPU architecture (that is, 64)&quot;</em>。</p>
+<p>64 warp × 32 线程 = <strong>2048 个线程/SM 同时在飞</strong>。H100 有 132 个 SM → 全卡 <strong>270,336 个线程同时在飞</strong>。这就是 GPU 延迟隐藏的全部机制：<strong>不是每个线程跑得快，而是同时等内存的线程够多</strong>。</p>
+<p>也正因为如此，<strong>一个只有 1 个 warp 的 kernel 是灾难性的</strong>：它发出的每条访存指令都要等 500+ cycle 全额延迟，没有别的 warp 来填。GPU 的性能完全建立在&quot;永远有 64 个 warp 排队&quot;这个假设上。</p>
+<h3 id="2-寄存器文件sm-独占的物理预算occupancy-的真正瓶颈">2. 寄存器文件：SM 独占的物理预算，occupancy 的真正瓶颈</h3>
+<p><strong>原理推导。</strong> 每个 SM 有一份<strong>独占</strong>的寄存器文件。H100/A100 上都是 <strong>64K 个 32-bit 寄存器</strong>（= 256 KB），每个线程最多用 <strong>255 个</strong>。这些数字来自 CUDA Programming Guide 的 compute capability 表和 Hopper Tuning Guide：</p>
+<blockquote><p>The register file size is 64K 32-bit registers per SM. The maximum number of registers per thread is 255. The maximum number of thread blocks per SM is 32 for devices of compute capability 9.0.</p></blockquote>
+<p>关键约束是&quot;<strong>独占</strong>&quot;：寄存器文件不能跨 SM 共享，也不能溢出到别处（溢出的叫 local memory，实际在显存里，慢几百倍）。所以<strong>一个 SM 能同时容纳多少线程，是被除法锁死的</strong>：</p>
+<pre><code>H100 单 SM：64K 寄存器 / 2048 线程上限 = 每线程 32 个寄存器 → 刚好 100% occupancy
+每线程用 64 个 → 65536 / 64 = 1024 线程 → 1024/2048 = 50%
+每线程用 128 个 → 65536 / 128 = 512 线程 → 512/2048 = 25%
+每线程用 256 个 → 超过 255 上限 → 编译器必须 spill 到 local memory（灾难）</code></pre>
+<p><strong>设计动机。</strong> 为什么 GPU 宁愿让你牺牲 occupancy，也要给你 255 个寄存器？因为<strong>寄存器装得下，指令数就少</strong>。一个向量化的寄存器做 4 个元素，和用 4 个线程各做 1 个元素，前者的取指、访存指令数是后者的 1/4。GPU 的 SM 每周期只能发 1 条指令给一个 warp —— <strong>指令条数就是硬上限</strong>。所以架构师在做取舍：<strong>用 occupancy 换 ILP（指令级并行），或者用 ILP 换 occupancy</strong>。</p>
+<p>反过来看，<strong>共享内存是 SM 独占的另一份预算</strong>：A100 是 164 KB/SM，H100 是 228 KB/SM。一个 block 要 64 KB 共享内存 → H100 上只能放 3 个 block（228/64 = 3.5 → 3），这直接把 occupancy 从 100% 压到 3×8/64 = 37.5%。</p>
+<p><strong>系统全局视角。</strong> 现在可以把 occupancy 的完整算式摆出来。<strong>理论 occupancy = min(各项限制) / 硬件上限</strong>：</p>
+<pre><code>warps_from_regs   = 65536 / (block_threads × regs_per_thread) / 32
+warps_from_smem   = (smem_per_SM / smem_per_block) × warps_per_block
+warps_from_blocks = max_blocks_per_SM × warps_per_block
+warps_hardware    = 64  (H100/A100/Blackwell 10.0)
+理论 occupancy = min(上述三项, warps_hardware) / 64</code></pre>
+<p><strong>版本时效。</strong> 同一个 kernel 在不同卡上，理论 occupancy 会自动变：</p>
+<table><thead><tr><th>架构</th><th>SM 数</th><th>warps/SM</th><th>regs/SM</th><th>max reg/thread</th><th>smem/SM</th><th>blocks/SM</th></tr></thead><tbody><tr><td>Turing T4 (CC 7.5)</td><td>40</td><td><strong>32</strong></td><td>64K</td><td>255</td><td>64 KB</td><td>16</td></tr><tr><td>Ampere A100 (CC 8.0)</td><td>108</td><td><strong>64</strong></td><td>64K</td><td>255</td><td>164 KB</td><td>32</td></tr><tr><td>Ampere A10 (CC 8.6)</td><td>108</td><td><strong>48</strong></td><td>64K</td><td>255</td><td>100 KB</td><td>16</td></tr><tr><td>Hopper H100 (CC 9.0)</td><td>132</td><td><strong>64</strong></td><td>64K</td><td>255</td><td><strong>228 KB</strong></td><td>32</td></tr><tr><td>Blackwell B200 (CC 10.0)</td><td>148</td><td><strong>64</strong></td><td>64K</td><td>255</td><td>228 KB</td><td>32</td></tr><tr><td>Blackwell RTX 50 (CC 12.x)</td><td>~84</td><td><strong>48</strong></td><td>64K</td><td>255</td><td>100 KB</td><td>24</td></tr></tbody></table>
+<p>注意 <strong>registers/SM 一直是 64K，从 Kepler 至今没变过</strong>，但 max threads/SM 在 T4→A100 时翻倍了。所以<strong>每线程可用寄存器从 64 掉到 32</strong> —— 老代码迁到新卡，寄存器压力突然变成一个更硬的约束。</p>
+<h3 id="3-warp-divergencesimt-的税以及它到底损失多少">3. Warp divergence：SIMT 的税，以及它到底损失多少</h3>
+<p><strong>原理推导。</strong> SM 是 SIMT 机器：一个 warp 一条指令，32 个 lane 共享 PC。如果 lane 0-15 走 <code>if</code> 的 then 分支、lane 16-31 走 else，<strong>硬件无法让两个分支同时跑</strong>（一个 warp 只有一条指令流）。CUDA Programming Guide 的原话：</p>
+<blockquote><p>A warp executes one common instruction at a time, so full efficiency is realized when all 32 threads of a warp agree on their execution path. If threads of a warp diverge via a data-dependent conditional branch, the warp executes each branch path taken, disabling threads that are not on that path.</p></blockquote>
+<p><strong>cycle 代价可以直接算。</strong> 关键点：warp 是<strong>锁步</strong>的，但现代 GPU（Volta 起）支持 <strong>sub-warp 分歧与重组</strong>（reconvergence at sub-warp granularity）。所以真实代价不是&quot;32 个分支串行&quot;，而是&quot;<strong>被分成几组就串行几组</strong>&quot;。</p>
+<pre><code>设一个 warp 内有 d 个不同的分支路径被取到：
+  执行时间 = max(各路径长度) + Σ(其余路径长度)   ← 各路径串行
+  有效吞吐 = (被激活的 lane 数) / (32 × 串行轮数)</code></pre>
+<p><strong>具体算例</strong>：一个 warp 里 16 个线程走 then（1 条指令），16 个走 else（10 条指令）。</p>
+<ul>
+<li>串行轮数 = 2 轮（then 轮 + else 轮），总执行 = 1 + 10 = <strong>11 个 cycle</strong>。</li>
+<li>理想情况（无发散，全部走 else）= 10 个 cycle。</li>
+<li><strong>额外开销 = 1 个 cycle</strong>，看起来可忽略？</li>
+</ul>
+<p>关键：<strong>有效吞吐 = (被激活的 lane 总数) / (32 × 串行轮数)</strong>。上例 = <code>32 / (32×2) = 50%</code>。<strong>而 31 个线程走 then、1 个走 else 时也是 50%</strong> —— 只要分裂成 2 轮，warp 就只发了 2 条指令却要 32 个 lane 全部参与。</p>
+<p>所以<strong>别用&quot;有效吞吐&quot;去区分分支形态</strong>。真正的差别在<strong>长尾分支的形态</strong>：</p>
+<ul>
+<li><strong>50/50</strong>：then 轮 16 个 lane 有效、16 个空转；else 轮反过来。<strong>两个分支的指令条数相近时，两轮都能填满一半发射槽。</strong></li>
+<li><strong>31/1（稀疏分支，如 <code>if (tid % 32 == 0)</code>）</strong>：then 轮 31 个 lane 空转，只有 1 个在干活；else 轮 1 个 lane 干活。<strong>两个分支各只贡献 1/32 的发射槽，而且长指令串行期间，另外 31 个 lane 全程闲置。</strong></li>
+</ul>
+<p><strong>结论：稀疏分支的真正代价不是&quot;有效吞吐更低&quot;（一样是 50%），而是&quot;长指令串行期间空转的 lane 更多&quot;</strong>。若长分支是 50 cycle：</p>
+<ul>
+<li><strong>31/1</strong>：then 轮 31 个 lane 空转 50 cycle + else 轮 31 个 lane 空转 1 cycle = <strong>1551 个 lane-cycle 浪费</strong></li>
+<li><strong>50/50</strong>：then 轮 16 个 lane 空转 50 cycle + else 轮 16 个 lane 空转 1 cycle = <strong>816 个 lane-cycle 浪费</strong></li>
+</ul>
+<p><strong>同样是 50% 有效吞吐，浪费量差了近 2 倍。</strong> 这就是&quot;并行度 × 时间&quot;的账单 —— 下面代码里的 <code>divergence_cost()</code> 会把它算出来。</p>
+<p><strong>设计动机。</strong> 那为什么 GPU 不做成像 CPU 那样的&quot;分支预测 + 乱序&quot;？因为 GPU 的假设是<strong>线程间没有依赖、控制流一致</strong>。为了这个假设，它牺牲了分支预测能力（没有分支历史缓冲），换来 SIMT 的极高吞吐密度。<strong>如果你的 kernel 里有数据相关的分支，就等于违反了 GPU 的核心假设</strong>，硬件只能老老实实串行。</p>
+<p><strong>系统全局视角。</strong> 所以工程上的结论是：<strong>在 GPU 上，&quot;消除控制流&quot;和&quot;提高 occupancy&quot;是两条独立的优化轴，不能互相替代</strong>。发散吃掉的是<strong>发射槽的有效利用率</strong>（同一轮里有多少 lane 在真正干活），occupancy 吃的是<strong>延迟隐藏的并行度</strong>（同时有多少 warp 在排队）。两个都要，但<strong>先看 kernel 到底缺哪一个</strong>：</p>
+<ul>
+<li><strong>短分支</strong>（几条指令）：发散代价 ≈ 0，不值得为它重构代码。</li>
+<li><strong>长分支 + 不均匀分布</strong>（几百条指令）：大量 lane 在长指令期间空转，必须消除 —— <strong>代价是&quot;长指令 × 空转 lane 数&quot;，比有效吞吐的百分比更能解释实际损失</strong>。</li>
+<li><strong>分块执行</strong>（把 32 个 lane 按条件分组后各自算完整结果再合并）：本质是<strong>手动做 sub-warp 分歧</strong>，用代码复杂度换发射效率。</li>
+</ul>
+<p>这就是 Hopper 引入 <strong>Thread Block Cluster</strong> 和 <strong>Warp Specialization</strong> 的动机 —— 把&quot;不同角色&quot;（生产者 warp / 消费者 warp）拆到不同 warp 上，各自走自己的指令流，彻底避开同一 warp 内的分歧。</p>
+<p><strong>最后是那个反直觉的陷阱</strong>：<strong>occupancy 高不等于快</strong>。因为 occupancy 的定义是&quot;驻留 warp 数 / 上限&quot;，它衡量的是<strong>延迟隐藏的并行度</strong>，不衡量<strong>每条指令干了多少活</strong>。一个 occupancy 25% 但每线程用 128 个寄存器做向量化的 kernel，指令数只有 1/4，实际吞吐可能比 occupancy 50% 的标量版<strong>更快</strong>。NVIDIA Nsight Compute 的官方立场一直是：<strong>occupancy 是一个约束指标，不是一个目标指标</strong> —— 先看 achieved occupancy 和理论值的差距（差得多 = 调度/负载不均），再看 kernel 到底是不是 memory-bound。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p>这段代码把三个概念落到可算的公式上：<strong>occupancy 上限算式、warp 发散的串行轮数、divergence 的有效吞吐</strong>。纯 Python，CPU 上可跑。</p></blockquote>
+<pre><span class="lang">python</span><code><span class="tk-com"># 硬件参数来源：CUDA Programming Guide compute capability 表 + 各架构 Tuning Guide</span>
+GPUS <span class="tk-op">=</span> {  <span class="tk-com"># name: (SM 数, warps/SM, regs/SM, max_reg/thread, smem/SM(KB), max_blocks/SM)</span>
+    <span class="tk-str">&quot;A100&quot;</span>: (<span class="tk-num">108</span>, <span class="tk-num">64</span>, <span class="tk-num">65536</span>, <span class="tk-num">255</span>, <span class="tk-num">164</span>, <span class="tk-num">32</span>), <span class="tk-str">&quot;H100&quot;</span>: (<span class="tk-num">132</span>, <span class="tk-num">64</span>, <span class="tk-num">65536</span>, <span class="tk-num">255</span>, <span class="tk-num">228</span>, <span class="tk-num">32</span>),
+    <span class="tk-str">&quot;B200&quot;</span>: (<span class="tk-num">148</span>, <span class="tk-num">64</span>, <span class="tk-num">65536</span>, <span class="tk-num">255</span>, <span class="tk-num">228</span>, <span class="tk-num">32</span>), <span class="tk-str">&quot;RTX50&quot;</span>: (<span class="tk-num">84</span>, <span class="tk-num">48</span>, <span class="tk-num">65536</span>, <span class="tk-num">255</span>, <span class="tk-num">100</span>, <span class="tk-num">24</span>),
+}
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">theoretical_occupancy</span>(gpu, block_threads, regs_per_thread, smem_kb_per_block):
+    <span class="tk-str">&quot;&quot;&quot;返回 (百分比, 瓶颈资源名)。瓶颈决定你该调哪个参数 —— 而不是无脑调 occupancy。&quot;&quot;&quot;</span>
+    n_sm, warps_per_sm, regs_sm, max_reg, smem_sm, max_blocks <span class="tk-op">=</span> GPUS[gpu]
+    wpb <span class="tk-op">=</span> block_threads <span class="tk-op">//</span> <span class="tk-num">32</span>                     <span class="tk-com"># warp 恒为 32 线程，不可配</span>
+    limits <span class="tk-op">=</span> {                                    <span class="tk-com"># 四项限制，先撞墙的那一项是瓶颈</span>
+        <span class="tk-str">&quot;寄存器&quot;</span>:   regs_sm <span class="tk-op">//</span> (regs_per_thread <span class="tk-op">*</span> <span class="tk-num">32</span>),
+        <span class="tk-str">&quot;共享内存&quot;</span>: (smem_sm <span class="tk-op">//</span> smem_kb_per_block <span class="tk-kw">if</span> smem_kb_per_block <span class="tk-kw">else</span> <span class="tk-num">10</span><span class="tk-op">**</span><span class="tk-num">9</span>) <span class="tk-op">*</span> wpb,
+        <span class="tk-str">&quot;块数上限&quot;</span>: max_blocks <span class="tk-op">*</span> wpb,
+        <span class="tk-str">&quot;硬件上限&quot;</span>: warps_per_sm,
+    }
+    <span class="tk-kw">return</span> <span class="tk-fn">min</span>(limits.<span class="tk-attr">values</span>()) <span class="tk-op">/</span> warps_per_sm <span class="tk-op">*</span> <span class="tk-num">100</span>, <span class="tk-fn">min</span>(limits, key<span class="tk-op">=</span>limits.<span class="tk-attr">get</span>)
+
+
+<span class="tk-kw">def</span> <span class="tk-fn">divergence_cost</span>(branch_sizes, path_cycles):
+    <span class="tk-str">&quot;&quot;&quot;返回 (串行轮数, 有效吞吐%, 浪费的 lane-cycle)。真正的账在 lane-cycle。&quot;&quot;&quot;</span>
+    rounds <span class="tk-op">=</span> <span class="tk-fn">len</span>(branch_sizes)
+    eff <span class="tk-op">=</span> (<span class="tk-fn">sum</span>(branch_sizes) <span class="tk-op">/</span> <span class="tk-num">32</span>) <span class="tk-op">/</span> rounds <span class="tk-op">*</span> <span class="tk-num">100</span>
+    idle <span class="tk-op">=</span> <span class="tk-fn">sum</span>((<span class="tk-num">32</span> <span class="tk-op">-</span> sizes) <span class="tk-op">*</span> cyc <span class="tk-kw">for</span> sizes, cyc <span class="tk-kw">in</span> <span class="tk-fn">zip</span>(branch_sizes, path_cycles))
+    <span class="tk-kw">return</span> rounds, eff, idle
+
+
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;=== H100: block=256，寄存器用量 → 理论 occupancy ===&quot;</span>)
+<span class="tk-kw">for</span> r <span class="tk-kw">in</span> [<span class="tk-num">32</span>, <span class="tk-num">40</span>, <span class="tk-num">64</span>, <span class="tk-num">96</span>, <span class="tk-num">128</span>, <span class="tk-num">255</span>]:
+    occ, why <span class="tk-op">=</span> <span class="tk-fn">theoretical_occupancy</span>(<span class="tk-str">&quot;H100&quot;</span>, <span class="tk-num">256</span>, r, <span class="tk-num">0</span>)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  regs/thread={r:&gt;4} → occupancy {occ:&gt;5.1f}%  (瓶颈: {why})&quot;</span>)
+<span class="tk-com"># 32 regs → 100%；64 regs → 50%；128 regs → 25%。255 是硬上限，再多编译器 spill 到 HBM。</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== H100: block=256, regs=32（寄存器不再是瓶颈），共享内存的影响 ===&quot;</span>)
+<span class="tk-kw">for</span> smem <span class="tk-kw">in</span> [<span class="tk-num">0</span>, <span class="tk-num">16</span>, <span class="tk-num">32</span>, <span class="tk-num">64</span>, <span class="tk-num">128</span>]:
+    occ, why <span class="tk-op">=</span> <span class="tk-fn">theoretical_occupancy</span>(<span class="tk-str">&quot;H100&quot;</span>, <span class="tk-num">256</span>, <span class="tk-num">32</span>, smem)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  smem/block={smem:&gt;4} KB → occupancy {occ:&gt;5.1f}%  (瓶颈: {why})&quot;</span>)
+<span class="tk-com"># 64KB/block 时只能放 3 个 block = 24 warp = 37.5%。共享内存是 SM 独占的第二份预算。</span>
+<span class="tk-fn">print</span>(<span class="tk-str">&quot;\n=== warp divergence 的代价（then 1 cycle, else 50 cycle）===&quot;</span>)
+<span class="tk-kw">for</span> name, sizes, cyc <span class="tk-kw">in</span> [(<span class="tk-str">&quot;全部走 else&quot;</span>, [<span class="tk-num">32</span>], [<span class="tk-num">50</span>]), (<span class="tk-str">&quot;50/50 分裂&quot;</span>, [<span class="tk-num">16</span>, <span class="tk-num">16</span>], [<span class="tk-num">1</span>, <span class="tk-num">50</span>]),
+                          (<span class="tk-str">&quot;31/1 稀疏&quot;</span>, [<span class="tk-num">31</span>, <span class="tk-num">1</span>], [<span class="tk-num">1</span>, <span class="tk-num">50</span>]), (<span class="tk-str">&quot;28/4 不均&quot;</span>, [<span class="tk-num">28</span>, <span class="tk-num">4</span>], [<span class="tk-num">1</span>, <span class="tk-num">50</span>])]:
+    rounds, eff, idle <span class="tk-op">=</span> <span class="tk-fn">divergence_cost</span>(sizes, cyc)
+    <span class="tk-fn">print</span>(f<span class="tk-str">&quot;  {name:&lt;12} 轮数={rounds}  有效吞吐={eff:&gt;5.1f}%  浪费 lane-cycle={idle:&gt;5}&quot;</span>)
+<span class="tk-com"># 有效吞吐：50/50、31/1、28/4 全是 50%（只要分裂成 2 轮）。但 lane-cycle 账完全不同 ——</span>
+<span class="tk-com"># 稀疏分支让 31 个 lane 空转 50 cycle = 1551。这才是发散的隐性账单。</span></code></pre>
+<p><strong>两个公式的读法</strong>：<strong>有效吞吐 = 激活 lane / (32 × 串行轮数)</strong> —— 只要分裂成 2 轮，50/50、31/1、28/4 全是 50%，<strong>这个百分比区分不了分支形态</strong>。真正的账在 <strong>lane-cycle</strong>：长指令串行期间，空转的 lane 数 × 该路径的 cycle 数 —— 31/1 是 1551，50/50 只有 816，<strong>同样 50% 有效吞吐，浪费量差近 2 倍</strong>。</p>
+<p><strong>真实 CUDA 侧对应物</strong>（Day 31 会展开写）：</p>
+<pre><span class="lang">cuda</span><code>// 编译期就能看到寄存器用量 —— 这是 occupancy 计算的输入
+// nvcc --ptxas-options=-v kernel.cu
+// ptxas info: Used 64 registers, 48 bytes smem
+
+// 运行时 API：让 CUDA 告诉你理论上能驻留多少 warp
+cudaOccupancyMaxActiveBlocksPerMultiprocessor(&amp;num_blocks, kernel, block_threads, smem_bytes);
+// num_blocks × warps_per_block → 理论 occupancy
+
+// 运行时 API：让 CUDA 告诉你每个线程实际用了多少寄存器
+cudaFuncGetAttributes(&amp;attr, kernel);
+attr.numRegs;      // ← 理论 occupancy 的寄存器输入
+attr.sharedSizeBytes;</code></pre>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际</th><th>一句话原理</th></tr></thead><tbody><tr><td>「occupancy 越高越快，要想办法拉满」</td><td>occupancy 是<strong>约束指标</strong>不是目标指标。寄存器多 → 指令少 → 可能更快</td><td>指令条数是 SM 的硬上限（每 scheduler 每周期 1 条）；省指令和藏延迟是两个独立的轴</td></tr><tr><td>「warp size 32 可以配置」</td><td>从 Kepler（CC 3.0）到 Blackwell（CC 12.x）<strong>恒为 32</strong>，是长期 ABI 合约</td><td>warp 宽度改了要重编整个生态；NVIDIA 选了稳定而非最优</td></tr><tr><td>「<code>if (tid % 2)</code> 分两半是最坏情况」</td><td>50/50 和 31/1 的<strong>有效吞吐都是 50%</strong>。真正的差别是<strong>长分支期间空转的 lane 数</strong>：31/1 时 31 个 lane 空转整个长指令</td><td>发散吃的是<strong>发射槽有效利用率</strong>；occupancy 吃的是<strong>延迟隐藏并行度</strong> —— 两条独立的轴</td></tr><tr><td>「寄存器不够会自动 spill，无所谓」</td><td>spill 到 local memory 实际落在 <strong>HBM</strong>，延迟高两个数量级，会彻底毁掉 kernel</td><td>255 是硬上限；编译器 spill 是&quot;能跑但极慢&quot;，不是安全网</td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<ol>
+<li>一个 kernel：block=512 线程，每线程用 40 个寄存器，共享内存 0，跑在 H100 上。理论 occupancy 是多少？瓶颈是什么？如果只改一个参数（寄存器用量 / block 大小 / 共享内存），改成多少能到 100%？</li>
+</ol>
+<ol>
+<li>同事把 occupancy 从 22% 提到 48%，吞吐反而掉了 15%。请给出至少两种可能的解释，并说明你会用哪个 profiler 指标区分它们。</li>
+</ol>
+<ol>
+<li>一个 warp 内：28 个线程走路径 A（1 条指令），4 个线程走路径 B（50 条指令）。串行轮数、额外 cycle 数、有效吞吐分别是多少？如果改成 &quot;先按条件分成两组、各自算完再合并&quot;，收益有多大？</li>
+</ol>
+<ol>
+<li>同一份 kernel 代码，在 A100（64 warps/SM, 164KB smem/SM）和 RTX 50（48 warps/SM, 100KB smem/SM）上跑，用同一个 <strong>64 KB 共享内存</strong>的 tile。① 两张卡上分别能驻留几个 block、理论 occupancy 是多少？② 如果把这个 tile 改成 <strong>128 KB</strong>，会发生什么？</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>79.7%，瓶颈是寄存器。</strong> 算式：<code>regs/thread=40</code> → 每 warp 需 <code>40×32 = 1280</code> 个寄存器 → <code>65536/1280 = 51</code> 个 warp 可驻留 → <code>51/64 = 79.7%</code>；块数上限 <code>32 blocks × 16 warps/block = 512 &gt; 64</code> 不构成限制，共享内存为 0 也不构成限制 → <strong>寄存器是瓶颈</strong>。<strong>改一个参数</strong>：把寄存器降到 <strong>≤ 32</strong>（<code>65536/(512×32) = 4 个 block × 16 warp = 64 warp = 100%</code> ✅，只改寄存器用量），<strong>或</strong>把 block 从 512 改成 256 且寄存器降到 32（两项都动）。<strong>考点是&quot;先算出哪一项撞墙&quot;，不是猜哪个参数有用</strong> —— 若是共享内存撞墙（256 线程 + 64KB smem → 37.5%），把寄存器调小到 16 一点用都没有。</li>
+<li><strong>三种可能，从最可能的开始</strong>：<strong>① kernel 从 latency-bound 变成了 memory-bound</strong> —— occupancy 涨了但 DRAM 已经饱和，加线程只是让更多人一起等带宽，<strong>同时</strong>合并 if 改变了访存模式（比如破坏了合并访问），带宽压力更大。<strong>② 合并 if 增加了寄存器压力导致 spill</strong> —— 合并后的表达式可能需要更多活寄存器，编译器 spill 到 local memory（落到 HBM），<strong>表面上 occupancy 涨了，实际访存变差</strong>。<strong>③ 分支形态变了但指令数没降</strong> —— 合并 if 只是改了分支粒度，没减少指令条数。<strong>区分指标</strong>：① 看 <code>smsp__inst_executed.sum</code>（总指令数）—— 没降就说明合并无效；② 看 <code>local</code> memory 流量指标（<code>l1tex__t_bytes_pipe_lsu_mem_local_op_ld.sum</code>）—— 涨了就是 spill；③ 看 <code>dram__throughput</code> —— 已经 &gt;80% 说明带宽饱和，<strong>加线程没用</strong>。<strong>核心判断：occupancy 涨但 <code>sm__throughput</code> 不涨 = 瓶颈不在延迟隐藏上，加线程解决不了问题。</strong></li>
+<li><strong>2 轮串行</strong>，总执行 = 1 + 50 = <strong>51 cycle</strong>（理想全走 B 是 50 cycle，额外 1 cycle）；<strong>有效吞吐 = (28+4)/(32×2) = 50%</strong>。手动分组后：A 组 28 lane 跑 1 cycle、B 组 4 lane 跑 50 cycle，理想 <strong>50 cycle、有效吞吐 ≈ 100%</strong> → <strong>省 1 cycle，有效吞吐 50%→100%</strong>。<strong>但真正的收益在别处</strong>：原写法里 B 组那 50 cycle 期间，<strong>A 组的 28 个 lane 全程闲置</strong>（28 × 50 = 1400 个 lane-cycle 空转；若 else 分支只有 4 个 lane 走 then 分支，代码算出的是 1404）；分组后 A 组 1 cycle 就跑完 —— <strong>&quot;长指令 × 空转 lane 数&quot;才是发散的隐性账单</strong>，它比有效吞吐这个百分比更能解释实际损失。</li>
+<li><strong>① 驻留 block 数与 occupancy</strong>：A100 上 <code>164/64 = 2</code> 个 block（每 block 8 warp，block=256）→ <code>2×8 = 16</code> warp → <code>16/64 = **25%**</code>；RTX 50 上 <code>100/64 = 1</code> 个 block → <code>1×8 = 8</code> warp → <code>8/48 = **16.7%**</code>。<strong>消费卡更差，而且差在两处：共享内存更小（少一个 block）+ warps/SM 上限更低（48 vs 64）。</strong> <strong>② 改成 128 KB</strong>：A100 每 block 上限 163 KB → <strong>能过</strong>（但 <code>164/128 = 1</code> 个 block → 12.5% occupancy，浪费得离谱）；RTX 50 每 block 上限只有 <strong>99 KB</strong> → <strong>直接 launch 失败</strong>（<code>cudaErrorInvalidValue</code>），除非调 <code>cudaFuncSetAttribute(cudaFuncAttributeMaxDynamicSharedMemorySize, ...)</code> 做 opt-in。<strong>版本时效的真正含义：同一个 <code>__shared__</code> 声明在不同 CC 上能过的上限不同 —— 64 KB 过了不代表 128 KB 也过。</strong></li>
+</ol>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>主题（推荐）：NVIDIA Hopper Tuning Guide §1.4.1.1 Occupancy</strong> —— 读 <code>https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html</code>。记 3 条：① 官方列出的<strong>四个影响 occupancy 的因素</strong>（register file size / max regs per thread / max blocks per SM / shared memory capacity），以及为什么它把 Thread Block Cluster 的 occupancy 单独拎出来说要用 <code>cudaOccupancyMaxActiveClusters</code> 算；② 它说 <em>&quot;Overall, developers can expect similar occupancy as on NVIDIA Hopper GPU architecture GPUs without changes to their application&quot;</em>（Blackwell 版同义句）—— 官方对&quot;新架构 occupancy 不变&quot;这个论断的<strong>前提条件</strong>是什么；③ 对照 Ampere Tuning Guide §1.4.1.1：A100（CC 8.0）64 warps/SM 而 A10（CC 8.6）只有 48 warps/SM —— <strong>同一个 &quot;Ampere 架构&quot;，内部为什么差这么多</strong>，这对&quot;按架构名做容量规划&quot;意味着什么。</p>
+<blockquote><p>延伸（可选）：CUDA Programming Guide §3.2 Advanced Kernel Programming 里关于 Volta 之后 sub-warp 分歧与重组的那段，以及 §5.1 Compute Capabilities 的 Table 30（Device and SM Information per Compute Capability）。</p></blockquote>
+<h2 id="明日预告">明日预告</h2>
+<p>今天算 occupancy 时，所有限制里有一项我们只给了一个数：<strong>共享内存 228 KB/SM</strong>。它为什么能和一个 block 需要的 tile 大小直接相除，就因为<strong>共享内存是 SM 内部的高速存储</strong>，带宽是 HBM 的几十倍 —— 而这个&quot;几十倍&quot;具体是多少、共享内存和 L1 和 L2 是怎么共享同一块物理 SRAM 的，明天讲显存层次时会摊开。</p>
+<p>明天是 <strong>Day 30：显存层次与 HBM 带宽</strong>。会算三笔账：<strong>①</strong> 从寄存器 → shared → L1/L2 → HBM 的层级延迟各是多少 cycle；<strong>②</strong> roofline 的机器平衡点（H100 是 <code>989 TFLOPS / 3.35 TB/s ≈ 295 FLOP/byte</code>），用它判断一个 kernel 是算力受限还是带宽受限；<strong>③</strong> <strong>今天的共享内存数字会变成明天带宽计算的分子</strong> —— 228 KB 装得下多大的 tile，直接决定那个 tile 的 GEMM 是 memory-bound 还是 compute-bound。<strong>同一个 kernel，tile 尺寸差一倍，瓶颈就翻转。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-29-gpu-architecture.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

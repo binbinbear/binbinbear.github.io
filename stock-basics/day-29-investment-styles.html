@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 29：常见投资流派地图</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 29：常见投资流派地图</h1>
+  <span class="meta">Day 29 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-29常见投资流派地图">Day 29：常见投资流派地图</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-28">本课依赖的前课（Day 28）</a>
+    <a class="lvl3" href="#一张地图钱只有三个来源">一张地图：钱只有三个来源</a>
+    <a class="lvl3" href="#类比-1超市的整袋菜-vs-菜市场的挑摊-指数和主动选股">类比 1：超市的整袋菜 vs 菜市场的挑摊 —— 指数和主动选股</a>
+    <a class="lvl3" href="#类比-2老面馆-vs-新面馆-价值和成长">类比 2：老面馆 vs 新面馆 —— 价值和成长</a>
+    <a class="lvl3" href="#类比-3当房东收租-vs-低买高卖-长期持有和波段">类比 3：当房东收租 vs 低买高卖 —— 长期持有和波段</a>
+    <a class="lvl3" href="#类比-4连锁快餐的标准作业流程-vs-单店大厨的手艺-量化">类比 4：连锁快餐的标准作业流程 vs 单店大厨的手艺 —— 量化</a>
+    <a class="lvl3" href="#类比-5二手手机收购商-超额收益从哪来">类比 5：二手手机收购商 —— 超额收益从哪来</a>
+    <a class="lvl3" href="#类比-6加盟一个奶茶品牌-vs-自己开一家店-指数和基金">类比 6：加盟一个奶茶品牌 vs 自己开一家店 —— 指数和基金</a>
+    <a class="lvl3" href="#类比-7拼单-分散到底在防什么">类比 7：拼单 —— 分散到底在防什么</a>
+    <a class="lvl3" href="#类比-8同一支球队的不同赛季-为什么流派会轮着赢">类比 8：同一支球队的不同赛季 —— 为什么流派会轮着赢</a>
+    <a class="lvl3" href="#从类比回到主线六个名字三个来源">从类比回到主线：六个名字，三个来源</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-为什么流派会存在市场有多少不聪明的人">3.1 为什么流派会存在：市场有多少「不聪明的人」</a>
+    <a class="lvl3" href="#32-三个来源假设算一遍账">3.2 三个来源，假设算一遍账</a>
+    <a class="lvl3" href="#33-风格为什么会轮着赢">3.3 风格为什么会轮着赢</a>
+    <a class="lvl3" href="#34-把六个流派放进四个坐标">3.4 把六个流派放进四个坐标</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1价值投资就是买便宜的东西">误解 1：「价值投资就是买便宜的东西」</a>
+    <a class="lvl3" href="#误解-2成长股涨得快指数稳长期持有最安全">误解 2：「成长股涨得快，指数稳，长期持有最安全」</a>
+    <a class="lvl3" href="#误解-3量化就是用电脑算命胜率不可能那么高">误解 3：「量化就是用电脑算命，胜率不可能那么高」</a>
+    <a class="lvl3" href="#误解-4长期持有不操作所以没有成本">误解 4：「长期持有不操作，所以没有成本」</a>
+    <a class="lvl3" href="#误解-5波段操作是高手才玩得起的普通人做不了">误解 5：「波段操作是高手才玩得起的，普通人做不了」</a>
+    <a class="lvl3" href="#误解-6选一个流派一直做下去就行或者流派之间总有一个是对的">误解 6：「选一个流派一直做下去就行」或者「流派之间总有一个是对的」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-29常见投资流派地图">Day 29：常见投资流派地图</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是废话</p>
+<p><strong>1. 所有投资流派，本质上只在赚三种钱：企业自己赚到的钱、市场整体给的钱、别人判断错了被你接走的钱。价值、成长、指数、量化、长期持有、波段，只是这三种来源的不同包装。</strong> <strong>2. 决定一个流派长期成绩的，不是它的名字，而是它的换手率，和它默认你能坚持多久。用上一课的成本框架算一遍，会发现名字听起来差不多的两个流派，净结果可能差得很远。</strong> <strong>3. 流派之间没有谁更高级，只有跟你手上的钱、时间和纪律匹不匹配。先认出自己站在哪个格子里，再谈哪种方法更好。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-28">本课依赖的前课（Day 28）</h3>
+<p>昨天讲的是<strong>费用与摩擦</strong>：每笔交易都在漏钱，费率低不等于成本低，总成本要用「换手率 × 规模」去算。</p>
+<p>今天要用的是那把尺子。<strong>因为所有流派之争，本质上都是「用哪种方式获得收益」之争，而每种方式都自带一个交易频率。</strong> 频率一变，摩擦就变，昨天那张成本表立刻能接上。</p>
+<p>再回指几节：<strong>Day 15</strong> 的指数和 ETF 是今天「指数」那一格的实物；<strong>Day 16</strong> 的分散是「拼单」类比的地基；<strong>Day 20</strong> 的基金是主动与被动共用的包装；<strong>Day 27</strong> 的风险与仓位是所有流派共用的底盘。</p>
+<h3 id="一张地图钱只有三个来源">一张地图：钱只有三个来源</h3>
+<p>先把话说在最前面。不管一个流派包装得多复杂，它赚的钱只可能来自三个地方。</p>
+<p>一是<strong>企业自己赚到的钱</strong>——公司利润涨了、分红多了，股东跟着受益。价值和成长赚的都是这一块，区别只是你为「已经能赚到的部分」付钱，还是为「将来要赚到的部分」付钱。</p>
+<p>二是<strong>市场整体给的钱</strong>——整个市场因为经济、利率、流动性变化而整体抬升或回落，你什么都不选也分到的那一份。指数赚的是这一块。</p>
+<p>三是<strong>别人判断错了被你接走的钱</strong>——有人因为情绪、误读而卖便宜了，你买到了。量化、主动选股、波段，形式千差万别，机制都是这一块。</p>
+<p><strong>三块难度和代价完全不同：第一块最慢但最踏实，第三块最快但要跟别人比速度。</strong> 这一课就是把这张地图摊开：每个名字站在哪一格，以及它要你付出什么。</p>
+<h3 id="类比-1超市的整袋菜-vs-菜市场的挑摊-指数和主动选股">类比 1：超市的整袋菜 vs 菜市场的挑摊 —— 指数和主动选股</h3>
+<p>去买菜有两种方式。第一种是<strong>在菜市场一摊一摊看</strong>，挑出自己觉得最好的两家，买完走人。第二种是<strong>在超市买一整袋配好的菜</strong>，袋子里有什么由货架决定，你不参与挑选。</p>
+<p>第二种看起来「不专业」，但它有一个第一种没有的性质：<strong>它不会漏掉最好的摊位，也不会选中最差的。</strong> 你放弃了选择权，换来的是覆盖率。</p>
+<p><strong>指数投资就是第二种。</strong> 它不承诺帮你找到最好的股票，它承诺的是「不漏掉任何一个」。放弃的很具体——你放弃「自己挑到赢家」的可能性；换来的也很具体——不用做选股决策，也不会因为看漏某个行业而整年缺席。</p>
+<p><strong>这里有个误会要当场拆掉：指数化跟「不赚钱」完全是两回事。</strong> 指数本身就是市场整体的份额，它拿走的是第二块收益。放弃选股不等于放弃收益，只是把收益来源从第三块换到了第二块。</p>
+<h3 id="类比-2老面馆-vs-新面馆-价值和成长">类比 2：老面馆 vs 新面馆 —— 价值和成长</h3>
+<p>街上有两家面馆。一家开了十年，客流稳定，老板闭眼就知道每天卖多少碗，利润不高但年年有；另一家刚开三个月，排队排到街角，火得不行，但你也说不准它明年还在不在。</p>
+<p><strong>看第一家的，叫价值投资；看第二家的，叫成长投资。</strong></p>
+<p>价值这一路的假设是：<strong>这家公司已经证明了自己能赚钱，而现在买它的价格低于它真实能赚到的钱。</strong> 关键在「低于」和「真实」——你赌的是<strong>价格向内在价值靠拢</strong>，不是赌它明年多卖一百碗。</p>
+<p>成长这一路的假设是：<strong>它现在赚得少没关系，只要它还能高速扩张，将来能赚到的钱会远超今天付的价。</strong> 关键在「只要」——这个假设一旦不成立，所有推论一起失效。</p>
+<p><strong>两者的差别不在胆量，在「你付的钱对应的是已经兑现的现金流，还是还没兑现的想象」。</strong> 这也解释了为什么两派常常鸡同鸭讲：价值派在算「现在值多少」，成长派在算「将来能有多少」，两边用的不是同一把尺子。</p>
+<h3 id="类比-3当房东收租-vs-低买高卖-长期持有和波段">类比 3：当房东收租 vs 低买高卖 —— 长期持有和波段</h3>
+<p>同样一套房子，有两种赚钱方式。第一种是<strong>当房东</strong>：买下来出租，每月收租，租客替你分摊一部分持有成本，几年后房子还在你名下，你手上多了一份资产和一份稳定现金流。</p>
+<p>第二种是<strong>低买高卖</strong>：价格低时收进来，稍加整理，价格上去就卖掉，赚中间的差价。</p>
+<p><strong>第一种赚的是「租金」，第二种赚的是「差价」。</strong> 差价看起来更省事——不用每月操心租客、维修和空置。但差价有一个硬前提：<strong>你得在低点买进、高点卖出，两次都要对。</strong> 而租金只要房子有人住就一直有。</p>
+<p>这一对放进股市里，就是<strong>长期持有</strong>和<strong>波段操作</strong>。长期持有赚的是「企业利润增长和分红」这条持续的现金流；波段赚的是「价格从一个位置移动到另一个位置」这段差价。</p>
+<p><strong>它俩不是同一件事的难易版本，是两种不同的收益来源。</strong> 而且差价那条路有一张隐藏账单：每次进出都要重新付一次昨天讲的那笔摩擦成本，越频繁，账单越厚。</p>
+<h3 id="类比-4连锁快餐的标准作业流程-vs-单店大厨的手艺-量化">类比 4：连锁快餐的标准作业流程 vs 单店大厨的手艺 —— 量化</h3>
+<p>量化最常被误解成「用电脑算命」。真实的量化更像<strong>连锁快餐的标准作业流程</strong>：炸鸡几分钟、薯条几分钟、高峰期怎么补货，全部写死，谁来做都得到同样结果。</p>
+<p>单店大厨不是这样。他的判断依赖手感、火候、当天心情——<strong>同样的流程他今天做咸了明天做淡了，你没法复现，也没法统计。</strong></p>
+<p>量化的机制正是要消灭这种「不可复现」：把「我觉得这家公司好」翻译成一组可以计算的分数，按分数排序买入，按分数卖掉，并用仓位规则限制单次判断出错的代价。</p>
+<p>所以量化有两个特点，一眼就能看出来：</p>
+<ul>
+<li><strong>它不追求单次判断准，它追求「同一套规则重复很多次，整体上略有正收益」。</strong> 这跟大厨追求「今天这道菜好吃」是两种目标。</li>
+<li><strong>它对速度和容量敏感。</strong> 规则一旦被太多人用，信号就不灵了（机会被挤掉）；信号到下单慢一天，优势也被吃光。<strong>这是量化最像「生意」而不是像「学科」的地方——它要跟别人抢时间。</strong></li>
+</ul>
+<h3 id="类比-5二手手机收购商-超额收益从哪来">类比 5：二手手机收购商 —— 超额收益从哪来</h3>
+<p>街上有个收购二手手机的小贩，他的利润不是凭空来的。他的钱来自一种具体的处境：<strong>有人急着换新机，旧手机放着碍事，愿意接受比行情低的价格。</strong> 小贩赚的是这个差价。</p>
+<p>这解释了一件事：<strong>任何「从别人手里拿走钱」的模式，都必须有一个前提——对方在某个维度上比你弱。</strong> 可能是急着出手，没时间研究，或是情绪冲昏了头。</p>
+<p>如果每个卖家都比买家懂，那就没人能被拿走钱，<strong>交易双方只能靠企业自己赚的钱一起分</strong>。这直接推出一个硬事实：<strong>长期看，一个方法能持续跑赢的幅度上限，取决于「还有多少人比你弱」，以及「你的成本有多低」。</strong> 这不是道德判断，是算术。</p>
+<h3 id="类比-6加盟一个奶茶品牌-vs-自己开一家店-指数和基金">类比 6：加盟一个奶茶品牌 vs 自己开一家店 —— 指数和基金</h3>
+<p>想做生意的小老板有两条路。<strong>自己开</strong>：选址、招人、定价、研发口味，全部自己扛，做得好赚自己的，做不好全赔。</p>
+<p><strong>加盟</strong>：交一笔加盟费和一个按营业额抽成的比例，换来一套已经跑通的配方、供应链和品牌。你放弃了「这家店是我自己的、我说了算」，换来的是「不用从零开始」。</p>
+<p>指数基金和主动基金的关系，跟这个几乎一模一样。你放弃自己挑股票的权利，换来「不用一个个研究」；你付出的是持续的管理费和交易摩擦（Day 20 讲过钱从哪收，Day 28 讲过它一年磨掉多少）。</p>
+<p><strong>而这条路的性价比，取决于那个「已经跑通的组合」是不是真的跑通过。</strong> 指数能赢是因为它的份额足够大，大到它自己就是市场的平均值，所以它几乎不可能系统性选错——它只是<strong>放弃了超越平均的权利，换取了不用犯大错</strong>。</p>
+<h3 id="类比-7拼单-分散到底在防什么">类比 7：拼单 —— 分散到底在防什么</h3>
+<p>朋友一起点外卖，最常见的是拼单。拼单防的是什么？<strong>防「只有我一个人点，结果凑不了一单起送，或者凑单凑到了自己不爱吃的」。</strong></p>
+<p>但拼单防不了什么？<strong>防不了「整条街的餐厅集体涨价」。</strong></p>
+<p>分散投资的机制一模一样：它防的是<strong>单点崩盘</strong>——某一家公司出问题不至于要了你的命（Day 16 讲过，鸡蛋和篮子的关系，重点其实是相关性）；它防不了<strong>整个市场一起变</strong>。</p>
+<p>所以「我买了十只股票」本身什么也没保证。你要问的是：<strong>这十只是不是十种不同的生意，会不会在同一天一起垮。</strong> 名字不同不代表生意不同，这是这个类比最容易被忽略的一半。</p>
+<h3 id="类比-8同一支球队的不同赛季-为什么流派会轮着赢">类比 8：同一支球队的不同赛季 —— 为什么流派会轮着赢</h3>
+<p>看球的人会发现，同一支球队这赛季全胜，下赛季垫底。球队没换人，教练没换，变的只是<strong>对手的强弱和整个联盟的风格</strong>。</p>
+<p>投资里的流派轮动是同一个机制。<strong>价值风格和成长风格轮流领先，不是因为有一方忽然变聪明了，而是因为利率环境、经济阶段在变。</strong> Day 14 讲过这个开关：利率高时，靠现有现金流吃饭的公司更稳；利率低时，愿意牺牲眼前利润去扩张的公司更受欢迎。</p>
+<p><strong>这个类比给出的是一个让人不太舒服但很重要的结论：任何一个流派都会经历它自己的「烂赛季」。</strong> 差别只在于——<strong>烂赛季的时候，你还愿意待在这个流派里吗。</strong> 能不能待住，取决于你事先知不知道有这么一季。</p>
+<h3 id="从类比回到主线六个名字三个来源">从类比回到主线：六个名字，三个来源</h3>
+<p>八个类比说完，地图已经很清楚了。下面这张表是全课的总表：</p>
+<table><thead><tr><th>流派</th><th>钱从哪来</th><th>主要靠什么</th><th>隐藏代价</th></tr></thead><tbody><tr><td>价值投资</td><td>企业兑现的盈利</td><td>价格低于内在价值</td><td>等得久，还要扛住「便宜有道理」的质疑</td></tr><tr><td>成长投资</td><td>企业未来的扩张</td><td>增长持续且超预期</td><td>假设一破，估值和业绩一起缩水</td></tr><tr><td>指数投资</td><td>市场整体</td><td>覆盖面广、不犯大错</td><td>放弃跑赢平均的权利，还要付管理费</td></tr><tr><td>量化投资</td><td>别人判断的偏差</td><td>规则可复现、纪律执行</td><td>规则会失效，容量有限，还要抢时间</td></tr><tr><td>长期持有</td><td>企业盈利增长与分红</td><td>拿得住</td><td>拿错了方向就是「拿得久」而不是「拿得对」</td></tr><tr><td>波段操作</td><td>价格一段段移动的差价</td><td>择时</td><td>摩擦按次数累加，判断错一次抵掉多次</td></tr></tbody></table>
+<p><strong>看这张表最重要的一点：六行的「钱从哪来」只有三类，后面的「靠什么」和「隐藏代价」是每个流派的入场券和账单。</strong> 账单一栏里没有一行是空的——<strong>没有任何一种流派是免费的</strong>。</p>
+<p><strong>还有一层容易看漏的：</strong> 前三行讲的是<strong>钱从哪来</strong>（三种来源），后三行讲的是<strong>拿多久</strong>（时间维度）。<strong>长期持有和波段并不是第六、第七种赚钱方式，它们是横切前三种的两种节奏</strong>——同一个来源，你可以拿很久，也可以拿几周。</p>
+<p><strong>把六个名字拆成「三个来源 × 两种节奏」之后，大多数关于流派的争吵就消失了</strong>，因为大家争的本来就不是同一个维度上的东西。</p>
+<p><strong>于是「哪个流派最好」这个问题也就失效了。</strong> 六个名字之间没有高下之分，只有「跟你手上的钱、时间、纪律匹不匹配」这一层——<strong>匹配比优劣重要得多</strong>，因为不匹配的那一个，你连执行都执行不下去。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>下面这 10 个词，是这一课结束时你应该能当场说清楚的。每个先给一句大白话定义，再回扣前面的类比。</strong></p>
+<p><strong>① 价值投资（Value）</strong></p>
+<p>一句话：<strong>在价格明显低于这家企业长期能赚到的钱时买入，主要赚「价格向内在价值靠拢」这一段。</strong></p>
+<p>类比回扣：老面馆那家。<strong>它卖的是「现在已经有的客流」，不是「以后会不会排队」。</strong></p>
+<p><strong>② 成长投资（Growth）</strong></p>
+<p>一句话：<strong>买入盈利高速增长的企业，主要赚「企业规模变大」这一段，即使当下估值不便宜。</strong></p>
+<p>类比回扣：新面馆那家。<strong>它卖的是「明年、后年会不会变成一条街的招牌」。</strong></p>
+<p><strong>③ 指数投资（Index）</strong></p>
+<p>一句话：<strong>不挑个股，按规则持有一篮子股票，赚市场整体上涨的那部分。</strong></p>
+<p>类比回扣：超市的整袋菜。<strong>它放弃挑选权，换来覆盖率。</strong></p>
+<p><strong>④ 量化投资（Quant）</strong></p>
+<p>一句话：<strong>把选股和买卖写成明确规则，用数据和程序执行，赚那些「被写下来的规律」反复兑现的差价。</strong></p>
+<p>类比回扣：连锁快餐的标准作业流程。<strong>它要的是可复现，不是灵感。</strong></p>
+<p><strong>⑤ 长期持有（Buy and Hold）</strong></p>
+<p>一句话：<strong>买入后以「年」为单位拿着，不因为日常涨跌改变主意，赚企业盈利增长和分红。</strong></p>
+<p>类比回扣：当房东收租。<strong>它的收益是持续流出来的，不靠卖东西。</strong></p>
+<p><strong>⑥ 波段操作（Swing Trading）</strong></p>
+<p>一句话：<strong>在相对高点和低点之间做进出，赚价格一段段移动的差价，通常持仓从几天到几周。</strong></p>
+<p>类比回扣：低买高卖。<strong>它的收益是买卖之间的差价，每次进出都要重新付一次摩擦。</strong></p>
+<p><strong>⑦ 主动管理 vs 被动管理（Active / Passive）</strong></p>
+<p>一句话：<strong>主动管理指自己（或雇人）挑股票，目标是跑赢平均；被动管理指按规则买一篮子，目标是拿到平均。</strong></p>
+<p>类比回扣：自己开奶茶店 vs 加盟。<strong>一个全部自己扛，一个交钱换现成流程。</strong></p>
+<p><strong>⑧ 超额收益（Alpha，也叫阿尔法）</strong></p>
+<p>一句话：<strong>比「市场平均」多出来的那部分收益，也就是「你比平均水平多赚的那一块」。</strong></p>
+<p>类比回扣：二手手机收购商的差价。<strong>注意这个差价背后一定有别人的某个劣势，不是凭空出现。</strong></p>
+<p><strong>⑨ 风格漂移（Style Drift）</strong></p>
+<p>一句话：<strong>一个号称做某种风格的组合，实际持仓慢慢变成了另一种风格。</strong></p>
+<p>类比回扣：号称卖有机菜的店，货架上慢慢全是普通菜。<strong>换货不换招牌，买的人却按招牌在做判断。</strong></p>
+<p><strong>⑩ 因子（Factor）</strong></p>
+<p>一句话：<strong>一类能被数据识别、能解释部分涨跌的共同特征，比如「便宜」「规模小」或「近期涨得好」。</strong></p>
+<p>类比回扣：超市货架上的分类标签——「零食区」「生鲜区」。<strong>标签本身不赚钱，但按标签统计「哪类商品最近卖得快」是可以赚钱的。</strong></p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-为什么流派会存在市场有多少不聪明的人">3.1 为什么流派会存在：市场有多少「不聪明的人」</h3>
+<p>一个极端的假设：如果所有人手里的信息一样多、算得一样快，那<strong>没有人能持续赚到超额收益</strong>——任何一笔可能的利润，都会被抢先的人拿走。这叫「市场有效」。</p>
+<p>现实介于两端之间，所以才有了流派这回事。可以把世界的状态想象成一条滑杆：</p>
+<ul>
+<li><strong>滑到最左</strong>：所有人都在抢同一批热门资产，价格里塞满了所有已知信息。<strong>这时主动选股就是在给别人的判断买单，超额收益空间被压得很薄。</strong></li>
+<li><strong>滑到最右</strong>：市场里有大量不做功课、不看财报、跟着情绪走的人。<strong>这时「比市场多懂一点」就有价值，而且价值不小。</strong></li>
+<li><strong>中间</strong>：大部分时候在这里。<strong>所以问题不是「能不能赚超额收益」，而是「在具体的市场、具体的资产上，超额收益空间还剩多少」。</strong></li>
+</ul>
+<p>这条滑杆解释了为什么「某某流派最近很火」这种话很危险。<strong>一个流派的收益空间，取决于它面对的对手有多弱——而对手的强弱会随时间变化。</strong> 十年前有效的做法，十年后可能因为所有人都学会了它而失效。</p>
+<h3 id="32-三个来源假设算一遍账">3.2 三个来源，假设算一遍账</h3>
+<p>下面这个<strong>假设的例子</strong>（数字为讲清机制而编，不是任何真实产品的业绩），把 Day 28 的成本框架接进来。</p>
+<p><strong>假设</strong>有一只指数基金和一只主动基金，它们选股能力完全一样——也就是说扣掉成本之前，长期年化收益都是 8%。再<strong>假设</strong>摩擦成本（管理费 + 交易佣金 + 价差 + 冲击）大致按「年换手率 × 0.5%」来算。</p>
+<table><thead><tr><th>假设的年换手率</th><th>假设摩擦成本</th><th>扣费后年化</th><th>20 年后 10 万变成（假设）</th></tr></thead><tbody><tr><td>20%（长期持有型）</td><td>0.1%</td><td>7.9%</td><td>约 45.8 万</td></tr><tr><td>200%（主动换手型）</td><td>1.0%</td><td>7.0%</td><td>约 38.7 万</td></tr><tr><td>1000%（高频波段型）</td><td>5.0%</td><td>3.0%</td><td>约 18.1 万</td></tr></tbody></table>
+<p><strong>这张表要说清三件事。</strong> 第一，<strong>同样的选股能力，节奏不同，终值差一倍以上</strong>——昨天那一课在这里兑现。第二，<strong>「0.5%」本身就是个假设</strong>，现实中低换手产品费率通常更低，差距只会更大。第三，<strong>这里没有「谁更聪明」的变量</strong>，差别全在摩擦。</p>
+<p><strong>再看一个更狠的对照</strong>：把「选股能力一样」换成「主动基金确实每年比指数多赚 2%」（毛收益 10%），而它的换手率是 1000%（摩擦 5%），那么它的净收益只有 5%——<strong>它仍然跑输那个只有 0.1% 摩擦、净收益 7.9% 的指数账户</strong>。2% 的超额收益，被 5% 的摩擦吃掉了还倒亏。</p>
+<p><strong>这就是全课最重要的一句算术：超额收益必须先减去摩擦，剩下的才算数。</strong> 很多「我研究得比谁都深」的账户，输在的不是研究，是账单。</p>
+<h3 id="33-风格为什么会轮着赢">3.3 风格为什么会轮着赢</h3>
+<p>Day 14 讲过利率是总开关，这里把它接到风格上。<strong>假设</strong>市场上有两群资金：一群只买「已经能赚钱的公司」，一群只买「正在高速长大的公司」。</p>
+<p><strong>当利率高的时候</strong>，「已经能赚钱」值钱，因为它的钱可以立刻拿回来做别的事，而且这类公司往往抗跌。<strong>当利率低的时候</strong>，「正在长大」值钱，因为便宜的钱让扩张变得划算，市场愿意为「未来」付更高价格。</p>
+<p>于是两类资金<strong>轮流被推高又被压低</strong>，像跷跷板。<strong>这就是「价值风格和成长风格轮动」的机制</strong>——<strong>它不来自任何一方变聪明，它来自折现率这个开关在动。</strong></p>
+<p><strong>这条机制直接推出一条实践含义（不是操作建议，是判断方法）：任何单一风格都有它的不利年份，而那个年份什么时候到来，无法提前知道。</strong> 所以问题不是「押哪边」，而是「你能不能在不利年份里待得住」。</p>
+<h3 id="34-把六个流派放进四个坐标">3.4 把六个流派放进四个坐标</h3>
+<p>如果要判断某个流派跟自己匹不匹配，可以问四个问题——<strong>这四个问题都是关于你自己的，跟哪种方法更优无关</strong>：</p>
+<ol>
+<li><strong>信息优势</strong>：你比市场多数人更懂哪一类东西？是财报、行业实操经验，还是别人没有的数据或渠道？<strong>没有信息优势的主动选股，本质是替别人做判断并付手续费。</strong></li>
+<li><strong>时间投入</strong>：这个流派每年要占用你多少小时？<strong>「占用」不只是研究时间，还包括盯持仓、记决策、处理情绪的时间。</strong></li>
+<li><strong>资金体量与规模</strong>：Day 20 讲过主动产品的容量问题。<strong>钱越多，越难靠「少数几笔重仓」跑出超额收益</strong>，因为机会装不下你的规模。</li>
+<li><strong>情绪承受</strong>：这个流派最难受的时刻是什么样的？长期持有是「长期不涨」，波段是「刚卖就涨、刚买就跌」。<strong>难受时刻的持续时间，决定了你能不能执行到底。</strong></li>
+</ol>
+<p><strong>把这四个问题的答案写下来，你其实已经完成了流派选择——剩下的只是执行和记账。</strong> 这也说明为什么「哪个流派更好」问错了：<strong>应该问「哪个流派的账目，在我这里能对得上」。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1价值投资就是买便宜的东西">误解 1：「价值投资就是买便宜的东西」</h3>
+<p><strong>为什么错</strong>：因为<strong>「便宜」是价格的说法，「价值」是生意质量的说法，这两个东西不是一回事。</strong> 一家公司在暴跌后市盈率变得很低，这只说明它的股价掉得快，不说明它的生意变好了。</p>
+<p>真正的价值投资要问三件事：<strong>这家公司未来能赚多少钱（生意）、这些钱有多少属于股东（归属）、我付的价格相比它便宜多少（价格）。</strong> 三者缺一，就退化成「买跌得最惨的」。</p>
+<p>而且<strong>便宜本身会招来竞争</strong>：好生意里的低价格会吸引对手、更好的管理层、监管关注。<strong>一个持续便宜的理由，往往是便宜本身的原因。</strong></p>
+<p>类比回扣：二手手机收购商。<strong>他赚的不是「手机便宜」，是「卖家着急」——便宜只是着急的副产品。</strong></p>
+<h3 id="误解-2成长股涨得快指数稳长期持有最安全">误解 2：「成长股涨得快，指数稳，长期持有最安全」</h3>
+<p><strong>为什么错</strong>：因为<strong>这三个判断各自都成立，但它们说的不是同一件事，而人们习惯把它们混在一起。</strong></p>
+<p>成长股的问题是<strong>波动来自假设，而假设会双向破灭</strong>——增速不及预期时，不只估值回落，业绩预期也一起下修。指数的问题是<strong>它不保护你，它只保证你不用选错</strong>——市场跌的时候它一样跌，而且很久不回头。长期持有的问题是<strong>它只保证你不频繁交易，不保证你持有的是对的东西</strong>——拿错了方向，「拿得久」会把小错变成大错（Day 27 讲过回本不对称）。</p>
+<p><strong>所谓「安全」，从来不是价格不波动，而是「你知道自己在承担什么，并且扛得住」。</strong> 这三样都不是上面任何一个词自动带来的。</p>
+<h3 id="误解-3量化就是用电脑算命胜率不可能那么高">误解 3：「量化就是用电脑算命，胜率不可能那么高」</h3>
+<p><strong>为什么错</strong>：因为<strong>量化的胜率本来就不高——它要的是「胜率略高于赔率」，不是「每次都对」。</strong> 这是它最反直觉、也最关键的地方。</p>
+<p><strong>一次猜中不叫策略，一万次里赢六千次才叫策略。</strong> 抛一次硬币猜中正面，胜率 50%，长期期望是零；同一套规则猜一万次，如果统计上确实存在一点点偏向，那个偏向就会在重复中变成正收益。</p>
+<p><strong>真正的风险不是「算得准不准」，而是「这套规则在未来的市场里还成不成立」。</strong> 规则依赖的市场结构会变（参与者、交易成本、拥挤度），<strong>一旦结构变了，过去的规律可能立刻失效</strong>——所以量化必须持续检验、淘汰，而不是找到一条规则用十年。</p>
+<p>类比回扣：连锁快餐的标准作业流程。<strong>流程的价值来自天天照做；流程的失效来自整个街区的口味变了。</strong></p>
+<h3 id="误解-4长期持有不操作所以没有成本">误解 4：「长期持有不操作，所以没有成本」</h3>
+<p><strong>为什么错</strong>：因为<strong>「不操作」省掉的是交易摩擦，不是全部成本；而且它把成本换成了另一种形式——注意力成本和机会成本。</strong> Day 28 讲过：不交易的人也在为通胀的购买力摩擦付费。</p>
+<p>更重要的是，长期持有真正的对手<strong>不是频繁交易，而是不再检查</strong>。<strong>生意会变，行业会变，公司会从「好公司」变成「平庸的公司」</strong>，而价格对新情况反应得很慢。<strong>长期持有的功课不在每天看盘，而在定期重新确认「当初买它的理由还在不在」</strong>——这个确认本身就是一次操作，只是不产生交易。</p>
+<h3 id="误解-5波段操作是高手才玩得起的普通人做不了">误解 5：「波段操作是高手才玩得起的，普通人做不了」</h3>
+<p><strong>为什么错</strong>：因为<strong>波段的门槛不是智力，是纪律和摩擦成本。</strong> 真正淘汰人的不是看不懂波段，是<strong>看不懂的时候仍然按规则执行</strong>——以及每次进出都要付的那笔费用（见 3.2 的假设表：1000% 换手假设下，摩擦 5% 直接吃掉大部分收益）。</p>
+<p><strong>而且波段有一个被严重低估的成本：它要求你在情绪上反复接受「我刚判断完就错」。</strong> 一个正常人连续十次做波段，第十一次的手会抖。<strong>这个心理成本不进账单，却比账单更贵。</strong></p>
+<p><strong>所以「普通人做不了波段」的正确版本是：「普通人做不了『频繁决策的波段』，但很多人能做『一年几次、事先定好规则的波段』。」</strong> 后者的换手率低，摩擦可控，剩下的就是纪律。</p>
+<h3 id="误解-6选一个流派一直做下去就行或者流派之间总有一个是对的">误解 6：「选一个流派一直做下去就行」或者「流派之间总有一个是对的」</h3>
+<p><strong>为什么错</strong>：因为<strong>流派不是身份，是工具箱</strong>；而<strong>流派的差别是「收益来源不同」，不是「水平高低不同」</strong>——用它们比高低，等于问「吃米饭和吃菜哪个更好」。</p>
+<p>更实际的问题是：<strong>不同流派需要的市场环境不同。</strong> 一个在牛市里跑赢指数的人，换到震荡市可能会被反复收割——<strong>不是他变差了，是工具的适用场合变了。</strong> 而且<strong>大多数人本来就同时持有多个来源</strong>：组合里既有指数（市场整体的钱），也有个股（企业自己赚的钱）。<strong>「我是什么流派」这个问题，本身就问得太整齐了。</strong></p>
+<p><strong>能比的只有一件事：在同样的条件下，哪个流派的账目对得上你的约束</strong>（第 3.4 节那四个坐标）。<strong>而这个比较结果因人而异——所以「哪个流派最好」没有答案，「哪个流派适合你」才有。</strong></p>
+<p><strong>并且要留意</strong>：把流派说得像信仰的人，通常在推销。<strong>任何宣称「只有这一种方法能长期赚钱」的说法，先按 Day 25 的方法去查它的来源和利益关系。</strong> 卖课的、卖软件的、做私募的，赚钱的方式恰恰是让你相信某一种流派是唯一真理。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>所有投资流派都在赚三种钱：企业赚到的钱、市场给的钱、别人判断错了被你接走的钱。</strong> <strong>流派之间没有高下，只有「和你手上的钱、时间和纪律匹不匹配」——而每个流派的账单，都必须先扣掉摩擦才算数。</strong></p></blockquote>
+<p><strong>记住这五个词就够了：价值、成长、指数、量化、换手率。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对着身边人说下面这些话（这些是<strong>机制和方法</strong>，不是任何操作建议）：</p>
+<p><strong>第一，你能说出钱只有三个来源，并解释每个来源对应哪些流派。</strong> 企业赚到的钱对应价值和成长，市场整体给的钱对应指数，别人判断错了的钱对应量化和主动选股。</p>
+<p><strong>第二，你能解释「价值投资不是买便宜」。</strong> 便宜是价格属性，价值是生意属性；<strong>真正的价值判断要同时看生意质量、股东能分到多少、以及你付的价格。</strong></p>
+<p><strong>第三，你能解释「成长股不是好公司」。</strong> 成长股的收益依赖一个关于未来的假设，<strong>这个假设一旦不成立，估值和业绩会一起下修——这是它跟价值股最本质的差别。</strong></p>
+<p><strong>第四，你能用 3.2 的假设表说明「同样的选股能力，不同节奏，终值差一倍以上」，并算出一条更狠的账：一年换手 1000% 的策略，即使毛超额收益比指数高 2%，扣掉 5% 的摩擦后仍然跑输。</strong> 关键变量是<strong>换手率 × 摩擦成本</strong>，不是聪明程度。<strong>这是本课最实用的一条算术。</strong></p>
+<p><strong>第五，你能说明「量化不是算命，它的胜率本来就不高」。</strong> 量化靠的是<strong>规则可复现 + 大量重复 + 纪律执行</strong>，它真正的风险是<strong>规则依赖的市场结构发生变化</strong>，以及容量有限、机会被挤掉。</p>
+<p><strong>第六，你能解释为什么价值风格和成长风格会轮着赢。</strong> 机制是<strong>折现率（利率）在动</strong>，不是哪一方变聪明了；因此<strong>任何单一风格都有自己的不利年份，而那个年份什么时候到，无法提前知道。</strong></p>
+<p><strong>第七，你能用第 3.4 节的四个坐标判断某个流派跟自己匹不匹配</strong>：信息优势、时间投入、资金体量与规模、情绪承受。<strong>而且你能说出结论：「哪个流派最好」没有答案，「哪个流派的账目在我这里对得上」才有。</strong></p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<ol>
+<li>有人说他「做价值投资」，手上是三只市盈率很低的周期股。这个说法哪里不对？</li>
+<li>一个账户年化毛收益 8%、年换手 200%、综合摩擦 1%，另一个年化毛收益 9%、年换手 20%、摩擦 0.1%。谁赢？差多少？机制是什么？</li>
+<li>「我长期持有，所以没有交易成本。」这句话漏掉了什么？</li>
+<li>一个策略胜率 60%、每次赚 2 分、每次亏 1 分，这个策略的期望是正的吗？它属于哪个流派的思路？</li>
+<li>有人跟你说「价值风格三年没涨了，轮到它了」。这句话的机制部分是什么？哪一部分是他没法知道的？</li>
+<li>为什么「主动基金跑不赢指数」这件事，可能是能力问题，也可能只是摩擦问题？怎么区分？</li>
+</ol>
+<p><strong>第 1 题</strong>：<strong>「便宜」不等于「有价值」。</strong> 周期股在景气高点市盈率往往最低——<strong>因为分母（当期利润）被推到了最高</strong>，这时候的低市盈率恰恰是最危险的信号。<strong>真正的价值投资会先问：当前利润可持续吗？</strong> 如果利润明年掉一半，「便宜」只是分母虚高。</p>
+<p><strong>第 2 题</strong>：<strong>第二个赢，而且赢在账目结构上。</strong> 第一个净收益 8% − 1.0% = 7%；第二个 9% − 0.1% = 8.9%，<strong>差 1.9 个百分点，20 年复利下来终值差约 42%</strong>（假设 10 万起：38.7 万对 55.0 万）。<strong>机制是摩擦按换手率放大，而且摩擦本身是复利的</strong>——它每年从基数上扣，扣掉的还影响下一次基数。<strong>第二个账户毛收益更高，说明它能力更强；净收益也更高，说明这个假设下能力盖过了成本。反过来，第一个账户毛收益再低 2 个点，结论就翻转——这正是「先看账、再看人」。</strong></p>
+<p><strong>第 3 题</strong>：漏掉的是<strong>两类成本</strong>。<strong>一是持有期的持续摩擦</strong>（管理费、托管费、买卖价差），不需要交易也会发生；<strong>二是注意力和机会成本</strong>——注意力被占住了，而且没去检验「当初买的理由还在不在」。<strong>真正被省掉的只是「每次进出重新付的那笔」。</strong></p>
+<p><strong>第 4 题</strong>：<strong>期望是正的</strong>——60% × 2 − 40% × 1 = 0.8 分，每次平均赚 0.8 分。<strong>它属于「规则化、可重复」的量化思路。</strong> 但<strong>这还只是纸面</strong>：要变成真实收益得先扣摩擦，而且<strong>这套胜率必须在大样本上稳定成立</strong>。<strong>如果 60% 是在 20 次里算出来的，那基本等于抛硬币。</strong></p>
+<p><strong>第 5 题</strong>：<strong>机制部分</strong>是「跷跷板」：利率高时价值风格占优，利率低时成长风格占优，资金在两者间轮流被推高和压低。<strong>他没法知道的是「什么时候轮到」</strong>——<strong>利率拐点无法提前知道，风格切换的时点也无法提前知道。</strong> 所以「轮到了」这句话，在他那里是<strong>信念，不是判断</strong>。</p>
+<p><strong>第 6 题</strong>：<strong>看摩擦规模。</strong> 如果这个主动账户换手率很高（假设 500% 以上），<strong>摩擦就足以解释掉大部分差距</strong>——「跑不赢」很可能只是成本问题，不代表能力差；反过来，<strong>如果换手率很低（比如 30%）却长期跑输，摩擦解释不了，更可能是能力或选股逻辑的问题</strong>。这是上一课那个成本框架最直接的实战用法：<strong>先看账，再看人。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>明天是 Day 30，也是这门课的<strong>最后一课</strong>：<strong>终极课——30 天全复盘 + 你的行动清单</strong>。</p>
+<p>这 29 天里，我们把股票从最基本的概念走到了今天这张流派地图。<strong>明天要做三件事：把 30 个核心词收成一张随手能翻的清单，把散在 30 天里的原则压成 8 条，再变成一张你今天就能填的、属于你自己的行动清单。</strong></p>
+<p>但在动手之前，我想先给你留一个问题——<strong>这个问题也是整个 30 天里唯一一个还没被回答的问题</strong>：</p>
+<blockquote><p><strong>我们讲了 29 天的机制、框架和陷阱，但从头到尾没有讨论过一件事：这些知识，最终是为了让你「赚更多」还是为了让你「少犯错」？</strong> <strong>如果这两件事在某个时刻指向相反的方向，你会选哪个？</strong> <strong>更关键的是——你怎么知道自己选的那个是对的，而不是只是让你感觉更安心的那一个？</strong></p></blockquote>
+<p>明天，Day 30，我们把这个问题和前面 29 天的答案一起收进清单里。<strong>最后一课，也是最该听的一课。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-29-investment-styles.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

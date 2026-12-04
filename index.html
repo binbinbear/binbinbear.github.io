@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课程静态站 · AI Infra + 股票入门</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{font-size:18px; font-weight:700; margin:0; color:#fff}
+.topbar .meta{font-size:12px; color:var(--fg-faint); margin-left:auto}
+.wrap{max-width:900px; margin:0 auto; padding:32px 32px 80px}
+h1.page{font-size:26px; margin:0 0 8px; color:#fff}
+p.lede{color:var(--fg-dim); margin:0 0 28px}
+h2{font-size:18px; margin:36px 0 12px; color:#fff;
+   border-bottom:1px solid var(--border-soft); padding-bottom:8px}
+ul.days{list-style:none; margin:0; padding:0}
+ul.days li{border-bottom:1px solid var(--border-soft)}
+ul.days li:last-child{border-bottom:none}
+ul.days a{display:block; padding:11px 4px; color:var(--fg)}
+ul.days a:hover{background:var(--bg-soft); text-decoration:none; color:var(--accent)}
+ul.days .n{display:inline-block; min-width:74px; color:var(--accent-2);
+           font-variant-numeric:tabular-nums; font-weight:700}
+ul.days .x{color:var(--fg-faint); font-size:12px; margin-left:8px}
+ul.plain{list-style:none; margin:0; padding:0}
+ul.plain li{border-bottom:1px solid var(--border-soft)}
+ul.plain li:last-child{border-bottom:none}
+ul.plain a{display:block; padding:11px 4px; color:var(--fg)}
+ul.plain a:hover{background:var(--bg-soft); text-decoration:none; color:var(--accent)}
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px}
+.card{background:var(--bg-soft); border:1px solid var(--border); border-radius:10px;
+      padding:22px 22px 18px}
+.card h3{margin:0 0 6px; font-size:19px; color:#fff}
+.card .sub{color:var(--fg-faint); font-size:13px; margin:0 0 14px}
+.card p{color:var(--fg-dim); font-size:14px; margin:0 0 16px}
+.card a.go{display:inline-block; padding:8px 16px; border-radius:7px;
+           background:var(--accent); color:#06121f; font-weight:700; font-size:14px}
+.card a.go:hover{text-decoration:none; filter:brightness(1.1)}
+.note{background:var(--bg-code); border:1px solid var(--border);
+      border-radius:8px; padding:16px 20px; color:var(--fg-dim); font-size:14px}
+.note strong{color:var(--fg)}
+footer{margin-top:48px; padding-top:18px; border-top:1px solid var(--border-soft);
+       color:var(--fg-faint); font-size:13px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">binbinbear.github.io</span>
+  <h1 class="t">课程静态站</h1>
+  <span class="meta">生成于 2026-12-04</span>
+</div>
+<div class="wrap">
+<h1 class="page">课程静态站</h1>
+<p class="lede">两门自学课程的单文件 HTML 阅读版。每页自包含（内联 CSS、无外部资源），
+可离线打开，也可以在手机上直接看。</p>
+
+<div class="cards">
+  <div class="card">
+    <h3>AI Infra · Phase 1</h3>
+    <p class="sub">33 天课程 + 3 页大纲 / JD 对照表</p>
+    <p>从「机器学习是什么」一路到 GPU 架构、CUDA kernel 与 NCCL。
+       目标岗位：NVIDIA System Software Architect, AI and GPU Networking。</p>
+    <a class="go" href="ai-infra/index.html">进入课程目录</a>
+  </div>
+  <div class="card">
+    <h3>股票入门</h3>
+    <p class="sub">30 天课程</p>
+    <p>零基础到能自己看财报、算估值、识别常见陷阱。分 5 个阶段，每阶段末有小结。</p>
+    <a class="go" href="stock-basics/index.html">进入课程目录</a>
+  </div>
+</div>
+
+<h2>怎么用</h2>
+<div class="note">
+<p style="margin:0 0 10px"><strong>按顺序读。</strong> 两门课都是递进的：
+AI Infra 的 Day 1 是唯一一次解释基础词汇的地方，跳过它后面会读不懂；
+股票入门每 6 天一个阶段，阶段末的小结页是自测点。</p>
+<p style="margin:0 0 10px"><strong>每页左侧目录可跳转。</strong> 课程页的目录全是页内锚点，
+站内链接已逐条校验无失效。全站只有 2 处指向站外（Day 10 的 Perfetto、Day 22 的 NCCL issue），
+点开会离开本站。</p>
+<p style="margin:0"><strong>离线可用。</strong> 任意一页右键「存储为」即可单独保存，
+样式和内容都在这一个文件里。</p>
+</div>
+
+<h2>页面清单</h2>
+<ul class="plain">
+  <li><a href="ai-infra/index.html">AI Infra 课程目录（33 天 + 3 页）</a></li>
+  <li><a href="stock-basics/index.html">股票入门课程目录（30 天）</a></li>
+</ul>
+
+<footer>生成日期 2026-12-04 · 页面数：AI Infra 36 / 股票入门 30
+（均含各自目录页以外的课程页；目录页与本页为本次新增）</footer>
+
+</div>
+</body>
+</html>

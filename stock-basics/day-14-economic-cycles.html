@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 14：经济周期与行业轮动</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 14：经济周期与行业轮动</h1>
+  <span class="meta">Day 14 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-14经济周期与行业轮动">Day 14：经济周期与行业轮动</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-13">本课依赖的前课（Day 13）</a>
+    <a class="lvl3" href="#类比-1潮水与船-周期是水位行业是吃水线">类比 1：潮水与船 —— 周期是水位，行业是吃水线</a>
+    <a class="lvl3" href="#类比-2早餐摊和年夜饭-必需消费和可选消费">类比 2：早餐摊和年夜饭 —— 必需消费和可选消费</a>
+    <a class="lvl3" href="#类比-3装修队和建材商-复苏信号先到谁那里">类比 3：装修队和建材商 —— 复苏信号先到谁那里</a>
+    <a class="lvl3" href="#类比-4足球队的前锋和后卫-进攻型与防守型">类比 4：足球队的前锋和后卫 —— 进攻型与防守型</a>
+    <a class="lvl3" href="#类比-5火锅店的客流和翻台率-经营杠杆">类比 5：火锅店的客流和翻台率 —— 经营杠杆</a>
+    <a class="lvl3" href="#类比-6仓库里的货-库存周期">类比 6：仓库里的货 —— 库存周期</a>
+    <a class="lvl3" href="#类比-7一桌人点菜-分散投资的真正含义">类比 7：一桌人点菜 —— 分散投资的真正含义</a>
+    <a class="lvl3" href="#类比-8西瓜和煤-季节性和周期性是两回事">类比 8：西瓜和煤 —— 季节性和周期性是两回事</a>
+    <a class="lvl3" href="#类比-9便利店和珠宝店-同一个利率两个世界">类比 9：便利店和珠宝店 —— 同一个利率，两个世界</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</a>
+    <a class="lvl2" href="#3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</a>
+    <a class="lvl3" href="#31-四个阶段钱松紧的状态表">3.1 四个阶段，钱松紧的状态表</a>
+    <a class="lvl3" href="#32-顺周期与防御性六个维度的对照">3.2 顺周期与防御性：六个维度的对照</a>
+    <a class="lvl3" href="#33-传导链订单-库存-利润">3.3 传导链：订单 → 库存 → 利润</a>
+    <a class="lvl3" href="#34-周期股的估值陷阱低市盈率可能是一张危险信号">3.4 周期股的估值陷阱：低市盈率可能是一张危险信号</a>
+    <a class="lvl3" href="#35-先行指标它为什么能领先以及它什么时候会失灵">3.5 先行指标：它为什么能领先，以及它什么时候会失灵</a>
+    <a class="lvl3" href="#36-分散的算术为什么十只同风格股票约等于一只">3.6 分散的算术：为什么十只同风格股票约等于一只</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1经济周期是可以预测的所以能提前布局">误解 1：「经济周期是可以预测的，所以能提前布局」</a>
+    <a class="lvl3" href="#误解-2经济复苏就找弹性最大的行业衰退就找抗跌行业">误解 2：「经济复苏就找弹性最大的行业，衰退就找抗跌行业」</a>
+    <a class="lvl3" href="#误解-3行业轮动-追热点频繁换股">误解 3：「行业轮动 = 追热点、频繁换股」</a>
+    <a class="lvl3" href="#误解-4我分散了五只股票很安全">误解 4：「我分散了五只股票，很安全」</a>
+    <a class="lvl3" href="#误解-5经济好转所有行业一起走强">误解 5：「经济好转，所有行业一起走强」</a>
+    <a class="lvl3" href="#误解-6周期行业在低市盈率的时候最值得研究因为看着便宜">误解 6：「周期行业在低市盈率的时候最值得研究，因为看着便宜」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#今天能带走的-5-个词">今天能带走的 5 个词</a>
+    <a class="lvl3" href="#一张口袋卡给一个行业做周期体检">一张口袋卡：给一个行业做周期体检</a>
+    <a class="lvl3" href="#一个-60-秒的自测">一个 60 秒的自测</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-14经济周期与行业轮动">Day 14：经济周期与行业轮动</h1>
+<blockquote><p>今天只需要记住这 3 句话</p>
+<p><strong>1. 经济周期是潮水，行业是船：同一波潮水里，有的船被抬起来，有的几乎不动，还有的会搁浅 —— 差别不在船好不好，而在它吃水多深、借了多少钱、扛不扛得住订单波动。</strong> <strong>2. &quot;什么是好行业&quot;没有脱离周期的答案：潮水往上时靠借钱扩张的行业弹性最大，潮水往下时刚需和现金流稳的行业最抗跌 —— 好与坏是相对于水位说的。</strong> <strong>3. 分散投资真正分散的不是股票，是驱动因素：让十只股票一起归零的，从来不是数量不够，而是它们靠同一个理由活着。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-13">本课依赖的前课（Day 13）</h3>
+<p>Day 13 讲利率，讲的是&quot;钱的公共起跑线&quot;。今天这节课站在那块地基上：<strong>利率本身不是独立外生的，它在经济周期的不同位置上有不同含义；而不同行业对同一个利率变化的敏感程度差别巨大。</strong></p>
+<table><thead><tr><th>前课</th><th>那一课解决什么</th><th>它留下的工具</th></tr></thead><tbody><tr><td>Day 5-6</td><td>估值怎么做、边界在哪</td><td>倍数思维、周期股的估值陷阱</td></tr><tr><td>Day 7-9</td><td>三张报表各自怎么读</td><td>收入、利润、现金、资产负债</td></tr><tr><td>Day 10-12</td><td>三张表怎么连起来看</td><td>速读顺序 + 三条红旗</td></tr><tr><td>Day 13</td><td>利率怎么影响股价</td><td>分母路径、分子路径、久期、机会成本</td></tr></tbody></table>
+<p>Day 13 结尾留了一个钩子：降息到底算不算大利好？今天的答案是：<strong>利率的方向从来不是独立信息，它和周期位置是同一件事的两面 —— 利率的走势本身就是周期的一个侧面。</strong></p>
+<h3 id="类比-1潮水与船-周期是水位行业是吃水线">类比 1：潮水与船 —— 周期是水位，行业是吃水线</h3>
+<p>海边有一片沙滩，退潮时有的船稳稳搁在沙上，有的歪倒进水沟。涨潮时水位一抬，搁在沙上的先浮起来，歪进水沟的还趴着。</p>
+<p><strong>周期就是水位，行业就是每条船的吃水线和结构。</strong></p>
+<p>这个画面一次说清两件事：</p>
+<p>第一，<strong>同样一波潮水，不同的船被抬起的幅度完全不同</strong>。有的行业需求稳定，吃水浅，水涨跟着晃两下就过去；有的行业需求高度依赖可选支出，水涨十厘米订单能多三成。<strong>这不是经营水平差异，是结构差异。</strong></p>
+<p>第二，<strong>水退了以后，处境也不一样</strong>。吃水浅的船只是停在原地，吃水深的船会坐滩 —— 成本是刚性的（房租、水电、工资照付），收入却跟着水位掉。<strong>这就叫经营杠杆。</strong></p>
+<p><strong>所以这一课的落点其实很朴素：</strong>你不必去预测水位，你要先看清自己看的这条船是什么结构。</p>
+<h3 id="类比-2早餐摊和年夜饭-必需消费和可选消费">类比 2：早餐摊和年夜饭 —— 必需消费和可选消费</h3>
+<p>早餐摊一天不卖煎饼包子，第二天照样有人来 —— 人得吃饭，这是必需的。</p>
+<p>年夜饭、装修、旅游、换车、买奢侈品 —— 这些是&quot;有钱更好，没钱也能过&quot;的事。</p>
+<p><strong>经济下行的时候，家庭砍开支的第一刀通常砍向&quot;可以缓一缓&quot;的那一笔，而不是砍向&quot;必须&quot;的那一笔。</strong>这不是道德问题，是预算约束下的排序问题。</p>
+<p><strong>所以判断一个行业抗不抗跌，第一个要问的不是&quot;它是不是好公司&quot;，而是：</strong>它卖的东西，是客户&quot;必须买&quot;的，还是&quot;有钱才买&quot;的？</p>
+<p><strong>这就是顺周期行业和防御性行业划分的原型 —— 一个行业离&quot;刚性需求&quot;越近，越接近防御；离&quot;可自由支配的支出&quot;（英文 discretionary spending）越近，波动越大。</strong></p>
+<h3 id="类比-3装修队和建材商-复苏信号先到谁那里">类比 3：装修队和建材商 —— 复苏信号先到谁那里</h3>
+<p>假设某小区要装修十户人家。住户一签合同，装修队第二天就能进场干活；建材商要等装修队真的开始进材料，才敢备货。</p>
+<p><strong>同一轮装修，装修队先动，建材商后动。</strong></p>
+<p><strong>这就是产业链上的时间差。 复苏初期，最先看到订单回升的通常是最贴近终端消费的那一环（零售、餐馆、平台），然后才是中游制造，最后才是上游原材料和设备。</strong></p>
+<p>而在衰退里，顺序会反过来：<strong>上游先垮。</strong> 因为上游通常是重库存、长账期、靠赊销做大的生意 —— 终端一停单，上游还压着一堆货、账上也收不回钱。<strong>上游先降价去库存，中游跟着减产，下游最后才真关门。</strong></p>
+<p><strong>所以&quot;经济复苏时该看什么行业&quot;的第一层答案不是行业名字，而是：</strong>这个行业的收入，是被订单驱动的，还是被库存和账期驱动的。</p>
+<h3 id="类比-4足球队的前锋和后卫-进攻型与防守型">类比 4：足球队的前锋和后卫 —— 进攻型与防守型</h3>
+<p>一支足球队里，前锋负责进球，赢球时数据最亮眼，输球时也最扎眼；后卫不进球，但丢球少，赢球输球都不至于崩。</p>
+<p><strong>顺周期行业像前锋：顺风时弹性最大，逆风时也最惨；防御性行业像后卫：平淡，但不容易崩。</strong></p>
+<p><strong>这解释了为什么&quot;好行业&quot;必须成对来看：</strong>只拿防守型，错过的是顺风时那一大段；只拿进攻型，碰上逆风可能一次就伤到筋骨。</p>
+<p><strong>组合的意义在这里显形了：</strong>防守型提供的是&quot;你在场&quot;，进攻型提供的是&quot;你赚得多&quot;。</p>
+<h3 id="类比-5火锅店的客流和翻台率-经营杠杆">类比 5：火锅店的客流和翻台率 —— 经营杠杆</h3>
+<p>一家火锅店，房租装修设备这些固定成本一个月 40 万（数字是假设的）。每桌客人贡献毛利 2000 块。算一下：40 万 ÷ 2000 = 20 桌，这家店一个月做 20 桌才不亏。</p>
+<p>现在客流从 30 桌涨到 40 桌，收入涨了三成多，固定成本一分没少，<strong>利润从 20 万涨到 40 万，翻了一倍。</strong></p>
+<p><strong>这就是经营杠杆：</strong>固定成本占收入的比例越高，同样的收入波动，在利润上被放大的倍数越厉害。</p>
+<p><strong>反过来更狠：客流从 30 桌掉到 20 桌，收入只掉三成多，利润却从 20 万掉到 0。</strong></p>
+<p><strong>所以顺周期行业最危险的地方在这里：</strong>不是它卖得少，而是它的利润对&quot;卖多少&quot;这件事特别敏感。</p>
+<p>这条到第 3 节会直接导致一个结论：<strong>周期行业最漂亮的财报，往往出现在周期顶部。</strong></p>
+<h3 id="类比-6仓库里的货-库存周期">类比 6：仓库里的货 —— 库存周期</h3>
+<p>假设整个行业都看到生意变好，于是每个厂都多备货。三个月后需求没起来，仓库堆满了，大家同时降价甩货。</p>
+<p><strong>价格一崩，所有人更慌，甩得更凶；甩到库存见底，价格企稳；价格一稳，大家又抢着补货，补货又把价格推高。</strong></p>
+<p><strong>这是一条独立于经济周期的波，叫库存周期。</strong></p>
+<p><strong>它最反常识的地方在于：</strong>经济明明在复苏，行业却还在集体去库存、集体降价。</p>
+<p><strong>所以你在复苏初期看到&quot;行业价格还在往下走&quot;，不代表你判断错了 —— 可能只是库存周期还没走完。</strong>这个机制是&quot;为什么周期位置判断经常晚一步&quot;的答案之一。</p>
+<h3 id="类比-7一桌人点菜-分散投资的真正含义">类比 7：一桌人点菜 —— 分散投资的真正含义</h3>
+<p>一桌人吃饭，每人点一道菜。十道菜很丰盛，但如果十道菜全是川菜，那只有一个厨子在掌勺 —— 这桌饭的命运完全系在那一个厨子身上。</p>
+<p><strong>如果十道菜里有粤菜、有清淡的家常、有甜品有酒有茶，那是十个不同的供给来源 —— 这桌饭不容易全军覆没。</strong></p>
+<p><strong>这就是分散：不是数量，是来源的多样性。</strong></p>
+<p>所以判断一笔&quot;分散&quot;是不是真分散，要问的不是&quot;我持有了几家公司&quot;，而是：<strong>这些公司赚钱的理由，是同一个还是好几个？</strong></p>
+<p><strong>十家都靠同一片地区房地产景气的公司，是一桌川菜。</strong>一家做必需消费的、一家做软件订阅的、一家做设备维护的，即使它们都被贴上&quot;科技股&quot;或&quot;制造业&quot;的标签，也比前一种更分散。</p>
+<p><strong>这句话是本课最容易被忽略、也最值钱的一句：</strong>你听到&quot;我分散了五只股票&quot;时，   该问的下一句是：   这五只股票靠什么活着？</p>
+<h3 id="类比-8西瓜和煤-季节性和周期性是两回事">类比 8：西瓜和煤 —— 季节性和周期性是两回事</h3>
+<p>西瓜五月就有，六月最便宜，过了八月就没了。<strong>每年如此，年年一样，这是季节性。</strong></p>
+<p>煤、钢铁、航运、显卡 —— 这些生意不是每年转一圈，而是好几年一轮，中间可能有两年难受得离谱。<strong>这才是周期性。</strong></p>
+<p><strong>把周期当季节，是新手最常见的错误：</strong>季节可以按日历规划（&quot;夏天卖冰&quot;，每年都能这么干），<strong>周期不能 —— 你没法用&quot;现在是淡季&quot;做任何确定的事，因为没人能提前告诉你淡季什么时候结束。</strong></p>
+<p>顺便提一句：股票里确实有些&quot;季节效应&quot;（某些月份某些板块统计上表现更好），但那是统计规律，不是周期。<strong>周期讲的是机制反复出现，季节效应讲的是日历重复。</strong></p>
+<h3 id="类比-9便利店和珠宝店-同一个利率两个世界">类比 9：便利店和珠宝店 —— 同一个利率，两个世界</h3>
+<p>Day 13 讲过，利率是房东的底租。现在把它接到行业上：<strong>同样的利率上行 1%，对不同行业意味着完全不同的东西。</strong></p>
+<p>便利店主要靠客流和周转率，扩张靠加盟商出钱；珠宝店扩张要自己掏钱买铺面、压大量存货。</p>
+<p><strong>利率上行时，靠借钱扩张、存货又重的行业受伤最重；靠自有资金滚动、经营轻的行业几乎不受影响。</strong></p>
+<p><strong>所以&quot;利率上行时哪些行业受影响&quot;这个问题，同样要先拆结构：</strong>不是看行业名字，是看这门生意的钱从哪来、货压不压、扩张要不要借钱。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p>周期是潮水，行业是船；早餐摊和年夜饭分清了必需与可选；装修队和建材商解释了信号传导的先后；前锋和后卫解释了弹性与稳健；火锅店解释了经营杠杆；仓库解释了库存周期；一桌菜解释了什么叫真分散；西瓜和煤分清了季节和周期；便利店和珠宝店把上一课的利率接到了行业上。</p>
+<p><strong>九个类比不是九个段子，是同一件事的九个切面：</strong>周期通过&quot;需求松紧&quot;和&quot;钱的松紧&quot;两条路传导到每家公司的利润表，    而每家公司的结构决定了它被传导得多狠、传导得多晚。</p>
+<hr>
+<h2 id="2-关键概念-每个术语当场定义">2. 关键概念（ 每个术语当场定义 ）</h2>
+<p>下面 9 个词是这一课真正会出现在你手上的。每个词给一句大白话定义，再回扣上面的类比。</p>
+<p><strong>① 经济周期（business cycle）</strong></p>
+<p>一句话：<strong>经济活动像呼吸一样有起有落，一轮&quot;变差—变好&quot;的完整循环叫一个周期。</strong></p>
+<p>类比回扣：<strong>潮水的涨落。 周期不是每年固定长度，它有长有短，短的三五年，长的十几年。</strong></p>
+<p><strong>② 复苏、扩张、衰退、萧条（四个阶段）</strong></p>
+<p>一句话：<strong>一个周期可以切成四段：衰退谷底之后开始回暖是复苏，全面走强是扩张，转弱是衰退，跌到很深是萧条。</strong></p>
+<p>类比回扣：<strong>一年四季：</strong> 复苏像开春，扩张像夏天，衰退像秋天，萧条像冬天，然后又是开春。 但和季节不同，<strong>开春的具体日期没人知道。</strong></p>
+<p><strong>这四个阶段里有一个反直觉之处：</strong>萧条和衰退的区别不只是&quot;程度不同&quot;，而是&quot;质变&quot; —— 萧条期间会有大批企业直接消失，而不只是少赚。</p>
+<p><strong>③ 先行指标（leading indicator）</strong></p>
+<p>一句话：<strong>那些通常在经济好转之前就先动起来的数字，用来提示&quot;拐点可能快到了&quot;。</strong></p>
+<p>类比回扣：<strong>装修队进场比建材商补货早，那就是一个先行指标。</strong>  常见的先行指标有订单量、制造业采购数据、货币供应、房屋成交量 —— 名字不重要，<strong>关键是看它跟谁的方向对得上。</strong></p>
+<p><strong>④ 顺周期行业（procyclical industry）</strong></p>
+<p>一句话：<strong>收入跟着经济周期同向起伏的行业，经济好时增长很快，经济差时下滑也快。</strong></p>
+<p>类比回扣：<strong>年夜饭。 经济好时大家下馆子，这类生意扩张快；经济差时第一刀砍掉。</strong></p>
+<p><strong>⑤ 防御性行业（defensive industry，也叫逆周期行业）</strong></p>
+<p>一句话：<strong>收入受经济波动影响小的行业，顺境逆境都相对稳当。</strong></p>
+<p>类比回扣：<strong>早餐摊。 人每天都要吃，所以它的销量跟经济好坏关系不大。</strong></p>
+<p><strong>这里有个必须说清的点：</strong>防御性不等于&quot;跌的时候一定涨&quot;。<strong>它只是相对抗跌 —— 在大家都跌的时候跌得少，在大家都涨的时候也涨得慢。</strong></p>
+<p><strong>⑥ 经营杠杆（operating leverage）</strong></p>
+<p>一句话：<strong>固定成本占收入的比例越高，收入的小幅变化在利润上被放大的倍数就越大。</strong></p>
+<p>类比回扣：<strong>火锅店客流涨三成，利润翻一倍。 固定成本是放大器，不是缓冲垫。</strong></p>
+<p><strong>⑦ 库存周期（inventory cycle）</strong></p>
+<p>一句话：<strong>企业从集体备货到集体去库存再到集体补库，这一轮反复叫库存周期，它和宏观周期叠加在一起。</strong></p>
+<p>类比回扣：<strong>仓库里的货。 它解释了&quot;经济复苏了、行业价格还在往下走&quot;这种反常现象。</strong></p>
+<p><strong>⑧ 信贷周期（credit cycle）</strong></p>
+<p>一句话：<strong>借钱的条件（利率、额度、还款要求、银行的风险偏好）本身会随周期收缩和放松，这一松一紧再叠加在生意上，就是信贷周期。</strong></p>
+<p>类比回扣：<strong>上一课的房东底租。 潮水之外还有一根管子单独在拧：房东突然不续租了，租客就得另找地方。</strong></p>
+<p><strong>信贷周期比利率本身更狠的地方在于：</strong>它影响的是&quot;能不能借&quot;，而不是&quot;借多贵&quot;。<strong>一家公司可能借得到，但银行要求更高的抵押、更短的本金归还周期，   这对重资产、靠滚动续贷的生意是致命的。</strong></p>
+<p><strong>⑨ 分散投资（diversification）</strong></p>
+<p>一句话：<strong>把资金分配到多个&quot;驱动因素不同&quot;的标的上，让单一因素失效时不至于整体崩塌。</strong></p>
+<p>类比回扣：<strong>一桌菜。 十道川菜是一桌菜，十道不同菜系也是一桌菜 —— 区别在于厨子是不是同一个。</strong></p>
+<hr>
+<h2 id="3-深入一点-理论-不超过-30">3. 深入一点（ 理论   不超过 30% ）</h2>
+<p>这一节讲机制，不讲预测。<strong>下面所有数字都是假设的，只用来看结构，不对应任何真实公司。</strong></p>
+<h3 id="31-四个阶段钱松紧的状态表">3.1 四个阶段，钱松紧的状态表</h3>
+<table><thead><tr><th>阶段</th><th>需求</th><th>信贷</th><th>企业行为</th><th>典型市场情绪</th></tr></thead><tbody><tr><td>衰退</td><td>下滑</td><td>收缩，额度少、期限短</td><td>砍库存、砍资本开支、裁员</td><td>悲观，只听坏消息</td></tr><tr><td>复苏</td><td>开始回暖</td><td>仍紧，但不再恶化</td><td>库存降到低位，开始试探性补货</td><td>怀疑中带一点期待</td></tr><tr><td>扩张</td><td>强劲</td><td>放松，融资容易</td><td>扩产、招人、加杠杆投资</td><td>乐观，故事被相信</td></tr><tr><td>萧条</td><td>断崖式收缩</td><td>几乎冻结</td><td>大批企业退出、债务链断裂</td><td>恐慌，只看现金</td></tr></tbody></table>
+<p><strong>这张表的用法：</strong>先判断&quot;钱紧不紧、需求强不强&quot;这两个维度落在哪一格，再去看行业，而不是反过来。</p>
+<h3 id="32-顺周期与防御性六个维度的对照">3.2 顺周期与防御性：六个维度的对照</h3>
+<table><thead><tr><th>维度</th><th>顺周期行业</th><th>防御性行业</th></tr></thead><tbody><tr><td>需求性质</td><td>可缓一缓的（可选支出）</td><td>必须的（刚性需求）</td></tr><tr><td>收入波动</td><td>大</td><td>小</td></tr><tr><td>利润波动</td><td>比收入大得多（经营杠杆）</td><td>略大于收入</td></tr><tr><td>经营杠杆</td><td>高</td><td>低</td></tr><tr><td>融资依赖</td><td>高（扩张靠借钱）</td><td>低</td></tr><tr><td>库存风险</td><td>高</td><td>低</td></tr></tbody></table>
+<p><strong>注意这两列都不是&quot;好&quot;或&quot;坏&quot;，</strong>它们描述的是&quot;在什么条件下舒服&quot;。<strong>一个组合如果全是左边，在扩张期很爽、在衰退期很痛；</strong>全是右边，衰退期睡得着、扩张期只能看着。</p>
+<h3 id="33-传导链订单-库存-利润">3.3 传导链：订单 → 库存 → 利润</h3>
+<p>假设一家公司（数字全是编的）：年固定成本 3.9 亿，每单位贡献毛利 2000 元。</p>
+<table><thead><tr><th>项目</th><th>去年</th><th>今年</th></tr></thead><tbody><tr><td>销量（假设）</td><td>30 万单位</td><td>40 万单位</td></tr><tr><td>收入</td><td>6 亿</td><td>8 亿</td></tr><tr><td>毛利</td><td>6 亿</td><td>8 亿</td></tr><tr><td>固定成本</td><td>3.9 亿</td><td>4.0 亿</td></tr><tr><td>利润</td><td>2.1 亿</td><td>4.0 亿</td></tr><tr><td>利润变动</td><td>—</td><td>约 +90%</td></tr></tbody></table>
+<p><strong>这张表只需要看一个动作：</strong>销量涨了三成三，利润涨了九成。<strong>这个放大倍数不是好消息，它是警告。</strong></p>
+<p><strong>因为它可以反过来：</strong>销量从 30 万掉到 25 万（掉六分之一），利润就从 2.1 亿掉到 1 亿 —— 掉了一半多。</p>
+<p><strong>这就是&quot;顺周期行业在衰退里受伤最重&quot;的算术来源：</strong>不是它卖得少，而是它的利润对&quot;卖多少&quot;这件事特别敏感。</p>
+<h3 id="34-周期股的估值陷阱低市盈率可能是一张危险信号">3.4 周期股的估值陷阱：低市盈率可能是一张危险信号</h3>
+<p>承接 Day 5：看周期行业最容易被&quot;低市盈率&quot;骗到。</p>
+<p>假设一家公司（数字全是编的）：周期顶部时年利润 10 亿，市值 100 亿，市盈率 10 倍，看着非常便宜。</p>
+<table><thead><tr><th>时点</th><th>利润（假设）</th><th>市值（假设）</th><th>市盈率</th></tr></thead><tbody><tr><td>周期顶部</td><td>10 亿</td><td>100 亿</td><td>10 倍</td></tr><tr><td>周期中段</td><td>5 亿</td><td>100 亿</td><td>20 倍</td></tr><tr><td>周期底部</td><td>2 亿</td><td>100 亿</td><td>50 倍</td></tr></tbody></table>
+<p><strong>同一个&quot;市盈率 10 倍&quot;，   一个出现在底部（利润刚开始往上），一个出现在顶部（利润刚开始往下）——</strong>光看这个数字，你无法分辨自己站在山顶还是山脚。</p>
+<p><strong>对周期行业来说，市盈率必须和&quot;利润处在周期的哪个位置&quot;一起看；</strong>单看倍数，等于用一个对周期高度敏感的指标，去衡量一个高度周期性的对象。</p>
+<h3 id="35-先行指标它为什么能领先以及它什么时候会失灵">3.5 先行指标：它为什么能领先，以及它什么时候会失灵</h3>
+<p>先行指标能领先，是因为它离最终需求更近：订单还没变成收入，但已经变成订单了；意向还没变成成交，但已经变成意向了。</p>
+<p><strong>它失灵有三种情况，而且都不罕见：</strong></p>
+<p>第一，<strong>它自己也滞后。</strong> 很多被称为领先指标的东西，其实和被它领先的那件事几乎同步，甚至更慢 —— 拿它判断，等于用后视镜开车。</p>
+<p>第二，<strong>它只在某一类周期里有效。</strong> 比如只跟通胀周期相关的那种指标，在信用收缩型衰退里基本没有信号。</p>
+<p>第三，<strong>它有噪音，而且是成群来的噪音。</strong> 单一月份的读数几乎没有信息量，要看的是趋势和转折。</p>
+<p><strong>所以正确的用法不是&quot;看一个领先指标就行动&quot;，而是：</strong>把几个不同来源的指标放在一起，看它们的方向是否一致；   一致的时候提高一点置信度，不一致的时候干脆承认不知道。</p>
+<h3 id="36-分散的算术为什么十只同风格股票约等于一只">3.6 分散的算术：为什么十只同风格股票约等于一只</h3>
+<p>假设你持有 10 只股票，每只占 10% 仓位。假如这 10 只都靠同一个驱动因子（比如都靠同一片地区的地产景气），那当这个因子失效时，10 只一起下跌，<strong>你的分散效果接近于零，只是多付了 10 份交易费和 10 份研究精力。</strong></p>
+<p><strong>如果这 10 只的驱动因素互不相关，做必需消费的、做软件订阅的、做设备维护的混在一起，那它们同向下跌的概率低得多，组合波动会明显小于单只股票的波动。</strong></p>
+<p><strong>所以检验分散只有一个办法：</strong>把它们各自的&quot;赚钱理由&quot;列出来，看有几条真正不同的线。<strong>只有一条线，它就还只是一只股票，只是穿了十件衣服。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1经济周期是可以预测的所以能提前布局">误解 1：「经济周期是可以预测的，所以能提前布局」</h3>
+<p><strong>为什么错：把&quot;事后能解释&quot;当成了&quot;事前能预知&quot;。</strong></p>
+<p>周期有规律，但规律的另一面是拐点常常是&quot;确认&quot;出来的：数据走出来之后，人们才说&quot;哦，底部过了&quot;。<strong>注意措辞：底部的判断几乎总是事后成立，事前只能说&quot;可能在筑底&quot;。</strong></p>
+<p>而且转折经常看起来像噪声：连续几个月的坏消息里夹着一次好转，连续几次好转里夹着一次回落。<strong>一个要在噪声里做决策的系统，准确率不会比抛硬币高多少。</strong></p>
+<p><strong>所以周期知识的正确用法不是&quot;预测&quot;，而是&quot;两种状态都活得下去&quot;。</strong>知道自己处在顺风环境会怎样、处在逆风环境会怎样，   这才是能落到行动上的那部分。</p>
+<h3 id="误解-2经济复苏就找弹性最大的行业衰退就找抗跌行业">误解 2：「经济复苏就找弹性最大的行业，衰退就找抗跌行业」</h3>
+<p><strong>为什么错：这句话本身不算错，错的是它经常被当成&quot;可执行的信号&quot;来用。</strong></p>
+<p>问题在于&quot;什么时候算复苏&quot;这个判断，往往是在复苏已经走了一段之后才被确认。<strong>等你能确认它是复苏时，弹性最大的那段通常已经走完了。</strong></p>
+<p>更麻烦的是：<strong>这句话的正确性高度依赖&quot;谁在说、什么时候说&quot;。</strong> 回看历史时人人都说对了；当下做判断时，难度完全不同。<strong>这类&quot;事后都对&quot;的话术在社交媒体上传播最快，因为它们听起来最确定。</strong></p>
+<p><strong>另外，&quot;弹性最大&quot;和&quot;适合长期持有&quot;是两件事</strong> —— 弹性来自高经营杠杆、高融资依赖、高久期，这三样同时也意味着下行时跌得更狠。<strong>这三样是同一枚硬币的两面。</strong></p>
+<h3 id="误解-3行业轮动-追热点频繁换股">误解 3：「行业轮动 = 追热点、频繁换股」</h3>
+<p><strong>为什么错：把两种完全不同时间尺度的东西混成了一个词。</strong></p>
+<p>行业轮动指的是<strong>在一个完整的经济周期（好几年）里，不同行业先后承担起增长引擎的角色</strong> —— 复苏时是可选消费和某些制造业，扩张时是金融和工业，衰退时防御性行业相对占优。这是慢变量。</p>
+<p>追热点是快变量：几周、几个月的资金流向。<strong>两个都叫&quot;轮动&quot;，但一个讲的是产业利润的分配，一个是资金情绪的摆动。</strong>把它们混在一起，等于用慢变量的框架去做快变量的操作。</p>
+<h3 id="误解-4我分散了五只股票很安全">误解 4：「我分散了五只股票，很安全」</h3>
+<p><strong>为什么错：分散的判据不是数量，是驱动因素。</strong></p>
+<p>数量只在驱动因素真正独立的时候才有意义。<strong>五只都靠同一片景气的公司，只是把同一个赌注下了五遍，   风险一点没降，只是被摊薄成看起来更小的样子。</strong></p>
+<p>而且&quot;五只&quot;还有个副作用：<strong>它让人觉得自己已经分散了，于是不再去做真正要紧的事</strong> —— 比如搞清楚自己到底在赌什么。</p>
+<h3 id="误解-5经济好转所有行业一起走强">误解 5：「经济好转，所有行业一起走强」</h3>
+<p><strong>为什么错：忽略了周期通过不同路径传导，各行业到达的时间点不同。</strong></p>
+<p>复苏信号先到贴近终端的那一环，上游后到；库存周期可能让某些行业还在降价；利率的变化对重融资行业和轻资产行业方向相反。<strong>所以&quot;宏观好&quot;是一个平均概念，具体到某个行业，可能还差好几个季度。</strong></p>
+<p>这也是为什么&quot;宏观判断&quot;不能直接推导出&quot;某个行业的判断&quot; —— 中间还隔着产业链位置和经营结构两层。</p>
+<h3 id="误解-6周期行业在低市盈率的时候最值得研究因为看着便宜">误解 6：「周期行业在低市盈率的时候最值得研究，因为看着便宜」</h3>
+<p><strong>为什么错：低市盈率在周期行业身上，往往恰恰是周期顶部的特征。</strong></p>
+<p>因为市盈率是&quot;价格 ÷ 利润&quot;，而周期顶部恰好是利润最高的时候 —— 分母被抬到最大，算出来的结果反而最小。<strong>这就是 Day 5 里说过的&quot;低市盈率最危险&quot;，在周期行业里表现得最极端。</strong></p>
+<p>正确的读法是：看市盈率的同时，必须看<strong>利润处在周期的哪个位置</strong>，以及<strong>这门生意的经营杠杆有多大</strong>。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5.    本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong> 周期决定水位，行业结构决定船的吃水 —— 顺风时弹性最大的行业，往往也是逆风时受伤最重的行业；</strong> <strong> 所以行业判断必须连着周期位置一起看，而&quot;分散&quot;要分散的是驱动因素，不是股票数量。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>学完这一课，你应该能对完全不懂股票的人讲清楚下面<strong>10 件事</strong>：</p>
+<ol>
+<li><strong>经济周期是什么</strong>  → 经济活动的一轮起落，像呼吸和潮水</li>
+<li><strong>周期有哪四个阶段</strong>  → 衰退、复苏、扩张、萧条；&quot;谷底—回暖—走强—转弱—崩塌&quot;的顺序</li>
+<li><strong>为什么周期里行业会分化</strong>  → 需求性质（必需 vs 可选）和经营结构（固定成本、融资依赖）不同</li>
+<li><strong>什么是顺周期行业</strong>  → 收入跟着经济同向起伏，比如年夜饭那种可以缓一缓的支出</li>
+<li><strong>什么是防御性行业</strong>  → 收入受波动影响小；注意它只是相对抗跌，不是&quot;一定上涨&quot;</li>
+<li><strong>为什么同一轮周期里有的行业先动有的后动</strong>  → 产业链传导有先后；衰退时上游先垮</li>
+<li><strong>什么是经营杠杆，为什么它让周期行业更危险</strong>  → 固定成本高，利润波动被放大；火锅店客流涨三成，利润翻一倍</li>
+<li><strong>什么是库存周期</strong>  → 集体备货、集体去库存、集体补货；它解释了复苏初期行业价格还在下探</li>
+<li><strong>为什么周期行业的低市盈率要警惕</strong>  → 顶部利润最高，市盈率最低；低市盈率在周期行业上是危险信号</li>
+<li><strong>怎么判断一笔分散是不是真分散</strong>  → 列出每只标的的&quot;赚钱理由&quot;，看有几条真正不同的线</li>
+</ol>
+<h3 id="今天能带走的-5-个词">今天能带走的 5 个词</h3>
+<p><strong> ① 经济周期 ② 先行指标 ③ 顺周期行业 ④ 经营杠杆 ⑤ 分散投资</strong></p>
+<p><strong> 其中最值钱的是第 4 个：</strong> <strong> 「经营杠杆」——    它是把这门课从&quot;背结论&quot;变成&quot;能自己算&quot;的开关：   以后你看到任何一家公司的财报，   只要问一句&quot;固定成本占收入多少&quot;，   就能估出这门生意在周期里会被放大多少倍。</strong></p>
+<h3 id="一张口袋卡给一个行业做周期体检">一张口袋卡：给一个行业做周期体检</h3>
+<table><thead><tr><th>问</th><th>答案指向什么</th></tr></thead><tbody><tr><td>客户的钱是必须花的，还是有钱才花的</td><td>顺周期 / 防御性</td></tr><tr><td>固定成本占收入多少</td><td>经营杠杆（利润波动倍数）</td></tr><tr><td>扩张靠自有现金还是靠借钱</td><td>利率敏感度（接上一课）</td></tr><tr><td>渠道和客户离最终需求有多远</td><td>传导时序（早周期 / 晚周期）</td></tr><tr><td>库存和账期重不重</td><td>库存周期风险</td></tr><tr><td>它靠什么赚钱，和别的持仓重不重合</td><td>分散的真实程度</td></tr></tbody></table>
+<p><strong> 这张卡上六个问题的顺序不重要，重要的是：</strong>它问的全是结构，   没有一个问题是&quot;现在是不是买点&quot;。</p>
+<h3 id="一个-60-秒的自测">一个 60 秒的自测</h3>
+<table><thead><tr><th>#</th><th>问题</th><th>对应课</th></tr></thead><tbody><tr><td>1</td><td><strong>早餐摊和年夜饭，为什么在衰退里表现完全不同？</strong></td><td>Day 14</td></tr><tr><td>2</td><td><strong>一家火锅店客流涨三成，利润为什么可能翻一倍？</strong></td><td>Day 14</td></tr><tr><td>3</td><td><strong>复苏初期行业价格还在下探，是判断错了吗？</strong></td><td>Day 14</td></tr><tr><td>4</td><td><strong>周期行业市盈率只有 10 倍，为什么可能是危险信号？</strong></td><td>Day 14</td></tr><tr><td>5</td><td><strong>你持有五只不同行业的股票，如何判断这是不是真分散？</strong></td><td>Day 14</td></tr></tbody></table>
+<p><strong> 这五题，   就是你 Phase 3 第二课的期末考。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p><strong>Phase 3 第三课：指数与 ETF —— 不用选股的笨办法。</strong></p>
+<p>今天我们把周期和行业讲清楚了，但也留下一个让人不太舒服的问题：<strong>既然行业轮动这么难判断、周期位置这么难确认，那个股还有什么意义？   难道有个更笨但更靠谱的办法？</strong></p>
+<p><strong>Day 15 我们讲指数和 ETF —— 一个把成千上万家公司打包成一个整体来持有的办法。   它不替你赚钱，它只是把你从&quot;必须选对&quot;这件事里解放出来。</strong></p>
+<p><strong>但这里有一个必须提前讲清楚的陷阱：</strong>指数不是&quot;不会亏&quot;的意思，   它只是把&quot;选错哪家公司&quot;这个风险，换成了&quot;整体市场长期不涨&quot;的风险。</p>
+<p><strong>  留一个可以自己想一想的问题：</strong></p>
+<p><strong>  假设你的朋友说：   &quot;我不会选股，所以我买指数，省心又安全。&quot;   这句话听起来很稳妥，   但他漏掉了一个关键问题 —— 指数本身也有它的风险，   而且那个风险的性质，   跟他以为的完全不一样。</strong></p>
+<p><strong>  下一课我们拆开看。</strong></p>
+<hr>
+<p><strong>  本课声明</strong></p>
+<p><strong> 本课程是投资常识课，不是投资建议课。</strong> <strong> 全程只讲机制、逻辑和陷阱，   不含任何具体标的推荐，   不预测行情，   不提供买卖时点或仓位建议。</strong> <strong> 所有结论由你自己得出。</strong></p>
+<p><strong>  顺便说一句：Day 13 讲&quot;利率是全局开关&quot;，Day 14 讲&quot;周期决定开关拧到哪一格&quot;。   接下来两天，我们开始处理分散这件事的另一面 —— 指数、ETF，以及&quot;相关性&quot;到底是什么。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-14-economic-cycles.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
