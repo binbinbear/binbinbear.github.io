@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 31：怎么看一门生意</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 31：怎么看一门生意</h1>
+  <span class="meta">Day 31 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-31怎么看一门生意">Day 31：怎么看一门生意</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#第一个问题谁付钱">第一个问题：谁付钱</a>
+    <a class="lvl3" href="#第二个问题他为什么付">第二个问题：他为什么付</a>
+    <a class="lvl3" href="#第三个问题他能不能不付">第三个问题：他能不能不付</a>
+    <a class="lvl3" href="#把三个问题串起来你会得到一个反直觉的结论">把三个问题串起来，你会得到一个反直觉的结论</a>
+    <a class="lvl3" href="#走一遍三门生意三个答案">走一遍：三门生意，三个答案</a>
+    <a class="lvl3" href="#三门生意放在一起看">三门生意放在一起看</a>
+    <a class="lvl3" href="#为什么这三个问题能接到估值上">为什么这三个问题能接到估值上</a>
+    <a class="lvl2" href="#2-关键概念">2. 关键概念</a>
+    <a class="lvl3" href="#单位经济模型把赚不赚钱拆到一份上">单位经济模型：把「赚不赚钱」拆到一份上</a>
+    <a class="lvl3" href="#三个问题怎么对应到这些词">三个问题怎么对应到这些词</a>
+    <a class="lvl3" href="#能不能不付有三种形态别混在一起">「能不能不付」有三种形态，别混在一起</a>
+    <a class="lvl3" href="#客户集中度一个容易漏掉的风险">客户集中度：一个容易漏掉的风险</a>
+    <a class="lvl2" href="#3-深入一点">3. 深入一点</a>
+    <a class="lvl3" href="#为什么能不能不付比需求大更能决定利润">为什么「能不能不付」比「需求大」更能决定利润</a>
+    <a class="lvl3" href="#反例边界什么时候这个逻辑不成立">反例边界：什么时候这个逻辑不成立</a>
+    <a class="lvl3" href="#三个问题和-day-4-5-的估值怎么接上">三个问题和 Day 4-5 的估值怎么接上</a>
+    <a class="lvl3" href="#一个可以直接用的检查顺序">一个可以直接用的检查顺序</a>
+    <a class="lvl3" href="#这套顺序为什么比看财报更靠前">这套顺序为什么比「看财报」更靠前</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一需求大-生意好">误解一：「需求大 = 生意好」</a>
+    <a class="lvl3" href="#误解二毛利率高-这门生意赚钱">误解二：「毛利率高 = 这门生意赚钱」</a>
+    <a class="lvl3" href="#误解三客户不会走-生意稳">误解三：「客户不会走 = 生意稳」</a>
+    <a class="lvl3" href="#误解四技术领先就是壁垒">误解四：「技术领先就是壁垒」</a>
+    <a class="lvl3" href="#误解五行业里龙头最赚钱所以只要看龙头就行">误解五：「行业里龙头最赚钱，所以只要看龙头就行」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#3-个必须记住的词">3 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-4-5">回到 Day 4-5</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-31怎么看一门生意">Day 31：怎么看一门生意</h1>
+<blockquote><p><strong><strong>今天只需要记住这 3 句话</strong></strong></p>
+<p><strong>1. 一门生意的全部内容，就是三个问题：谁付钱、为什么付、他能不能不付。</strong> <strong>2. Day 4 和 Day 5 讲的估值，算的正是这三个问题的答案在未来值多少钱；看不懂生意，估值就只是数字游戏。</strong> <strong>3. 「需求很大」不等于「生意好」——利润能不能留住，取决于「他能不能不付」，也就是对方手里有没有第二个选择。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<p>Phase 1 的最后几课，我们把「怎么给一家公司标价」走了一遍：Day 4 讲了利润、现金流、资产和倍数，Day 5 讲了市盈率在什么情况下会失灵、成长股和周期股为什么要分开看。</p>
+<p>但那两课都悄悄跳过了一个前提：<strong>你得先知道这门生意本身是怎么回事。</strong></p>
+<p>估值就像给一辆二手车报价。报价的公式再熟，如果你连这辆车是拉货的还是跑赛道的、跑了多少公里、是不是泡过水都看不出来，报出来的价就是拍脑袋。Day 4 和 Day 5 给的是报价公式；今天这一课给的是「怎么看车」。</p>
+<p>好消息是，看车不需要懂发动机。看一门生意，只需要问三个问题。</p>
+<h3 id="第一个问题谁付钱">第一个问题：谁付钱</h3>
+<p>这个问题听起来很蠢，但它经常被跳过。</p>
+<p>楼下奶茶店，付钱的是路过的人；写字楼里的盒饭档口，付钱的是附近上班的人；自来水公司，付钱的是所有用水的人。这三种「谁付钱」差别极大：第一种靠人流，第二种靠地段，第三种靠管网。</p>
+<p>打个比方：演唱会门口卖荧光棒的摊主，和场内卖官方周边的摊位，卖的是几乎一样的东西，但「谁付钱」完全不同。前者付钱的是没准备的散客，后者付钱的是已经决定要买的人。后者的生意稳定得多，因为它不依赖当场说服。</p>
+<h3 id="第二个问题他为什么付">第二个问题：他为什么付</h3>
+<p>付钱的原因决定了这门生意的定价权有多大。</p>
+<p>同样是解渴，路边摊的柠檬水、便利店的瓶装水、球场的可乐，价格能差三倍。不是因为水不一样，是因为付钱的原因不一样：一个是「我现在就要」，一个是「我懒得走」，一个是「我没得选」。</p>
+<p>这里藏着一个关键区别：<strong>「因为需要」和「因为没得选」是两回事。</strong> 前者可以涨价，但涨得比替代品慢；后者涨价空间更大，但也更容易招来监管。</p>
+<h3 id="第三个问题他能不能不付">第三个问题：他能不能不付</h3>
+<p>这一问决定利润能不能留住，也是最要命的一问。</p>
+<p>假设你楼下只有一家奶茶店，你每天都要喝一杯，看起来需求非常稳定。但如果隔壁明天开了三家，价格立刻被拉平。你的需求还在，钱却被分走了。<strong>需求没变，生意变差了。</strong></p>
+<p>反过来，假设你办了小区健身房的年卡，还剩十个月。健身房下个月想涨价，你大概率不会走。不是不想走，是重新找一家、重新适应的时间成本太高。</p>
+<p>这就是「不能不买」和「不想不买」的区别。前者是被锁住，后者只是习惯。习惯会变，锁不会。</p>
+<h3 id="把三个问题串起来你会得到一个反直觉的结论">把三个问题串起来，你会得到一个反直觉的结论</h3>
+<p><strong>「需求很大」是这门生意最不值钱的一条信息。</strong></p>
+<p>中国的餐饮需求非常大，家家户户每天都要吃饭。但餐饮店的倒闭率也是所有行业里最高的。需求大只说明「有人要」，不说明「钱能留在你手上」。真正决定后者的是第三个问题。</p>
+<p>换个说法：一条街上只有一家面馆，它能赚钱；如果有十家，每家都很难赚。面馆变多了，吃面的人没变多。<strong>利润是被竞争吃掉的，不是被需求吃掉的。</strong></p>
+<p>所以下次听到「这个赛道空间巨大」，正确的反应不是点头，而是接着问一句：空间巨大，然后呢？有多少人能进来做？</p>
+<h3 id="走一遍三门生意三个答案">走一遍：三门生意，三个答案</h3>
+<p>光讲规则没用，下面拿三门生意实际过一遍。<strong>以下数字全部是假设的例子，只用来演示怎么用这三问，不代表任何真实公司。</strong></p>
+<p><strong>生意甲：小区门口的奶茶店</strong></p>
+<ul>
+<li>谁付钱：路过的散客，一天几百人，没有谁特别重要。</li>
+<li>为什么付：解渴、方便、习惯。隔壁有便利店的水，有自动售货机。</li>
+<li>能不能不付：<strong>能。</strong> 走五十米就有一家竞品，转换成本几乎为零。</li>
+</ul>
+<p>三问的答案是「一堆人、因为方便、随时能走」。这门生意的收入很稳定，但<strong>定价权极低</strong>——它涨 2 块钱，客人就少了三成。所以它的利润率被压得很薄：假设一杯卖 15 块，原料杯子 5 块，房租人工水电摊到每杯 6 块，剩 4 块。这 4 块还要覆盖设备折旧和淡季。</p>
+<p><strong>结论：需求稳定，但没有超额利润。</strong> 生意能活，值不了高价。</p>
+<p><strong>生意乙：给两家车企供货的零部件厂</strong></p>
+<ul>
+<li>谁付钱：<strong>只有两家客户</strong>，各占收入一半。</li>
+<li>为什么付：车型认证过了，换供应商要重新做测试，周期长。</li>
+<li>能不能不付：<strong>短期不能，长期能。</strong> 换一家要花一年做认证，所以客户不轻易换；但只要换一次，这门生意就少一半收入。</li>
+</ul>
+<p>三问的答案是「两个客户、因为已经认证、短期走不掉」。看起来黏性很高，但这里藏着前面说的客户集中度风险：<strong>它的命运握在两家手里。</strong> 假设它的毛利率 25%，听起来比奶茶店好，但如果其中一家客户明年改配方换供应商，收入直接砍半，固定成本却一分不少。</p>
+<p><strong>结论：黏性是真的，风险也是真的。</strong> 毛利率高不等于这门生意稳。</p>
+<p><strong>生意丙：城市自来水公司</strong></p>
+<ul>
+<li>谁付钱：所有用水的人，一个城市几十万户。</li>
+<li>为什么付：<strong>没得选。</strong> 你不可能自己建一套管网。</li>
+<li>能不能不付：<strong>物理上不能。</strong> 转换成本是无穷大。</li>
+</ul>
+<p>三问的答案是「所有人、因为没得选、根本走不掉」。这看起来是完美的生意——黏性天花板。但正因为客户完全跑不掉，价格通常被政府管着。假设它想涨价 30%，立刻会被听证会拦下。</p>
+<p><strong>结论：黏性最强，但利润被监管封顶。</strong> 这就是明天要讲的「门槛高反而利润薄」的第一层原因。</p>
+<h3 id="三门生意放在一起看">三门生意放在一起看</h3>
+<table><thead><tr><th></th><th>甲 奶茶店</th><th>乙 零部件厂</th><th>丙 自来水</th></tr></thead><tbody><tr><td>谁付钱</td><td>大量散客</td><td>两家大客户</td><td>全城用户</td></tr><tr><td>为什么付</td><td>方便、习惯</td><td>已通过认证</td><td>没得选</td></tr><tr><td>能不能不付</td><td>能，代价近乎零</td><td>短期不能</td><td>物理上不能</td></tr><tr><td>定价权</td><td>极低</td><td>中等</td><td>被管制</td></tr><tr><td>最大的风险</td><td>竞争把利润磨平</td><td>客户流失一半</td><td>政策变动</td></tr></tbody></table>
+<p><strong>这张表比任何一条规则都值得记住。</strong> 三问的答案不同，风险的形状就完全不同——甲的风险在利润率，乙的风险在收入，丙的风险在政策。</p>
+<p>看一门生意时，先把它填进这张表的哪一格，比先看它的财务数字更能说明问题。</p>
+<h3 id="为什么这三个问题能接到估值上">为什么这三个问题能接到估值上</h3>
+<p>Day 4 讲过，估值的基本思路是把未来的钱折算到今天。Day 5 讲过，不同类型的公司要用不同的方法。</p>
+<p>现在把三个问题套上去，你会发现估值方法其实各自押注在三问里的某一问上：</p>
+<ul>
+<li>用<strong>市盈率</strong>给一家公司标价，押的是「他为什么付」能长期成立——利润要能持续。</li>
+<li>用<strong>市净率</strong>给一家公司标价，押的是「谁付钱」的资产还在不在——账面上的东西要真的值钱。</li>
+<li>用<strong>现金流折现</strong>给一家公司标价，押的是「他能不能不付」——因为只有收得回来的钱才算数。</li>
+</ul>
+<p>换句话说，<strong>估值方法的选择，本质上是在回答「这门生意的哪一问最靠得住」。</strong> 这就是为什么不能拿同一个倍数去比两家不同行业的公司：它们的三问答案根本不在同一个位置上。</p>
+<p>Day 5 说「成长股和周期股的市盈率不能直接比」，原因就在这里。成长股的三问答案是「还在扩张，付钱的人还在增加」，周期股的答案是「付钱的人还是那批，但他们在轮换」。同一个数字，含义完全不同。</p>
+<hr>
+<h2 id="2-关键概念">2. 关键概念</h2>
+<p>下面这些词，是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>商业模式</strong> —— 这门生意「怎么把钱赚到手」的整体安排。谁付钱、付多少、成本花在哪、最后剩多少，一整套说法。</p>
+<p><strong>客户黏性</strong> —— 客户有多不愿意走。黏性高不是说客户喜欢你，而是说客户走掉要付出代价。</p>
+<p><strong>转换成本</strong> —— 客户从你换成别人，要额外付出的代价。可以是钱，可以是时间，也可以是「重新学一遍」的麻烦。</p>
+<p><strong>议价能力</strong> —— 在一笔交易里，谁说了算。房东对租客有议价能力，租客对房东没有；反过来在租房淡季就掉过来了。</p>
+<p><strong>定价权</strong> —— 你涨价之后，客户还愿不愿意买。定价权是议价能力的具体表现。</p>
+<p><strong>单位经济模型</strong> —— 卖出去一份，扣掉这一份的直接成本，剩下多少钱。奶茶店一杯卖 15 块，原料加杯子 5 块，单位经济就是 10 块。</p>
+<p><strong>自由现金流</strong> —— 公司真正能自由支配的钱。Day 9 讲过，利润不等于现金；自由现金流比利润更难做假，也更接近「这门生意到底赚不赚钱」。</p>
+<p><strong>资本开支</strong> —— 为了维持或扩大生意，必须花出去买设备、盖厂房的那些钱。这笔钱不进当期成本，但会持续消耗现金。</p>
+<p><strong>规模效应</strong> —— 生意变大之后，每一份的平均成本下降。奶茶店一天卖 100 杯和 1000 杯，房租和店员工资摊到每杯上差很多。</p>
+<p><strong>护城河</strong> —— 让竞争对手进不来、或者进来了也赚不到钱的那个东西。这一课先记住这个定义，Day 33 会专门拆它。</p>
+<h3 id="单位经济模型把赚不赚钱拆到一份上">单位经济模型：把「赚不赚钱」拆到一份上</h3>
+<p>单位经济模型是这三问里最容易被跳过、也最能说明问题的一层。做法很简单：<strong>把生意拆到最小的一笔交易，算清楚这一笔赚多少。</strong></p>
+<p>还拿奶茶店举例，<strong>以下是假设的数字</strong>：</p>
+<table><thead><tr><th>项目</th><th>每杯</th><th>说明</th></tr></thead><tbody><tr><td>售价</td><td>15 元</td><td>客户付的钱</td></tr><tr><td>减：原料 + 杯子</td><td>5 元</td><td>这一杯直接花掉的</td></tr><tr><td><strong>= 毛利</strong></td><td><strong>10 元</strong></td><td>毛利率 67%</td></tr><tr><td>减：房租、人工、水电摊到每杯</td><td>6 元</td><td>一个月固定支出 ÷ 卖出杯数</td></tr><tr><td><strong>= 每杯剩</strong></td><td><strong>4 元</strong></td><td>这才是真赚的</td></tr></tbody></table>
+<p><strong>关键在最后一行会怎么变。</strong> 假设房租人工一个月 12 万：</p>
+<ul>
+<li>一个月卖 2 万杯：每杯摊 6 元，剩 4 元。</li>
+<li>一个月卖 4 万杯：每杯摊 3 元，剩 7 元。</li>
+<li>一个月卖 1 万杯：每杯摊 12 元，<strong>每杯亏 2 元</strong>。</li>
+</ul>
+<p>同一个 15 块的售价，同一个 5 块的原料成本，<strong>卖得少反而亏钱</strong>。这就是规模效应的具体含义：固定成本摊薄了，每一份的利润才出来。</p>
+<p><strong>但这里有一个反向的坑：规模效应不是永远成立。</strong> 生意变大之后会出现新的成本——要多租店面、多招人、多做管理、库存变复杂、货损变多。这些叫<strong>规模不经济</strong>。所以真实曲线是：先因为摊薄固定成本而变好，超过某个规模之后又开始变差。</p>
+<p>判断一门生意时，问一句「它现在在曲线的哪一段」——还在往上爬，还是已经过了顶点开始往下掉。这比看它现在规模多大有用。</p>
+<h3 id="三个问题怎么对应到这些词">三个问题怎么对应到这些词</h3>
+<p>把它们摆成一张表，关系就清楚了：</p>
+<table><thead><tr><th>三问</th><th>对应的词</th><th>判断标准</th></tr></thead><tbody><tr><td><strong>谁付钱</strong></td><td>商业模式、客户集中度</td><td>付钱的人是一大群散客，还是三五个大客户？</td></tr><tr><td><strong>为什么付</strong></td><td>定价权、议价能力</td><td>涨价 10% 之后，销量掉多少？</td></tr><tr><td><strong>能不能不付</strong></td><td>客户黏性、转换成本</td><td>换一家，客户要付出什么代价？</td></tr></tbody></table>
+<p>第三行是这一课的重点，也是最容易看错的一行。</p>
+<h3 id="能不能不付有三种形态别混在一起">「能不能不付」有三种形态，别混在一起</h3>
+<p><strong>第一种：物理上不能。</strong> 电网、自来水、燃气。你不可能自己发电来替代。这一类黏性最强，但也最招监管——正因为客户跑不掉，价格通常被管着。</p>
+<p><strong>第二种：经济上不划算。</strong> 你已经买了三年期的健身房卡，换一家要重新付一笔。这不是不能走，是走了亏。</p>
+<p><strong>第三种：习惯上不想。</strong> 你常喝的咖啡店、常逛的超市。这一类最脆弱——习惯会被一个更便宜、更方便的新店改掉。</p>
+<p><strong>判断顺序很重要：先看是不是物理锁定，再看是不是经济锁定，最后才看习惯。</strong> 很多生意看起来有黏性，其实只是第三种，一旦有新玩家进场就崩了。</p>
+<h3 id="客户集中度一个容易漏掉的风险">客户集中度：一个容易漏掉的风险</h3>
+<p>「谁付钱」这一问里藏着一个陷阱：如果付钱的人只有三五个大客户，那这门生意的命运就握在这几家里。</p>
+<p>想象一家只给两家车企供货的零部件厂。这两家车企今年卖得好，它就赚；明年其中一家换了供应商，它直接少一半收入。<strong>它的商业模式没变，产品没变，但生意塌了。</strong></p>
+<p>这不是「客户黏性高」的反面，这是「客户太少」的另一种风险。看一门生意时，问一句「最大的客户占了多少收入」，往往比问毛利率更有信息量。</p>
+<hr>
+<h2 id="3-深入一点">3. 深入一点</h2>
+<p>前面两节讲的是「怎么看」。这一节补上「为什么这样看」——把三个问题背后的经济逻辑说清楚。<strong>这一节是全篇唯一讲理论的地方，只占三成以内。</strong></p>
+<h3 id="为什么能不能不付比需求大更能决定利润">为什么「能不能不付」比「需求大」更能决定利润</h3>
+<p>经济学里有一个概念叫<strong>经济利润</strong>，它和会计利润不是一回事。</p>
+<p>会计利润是：收入减掉成本，剩下的数。你开奶茶店，一年卖 100 万，成本 80 万，会计利润 20 万。</p>
+<p>经济利润多算了一笔账：<strong>你自己投入的钱和时间，如果拿去干别的，能赚多少？</strong> 假设你投了 200 万本金，别的行当能稳定赚 10%，那就是 20 万机会成本。算下来，你辛苦一年，经济利润是 0。</p>
+<p>这就是关键：<strong>只要一门生意没有壁垒，会计利润会被竞争压到刚好等于机会成本。</strong> 不是因为需求消失了，是因为不断有人看到「这里有钱赚」然后冲进来，直到超额利润被磨平。</p>
+<p>用前面的类比：一条街只有一家面馆时，它赚的钱超过「干别的」；十家面馆时，每家赚的钱刚好够付房租和人工，没人愿意再开第十一家，也没钱可赚。<strong>需求一直很大，但超额利润没了。</strong></p>
+<p>所以「需求大」是必要条件，不是充分条件。真正决定利润能不能留住的，是<strong>有多少人能不付代价地进来分</strong>——这正是第三个问题在问的事。</p>
+<h3 id="反例边界什么时候这个逻辑不成立">反例边界：什么时候这个逻辑不成立</h3>
+<p>这条逻辑不是万能的，有三个地方会失效，说清楚比只讲结论重要。</p>
+<p><strong>第一，壁垒来自牌照而不是竞争。</strong> 烟草、电网、某些金融业务，牌照发得极少。这时候超额利润不是因为「别人做不了」，是因为「别人不被允许做」。这类生意要看政策，不看竞争格局——政策一变，逻辑就变。</p>
+<p><strong>第二，需求在快速膨胀。</strong> 一个每年增长 50% 的市场，头几年即使不断有新玩家进来，大家也都能赚到钱，因为蛋糕变大的速度快过被分掉的速度。<strong>但这不改变长期结论</strong>——增速放缓之后，壁垒才是决定性的。</p>
+<p><strong>第三，产品本身有强差异化。</strong> 两家店卖同样的奶茶是竞争，两家店卖完全不同的东西就不是。差异化的极端形式是<strong>没有替代品</strong>，这时候客户「能不能不付」的问题变成「他愿不愿意付」——这是最难判断的一种，因为它依赖主观偏好，而不是客观锁定。</p>
+<h3 id="三个问题和-day-4-5-的估值怎么接上">三个问题和 Day 4-5 的估值怎么接上</h3>
+<p>把这一课和 Day 4、Day 5 连起来看，链路是这样的：</p>
+<p><strong>先看三问（今天）→ 再判断这门生意的利润能不能持续（Day 5）→ 最后用倍数或现金流折现给它标价（Day 4）。</strong></p>
+<p>顺序不能倒。倒过来做，就是先看到一个便宜的市盈率，然后回头给自己找理由解释它为什么便宜——这是 Day 17 讲过的「锚定」陷阱：先有数字，再编故事。</p>
+<p>具体一点：一家公司市盈率 8 倍，看起来很便宜。但如果它的第三个问题是「客户随时可以走，竞争对手下个月就能进来」，那 8 倍可能一点都不便宜。反过来，一家市盈率 30 倍的公司，如果它的客户被物理锁定、或者转换成本极高，那 30 倍可能反而合理。</p>
+<p><strong>同样的倍数，含义完全不同——差别就在三问的答案里。</strong></p>
+<h3 id="一个可以直接用的检查顺序">一个可以直接用的检查顺序</h3>
+<p>以后看到一门生意，按这个顺序过一遍，比记住一堆名词有用：</p>
+<ol>
+<li><strong>谁付钱</strong> —— 是成千上万散客，还是三五个大客户？</li>
+<li><strong>为什么付</strong> —— 是「没得选」还是「更划算」？</li>
+<li><strong>能不能不付</strong> —— 换一家要付什么代价？物理、经济还是习惯？</li>
+<li><strong>有没有人正在进来分</strong> —— 新玩家进来的代价大不大？</li>
+<li><strong>赚的钱能不能变成现金</strong> —— 有没有持续的大额资本开支？</li>
+</ol>
+<p>前四问决定这门生意的利润<strong>能不能持续</strong>，第五问决定利润<strong>是不是真的</strong>。第五问是 Day 9 的内容，今天先挂在这里。</p>
+<h3 id="这套顺序为什么比看财报更靠前">这套顺序为什么比「看财报」更靠前</h3>
+<p>有人会问：Day 7 到 Day 11 已经教了怎么看三张表，为什么不直接从报表开始？</p>
+<p>因为报表是<strong>结果</strong>，三问是<strong>原因</strong>。同一份漂亮的报表，可能来自两种完全不同的原因：</p>
+<ul>
+<li>一种是客户被锁住了，钱会一直进来。</li>
+<li>另一种是去年运气好，赶上了一波需求。</li>
+</ul>
+<p>报表上看起来一模一样，<strong>未来完全不同</strong>。这就是为什么看完报表还得回头问三问——报表告诉你「过去赚了多少」，三问告诉你「这个赚法还能不能继续」。</p>
+<p><strong>顺序是：三问定性 → 报表定量 → 估值定价。</strong> 跳过第一步直接看数字，就是把原因当成了结果。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一需求大-生意好">误解一：「需求大 = 生意好」</h3>
+<p><strong>为什么错：</strong> 需求只回答了「有没有人买」，没有回答「买的人能不能走」。餐饮、快递、网约车，需求都极大，也都是倒闭率最高的行业。<strong>需求大只保证有人进场，不保证有人赚钱。</strong></p>
+<p>正确的问题不是「需求大不大」，而是「需求大，但有多少人能进来分」。</p>
+<h3 id="误解二毛利率高-这门生意赚钱">误解二：「毛利率高 = 这门生意赚钱」</h3>
+<p><strong>为什么错：</strong> 毛利率只减掉了直接成本，没减掉房租、人工、研发、折旧，更没减掉资本开支。</p>
+<p>一家毛利率 60% 的公司，如果每年要花大笔钱买设备才能维持产能，剩下的自由现金流可能还不如毛利率 20% 但不需要持续投入的公司。Day 10 讲过「收入涨但现金枯竭」，就是这个形态。</p>
+<p><strong>要看的是自由现金流，不是毛利率。</strong> 毛利率是起点，不是答案。</p>
+<h3 id="误解三客户不会走-生意稳">误解三：「客户不会走 = 生意稳」</h3>
+<p><strong>为什么错：</strong> 这一条最容易误判，因为「客户不走」有三种完全不同的原因，前面已经拆过。</p>
+<p><strong>物理锁定</strong>（电网）最稳但被监管；<strong>经济锁定</strong>（三年健身房卡）稳到合同到期为止；<strong>习惯锁定</strong>（常喝的咖啡店）最脆弱，一个更便宜的新店就能改掉它。</p>
+<p><strong>把习惯当成锁定，是看生意时最常见的错误。</strong> 判断方法很简单：问「如果这家店明天涨价 20%，客户会走多少」——走得掉，说明那不是锁定。</p>
+<h3 id="误解四技术领先就是壁垒">误解四：「技术领先就是壁垒」</h3>
+<p><strong>为什么错：</strong> 技术领先只有在「别人追不上」的时候才构成壁垒。</p>
+<p>如果一项技术能被逆向、被挖人、被开源实现，那么领先只是时间差。真正构成壁垒的往往是：专利保护、牌照、已经建成的网络、已经积累的数据、极高的转换成本。</p>
+<p>Day 33 会专门讲这个，今天只留一句话：<strong>「领先」和「别人追不上」不是一回事。</strong></p>
+<h3 id="误解五行业里龙头最赚钱所以只要看龙头就行">误解五：「行业里龙头最赚钱，所以只要看龙头就行」</h3>
+<p><strong>为什么错：</strong> 龙头赚不赚钱，取决于它和第二名差多远。</p>
+<p>如果第一名占 30% 市场、第二名占 28%，龙头几乎没有议价能力——客户随时可以换。真正值钱的格局是第一名远超第二名，客户没有替代选择。</p>
+<p><strong>市场份额本身没有意义，份额差距才有意义。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话：</strong> 看一门生意，就是问「谁付钱、为什么付、他能不能不付」——前两问决定收入从哪来，第三问决定利润能不能留住。</p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>读完这一课，下面这五件事你应该能跟人讲清楚：</p>
+<ol>
+<li><strong>为什么「需求很大」不是一门生意好坏的判断依据</strong> —— 因为需求大只保证有人进场，不保证有人赚到钱；利润是被竞争吃掉的，不是被需求吃掉的。</li>
+<li><strong>估值方法为什么不能跨行业套用</strong> —— 市盈率押的是「为什么付」能持续，市净率押的是「谁付钱」的资产还在，现金流折现押的是「能不能不付」；三问答案不同的公司，同一个倍数含义不同。</li>
+<li><strong>「客户黏性」有三种形态，稳定性差得很远</strong> —— 物理锁定、经济锁定、习惯锁定；把习惯当成锁定是最常见的误判。</li>
+<li><strong>为什么毛利率不能当成赚钱能力</strong> —— 它没减掉费用和资本开支；要看的自由现金流。</li>
+<li><strong>客户集中度为什么是个独立风险</strong> —— 客户只有三五个时，商业模式没变、产品没变，生意也可能塌。</li>
+</ol>
+<h3 id="3-个必须记住的词">3 个必须记住的词</h3>
+<ul>
+<li><strong>转换成本</strong> —— 客户换一家要付的代价</li>
+<li><strong>自由现金流</strong> —— 真正能自由支配的钱，比利润更难做假</li>
+<li><strong>经济利润</strong> —— 扣掉机会成本之后的利润；没有壁垒的生意，会计利润会被压到刚好等于机会成本</li>
+</ul>
+<h3 id="回到-day-4-5">回到 Day 4-5</h3>
+<p>Day 4 和 Day 5 教你算估值，今天教你<strong>在算之前先问这门生意值不值得算</strong>。这两件事顺序不能倒——先看数字再找理由，是 Day 17 讲过的锚定陷阱。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天的三问里，第三问「他能不能不付」最难回答，因为答案往往藏在行业结构里，而不是藏在公司报表里。</p>
+<p>明天 Day 32 讲<strong>竞争格局</strong>：为什么有的行业谁来做都赚钱，有的行业谁来做都亏。会出现一个反直觉的现象——<strong>需求最稳定、门槛看起来最高的行业，往往是利润最薄的行业</strong>。</p>
+<p>留给你的问题：<strong>如果一个行业的进入门槛很高，为什么它的利润率反而可能很低？</strong> 想一想「牌照」和「价格管制」这两件事的关系，明天揭晓。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-31-how-a-business-works.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
