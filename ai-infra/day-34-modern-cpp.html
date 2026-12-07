@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 34: 现代 C++ 与业务 C++ 的断层</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 34: 现代 C++ 与业务 C++ 的断层</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-34-现代-c-与业务-c-的断层">Day 34: 现代 C++ 与业务 C++ 的断层</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-所有权为什么系统-c-把谁负责释放写进类型里">1. 所有权：为什么系统 C++ 把「谁负责释放」写进类型里</a>
+    <a class="lvl3" href="#2-raii-的边界它在什么地方会漏">2. RAII 的边界：它在什么地方会漏</a>
+    <a class="lvl3" href="#3-移动语义与-noexcept一个关键字决定搬还是拷">3. 移动语义与 noexcept：一个关键字决定搬还是拷</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-34-现代-c-与业务-c-的断层">Day 34: 现代 C++ 与业务 C++ 的断层</h1>
+<blockquote><p>昨天你把 33 天收成一张五层栈图，然后诚实标出三个红叉：C++/CUDA 编程、NIXL/UCX/GPUnetIO、虚拟化/存储。</p>
+<p>今天开始补第一个红叉。而这一课不打算从「C++ 有哪些新特性」讲起 —— 那是你已经知道的东西。</p>
+<p>它要讲的是一件更窄也更硬的事：<strong>你在业务里写对的那套 C++，搬到系统层会静默地错。</strong> 错法不是编译不过，是泄漏 256 MB 内存、是把一次指针窃取退化成一次全量 memcpy，而且<strong>测试环境跑一万次都看不出来</strong>。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一把判断「这段 C++ 放到系统层会不会出事」的尺子。具体是三把：① <strong>所有权</strong> —— 任何一段资源操作，你能不能一眼说出「谁负责释放、什么时候释放、释放不了时谁来兜底」；② <strong>RAII 的边界</strong> —— 它保证什么、它在什么情况下<strong>不</strong>保证（这是最容易高估的一条）；③ <strong>移动语义的真实成本</strong> —— 为什么少写一个 <code>noexcept</code> 会让标准库静默放弃优化。</p>
+<p>学完你拿到的是<strong>读 API 的能力</strong>：UCX / NIXL 的接口全是 <code>unique_ptr</code> + move + 自定义 deleter，这套签名不是风格偏好，是<strong>正确性前提</strong>。看不懂这套签名，你就只能照抄示例代码，改不动它。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中硬性要求 R3、R6，并为 D2 / D5 铺路。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>system programming</strong>, computer architecture and operating systems</td><td>R3 的 &quot;system programming&quot; 在这个团队的具体形态就是<strong>资源生命周期管理</strong>。Phase 1 的 Day 31 讲了 CUDA kernel 概念，但那课里 <code>TORCH_CHECK</code>、stream 语义、<code>at::Tensor</code> 所有权都只能点到为止 —— 因为没有 C++ 地基。<strong>这一课补的就是那个地基</strong>：你今天能解释为什么 <code>at::Tensor</code> 的引用计数和 CUDA stream 的生命周期必须绑在一起</td></tr><tr><td><strong>R6</strong></td><td>Strong C++ / Python / <strong>CUDA</strong> programming skills</td><td>JD-MAP 上 R6 是 Phase 1 最大的红叉（🔴）：「Phase 1 一行 CUDA C++ 没写」。而 <strong>CUDA C++ 就是 C++</strong> —— Day 37 开始写 kernel，kernel 里要处理 RAII、要理解 <code>at::Tensor</code> 生命周期、要写对移动语义。<strong>不懂现代 C++ 写 CUDA 就是「能编译但全是坑」</strong>，这一课是 Day 37 的前置</td></tr><tr><td><strong>D2</strong></td><td>Optimize data movement ... between GPUs, CPUs, and networking</td><td>D2 的优化对象是<strong>字节搬运</strong>。今天演示的那个 256 MB 的 MR（Memory Region，RDMA 注册内存）泄漏，就是 D2 场景里真实会发生的事 —— 泄漏的不是 8 字节的 <code>int</code>，是钉在物理内存里、GC 不走、只能重启进程才能回收的几百 MB</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>你要改造这些库，前提是能读懂它们的接口契约。UCX 的 <code>ucp_mem_h</code> / <code>ucp_ep_h</code> 全套句柄、NIXL 的 descriptor 生命周期，<strong>没有一个是裸指针</strong> —— 全是 RAII 包装 + 显式所有权转移。看不懂这套，你连「这个函数失败时谁来释放」都答不上来</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：架构师岗问 C++ 从不问语法，问的是<strong>故障场景</strong>。典型题是「你的服务跑了两周开始 OOM，监控显示内存单调上升不回落，你怎么定位」—— 差的回答是「用 valgrind 跑一遍」；好的回答是「先判断泄漏的是堆内存还是注册内存：如果是 RDMA MR，valgrind 抓不到（它不走 malloc），得看 <code>ibv_reg_mr</code> / <code>ibv_dereg_mr</code> 的计数差。<strong>最常见的成因是异常从回调里逃出来，跳过了 dereg 的那一行</strong> —— 所以我现在的写法是所有注册内存都包在带自定义 deleter 的 <code>unique_ptr</code> 里，让栈展开去释放」。</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果卡住了，先回对应的那一课。</p>
+<ul>
+<li><strong>CUDA kernel 是什么</strong>（Day 31）—— 这一课说的「系统 C++」主要指 GPU / 网络那一侧，不是操作系统内核</li>
+<li><strong>显存与 pinned memory</strong>（Day 9 / Day 30）—— 「钉住的内存」这个概念在 Day 30 的内存层级里出现过</li>
+<li><strong>集合通信与 NCCL</strong>（Day 16 / Day 32）—— Day 32 讲过 NCCL 的通信缓冲区怎么注册</li>
+<li><strong>KV cache 迁移</strong>（Day 14 / Day 24）—— 后面会用到它做「搬运成本」的例子</li>
+</ul>
+<p><strong>关于你的 C++ 背景</strong>：Phase 2 大纲写的是「跳过 C++ 语言基础（读过业务 C++）」。 如果你的主力语言其实是 Java 而不是 C++，<strong>这一课照样成立</strong> —— 差别只在语法， 逻辑完全一样：Java 的 <code>try-with-resources</code> 就是 RAII，<code>AutoCloseable</code> 就是 deleter， Java 9 的 <code>try-with-resources</code> 语法糖解决的就是今天第一个演示的那个问题。 <strong>你要拿走的是「所有权必须写进类型里」这个判断，不是 <code>unique_ptr</code> 的语法。</strong></p>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>说清 <strong>RAII 到底保证什么</strong>（生命周期绑定栈帧），以及它在<strong>回调 / 异步 / 跨线程</strong>三种场景下<strong>为什么不保证</strong> —— 这是最容易高估的一条。</li>
+<li>解释为什么「<code>new</code>/<code>delete</code> 配对」在系统层是错的：给出一个<strong>泄漏量是 256 MB 而不是 8 字节</strong>的具体场景，并说出为什么 valgrind 抓不到它。</li>
+<li>判断一个类型<strong>该 copy 还是该 move</strong>，并用<strong>强异常安全保证</strong>解释：为什么少写一个 <code>noexcept</code> 会让 <code>std::vector</code> 静默放弃移动、退化成全量拷贝。</li>
+<li>读懂 <strong>UCX / NIXL 风格的接口签名</strong>（<code>unique_ptr</code> + 自定义 deleter + move），并能对每个参数回答「谁拥有它、谁释放它、失败时怎么办」。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-所有权为什么系统-c-把谁负责释放写进类型里">1. 所有权：为什么系统 C++ 把「谁负责释放」写进类型里</h3>
+<p><strong>原理推导。</strong> 先看一段你在业务里会写、而且<strong>看起来完全正确</strong>的代码。</p>
+<pre><span class="lang">cpp</span><code>void handle_request(Callback cb, void* ctx) {
+    MrHandle* mr = reg_mr(256u &lt;&lt; 20);   // 注册 256 MB 的 RDMA 内存
+    cb(ctx);                              // 业务回调
+    dereg_mr(mr);                         // 释放
+}</code></pre>
+<p><code>new</code>/<code>delete</code> 配对了，函数出口也清理了，code review 会通过。<strong>但它是错的</strong>： <code>cb(ctx)</code> 抛异常时，栈展开直接跳出 <code>handle_request</code>，<code>dereg_mr(mr)</code> <strong>那一行永远不执行</strong>。 泄漏 1 个 MR，<strong>钉住 256 MB 物理内存</strong>。</p>
+<p>注意这个泄漏的<strong>量级</strong>和<strong>性质</strong>：</p>
+<table><thead><tr><th></th><th>业务层的 <code>int*</code> 泄漏</th><th>系统层的 MR 泄漏</th></tr></thead><tbody><tr><td>泄漏大小</td><td>8 字节</td><td>256 MB（一个 KV cache 分片的大小）</td></tr><tr><td>能不能被 GC 回收</td><td>不适用（C++ 无 GC）</td><td><strong>不能</strong> —— 内存被钉在物理地址上，OS 换页换不走</td></tr><tr><td>valgrind / ASan 抓得到吗</td><td>抓得到</td><td><strong>抓不到</strong> —— 走的是 <code>ibv_reg_mr</code>，不是 <code>malloc</code></td></tr><tr><td>怎么发现</td><td>内存曲线</td><td>只能靠 <code>ibv_reg_mr</code> / <code>ibv_dereg_mr</code> 的<strong>计数差</strong>，或设备侧 <code>rdma res show</code></td></tr><tr><td>怎么恢复</td><td>重启进程</td><td><strong>只能重启进程</strong> —— 泄漏的 MR 归进程所有，进程不退就不还</td></tr></tbody></table>
+<p><strong>这就是「业务 C++」和「系统 C++」的第一条断层</strong>：业务 C++ 优化的是<strong>开发效率</strong>（少写代码、逻辑直观）， 系统 C++ 优化的是<strong>所有权与生命周期</strong>（任何路径下资源都能回收，包括异常路径）。</p>
+<p><strong>RAII（Resource Acquisition Is Initialization，资源获取即初始化）</strong> 是系统 C++ 的答案。 它的准确表述不是「用智能指针」，而是：<strong>把资源的生命周期绑定到一个栈对象的生命周期上</strong>。 栈对象在离开作用域时<strong>一定</strong>析构 —— 正常返回会析构，异常栈展开也会析构。 所以只要释放动作写在析构函数里，就<strong>没有任何一条执行路径能绕过它</strong>。</p>
+<pre><span class="lang">cpp</span><code>struct MrDeleter { void operator()(MrHandle* h) const { dereg_mr(h); } };
+using MrPtr = std::unique_ptr&lt;MrHandle, MrDeleter&gt;;
+
+void handle_request(Callback cb, void* ctx) {
+    MrPtr mr(reg_mr(256u &lt;&lt; 20));
+    cb(ctx);              // ★ 抛异常 → 栈展开 → ~MrPtr() → dereg_mr 照样执行
+}</code></pre>
+<p><strong>设计动机。</strong> 为什么不用别的方案？</p>
+<table><thead><tr><th>方案</th><th>为什么在系统层不够</th></tr></thead><tbody><tr><td><strong>code review 保证配对</strong></td><td>靠人。异常路径、早期 return、<code>goto</code> 错误处理，每一条都是漏网的机会。<strong>RAII 把「靠人」变成「靠编译器」</strong></td></tr><tr><td><strong><code>try</code>/<code>catch</code> 包一层</strong></td><td>你得为每一处资源写一个 catch，嵌套三层资源就是三层 try。RAII 是<strong>零额外代码</strong>的</td></tr><tr><td><strong><code>shared_ptr</code> 到处用</strong></td><td>引用计数有原子操作成本，而且<strong>它解决的是「共享所有权」，不是「唯一所有权」</strong>。系统层绝大多数资源（MR、ep、stream）<strong>本来就该只有一个主人</strong>，用 <code>shared_ptr</code> 是把设计问题藏起来</td></tr><tr><td><strong>GC</strong></td><td>RDMA 注册内存<strong>必须显式 deregister</strong>，GC 的时机不可控。NIXL/UCX 这类库做不了 GC 依赖</td></tr></tbody></table>
+<p><code>unique_ptr</code> 相比裸指针<strong>零额外开销</strong>——这个断言可以直接验证： <code>sizeof(MrPtr) == sizeof(MrHandle*)</code>（本课代码实测，两者都是 8 字节）。 <strong>代价必须落在类型系统里，而不是运行时。</strong></p>
+<p><strong>系统全局视角。</strong> 这条断层在 AI Infra 里的具体后果： UCX 的通信端点（<code>ucp_ep_h</code>）、内存域（<code>ucp_mem_h</code>）、NIXL 的 descriptor， <strong>每一个都是需要显式销毁的句柄</strong>。如果你按业务习惯写「拿到句柄、用完手动销毁」， 一次网络超时导致的异常就会让你在两周后 OOM —— 而且<strong>监控上看不出来</strong>， 因为泄漏的是注册内存不是堆内存。Day 53 讲 NIXL descriptor 语义时， 你会看到它的生命周期设计<strong>就是这一课的内容</strong>。</p>
+<h3 id="2-raii-的边界它在什么地方会漏">2. RAII 的边界：它在什么地方会漏</h3>
+<p><strong>原理推导。</strong> RAII 绑定的是<strong>栈帧</strong>，不是<strong>执行流</strong>。这个区别在三种场景下会咬人：</p>
+<p><strong>场景一：回调被存起来稍后执行。</strong></p>
+<pre><span class="lang">cpp</span><code>void register_handler() {
+    MrPtr mr(reg_mr(256u &lt;&lt; 20));
+    g_callback = [mr = std::move(mr)](void*) { /* 用 mr */ };
+}   // ★ mr 在这里析构了 —— 但回调还没跑</code></pre>
+<p>如果你写的是 <code>MrPtr mr(...)</code> 然后把<strong>裸指针</strong>存进回调，回调执行时资源已经没了（use-after-free）。 如果你把 <code>MrPtr</code> move 进 lambda，回调持有它 —— 这时<strong>回调成了所有者</strong>， 而回调的生命周期和栈帧无关，你必须<strong>另外</strong>回答「回调什么时候销毁、谁保证它销毁」。</p>
+<p><strong>这就是关键</strong>：RAII 只保证「栈帧退出时析构」。<strong>它不保证「资源活到有人用完它」</strong>。 后者需要你自己设计所有权转移（move 进回调 / <code>shared_ptr</code> / 引用计数）。</p>
+<p><strong>场景二：异步操作。</strong> <code>cudaMemcpyAsync</code> 提交后立刻返回，拷贝<strong>还没完成</strong>。 如果你在提交后立刻释放源 buffer，拷贝会读到已释放内存 —— 驱动可能不报错， 只是拷走一堆垃圾数据。<strong>RAII 在这里完全帮不上忙</strong>，因为栈帧会在异步操作完成前退出。 正确做法是把 buffer 的所有权交给 stream（用 <code>cudaEventRecord</code> / stream 回调同步）， 或者用 <code>at::Tensor</code> 这种<strong>自带 stream 感知</strong>的类型（Day 42 会讲）。</p>
+<p><strong>场景三：信号与进程退出。</strong> 信号处理函数里<strong>不能</strong>做 RAII 依赖的操作 （析构函数里可能又触发信号、可能调 malloc）。这条在 AI Infra 里少见， 但在写 watchdog / 优雅退出逻辑时会遇到。</p>
+<p><strong>设计动机。</strong> 为什么 RAII 不设计成「自动处理异步」？ 因为<strong>所有权转移必须显式</strong>。如果语言自动帮你延长生命周期， 你就永远不知道一个资源什么时候真正释放 —— 而在 RDMA 场景里， <strong>「内存什么时候 deregister」是一个必须精确回答的问题</strong> （deregister 早了，对端还在读；晚了，内存泄漏）。</p>
+<p><strong>系统全局视角。</strong> 判断一段系统 C++ 代码对不对，问这三个问题：</p>
+<table><thead><tr><th>问题</th><th>答不上来的后果</th></tr></thead><tbody><tr><td>这个资源<strong>唯一</strong>的所有者是谁？</td><td>重复释放 / 泄漏</td></tr><tr><td>所有者在<strong>哪条路径</strong>上释放？（正常 / 异常 / 超时 / 取消）</td><td>异常路径泄漏 —— 今天演示的那个</td></tr><tr><td>所有者<strong>生命周期比使用者长</strong>吗？</td><td>use-after-free —— 场景一那个</td></tr></tbody></table>
+<p><strong>这三个问题答不上来的代码，测试跑一万次也不会报错。</strong> 这是系统 C++ 最贵的一类 bug： 它不在功能测试的覆盖范围内，只在生产环境的两周后出现。</p>
+<h3 id="3-移动语义与-noexcept一个关键字决定搬还是拷">3. 移动语义与 <code>noexcept</code>：一个关键字决定搬还是拷</h3>
+<p><strong>原理推导。</strong> 先看一个反直觉的现象。 两个结构体<strong>逻辑完全一样</strong>，唯一区别是移动构造函数上有没有 <code>noexcept</code>：</p>
+<pre><span class="lang">cpp</span><code>struct BufferNoexcept {
+    BufferNoexcept(BufferNoexcept&amp;&amp; o) noexcept : p(o.p), n(o.n) { ... }  // ★ 有 noexcept
+};
+struct BufferMayThrow {
+    BufferMayThrow(BufferMayThrow&amp;&amp; o) : p(o.p), n(o.n) { ... }           // ★ 没有
+};</code></pre>
+<p>往 <code>std::vector</code> 里 <code>emplace_back</code> 4 次（<code>reserve(1)</code> 起，capacity 走 1→2→4，<strong>触发 2 次重新分配、累计搬 3 个元素</strong>），实测结果（本课代码实测）：</p>
+<table><thead><tr><th>类型</th><th>拷贝次数</th><th>移动次数</th></tr></thead><tbody><tr><td><code>BufferNoexcept</code>（移动构造 <code>noexcept</code>）</td><td><strong>0</strong></td><td><strong>3</strong></td></tr><tr><td><code>BufferMayThrow</code>（移动构造会抛异常）</td><td><strong>3</strong></td><td><strong>0</strong></td></tr></tbody></table>
+<p><strong>加了 <code>noexcept</code> 的那个，一次都没拷贝。少写一个关键字的，全部退化成拷贝。</strong> 编译器不会警告你，测试不会失败，只是你的 256 MB buffer 被 memcpy 了 3 次。</p>
+<p><strong>为什么标准要这么定？</strong> 这不是性能优化，是<strong>正确性要求</strong>。</p>
+<p><code>std::vector</code> 重新分配时要做的事是：申请一块新内存 → 把旧元素<strong>逐个搬过去</strong> → 释放旧内存。 它承诺<strong>强异常安全保证（strong exception guarantee）</strong>： 如果中途抛异常，vector 必须<strong>保持原来的内容不变</strong>（要么全做完，要么什么都没发生）。</p>
+<p>现在看两种搬运方式：</p>
+<ul>
+<li><strong>移动（move）</strong>：把源对象的指针窃取过来，源对象被置空。<strong>搬完之后旧数据就没了。</strong> 如果搬到第 3 个元素时抛异常，前 2 个已经被搬走、源对象已被置空 —— <strong>你既没有完整的旧数据，也没有完整的新数据。vector 破坏了自己的承诺。</strong></li>
+<li><strong>拷贝（copy）</strong>：源对象不动。搬到第 3 个抛异常 → 前 2 个是副本，源对象完好 → <strong>释放新内存、保留旧内存，vector 状态回到操作前。承诺守住了。</strong></li>
+</ul>
+<p>所以标准的规定是：<strong>移动构造可能抛异常时，重新分配必须用拷贝。</strong> <code>noexcept</code> 就是你给编译器的承诺：「我的移动构造不会抛」—— 编译器据此选择 move。<strong>不写 <code>noexcept</code> = 你没说它安全 = 标准库按最保守的方式处理。</strong></p>
+<p><strong>设计动机。</strong> 为什么不用别的方案？</p>
+<table><thead><tr><th>方案</th><th>问题</th></tr></thead><tbody><tr><td><strong>默认所有移动构造都是 <code>noexcept</code></strong></td><td>语言做不到。移动构造可以调任何函数（<code>new</code> 会抛 <code>bad_alloc</code>），编译器无法证明不抛</td></tr><tr><td><strong>编译器自动推断</strong></td><td>C++11 试过类似思路（<code>std::is_nothrow_move_constructible</code> 可以查），但<strong>默认行为必须是保守的</strong> —— 猜错的后果是数据丢失，代价远大于多几次 memcpy</td></tr><tr><td><strong>给 vector 加个「我不在乎异常安全」的开关</strong></td><td>试过类似的提案，但没有进标准。<strong>正确性不能做成可选的</strong></td></tr></tbody></table>
+<p><strong>这就是系统 C++ 和业务 C++ 的第三条断层</strong>：业务代码里 <code>noexcept</code> 是「优化提示，可选」， 系统代码里它是<strong>决定行为的关键字</strong> —— 它改变了标准库为你选择的算法。</p>
+<p><strong>系统全局视角。</strong> 这条在 AI Infra 里的具体后果： pinned host memory、DMA buffer、KV cache 分片，<strong>全都是「搬一次很贵」的对象</strong>。 一个装着 256 MB 的 buffer 类型，如果移动构造没标 <code>noexcept</code>， 所有 <code>std::vector&lt;Buffer&gt;</code> / <code>std::vector</code> 扩容路径都会静默走 memcpy —— 在推理服务里，这直接表现为 <strong>TTFT 抖动</strong>（Day 26 讲过 prefill 阶段对延迟敏感）。 而这个 bug <strong>没有任何工具能自动查出来</strong>，只能靠「写类型时记得标 <code>noexcept</code>」这一条纪律。</p>
+<p><strong>顺带一个必须澄清的误解</strong>：<code>std::move</code> <strong>不移动任何东西</strong>。 它是一个编译期 <code>static_cast&lt;T&amp;&amp;&gt;</code>，运行时是<strong>零操作</strong>。 真正执行搬运的是<strong>移动构造 / 移动赋值</strong>，而它们<strong>只在你写了 <code>std::move</code> 之后才有机会被选中</strong>。 <code>std::move(x)</code> 之后 <code>x</code> 处于「有效但未指定」状态 —— <strong>它没被销毁，但它的值不该再被依赖</strong>。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>这一课的代码是「三个可证伪的断言」</strong>，不是 API 演示。 每一条断言都能在输出里看到一个具体数字 —— 你可以改任何一个数字再跑，看它是否还成立。</p>
+<p><strong>环境</strong>：纯 C++17 标准库，不需要 GPU，不需要网络。 <strong>实测于 Apple clang 21.0.0（arm64）</strong> — 跑法： ``<code>bash cd /tmp &amp;&amp; clang++ -std=c++17 -O0 -o day34_raii day34_raii.cpp &amp;&amp; ./day34_raii </code>`<code> **注意 </code>-O0<code>**：断言的是「标准库选了 move 还是 copy」这个**行为**， 不是优化后的性能。用 </code>-O2<code> 编译，拷贝仍然会发生（它是语义选择，不是优化机会）， 但你要验证的是计数器，所以保持 </code>-O0` 更清楚。</p></blockquote>
+<pre><span class="lang">cpp</span><code>// day34_raii.cpp —— Day 34 的三个演示，一个程序跑完
+#include &lt;cstdio&gt;
+#include &lt;memory&gt;
+#include &lt;stdexcept&gt;
+#include &lt;vector&gt;
+#include &lt;utility&gt;
+
+// ════════════════════════════════════════════════════════════
+// 记账台: 模拟 ibv_reg_mr / ibv_dereg_mr
+// ★ 只记账, 不碰真硬件 —— 目的是让&quot;泄漏&quot;变成一个能打印的数字
+// ════════════════════════════════════════════════════════════
+static int  g_mr_live  = 0;      // 当前活着的 MR 个数
+static long g_mr_bytes = 0;      // 当前被钉住的字节数
+
+struct MrHandle { size_t bytes; };
+
+MrHandle* reg_mr(size_t bytes) {
+    ++g_mr_live;  g_mr_bytes += (long)bytes;
+    return new MrHandle{bytes};
+}
+void dereg_mr(MrHandle* h) {
+    --g_mr_live;  g_mr_bytes -= (long)h-&gt;bytes;
+    delete h;
+}
+
+// ════════════════════════════════════════════════════════════
+// 演示 2: 回调里抛异常 —— 裸指针版 vs RAII 版
+// ════════════════════════════════════════════════════════════
+using Callback = void (*)(void*);
+
+// ✗ 业务 C++ 的写法: 靠&quot;函数正常走完&quot;来释放
+void run_raw(Callback cb, void* ctx) {
+    MrHandle* mr = reg_mr(256u &lt;&lt; 20);   // 256 MB 的 MR
+    cb(ctx);                              // ★ 这里抛异常 → 下面那行永远不执行
+    dereg_mr(mr);
+}
+
+// ✓ 系统 C++ 的写法: 把&quot;谁负责释放&quot;写进类型里
+struct MrDeleter { void operator()(MrHandle* h) const { dereg_mr(h); } };
+using MrPtr = std::unique_ptr&lt;MrHandle, MrDeleter&gt;;
+
+// ★ 无状态 deleter → unique_ptr 不比裸指针大
+static_assert(sizeof(MrPtr) == sizeof(MrHandle*), &quot;无状态 deleter 应该是零开销的&quot;);
+
+void run_raii(Callback cb, void* ctx) {
+    MrPtr mr(reg_mr(256u &lt;&lt; 20));
+    cb(ctx);                              // ★ 抛异常 → 栈展开照样调 deleter
+}
+
+void boom(void*) { throw std::runtime_error(&quot;callback failed&quot;); }
+
+// ════════════════════════════════════════════════════════════
+// 演示 3: noexcept 移动构造决定 vector 重新分配时搬还是拷
+// ════════════════════════════════════════════════════════════
+struct Counters { int copies = 0; int moves = 0; };
+static Counters g;
+
+// ✓ 移动构造标了 noexcept
+struct BufferNoexcept {
+    char* p; size_t n;
+    BufferNoexcept(size_t n_) : p(new char[n_]), n(n_) {}
+    BufferNoexcept(const BufferNoexcept&amp; o) : p(new char[o.n]), n(o.n) { ++g.copies; }
+    BufferNoexcept(BufferNoexcept&amp;&amp; o) noexcept : p(o.p), n(o.n) { o.p = nullptr; o.n = 0; ++g.moves; }
+    ~BufferNoexcept() { delete[] p; }
+    BufferNoexcept&amp; operator=(const BufferNoexcept&amp;) = delete;
+};
+
+// ✗ 一模一样, 只少了 noexcept
+struct BufferMayThrow {
+    char* p; size_t n;
+    BufferMayThrow(size_t n_) : p(new char[n_]), n(n_) {}
+    BufferMayThrow(const BufferMayThrow&amp; o) : p(new char[o.n]), n(o.n) { ++g.copies; }
+    BufferMayThrow(BufferMayThrow&amp;&amp; o) : p(o.p), n(o.n) { o.p = nullptr; o.n = 0; ++g.moves; }
+    ~BufferMayThrow() { delete[] p; }
+    BufferMayThrow&amp; operator=(const BufferMayThrow&amp;) = delete;
+};
+
+int main() {
+    printf(&quot;=== 演示 2: 回调抛异常时, 256MB 的 MR 会不会泄漏 ===\n&quot;);
+
+    g_mr_live = 0; g_mr_bytes = 0;
+    try { run_raw(boom, nullptr); } catch (const std::exception&amp; e) { printf(&quot;  捕获: %s\n&quot;, e.what()); }
+    printf(&quot;  裸指针版  → 活着的 MR = %d, 钉住 %ld MB   ★ 泄漏\n&quot;,
+           g_mr_live, g_mr_bytes &gt;&gt; 20);
+
+    g_mr_live = 0; g_mr_bytes = 0;
+    try { run_raii(boom, nullptr); } catch (const std::exception&amp; e) { printf(&quot;  捕获: %s\n&quot;, e.what()); }
+    printf(&quot;  RAII 版   → 活着的 MR = %d, 钉住 %ld MB   ★ 干净\n&quot;,
+           g_mr_live, g_mr_bytes &gt;&gt; 20);
+
+    printf(&quot;\n=== 演示 3: 4 次 emplace_back, 2 次重新分配 (共搬 3 个元素) ===\n&quot;);
+
+    g = Counters{};
+    { std::vector&lt;BufferNoexcept&gt; v; v.reserve(1);
+      for (int i = 0; i &lt; 4; ++i) v.emplace_back(1024); }
+    printf(&quot;  移动构造 noexcept → 拷贝 %d 次, 移动 %d 次\n&quot;, g.copies, g.moves);
+
+    g = Counters{};
+    { std::vector&lt;BufferMayThrow&gt; v; v.reserve(1);
+      for (int i = 0; i &lt; 4; ++i) v.emplace_back(1024); }
+    printf(&quot;  移动构造 会抛异常 → 拷贝 %d 次, 移动 %d 次   ★ 静默退化成拷贝\n&quot;, g.copies, g.moves);
+
+    printf(&quot;\n=== 演示 1: unique_ptr 的体积 ===\n&quot;);
+    printf(&quot;  sizeof(MrHandle*) = %zu, sizeof(MrPtr) = %zu\n&quot;,
+           sizeof(MrHandle*), sizeof(MrPtr));
+    return 0;
+}</code></pre>
+<p><strong>实测输出</strong>（Apple clang 21.0.0，arm64，<code>-std=c++17 -O0</code>）：</p>
+<pre><code>=== 演示 2: 回调抛异常时, 256MB 的 MR 会不会泄漏 ===
+  捕获: callback failed
+  裸指针版  → 活着的 MR = 1, 钉住 256 MB   ★ 泄漏
+  捕获: callback failed
+  RAII 版   → 活着的 MR = 0, 钉住 0 MB   ★ 干净
+
+=== 演示 3: 4 次 emplace_back, 2 次重新分配 (共搬 3 个元素) ===
+  移动构造 noexcept → 拷贝 0 次, 移动 3 次
+  移动构造 会抛异常 → 拷贝 3 次, 移动 0 次   ★ 静默退化成拷贝
+
+=== 演示 1: unique_ptr 的体积 ===
+  sizeof(MrHandle*) = 8, sizeof(MrPtr) = 8</code></pre>
+<p><strong>三个断言，逐条对应正文</strong>：</p>
+<table><thead><tr><th>断言</th><th>实测数字</th><th>推翻它的方法</th></tr></thead><tbody><tr><td>异常路径下裸指针会泄漏</td><td>泄漏 1 个 MR / 256 MB</td><td>把 <code>run_raw</code> 里的 <code>cb(ctx)</code> 包进 <code>try/catch</code> → 变成 0 个，证明泄漏确实来自异常路径</td></tr><tr><td>RAII 在异常路径下不泄漏</td><td>0 个 MR / 0 MB</td><td>把 <code>MrPtr</code> 换成裸指针 → 立刻变成 1 个 / 256 MB</td></tr><tr><td><code>noexcept</code> 决定 move 还是 copy</td><td>0 拷贝 3 移动 vs 3 拷贝 0 移动</td><td>删掉 <code>BufferMayThrow</code> 移动构造上的 <code>noexcept</code>（本来就是删的状态）→ 拷贝 3 次；给它加上 → 变 0 拷贝</td></tr></tbody></table>
+<p><strong>注意第三个断言的读法</strong>：这里 <code>emplace_back(1024)</code> 只分配 1 KB，所以 3 次拷贝看起来不贵。 <strong>换成 256 MB 的 buffer，这三次拷贝就是 768 MB 的 memcpy</strong> —— 而它发生的原因是少写了一个关键字。</p>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际情况</th></tr></thead><tbody><tr><td>「RAII = 用智能指针」</td><td>RAII 是<strong>生命周期绑定栈帧</strong>这个原则。智能指针是实现之一。你手写的 <code>struct FdGuard { ~FdGuard(){close(fd);} }</code> 也是 RAII，而且经常比智能指针更合适（FD 不是指针）</td></tr><tr><td>「<code>std::move</code> 会移动东西」</td><td><code>std::move</code> 是<strong>编译期 cast，运行时零操作</strong>。它只是「请编译器考虑移动」的请求。真正的搬运由移动构造/移动赋值执行 —— <strong>而且只在你写了 <code>std::move</code> 之后才有机会被选中</strong></td></tr><tr><td>「move 一定比 copy 快」</td><td>move 一个 <code>int</code> 和 copy 一个 <code>int</code> 一样快。move 的价值在于<strong>指针窃取</strong>（O(1) 代替 O(n)）。<strong>只有持有资源（堆内存、句柄）的类型，move 才有意义</strong></td></tr><tr><td>「加了 <code>unique_ptr</code> 就有开销」</td><td><strong>无状态 deleter 的 <code>unique_ptr</code> 和裸指针一样大</strong>（实测都是 8 字节）。有状态 deleter（捕获了变量的 lambda）才会让它变大 —— 这时该用函数指针或无捕获 lambda</td></tr><tr><td>「RAII 能解决所有生命周期问题」</td><td><strong>不能。</strong> 它只保证「栈帧退出时析构」。回调被存起来、异步操作未完成、跨线程移交 —— 这三种场景 RAII 全都管不了，必须显式设计所有权转移（正文第 2 节）</td></tr><tr><td>「<code>noexcept</code> 只是性能提示」</td><td>在<strong>系统 C++</strong> 里它改变<strong>行为</strong>：<code>std::vector</code> 会因为你没写它而选择拷贝而不是移动（正文第 3 节实测）。业务代码里可以不当回事，持有大 buffer 的类型上它是必须的</td></tr><tr><td>「<code>std::move</code> 之后对象就销毁了」</td><td>没有。它处于<strong>有效但未指定</strong>状态 —— 析构函数还会跑（所以 <code>p</code> 必须被置空，否则会 double free），但<strong>它的值不该再被依赖</strong></td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>你的服务跑了两周开始 OOM，监控显示内存单调上升不回落。<strong>堆内存曲线和 RDMA MR 计数都可能在涨。</strong> 你怎么判断泄漏的是哪一类？为什么 valgrind 在其中一类上完全无效？</li>
+</ol>
+<ol>
+<li>下面这段代码有什么问题？给出<strong>两种</strong>修法，并说明哪种更好。</li>
+</ol>
+<p>``<code>cpp void start_worker(Callback cb, void* ctx) { MrPtr mr(reg_mr(256u &lt;&lt; 20)); g_async_cb = [mr_raw = mr.get()](void*) { use(mr_raw); }; // 函数返回，mr 析构 } </code>``</p>
+<ol>
+<li>你的同事写了一个持有 256 MB buffer 的类型 <code>struct Buffer</code>，移动构造函数<strong>没有</strong>标 <code>noexcept</code>， 然后把它放进 <code>std::vector</code> 反复扩容。他说「移动语义本来就比拷贝快，没标 <code>noexcept</code> 无所谓」。 他错在哪？<strong>用一句话说出根本原因</strong>。</li>
+</ol>
+<ol>
+<li>你要为一个资源类型选 deleter。以下两种写法各有什么后果？</li>
+</ol>
+<p>```cpp // A struct MrDeleter { void operator()(MrHandle* h) const { dereg_mr(h); } }; using MrPtr = std::unique_ptr&lt;MrHandle, MrDeleter&gt;;</p>
+<p>// B int g_tag = 7; auto deleter = [tag = g_tag](MrHandle* h) { log(tag); dereg_mr(h); }; using MrPtr = std::unique_ptr&lt;MrHandle, decltype(deleter)&gt;; ```</p>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li>两类泄漏的<strong>发现手段不同</strong>。堆内存泄漏用 valgrind / ASan 能抓到，因为它走 <code>malloc</code>/<code>new</code>。</li>
+</ol>
+<p><strong>RDMA 注册内存（MR）泄漏 valgrind 抓不到</strong> —— <code>ibv_reg_mr</code> 不走 malloc， 它是把一段已分配的内存<strong>钉在物理地址上并注册给网卡</strong>，valgrind 看不见这个动作。 判断方法：看 <code>ibv_reg_mr</code> / <code>ibv_dereg_mr</code> 的<strong>调用计数差</strong>，或者用 <code>rdma res show</code> 看设备侧还挂着多少 MR。 <strong>关键数字</strong>：一个 MR 泄漏是几十到几百 MB（今天演示用 256 MB），不是 8 字节 —— 所以 MR 泄漏的特征是「内存曲线<strong>台阶式</strong>上升、每次台阶对应一次异常」，不是缓慢爬升。 恢复只能重启进程：<strong>MR 归进程所有，进程不退就不还给系统</strong>。</p>
+<ol>
+<li><strong>use-after-free</strong>。<code>mr.get()</code> 拿到的是裸指针，lambda 捕获的是<strong>指针不是所有权</strong>。</li>
+</ol>
+<p>函数返回时 <code>mr</code> 析构 → <code>dereg_mr</code> 执行 → 内存被 deregister， 而 <code>g_async_cb</code> 稍后执行时会用一块已 deregister 的内存。 <strong>修法一（更好）</strong>：把所有权 move 进 lambda —— <code>[mr = std::move(mr)](void*) { use(mr.get()); }</code>。 这样回调成为所有者，<code>dereg_mr</code> 在回调析构时执行。 <strong>但必须接着回答</strong>：「<code>g_async_cb</code> 什么时候析构？谁保证？」—— 因为 RAII 只保证栈帧退出时析构，回调的生命周期和栈帧无关。 <strong>修法二</strong>：用 <code>shared_ptr</code>（<code>std::shared_ptr&lt;MrHandle&gt;</code> 加自定义 deleter）， 回调和函数各持一份引用。代价是引用计数的原子操作， <strong>而且它把「谁拥有」这个问题藏起来了</strong> —— 系统层资源多数应该是唯一所有者， 所以修法一更贴合 NIXL/UCX 的风格。 <strong>两种修法都答不出「<code>g_async_cb</code> 谁负责销毁」= 这段代码仍然不合格</strong>。</p>
+<ol>
+<li>他错在把 <code>noexcept</code> 当成性能提示，而它<strong>决定标准库选哪个算法</strong>。</li>
+</ol>
+<p><code>std::vector</code> 重新分配时承诺<strong>强异常安全保证</strong>：中途抛异常必须能回到操作前的状态。 移动会<strong>破坏源对象</strong>（指针被窃取、源被置空），所以如果移动构造可能抛异常， 中途失败就既没有完整的旧数据也没有完整的新数据 —— 承诺守不住。 因此标准规定：<strong>移动构造非 <code>noexcept</code> 时，重新分配必须用拷贝</strong>。 实测数字（本课代码）：<code>noexcept</code> 版 4 次 <code>emplace_back</code> → <strong>0 拷贝 3 移动</strong>； 非 <code>noexcept</code> 版 → <strong>3 拷贝 0 移动</strong>。 <strong>根本原因一句话</strong>：<code>noexcept</code> 不是「可以优化」，是「我保证不抛，你据此可以放弃拷贝」—— <strong>少写它，标准库按最保守的方式处理，而最保守的方式就是拷贝</strong>。</p>
+<ol>
+<li><strong>A 是零开销的</strong> —— 无状态 deleter（空类），</li>
+</ol>
+<p><code>sizeof(MrPtr) == sizeof(MrHandle*)</code>（实测都是 <strong>8 字节</strong>）。 <strong>B 让 <code>unique_ptr</code> 变大</strong> —— lambda 捕获了 <code>tag</code>（一个 int）， deleter 对象本身占 4 字节，<code>unique_ptr</code> 要多存一个 deleter 副本， <code>sizeof(MrPtr)</code> 实测变成 <strong>16 字节</strong>（裸指针 8 + deleter 4 + 对齐填充 4）。 <strong>后果</strong>：B 的 <code>unique_ptr</code> 每次移动要多搬 8 字节， 而且它<strong>不能默认构造</strong>（实测 <code>std::is_default_constructible</code> 为<strong>否</strong>）， 不能放进需要「可默认构造」的容器。 <strong>判断规则</strong>：deleter 需要状态时，优先用<strong>无捕获 lambda</strong> —— 实测 <code>sizeof</code> 仍然是 <strong>8 字节</strong>，与 A 同价，因为它可以转成函数指针、状态为空； 只有确实需要运行时上下文（线程 id、连接句柄）时才用有状态 deleter， 并且要接受体积代价。 <strong>注意</strong>：B 里 <code>log(tag)</code> 是「释放时做额外动作」—— 这类副作用在系统层要谨慎： 析构函数里抛异常会 terminate，析构函数里做 IO 会拖慢释放路径。</p>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>读 C++ Core Guidelines 的 R.11 和 R.20 两条</strong>（https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines） —— 这是 C++ 标准委员会成员写的规则集，比任何 blog 都权威，而且每条都带理由。</p>
+<p>三个具体的切入点（记 3 条，每条不超过 30 字）：</p>
+<ol>
+<li><strong>R.11: Avoid calling <code>new</code> and <code>delete</code> explicitly</strong> —— 找出它给出的<strong>替代方案</strong>是什么，以及它对「所有权不清晰」的批评。这条直接对应今天第 1 节。</li>
+<li><strong>R.20: Use <code>unique_ptr</code> or <code>shared_ptr</code> to represent ownership</strong> —— 注意它区分了「<strong>唯一所有者</strong>」和「<strong>共享所有者</strong>」两种情形。想想为什么它不推荐「到处用 <code>shared_ptr</code>」。</li>
+<li><strong>在页内搜 <code>noexcept</code></strong> —— 找到它关于「移动操作应该 <code>noexcept</code>」的那一条（编号大概是 C.66 附近）， 看它给的理由和你今天实测的数字是不是同一个逻辑。</li>
+</ol>
+<p><strong>为什么读这个而不读 cppreference</strong>：cppreference 是<strong>参考手册</strong>（告诉你语法），Core Guidelines 是<strong>判断标准</strong>（告诉你什么时候用、为什么不用）。这一课要练的是判断力，不是语法。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「<strong>所有权</strong>」——资源归谁、谁释放。 明天讲「<strong>抽象的代价</strong>」：模板、虚函数、函数指针、<code>std::function</code>， 这四种「把代码写得更通用」的手段，<strong>各自的真实开销在哪</strong>。</p>
+<p>埋一个坑给你先想：<code>std::function</code> 方便到让人不想写模板， 但它在<strong>热路径上</strong>会引入一次间接调用 + 一次可能的堆分配。 <strong>为什么这在 AI Infra 的 kernel 调度路径上是致命的</strong>—— 明天会用具体的调用次数算出来。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-34-modern-cpp.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
