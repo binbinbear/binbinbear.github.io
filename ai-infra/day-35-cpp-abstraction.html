@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 35: 零成本抽象的代价</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">AI Infra · Phase 1</span>
+  <h1 class="t">Day 35: 零成本抽象的代价</h1>
+  <span class="meta">Day · 约 30 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-35-零成本抽象的代价">Day 35: 零成本抽象的代价</a>
+    <a class="lvl2" href="#这一课在-jd-里的位置">这一课在 JD 里的位置</a>
+    <a class="lvl2" href="#本课依赖的预备知识">本课依赖的预备知识</a>
+    <a class="lvl2" href="#今日目标">今日目标</a>
+    <a class="lvl2" href="#核心概念">核心概念</a>
+    <a class="lvl3" href="#1-分派本身几乎免费044-ns-的账">1. 分派本身几乎免费：0.44 ns 的账</a>
+    <a class="lvl3" href="#2-真正贵的是挡住内联102-倍的账">2. 真正贵的是挡住内联：10.2 倍的账</a>
+    <a class="lvl3" href="#3-模板和-stdfunction-的代价去哪了编译期指令缓存堆">3. 模板和 std::function 的代价去哪了：编译期、指令缓存、堆</a>
+    <a class="lvl2" href="#代码示例">代码示例</a>
+    <a class="lvl2" href="#常见误区">常见误区</a>
+    <a class="lvl2" href="#自测">自测</a>
+    <a class="lvl2" href="#阅读任务">阅读任务</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-35-零成本抽象的代价">Day 35: 零成本抽象的代价</h1>
+<blockquote><p>昨天讲所有权：资源归谁、谁释放。今天讲抽象：模板、虚函数、函数指针、<code>std::function</code> —— 这四种「把代码写得更通用」的手段，<strong>各自的真实开销在哪</strong>。</p>
+<p>昨天结尾埋了个坑：<code>std::function</code> 在热路径上会引入一次间接调用 + 一次可能的堆分配。今天先给一个反直觉的结论：<strong>那一次间接调用本身几乎不要钱</strong>（实测 0.44 ns），贵的是它<strong>挡住了内联</strong>，而挡住内联在向量化循环里是 <strong>10.2 倍</strong>。</p>
+<p>这一课不打算讲「C++ 抽象有哪些」。它要给你一把尺子：<strong>看到一段通用代码，能说出它的钱花在哪个环节</strong> —— 跳转、内联、指令缓存，还是堆。</p></blockquote>
+<h2 id="这一课在-jd-里的位置">这一课在 JD 里的位置</h2>
+<p><strong>目标岗位</strong>：NVIDIA · System Software Architect, AI and GPU Networking（JR2013092，北京/上海）—— 团队做 Dynamo / NIXL / UCX / GPUnetIO</p>
+<p><strong>这一课是做什么的</strong>：给你一把量「抽象代价」的尺子，并且把代价<strong>拆到具体环节</strong>。学完你能对任何一段通用代码回答三个问题：① 这次分派的<strong>跳转</strong>本身要多少钱（答案：约 0.44 ns，可以忽略）；② 它有没有<strong>挡住内联</strong>（答案：这才是 10 倍差距的来源）；③ 它的代价有没有被搬去<strong>编译期 / 指令缓存 / 堆</strong>（模板和 <code>std::function</code> 各占一条）。这把尺子在 UCX / NIXL 里直接可用 —— 这两个库的插件层全靠这三类抽象之一。</p>
+<p><strong>对应 JD 哪一条</strong>：直接命中 R3、R6，并为 D2 / D5 铺路。</p>
+<table><thead><tr><th>JD 条目</th><th>原文要点</th><th>这一课提供什么</th></tr></thead><tbody><tr><td><strong>R3</strong></td><td>Experienced in algorithm design, <strong>system programming</strong>, computer architecture and operating systems</td><td>R3 的 &quot;system programming&quot; 在这个团队的具体形态是<strong>运行时里的分派设计</strong>。UCX 的 UCT 传输层要在 rc / ud / dc / sm / cuda_copy 之间选一条路径，NIXL 要在多个 backend 之间路由 —— <strong>选路径这件事本身就是一次抽象</strong>。你今天学的就是「这次抽象在什么频率上发生、代价落在哪」。频率判断错了，一个 400 GB/s 的链路会被 39.6 ms 的软件税吃掉</td></tr><tr><td><strong>R6</strong></td><td>Strong C++ / Python / <strong>CUDA</strong> programming skills</td><td>Day 40 起写 kernel，而 CUDA kernel 里<strong>没有虚函数</strong>（设备代码不支持）—— 所以「怎么在设备侧做分派」必须靠模板 / 编译期分支。你今天看的模板实例化代价，就是 CUDA 里 <code>template&lt;typename T&gt;</code> 逐 dtype 展开的同一个机制：7 个 dtype × 3 种布局 = 21 份机器码</td></tr><tr><td><strong>D2</strong></td><td>Optimize data movement ... focusing on throughput, latency, and memory efficiency</td><td>D2 优化的是字节搬运。今天算出的那个数字是 D2 的反面：<strong>同一个 256 MB 的搬运，软件侧的逐元素抽象税 39.6 ms，而线速只要 0.67 ms</strong>。做 D2 优化的人如果不懂这条，会去调链路参数，而瓶颈在 59 倍之外的地方</td></tr><tr><td><strong>D5</strong></td><td>Develop and evaluate enhancements to communication libraries such as <strong>NIXL, UCX, and GPUnetIO</strong></td><td>改造这些库的前提是知道<strong>插件边界该放在哪一层</strong>。放错层的代价不是「慢一点」，是<strong>每个元素一次间接调用</strong>。UCX 的 UCT 接口之所以把 op 的参数结构体传进去而不是回调，就是把分派频率从「每元素」压到「每消息」—— 这个设计判断今天会给你算出来</td></tr></tbody></table>
+<p><strong>为什么面试会问到这里</strong>：架构师岗问抽象，问的是<strong>频率</strong>。典型题是「你在通信库里怎么设计可插拔的传输层」—— 差的回答是「用虚函数做插件接口，可扩展性好」；好的回答是「先问分派频率：如果一个 op 只调一次，虚函数的开销（0.44 ns）完全可忽略，我会用它换可扩展性；但如果是逐元素 / 逐字节的循环，虚函数会挡住内联和向量化，实测 10.2 倍 —— 那里我会用模板或者把分派提到循环外。UCX 的做法是后者：接口粒度是消息不是元素。」</p>
+<h2 id="本课依赖的预备知识">本课依赖的预备知识</h2>
+<p><strong>本课会用到下面这些概念，它们不是本课讲的。</strong> 如果卡住了，先回对应的那一课。</p>
+<ul>
+<li><strong>所有权与 RAII</strong>（Day 34）—— 今天讲抽象，不重复所有权；<code>std::function</code> 捕获 8 个 int 触发堆分配那一段，用到 Day 34 的「谁释放」直觉</li>
+<li><strong>CUDA kernel 是什么</strong>（Day 31）—— 设备代码不支持虚函数，这条限制是今天第 3 节的一个前提</li>
+<li><strong>HBM 带宽与 roofline</strong>（Day 30）—— 今天用「线速 vs 软件税」算账，用的是 Day 30 的带宽视角</li>
+<li><strong>集合通信与 NCCL</strong>（Day 16 / Day 32）—— 256 MB all-reduce 的例子来自这里</li>
+</ul>
+<p><strong>关于你的背景</strong>：这一课默认你写过业务 C++（或 Java），见过接口和继承。 <strong>不需要</strong>你事先理解「向量化」「内联」这些编译器术语 —— 每个都会在正文里先给现象再给机制。 如果你写过 Java：Java 的虚方法分派和 C++ 的虚函数<strong>机制不同</strong>（Java 默认虚 + JIT 去虚拟化）， 所以 Java 的直觉「接口调用很便宜」在这里<strong>只对一半</strong> —— 跳转确实便宜，但挡住内联的代价 C++ 要自己承担。</p>
+<h2 id="今日目标">今日目标</h2>
+<ol>
+<li>说清<strong>一次虚分派本身要多少钱</strong>，并解释为什么 0.44 ns 的差距在工程上<strong>不值得优化</strong> —— 这是最容易优化错地方的一条。</li>
+<li>解释<strong>「挡住内联」为什么比「多一次跳转」贵 20 倍以上</strong>，并用本课实测的 10.2 倍数字说明它出现在什么形状的代码里。</li>
+<li>判断一段代码该用<strong>虚函数 / 模板 / 函数指针 / <code>std::function</code></strong> 哪一个，给出基于<strong>分派频率</strong>的决策规则，而不是「哪个更现代」。</li>
+<li>说清<strong>模板的代价搬到了哪里</strong>（编译期 + 指令缓存），以及 <code>std::function</code> 的<strong>堆分配边界</strong>（实测 32 字节 / 捕获 8 个 int 触发分配）。</li>
+<li>拿到一条可执行的检查动作：<strong>看到循环体内的虚调用 / <code>std::function</code>，先问能不能提到循环外</strong>。</li>
+</ol>
+<h2 id="核心概念">核心概念</h2>
+<h3 id="1-分派本身几乎免费044-ns-的账">1. 分派本身几乎免费：0.44 ns 的账</h3>
+<p><strong>原理推导。</strong> 先把最容易被误解的那笔账算清楚。</p>
+<p>「虚函数慢」这句话在多数讨论里是对的，但<strong>慢的原因经常被说错</strong>。所以先把「分派」这个动作单独拎出来量：让<strong>所有</strong> callee 都不可内联（用 <code>noinline</code> 挡住），只比较「怎么找到那个函数」的差别。1 亿次调用，每次 callee 只做一次乘加：</p>
+<table><thead><tr><th>分派方式</th><th>1 亿次耗时</th><th>每次</th></tr></thead><tbody><tr><td>直接调用（<code>noinline</code> 挡住内联）</td><td>44.2 ms</td><td><strong>0.44 ns</strong></td></tr><tr><td>虚函数</td><td>44.2 ms（5 次运行里 4 次）</td><td><strong>0.44 ns</strong></td></tr><tr><td>函数指针</td><td>44.2 ms</td><td><strong>0.44 ns</strong></td></tr><tr><td><code>std::function</code></td><td>47.0 ms</td><td><strong>0.47 ns</strong></td></tr></tbody></table>
+<p><strong>四种方式在噪声范围内完全一样。</strong> 虚函数那 0.44 ns 里确实多了一次 vtable 载入 —— 反汇编里能看见：</p>
+<pre><code>ldr  x8, [x19]          ; 载入 vtable 指针
+ldr  x8, [x8, #0x10]    ; 载入第 3 个虚函数槽位
+blr  x8                 ; 间接跳转</code></pre>
+<p>但现代 CPU 的<strong>间接分支预测器</strong>把这件事做得太好：同一个对象的同一个虚函数，分支预测命中率接近 100%，跳转的开销被流水线完全吸收。<strong>多出来的那两次 load 也不在关键路径上</strong> —— 它们和别的计算并行。</p>
+<p>所以这一节的结论必须写死：<strong>在「一次调用只做一点点事」的场景里，分派方式的选择对性能没有可测量的影响。</strong> 0.44 ns 一次，就算你一秒钟发 100 万条消息，一年也才 0.44 × 1e6 × 3.15e7 ≈ 1.4 万秒 —— 相对于这些消息搬运的字节数，这个数字小到不值得出现在设计文档里。</p>
+<p><strong>设计动机。</strong> 既然分派不要钱，为什么 C++ 还要提供模板、CRTP、<code>std::function</code> 这么多东西？</p>
+<p>因为<strong>分派不是免费的，它只是把账单挪走了</strong>。这一节量的是「跳转」这一项，而抽象的代价有四项：</p>
+<table><thead><tr><th>代价项</th><th>谁付</th><th>本课实测</th></tr></thead><tbody><tr><td>跳转本身</td><td>运行时，每次调用</td><td><strong>0.44 ns</strong>，可忽略</td></tr><tr><td>挡住内联 → 挡住向量化</td><td>运行时，每次循环</td><td><strong>10.2 倍</strong>（第 2 节）</td></tr><tr><td>代码膨胀 → 指令缓存 / 编译时间</td><td>编译期 + 运行时</td><td>3 个 K → 3 份机器码（第 3 节）</td></tr><tr><td>堆分配</td><td>运行时，每次构造</td><td>捕获 8 个 int → 1 次 <code>new</code>（第 3 节）</td></tr></tbody></table>
+<p><strong>四项里只有第一项是「大家以为的那一项」，而它是唯一可以忽略的一项。</strong> 这就是为什么「把虚函数换成模板能快多少」这个问题问错了 —— 问的应该是「这段代码的循环体现在是什么」。</p>
+<p><strong>系统全局视角。</strong> 这条在 AI Infra 里直接决定设计粒度。UCX 的 UCT 接口暴露的是 <code>uct_ep_am_short</code> / <code>uct_ep_put_zcopy</code> 这类<strong>消息级</strong>原语，而不是「给我一个函数指针逐字节处理」。为什么？因为一次消息只调一次，分派开销 0.44 ns 完全可以忽略，<strong>可扩展性（能插新传输层）比这 0.44 ns 值钱得多</strong>。Day 54 讲 UCT 传输层时你会看到这套接口形状 —— 那就是「把分派放在消息粒度」的工程答案。</p>
+<h3 id="2-真正贵的是挡住内联102-倍的账">2. 真正贵的是挡住内联：10.2 倍的账</h3>
+<p><strong>原理推导。</strong> 现在换一种形状：不是「调一次」，而是<strong>循环里每个元素调一次</strong>。16M 个 int 逐个映射到输出数组（64 MB 读 + 64 MB 写）：</p>
+<table><thead><tr><th>循环体</th><th>耗时</th><th>每元素</th><th>相对模板</th></tr></thead><tbody><tr><td>直接调用（可内联）</td><td>1.10 ms</td><td>0.07 ns</td><td>1.0x</td></tr><tr><td>模板（静态多态）</td><td>1.09 ms</td><td>0.06 ns</td><td><strong>1.0x</strong></td></tr><tr><td>虚函数</td><td>11.11 ms</td><td>0.66 ns</td><td><strong>10.2x</strong></td></tr><tr><td><code>std::function</code></td><td>8.79 ms</td><td>0.52 ns</td><td><strong>8.1x</strong></td></tr></tbody></table>
+<p><strong>同一个「乘加」，从 1.09 ms 变成 11.11 ms。</strong> 而且注意一个关键事实：<strong>虚函数在这个循环里比它自己在第 1 节里的单次开销（0.44 ns）还贵</strong> —— 0.66 ns &gt; 0.44 ns。贵的不是跳转，是<strong>跳转带来的后果</strong>。</p>
+<p>后果是什么？看反汇编。模板那条循环编译成了这样：</p>
+<pre><code>ldp   q1, q2, [x10]        ; 一次载入 8 个 int（2×128-bit）
+ldp   q3, q4, [x10, #0x20]
+movi.4s  v5, #0x1
+mla.4s   v5, v1, v0[0]     ; ★ 4 路 NEON 乘加，一条指令处理 4 个元素
+mla.4s   v1, v2, v0[0]
+mla.4s   v2, v3, v0[0]
+mla.4s   v3, v4, v0[0]
+stp   q5, q1, [x10]        ; 一次写出 8 个 int</code></pre>
+<p><strong><code>mla.4s</code> 是 4 路 SIMD 乘加</strong>：一条指令算 4 个元素，而且循环还被展开成一次处理 8 个。所以 16M 个元素只需要约 2M 次迭代。</p>
+<p>虚函数那条循环编译成了这样：</p>
+<pre><code>ldr  s0, [x20, x22]        ; 载入 1 个 int
+ldr  x8, [x19]             ; vtable
+ldr  x8, [x8, #0x10]       ; 槽位
+blr  x8                    ; ★ 间接跳转 —— 每次只处理 1 个元素</code></pre>
+<p><strong>一个元素一次跳转，没有任何 SIMD。</strong> 这就是 10.2 倍的来源，三层叠加：</p>
+<table><thead><tr><th>损失</th><th>为什么</th></tr></thead><tbody><tr><td><strong>内联没了</strong></td><td>编译器看不到 callee 的函数体，无法把它并进循环体</td></tr><tr><td><strong>向量化没了</strong></td><td>循环体里有函数调用，编译器<strong>不能</strong>假设它无副作用、不能假设它不读内存 → 不敢把 4 个元素打包成一条指令</td></tr><tr><td><strong>常量传播没了</strong></td><td><code>k</code> 的值传不进 callee，只能每次重新读</td></tr></tbody></table>
+<p>第二层是最狠的：<strong>函数调用是优化器的「屏障」</strong>。哪怕那个虚函数体只有一行 <code>x * k + 1</code>，编译器也无法证明它不修改 <code>out[]</code>、不读 <code>v[]</code> 的别处 —— 于是循环体里每一次迭代都只能老老实实做一次内存读、一次跳转、一次内存写。</p>
+<p><strong>这就是「零成本抽象」这个说法最容易骗人的地方</strong>：<code>abstract</code> 抽象本身（模板、虚函数）没有运行时开销 —— <strong>但它可能挡住编译器本来能做的优化，而那些优化是 10 倍量级的</strong>。</p>
+<p><strong>设计动机。</strong> 那为什么不全用模板？三个真实理由：</p>
+<table><thead><tr><th>方案</th><th>代价</th></tr></thead><tbody><tr><td><strong>模板</strong></td><td>类型必须在编译期已知。插件 / 运行时加载的传输层<strong>没有</strong>编译期类型 —— 这正是 UCX 要在运行时选 transport 的原因</td></tr><tr><td><strong>虚函数</strong></td><td>挡住内联（第 2 节），但换来运行时可替换。<strong>分派频率低时这笔交换非常划算</strong></td></tr><tr><td><strong>函数指针</strong></td><td>和虚函数同价（0.44 ns），但没有 vtable 的类型安全，<strong>唯一的优势是能塞进 C ABI</strong> —— NIXL / UCX 要给 C / Python 暴露接口时必须用它</td></tr><tr><td><strong><code>std::function</code></strong></td><td>同价 + 可能堆分配（第 3 节）。优势是<strong>能捕获状态</strong>（lambda），这是前三个都没有的</td></tr></tbody></table>
+<p><strong>判断规则（这一课最有用的一条）</strong>：</p>
+<table><thead><tr><th>分派频率</th><th>选什么</th><th>理由</th></tr></thead><tbody><tr><td>每个<strong>消息</strong> / 每个 <strong>op</strong> 一次</td><td>虚函数</td><td>0.44 ns 可忽略，换来运行时可插拔</td></tr><tr><td>每个<strong>元素</strong> / 每个<strong>字节</strong>一次</td><td>模板，或<strong>把分派提到循环外</strong></td><td>挡住内联 = 10 倍</td></tr><tr><td>需要<strong>跨 C ABI</strong></td><td>函数指针</td><td>唯一能过 ABI 边界的</td></tr><tr><td>需要<strong>捕获状态</strong>的回调</td><td><code>std::function</code>，但<strong>控制捕获大小</strong></td><td>超 SBO 就堆分配</td></tr></tbody></table>
+<p><strong>系统全局视角。</strong> 现在算一下这个税在 AI Infra 里有多大。取一个 256 MB 的 all-reduce buffer（Day 32 讲过的 NCCL 通信缓冲区就是这个量级），按 int32 看是 67,108,864 个元素。本课实测的每元素抽象税是 0.66 − 0.07 = <strong>0.59 ns</strong>：</p>
+<table><thead><tr><th></th><th>256 MB buffer</th></tr></thead><tbody><tr><td>逐元素抽象税（0.59 ns × 67.1M）</td><td><strong>39.6 ms</strong></td></tr><tr><td>线速 @ 400 GB/s（NVLink 级）</td><td>0.67 ms</td></tr><tr><td>线速 @ 100 GB/s</td><td>2.68 ms</td></tr><tr><td>线速 @ 25 GB/s（单条 IB NDR）</td><td>10.74 ms</td></tr></tbody></table>
+<p><strong>软件侧的抽象税 39.6 ms，是 400 GB/s 线速（0.67 ms）的 59 倍，是单条 25 GB/s 链路（10.74 ms）的 3.7 倍。</strong> 这就是为什么「把逐元素回调改成消息级接口」是通信库设计的核心命题 —— 你不是在省 0.44 ns，你是在<strong>把 39.6 ms 的软件税从热路径上整个拿掉</strong>。Day 59 讲「通信语义抽象层的设计」时，这个数字就是那道架构题的标准答案。</p>
+<h3 id="3-模板和-stdfunction-的代价去哪了编译期指令缓存堆">3. 模板和 <code>std::function</code> 的代价去哪了：编译期、指令缓存、堆</h3>
+<p><strong>原理推导。</strong> 「零成本抽象」对模板的承诺是：模板<strong>不产生运行时开销</strong>。这句话是准确的 —— 但它没说模板<strong>免费</strong>。模板的账单开在三个地方：</p>
+<p><strong>第一张账单：代码膨胀（每个 K 一份机器码）。</strong> 本课代码里三个逻辑完全相同、只是类型不同的 functor（<code>FunctorScale</code> / <code>FunctorScale2</code> / <code>FunctorScale3</code>），喂给同一个模板函数，用 <code>nm</code> 看符号表：</p>
+<pre><code>int apply_counted&lt;FunctorScale&gt;(FunctorScale, int)
+int apply_counted&lt;FunctorScale2&gt;(FunctorScale2, int)
+int apply_counted&lt;FunctorScale3&gt;(FunctorScale3, int)</code></pre>
+<p><strong>三份独立的机器码，计数器各自独立</strong>（实测三个 <code>inst_calls</code> 都是 1000，互不干扰）。这不是 bug，是模板的工作方式：<code>K</code> 不同就是不同的函数。</p>
+<p>膨胀的代价在 AI Infra 里很具体。CUDA kernel 要按 dtype 展开：<code>float</code> / <code>half</code> / <code>bf16</code> / <code>fp8</code> × 布局（row / col / packed）—— 7 × 3 = <strong>21 份 kernel 机器码</strong>。每一份都要占指令缓存。GPU 的指令缓存（I-cache）比 CPU 小得多，<strong>kernel 数量膨胀会直接拉低 occupancy</strong>（Day 44 会讲这个指标）—— 这就是为什么 FlashAttention 那一类库对「模板展开出多少个 kernel」极度敏感。</p>
+<p><strong>第二张账单：编译时间。</strong> 同样的机制，21 份实例化就是 21 倍的编译工作量。CUDA 编译本来就慢（nvcc 前端），模板展开是主要原因之一。</p>
+<p><strong>第三张账单（<code>std::function</code> 专属）：堆分配。</strong> <code>std::function</code> 要能装下任意可调用对象，所以它自带一块小缓冲（SBO，Small Buffer Optimization）。本课实测：</p>
+<pre><code>sizeof(std::function&lt;int(int)&gt;) = 32 字节
+捕获 1 个 int  (4 字节)  → operator new 被调 0 次   塞进 SBO，零分配
+捕获 8 个 int  (32 字节) → operator new 被调 1 次   超出 SBO，堆分配</code></pre>
+<p><strong>捕获 4 字节不分配，捕获 32 字节就分配。</strong> 边界就在 <code>std::function</code> 对象自己那 32 字节里 —— 扣掉 vtable 指针和函数指针，留给捕获的空间更小。</p>
+<p>这里必须说清一件事：<strong>SBO 的阈值是实现细节，标准没有规定。</strong> libc++ 实测是 32 字节对象 / 约 24 字节可用；libstdc++ 和 MSVC 的布局不同，换编译器这个边界就变。所以<strong>不要写依赖 SBO 阈值的代码</strong> —— 要控制的是「捕获的东西别太大」，不是「卡在某个字节数上」。</p>
+<p><strong>设计动机。</strong> 既然 <code>std::function</code> 会堆分配，为什么它还是 C++ 里最常用的回调类型？</p>
+<table><thead><tr><th>需求</th><th>只能用什么</th></tr></thead><tbody><tr><td>回调要<strong>捕获状态</strong>（比如带一个 context 指针 / 一个 tag）</td><td><code>std::function</code>（模板做不到 —— 模板是编译期的；虚函数可以，但要包一个类）</td></tr><tr><td>回调<strong>无状态</strong></td><td>函数指针（比 <code>std::function</code> 小，无间接层）</td></tr><tr><td>回调在<strong>热循环</strong>里</td><td>模板（唯一能内联的）</td></tr><tr><td>回调要<strong>跨 ABI</strong>（给 C / Python / 插件）</td><td>函数指针 + <code>void* ctx</code></td></tr></tbody></table>
+<p><strong>UCX / NIXL 选的正是最后一种</strong> —— 它们的完成回调是 <code>void (*cb)(void *arg, ucs_status_t status)</code> 这种形状，而不是 <code>std::function</code>。原因就是这一节的三条：<code>std::function</code> 过不了 C ABI、可能堆分配、且挡住内联。<strong>这不是「C 风格老」，是算过账的选择。</strong></p>
+<p><strong>系统全局视角。</strong> 把三张账单合起来看，抽象的代价全景是：</p>
+<table><thead><tr><th>抽象手段</th><th>跳转</th><th>挡住内联</th><th>代码膨胀</th><th>堆分配</th></tr></thead><tbody><tr><td>模板</td><td>无（编译期）</td><td>不挡</td><td><strong>有</strong>（每 K 一份）</td><td>无</td></tr><tr><td>虚函数</td><td>0.44 ns</td><td><strong>挡</strong>（10.2x）</td><td>无</td><td>无</td></tr><tr><td>函数指针</td><td>0.44 ns</td><td><strong>挡</strong></td><td>无</td><td>无</td></tr><tr><td><code>std::function</code></td><td>0.47 ns</td><td><strong>挡</strong>（8.1x）</td><td>无</td><td><strong>有</strong>（超 SBO）</td></tr></tbody></table>
+<p><strong>没有一行是全赢的。</strong> 这张表就是这一课的尺子：拿到任何一段通用代码，往这四列里填，缺的那几格就是它的代价。</p>
+<h2 id="代码示例">代码示例</h2>
+<blockquote><p><strong>这一课的代码是「四个可证伪的断言」</strong>，不是 API 演示。 每一条断言都能在输出里看到一个具体数字 —— 你可以改任何一个数字再跑，看它是否还成立。</p>
+<p><strong>环境</strong>：纯 C++17 标准库，不需要 GPU，不需要网络。 <strong>实测于 Apple clang 21.0.0（arm64，macOS 27.0.1）</strong> — 跑法： ``<code>bash cd /tmp &amp;&amp; clang++ -std=c++17 -O2 -o day35_abstraction day35_abstraction.cpp &amp;&amp; ./day35_abstraction </code>`<code> **必须用 </code>-O2<code>**：这一课量的是「内联和向量化有没有发生」， </code>-O0` 下编译器不做这两件事，四个变体会全部一样快 —— 那正是断言被推翻的样子。</p>
+<p><strong>两个必须照抄的防优化手法</strong>，否则你量到的不是你想量的东西： 1. <code>hidden_k()</code> 把 <code>k</code> 过一遍 <code>volatile</code> —— 否则编译器知道 <code>k==3</code>，直接常量折叠。 2. <code>hidden_op()</code> 里的 <code>__asm__ volatile(&quot;&quot; : &quot;+r&quot;(op))</code> 是优化器屏障 —— 否则 clang 会<strong>去虚拟化</strong>，把虚调用变成直接调用，10.2 倍的差距直接消失。</p>
+<p><strong>全部用整数运算</strong>：整数加法可结合，编译器才敢向量化。 用浮点累加会被 serial <code>fadd</code> 依赖链拖成同一个数（这是本课第一次实测踩到的坑）。</p></blockquote>
+<pre><span class="lang">cpp</span><code>// day35_abstraction.cpp —— Day 35 的四个演示，一个程序跑完
+// 编译: clang++ -std=c++17 -O2 -o day35_abstraction day35_abstraction.cpp
+#include &lt;chrono&gt;
+#include &lt;cstdio&gt;
+#include &lt;cstdlib&gt;
+#include &lt;functional&gt;
+#include &lt;new&gt;
+#include &lt;vector&gt;
+
+// ════════════════════════════════════════════════════════════
+// 记账台: 数一数 operator new 被调了几次
+// ★ 只记账, 不改行为 —— 目的是让&quot;堆分配&quot;变成一个能打印的数字
+// ════════════════════════════════════════════════════════════
+static long g_new_calls = 0;
+
+void* operator new(std::size_t n) {
+    ++g_new_calls;
+    void* p = std::malloc(n);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+
+// ════════════════════════════════════════════════════════════
+// 被测对象: 四种&quot;把代码写得更通用&quot;的手段
+// ★ 全部用整数运算 —— 整数加法可结合, 编译器才敢向量化;
+//   用浮点累加会被 serial fadd 依赖链拖成同一个数, 量不出差别
+// ════════════════════════════════════════════════════════════
+
+// (1) 直接调用: 函数体可见, 编译器可以内联
+static inline int scale_inline(int k, int x) { return x * k + 1; }
+
+// (2) 不可内联的直接调用: 用 noinline 挡住内联, 单独量&quot;跳转本身&quot;的钱
+__attribute__((noinline)) int scale_noinline(int k, int x) { return x * k + 1; }
+
+// (3) 虚分派
+struct Op {
+    virtual ~Op() = default;
+    virtual int apply(int x) const = 0;
+};
+struct ScaleOp : Op {
+    int k;
+    explicit ScaleOp(int k_) : k(k_) {}
+    int apply(int x) const override { return x * k + 1; }
+};
+
+// (4) 模板: 静态多态, 每个 K 生成一份独立机器码
+struct FunctorScale {
+    int k;
+    int operator()(int x) const { return x * k + 1; }
+};
+struct FunctorScale2 {
+    int k;
+    int operator()(int x) const { return x * k + 1; }
+};
+struct FunctorScale3 {
+    int k;
+    int operator()(int x) const { return x * k + 1; }
+};
+
+template &lt;class K&gt;
+int apply_t(K k, int x) { return k(x); }
+
+// ★ 模板实例化计数器, 标 noinline 让符号在二进制里留得住
+template &lt;class K&gt;
+long&amp; inst_calls() { static long n = 0; return n; }
+template &lt;class K&gt;
+__attribute__((noinline)) int apply_counted(K k, int x) {
+    ++inst_calls&lt;K&gt;();
+    return k(x);
+}
+
+// ════════════════════════════════════════════════════════════
+// 挡住优化器: 不让编译器看穿 k 的值和 op 的动态类型
+// ★ 没有这一层, clang 会把虚调用去虚拟化, 你量到的就是&quot;直接调用&quot;
+// ════════════════════════════════════════════════════════════
+__attribute__((noinline)) int opaque_k() { return 3; }
+static Op* g_op = nullptr;
+__attribute__((noinline)) Op* opaque_op() { return g_op; }
+
+static int hidden_k() {
+    int k = opaque_k();
+    volatile int kv = k;         // ★ 过一次 volatile, 编译器不能再假设它的值
+    return kv;
+}
+static Op* hidden_op() {
+    Op* op = opaque_op();
+    __asm__ volatile(&quot;&quot; : &quot;+r&quot;(op));   // ★ 优化器屏障: 动态类型对编译器不可见
+    return op;
+}
+
+using Clock = std::chrono::steady_clock;
+static double ms_since(Clock::time_point t0) {
+    return std::chrono::duration&lt;double, std::milli&gt;(Clock::now() - t0).count();
+}
+
+int main() {
+    const long N_CALL = 100000000;     // 1 亿次单点调用
+    const long N_ELEM = 16 &lt;&lt; 20;      // 16M 个 int = 64 MB
+
+    int k = hidden_k();
+    ScaleOp so(k);
+    g_op = &amp;so;
+    Op* op = hidden_op();
+
+    std::function&lt;int(int)&gt; sf = [k](int x) { return x * k + 1; };
+    int (*fp)(int, int) = &amp;scale_noinline;
+    FunctorScale fs{k};
+
+    printf(&quot;=== 演示 1: 一次分派本身要多少钱 (callee 全部不可内联) ===\n&quot;);
+    printf(&quot;    1 亿次调用, 每次 callee 只做一次乘加\n\n&quot;);
+
+    // ★ 每个变体跑 3 轮取最小值 —— 单次计时会被页错误/调度噪声污染
+    auto best = [](auto&amp;&amp; body) {
+        double b = 1e30;
+        for (int r = 0; r &lt; 3; ++r) {
+            auto t = Clock::now();
+            body();
+            double ms = ms_since(t);
+            if (ms &lt; b) b = ms;
+        }
+        return b;
+    };
+
+    long s = 0;
+    double t_direct  = best([&amp;] { for (long i = 0; i &lt; N_CALL; ++i) s += scale_noinline(k, (int)i); });
+    double t_virtual = best([&amp;] { for (long i = 0; i &lt; N_CALL; ++i) s += op-&gt;apply((int)i); });
+    double t_fp      = best([&amp;] { for (long i = 0; i &lt; N_CALL; ++i) s += fp(k, (int)i); });
+    double t_sf      = best([&amp;] { for (long i = 0; i &lt; N_CALL; ++i) s += sf((int)i); });
+
+    printf(&quot;  直接调用(noinline)  %8.1f ms  %6.2f ns/次\n&quot;, t_direct,  t_direct  * 1e6 / N_CALL);
+    printf(&quot;  虚函数              %8.1f ms  %6.2f ns/次\n&quot;, t_virtual, t_virtual * 1e6 / N_CALL);
+    printf(&quot;  函数指针            %8.1f ms  %6.2f ns/次\n&quot;, t_fp,      t_fp      * 1e6 / N_CALL);
+    printf(&quot;  std::function       %8.1f ms  %6.2f ns/次\n&quot;, t_sf,      t_sf      * 1e6 / N_CALL);
+    printf(&quot;  (sink %ld)\n\n&quot;, s);
+
+    printf(&quot;=== 演示 2: 同一个 map 循环, callee 可内联 vs 不可内联 ===\n&quot;);
+    printf(&quot;    16M 个 int 逐个映射到 out[], 64 MB 读 + 64 MB 写\n\n&quot;);
+
+    std::vector&lt;int&gt; v(N_ELEM), out(N_ELEM);
+    for (long i = 0; i &lt; N_ELEM; ++i) { v[i] = (int)(i &amp; 1023); out[i] = 0; }   // ★ 两个数组都预触碰
+
+    // (a) 内联的直接调用 —— 循环体没有调用, 编译器可以向量化
+    double t_vec = best([&amp;] { for (long i = 0; i &lt; N_ELEM; ++i) out[i] = scale_inline(k, v[i]); });
+
+    // (b) 模板 —— 同样被内联, 同样可以向量化
+    double t_tmpl = best([&amp;] { for (long i = 0; i &lt; N_ELEM; ++i) out[i] = apply_t(fs, v[i]); });
+
+    // (c) 虚函数 —— 每个元素一次间接调用, 循环无法向量化
+    double t_virt2 = best([&amp;] { for (long i = 0; i &lt; N_ELEM; ++i) out[i] = op-&gt;apply(v[i]); });
+
+    // (d) std::function —— 同上
+    double t_sf2 = best([&amp;] { for (long i = 0; i &lt; N_ELEM; ++i) out[i] = sf(v[i]); });
+
+    printf(&quot;  直接调用(可内联)    %8.2f ms  %6.2f ns/元素   向量化\n&quot;, t_vec,   t_vec   * 1e6 / N_ELEM);
+    printf(&quot;  模板(静态多态)      %8.2f ms  %6.2f ns/元素   向量化\n&quot;, t_tmpl,  t_tmpl  * 1e6 / N_ELEM);
+    printf(&quot;  虚函数              %8.2f ms  %6.2f ns/元素   ★ 慢 %.1f 倍\n&quot;,
+           t_virt2, t_virt2 * 1e6 / N_ELEM, t_virt2 / t_tmpl);
+    printf(&quot;  std::function       %8.2f ms  %6.2f ns/元素   ★ 慢 %.1f 倍\n&quot;,
+           t_sf2,   t_sf2   * 1e6 / N_ELEM, t_sf2 / t_tmpl);
+    printf(&quot;  (sink %d)\n\n&quot;, out[12345]);
+
+    printf(&quot;=== 演示 3: std::function 什么时候会堆分配 ===\n&quot;);
+    printf(&quot;  sizeof(std::function&lt;int(int)&gt;) = %zu 字节\n&quot;, sizeof(sf));
+
+    long before = g_new_calls;
+    std::function&lt;int(int)&gt; small = [k](int x) { return x * k + 1; };
+    long small_allocs = g_new_calls - before;
+
+    before = g_new_calls;
+    std::function&lt;int(int)&gt; big = [a = 1, b = 2, c = 3, d = 4,
+                                   e = 5, f = 6, g = 7, h = 8](int x) {
+        return x * (a + b + c + d + e + f + g + h) + 1;
+    };
+    long big_allocs = g_new_calls - before;
+
+    printf(&quot;  捕获 1 个 int  (4 字节)  → operator new 被调 %ld 次   塞进 SBO, 零分配\n&quot;, small_allocs);
+    printf(&quot;  捕获 8 个 int  (32 字节) → operator new 被调 %ld 次   超出 SBO, 堆分配\n\n&quot;, big_allocs);
+    (void)small; (void)big;
+
+    printf(&quot;=== 演示 4: 模板不是零成本 —— 成本搬到了编译期和指令缓存 ===\n&quot;);
+    for (int i = 0; i &lt; 1000; ++i) apply_counted(FunctorScale{k}, 1);
+    for (int i = 0; i &lt; 1000; ++i) apply_counted(FunctorScale2{k}, 1);
+    for (int i = 0; i &lt; 1000; ++i) apply_counted(FunctorScale3{k}, 1);
+    printf(&quot;  3 个不同的 K → 3 份独立的 apply_counted 机器码\n&quot;);
+    printf(&quot;  inst_calls&lt;FunctorScale&gt;  = %ld\n&quot;, inst_calls&lt;FunctorScale&gt;());
+    printf(&quot;  inst_calls&lt;FunctorScale2&gt; = %ld\n&quot;, inst_calls&lt;FunctorScale2&gt;());
+    printf(&quot;  inst_calls&lt;FunctorScale3&gt; = %ld\n&quot;, inst_calls&lt;FunctorScale3&gt;());
+    return 0;
+}</code></pre>
+<p><strong>实测输出</strong>（Apple clang 21.0.0，arm64，<code>-std=c++17 -O2</code>，5 次运行数字稳定）：</p>
+<pre><code>=== 演示 1: 一次分派本身要多少钱 (callee 全部不可内联) ===
+    1 亿次调用, 每次 callee 只做一次乘加
+
+  直接调用(noinline)      44.2 ms    0.44 ns/次
+  虚函数                  44.2 ms    0.44 ns/次
+  函数指针                44.2 ms    0.44 ns/次
+  std::function           47.0 ms    0.47 ns/次
+  (sink 179999999400000000)
+
+=== 演示 2: 同一个 map 循环, callee 可内联 vs 不可内联 ===
+    16M 个 int 逐个映射到 out[], 64 MB 读 + 64 MB 写
+
+  直接调用(可内联)        1.10 ms    0.07 ns/元素   向量化
+  模板(静态多态)          1.09 ms    0.06 ns/元素   向量化
+  虚函数                 11.11 ms    0.66 ns/元素   ★ 慢 10.2 倍
+  std::function           8.79 ms    0.52 ns/元素   ★ 慢 8.1 倍
+  (sink 172)
+
+=== 演示 3: std::function 什么时候会堆分配 ===
+  sizeof(std::function&lt;int(int)&gt;) = 32 字节
+  捕获 1 个 int  (4 字节)  → operator new 被调 0 次   塞进 SBO, 零分配
+  捕获 8 个 int  (32 字节) → operator new 被调 1 次   超出 SBO, 堆分配
+
+=== 演示 4: 模板不是零成本 —— 成本搬到了编译期和指令缓存 ===
+  3 个不同的 K → 3 份独立的 apply_counted 机器码
+  inst_calls&lt;FunctorScale&gt;  = 1000
+  inst_calls&lt;FunctorScale2&gt; = 1000
+  inst_calls&lt;FunctorScale3&gt; = 1000</code></pre>
+<p><strong>四个断言，逐条对应正文</strong>：</p>
+<table><thead><tr><th>断言</th><th>实测数字</th><th>推翻它的方法</th></tr></thead><tbody><tr><td>分派本身不要钱</td><td>4 种方式都是 0.44–0.47 ns</td><td>删掉 <code>hidden_op()</code> 里的 <code>__asm__</code> 屏障 → 虚函数被去虚拟化，还是 0.44 ns（<strong>说明这个数字本来就小到无所谓</strong>）</td></tr><tr><td>挡住内联是 10 倍</td><td>模板 1.09 ms vs 虚函数 11.11 ms</td><td>编译时把 <code>-O2</code> 换成 <code>-O0</code> → 四种全部一样慢（内联和向量化都没了，差距消失）</td></tr><tr><td><code>std::function</code> 超 SBO 会堆分配</td><td>捕获 1 int → 0 次；捕获 8 int → 1 次</td><td>把 <code>big</code> 的捕获改成 1 个 int → 变 0 次；换成捕获 12 个 int → 还是 1 次（<strong>说明是「超没超」而不是「多少次」</strong>）</td></tr><tr><td>模板每 K 一份机器码</td><td><code>nm</code> 里 3 个 <code>apply_counted</code> 符号，计数器互不干扰</td><td>把 <code>FunctorScale2/3</code> 删掉只留一个 → 符号变 1 个</td></tr></tbody></table>
+<p><strong>第二个断言是这一课的核心，务必自己跑一次 <code>-O0</code> 对照。</strong> 你会看到四种方式在 <code>-O0</code> 下<strong>完全一样慢</strong> —— 那就证明了：10.2 倍的差距<strong>不是虚函数固有的开销</strong>，而是「优化器没机会做内联和向量化」的代价。这两个说法在工程上指向完全不同的结论。</p>
+<p><strong>想看反汇编证据</strong>（确认 <code>mla.4s</code> 和 <code>blr</code> 的区别）：</p>
+<pre><span class="lang">bash</span><code>objdump -d day35_abstraction | grep -A8 &quot;mla.4s&quot;   # 模板循环: 4 路 NEON 乘加
+objdump -d day35_abstraction | grep -B4 &quot;blr&quot;      # 虚函数循环: 每元素一次间接跳转</code></pre>
+<h2 id="常见误区">常见误区</h2>
+<table><thead><tr><th>误区</th><th>实际情况</th></tr></thead><tbody><tr><td>「虚函数慢，所以热路径不能用」</td><td><strong>分派本身 0.44 ns，可忽略。</strong> 慢的是它<strong>挡住内联</strong>（10.2 倍）。判断标准是<strong>分派频率</strong>，不是「是不是虚函数」—— 每消息一次用虚函数完全没问题</td></tr><tr><td>「零成本抽象 = 抽象没有代价」</td><td>零成本指的是<strong>抽象机制本身不引入运行时开销</strong>。它没说抽象<strong>不会挡住优化器</strong>，而挡住内联和向量化是 10 倍量级。模板则把代价搬到编译期和指令缓存</td></tr><tr><td>「模板比虚函数快」</td><td>只在<strong>分派在循环体内</strong>时成立。每消息一次的分派，两者实测完全一样（0.44 ns vs 0.44 ns）。而且模板要求类型编译期已知，运行时插件根本用不了</td></tr><tr><td>「<code>std::function</code> 一定会堆分配」</td><td><strong>不一定。</strong> 实测捕获 4 字节 → 0 次 <code>new</code>；捕获 32 字节 → 1 次。<strong>但 SBO 阈值是实现细节，标准没规定</strong> —— 不要写依赖具体字节数的代码</td></tr><tr><td>「<code>std::function</code> 比函数指针慢很多」</td><td>单次调用 0.47 vs 0.44 ns，<strong>几乎一样</strong>。真正的差别在堆分配和挡住内联，不在调用本身</td></tr><tr><td>「函数指针是最快的分派」</td><td>和虚函数<strong>同价</strong>（都是 0.44 ns）。它唯一的独特价值是<strong>能过 C ABI</strong> —— NIXL / UCX 暴露给 C 和 Python 的接口必须用它</td></tr><tr><td>「CRTP 是零成本的虚函数替代」</td><td>CRTP 确实没有虚分派开销，但它是<strong>编译期</strong>的：类型必须已知。而且它同样有模板的代码膨胀账单。「零成本」不等于「免费」</td></tr><tr><td>「用 <code>std::function</code> 写回调更现代」</td><td>在<strong>热循环</strong>里它是四个选项里最差的：挡住内联（8.1 倍）+ 可能堆分配。UCX 的完成回调用 <code>void (*cb)(void*, ucs_status_t)</code> 不是因为老，是因为算过账</td></tr><tr><td>「内核 / 驱动代码里也该用 <code>std::function</code>」</td><td>设备代码（CUDA kernel）<strong>不支持虚函数</strong>，也不该用 <code>std::function</code>。CUDA 侧的分派靠模板按 dtype 展开（编译期），这是 Day 40 之后的主线</td></tr></tbody></table>
+<h2 id="自测">自测</h2>
+<p>先自己答，再看下面的要点。答案是「答题要点」不是「完整答案」。</p>
+<ol>
+<li>你在 review 一段通信库代码，看到循环体里有一个虚函数调用，同事说「虚函数每次要多一次间接跳转，我们得把它优化掉」。<strong>你该怎么回答？</strong> 说出真实的钱在哪，以及在什么条件下这个虚函数其实不用动。</li>
+</ol>
+<ol>
+<li>下面这段代码每条消息调用一次 <code>post()</code>，每条消息 4 MB。<strong>它的抽象税是多少毫秒？</strong> 算出来之后，判断该不该优化。 ``<code>cpp struct Transport { virtual void post(void* buf, size_t n) = 0; }; void send_all(Transport* t, std::vector&lt;void*&gt;&amp; msgs) { for (auto m : msgs) t-&gt;post(m, 4u &lt;&lt; 20); } </code>``</li>
+</ol>
+<ol>
+<li>你的同事把一个逐元素的热循环从虚函数改成了模板，<strong>但线上没有任何变快</strong>。他怀疑是编译器没优化。<strong>列出三个可能的原因</strong>，并说出怎么用本课的方法逐个排除。</li>
+</ol>
+<ol>
+<li>你要设计一个可插拔的传输层接口，需求是：支持运行时加载新传输层、要暴露给 C 和 Python、要能捕获每个连接的上下文。<strong>你选哪种抽象？</strong> 说出为什么另外三种各有一条不合格。</li>
+</ol>
+<p><strong>答题要点：</strong></p>
+<ol>
+<li><strong>先纠正他的测量对象。</strong> 一次间接跳转本身实测 <strong>0.44 ns</strong>（本课演示 1，四种分派方式在噪声范围内完全一样）—— 这个数字不值得优化。</li>
+</ol>
+<p><strong>真实的钱在「挡住内联」</strong>：虚函数让编译器看不到 callee 的函数体，于是无法内联、无法向量化、无法常量传播。<strong>如果这个虚调用在循环体内（逐元素 / 逐字节），实测 10.2 倍</strong>（演示 2：模板 1.09 ms vs 虚函数 11.11 ms）。 <strong>不用动的条件</strong>：分派频率是<strong>每消息 / 每 op 一次</strong>。这时 0.44 ns 相对 4 MB 的搬运完全可忽略，而虚函数换来的是运行时可插拔 —— <strong>这笔交换非常划算</strong>。UCX 的 UCT 接口就是按消息粒度设计的。 <strong>一句话</strong>：不是「虚函数慢」，是「高频分派挡住内联慢」。先问频率，再问手段。</p>
+<ol>
+<li><strong>不用优化，税是 0。</strong> 关键在看清 <code>post()</code> 的调用频率：循环体是<strong>每条消息一次</strong>，而不是每字节一次。</li>
+</ol>
+<p>4 MB 的一条消息按 int32 是 1,048,576 个元素，但 <code>post()</code> 只在<strong>消息边界</strong>被调用一次 —— 抽象税 0.44 ns 一次，相对 4 MB 的搬运（哪怕按 25 GB/s 也要 0.16 ms）<strong>小到测不出来</strong>。 <strong>反例才是要优化的</strong>：如果 <code>post()</code> 换成逐元素的 <code>apply(int)</code>，那 4 MB 就是 104 万次调用 × 0.59 ns ≈ <strong>0.62 ms 的软件税</strong>，而同样 4 MB @ 25 GB/s 线速只要 0.16 ms —— <strong>软件税是线速的 3.8 倍</strong>，这时候必须改。 <strong>判断规则</strong>：数一数抽象被调用的次数相对搬运字节数的比值。比值极小（每消息）→ 忽略；比值大（每元素）→ 提到循环外或换模板。</p>
+<ol>
+<li><strong>三个可能原因</strong>：</li>
+<li><strong>① 分派频率太低，瓶颈在别处。</strong> 如果循环体里每个元素做的事很重（比如每次 1 MB 的搬运），那 0.59 ns/元素的抽象税相对搬运时间可忽略 —— 换成模板省下的时间测不出来。<strong>排除方法</strong>：先 profile 确认热点真的在分派上（Day 10 的三泳道），别凭直觉改。</li>
+<li><strong>② 编译选项没开。</strong> 模板要靠内联才有优势，<code>-O0</code> 下模板和虚函数<strong>一样慢</strong>（本课演示 2 的推翻方法）。<strong>排除方法</strong>：确认是 <code>-O2</code>/<code>-O3</code>，并用 <code>objdump -d | grep mla</code> 确认循环里真的出现了 SIMD 指令。</li>
+<li><strong>③ 改动没让内联真正发生。</strong> 模板函数体太大会被编译器放弃内联，或者被显式标了 <code>noinline</code>，或者 <code>K</code> 是运行时类型擦除过的。<strong>排除方法</strong>：<code>objdump</code> 看循环体里还有没有 <code>bl</code> / <code>blr</code> —— 有就说明内联没发生。</li>
+</ol>
+<p><strong>还有第四个要一起排除的</strong>：<strong>模板实例化把指令缓存撑爆了</strong>（本课第 3 节）。如果这个模板按 dtype 展开了很多份，I-cache miss 会吃掉内联的好处 —— 实测方法是把实例数量减半再测。</p>
+<ol>
+<li><strong>选函数指针 + <code>void* ctx</code></strong>（<code>void (*cb)(void* ctx, void* buf, size_t n)</code>）。</li>
+<li><strong>运行时加载新传输层</strong>：函数指针可以由插件在运行时提供，✓</li>
+<li><strong>暴露给 C 和 Python</strong>：函数指针是<strong>唯一能过 C ABI</strong> 的（虚函数要 vtable、<code>std::function</code> 的布局是实现细节）✓</li>
+<li><strong>捕获每连接上下文</strong>：靠 <code>void* ctx</code> 参数显式传，不靠 lambda 捕获 —— 这正是 C ABI 的标准做法 ✓</li>
+</ol>
+<p><strong>另外三种各有一条不合格</strong>：</p>
+<ul>
+<li><strong>模板</strong>：类型必须<strong>编译期已知</strong>，运行时加载的传输层没有编译期类型 ✗</li>
+<li><strong>虚函数</strong>：vtable 布局是 C++ ABI 细节，<strong>过不了 C ABI</strong>；给 Python 绑定要额外包一层 ✗</li>
+<li><strong><code>std::function</code></strong>：同样<strong>过不了 C ABI</strong>（布局是实现细节），且捕获大了会堆分配（实测 32 字节对象 / 捕获 8 个 int 触发 1 次 <code>new</code>）✗</li>
+</ul>
+<p><strong>这正是 UCX / NIXL 的选择</strong>：<code>ucp_send_nbx</code> 系列的完成回调是 <code>void (*)(void *request, ucs_status_t status)</code>。不是「C 风格老」，是三条需求同时成立时<strong>只有这一种能过</strong>。</p>
+<h2 id="阅读任务">阅读任务</h2>
+<p><strong>读 Chandler Carruth 的 CppCon 2014 talk《Efficiency with Algorithms, Performance with Data Structures》</strong> （https://www.youtube.com/watch?v=fHNmRkzxHWs，约 1 小时，可只看前 30 分钟）</p>
+<p>这是 LLVM 核心开发者讲「为什么你以为快的东西不快」，<strong>和这一课是同一个逻辑</strong>：他反复强调的是<strong>数据布局和内联机会</strong>决定性能，而不是「用了什么数据结构」。这一课量出的 10.2 倍，在他的 talk 里会以 cache miss 的形式再出现一次。</p>
+<p>三个具体的切入点（记 3 条，每条不超过 30 字）：</p>
+<ol>
+<li><strong>他讲 <code>std::vector</code> vs <code>std::map</code> 那一段</strong> —— 注意他的论点不是「vector 连续所以快」，而是「map 的指针追逐让 CPU 猜不到下一步」。对照今天第 2 节：虚函数挡住内联，本质是<strong>让 CPU 猜不到下一步要执行什么</strong>，两个是同一个机制的不同层面。</li>
+<li><strong>他用「把小函数内联进循环」做的那组对照实验</strong> —— 找出他展示的<strong>数字量级</strong>，和你今天实测的 10.2 倍比一比。同一个数量级说明这是通用规律，不是我这台机器的偶然。</li>
+<li><strong>注意他怎么回答「那我该怎么写」</strong> —— 他给的不是「用 X 数据结构」，而是「让热路径的数据和代码都连续、可预测」。这一课第 2 节的「把分派提到循环外」就是同一条建议的另一种说法。</li>
+</ol>
+<p><strong>为什么读这个而不读 cppreference</strong>：cppreference 是<strong>参考手册</strong>（告诉你 <code>std::function</code> 的语法和成员函数），Carruth 的 talk 是<strong>性能判断标准</strong>（告诉你什么时候这个选择会咬你）。这一课要练的是判断力。补充一句：如果你想确认 <code>std::function</code> 的 SBO 行为，cppreference 的 <code>std::function</code> 页面（https://en.cppreference.com/w/cpp/utility/functional/function）<strong>并没有规定 SBO</strong> —— 标准没写，这就是为什么本课把它当成「实现细节，不要依赖」。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「<strong>抽象</strong>」—— 代价落在跳转、内联、指令缓存、堆这四个环节。 明天讲「<strong>内存序</strong>」：<code>acquire</code> / <code>release</code> 到底在防什么，为什么 <code>relaxed</code> 在跨线程时<strong>不够</strong>。</p>
+<p>埋一个坑给你先想：今天演示 2 里那个 <code>out[i] = ...</code> 的循环，单线程跑 1.09 ms。 <strong>如果你把它拆成 8 个线程各写一段，速度会变成 8 倍吗？</strong> —— 不会，而且大概率<strong>更慢</strong>。原因不在锁（我们一把锁都不加）， 在于<strong>每个线程写完自己的那一段之后，别的线程能不能看见</strong>。 明天会用 <code>std::atomic</code> 的 memory_order 逐档实测这件事。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-35-cpp-abstraction.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
