@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 32：竞争格局： 为什么有的行业谁做都赚钱</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 32：竞争格局： 为什么有的行业谁做都赚钱</h1>
+  <span class="meta">Day 32 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-32竞争格局-为什么有的行业谁做都赚钱">Day 32：竞争格局： 为什么有的行业谁做都赚钱</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-31">本课依赖的前课（Day 31）</a>
+    <a class="lvl3" href="#把第三问翻个面">把第三问翻个面</a>
+    <a class="lvl3" href="#四种格局同一条街上的四种生意">四种格局：同一条街上的四种生意</a>
+    <a class="lvl3" href="#为什么需求好不给你钱">为什么「需求好」不给你钱</a>
+    <a class="lvl3" href="#一个假设的例子同一条街从-1-家开到-10-家">一个假设的例子：同一条街，从 1 家开到 10 家</a>
+    <a class="lvl3" href="#门槛高为什么可能反而薄利">门槛高，为什么可能反而薄利</a>
+    <a class="lvl2" href="#2-关键概念">2. 关键概念</a>
+    <a class="lvl3" href="#进入门槛和护城河是两个不同的东西">「进入门槛」和「护城河」是两个不同的东西</a>
+    <a class="lvl3" href="#四种格局和几个词的关系">四种格局和几个词的关系</a>
+    <a class="lvl2" href="#3-深入一点">3. 深入一点</a>
+    <a class="lvl3" href="#为什么没有门槛的生意会计利润会被压到机会成本">为什么没有门槛的生意，会计利润会被压到机会成本</a>
+    <a class="lvl3" href="#反例边界什么时候玩家少-利润高不成立">反例边界：什么时候「玩家少 = 利润高」不成立</a>
+    <a class="lvl3" href="#这条逻辑什么时候反过来需求快速增长期">这条逻辑什么时候反过来：需求快速增长期</a>
+    <a class="lvl3" href="#这条逻辑怎么接到-day-4-和-day-5-的估值">这条逻辑怎么接到 Day 4 和 Day 5 的估值</a>
+    <a class="lvl3" href="#一个可以带走的检查顺序">一个可以带走的检查顺序</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一需求好-行业赚钱">误解一：「需求好 = 行业赚钱」</a>
+    <a class="lvl3" href="#误解二进入门槛高-利润厚">误解二：「进入门槛高 = 利润厚」</a>
+    <a class="lvl3" href="#误解三行业集中度高-龙头有定价权">误解三：「行业集中度高 = 龙头有定价权」</a>
+    <a class="lvl3" href="#误解四垄断是世界上最赚钱的生意">误解四：「垄断是世界上最赚钱的生意」</a>
+    <a class="lvl3" href="#误解五玩家都在扩产说明这个行业好">误解五：「玩家都在扩产，说明这个行业好」</a>
+    <a class="lvl3" href="#误解六技术领先就是门槛">误解六：「技术领先就是门槛」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#4-个必须记住的词">4 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-4-和-day-5">回到 Day 4 和 Day 5</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-32竞争格局-为什么有的行业谁做都赚钱">Day 32：竞争格局： 为什么有的行业谁做都赚钱</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 一个行业赚不赚钱，主要不看需求大不大，而看「有多少人能不付代价地进来做同一件事」——进来的人越多，超额利润被磨得越平。</strong> <strong>2. 完全竞争、垄断竞争、寡头、垄断不是四个「好坏等级」，而是同一个连续谱上的四段；它们决定的是利润被谁拿走，不是需求有多少。</strong> <strong>3. 门槛高不等于利润厚：门槛挡住的是「进入」，挡不住「价格管制、持续重投入、产能过剩、需求方集中」——这四件事都能让一个高门槛行业的利润薄如纸。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-31">本课依赖的前课（Day 31）</h3>
+<p>昨天 Day 31 教了三问：谁付钱、为什么付、他能不能不付。今天这一课只接着第三问往下走。</p>
+<p>但开头先把一件事说清楚：<strong>「他能不能不付」和今天要讲的「别人能不能进来」，是两个不同的东西，不是同一个东西的两种说法。</strong></p>
+<p>前者站在客户那一侧问：客户换一家，要付什么代价？后者站在对手那一侧问：别人开一家跟我一模一样的，要付什么代价？前者决定<strong>客户的钱留不留得住</strong>，后者决定<strong>我的利润会不会被分走</strong>。两者经常同时出现，但完全可以分开——比如电网的客户物理上走不掉（Day 31 讲的物理锁定），可这跟「别人能不能再建一张电网」完全是两件事。</p>
+<p>今天还会用到 Phase 1 的两处：</p>
+<ul>
+<li><strong>Day 4 的估值思路</strong>——把未来的钱折算到今天。竞争格局决定的是「未来那些钱还在不在」，这一课讲的就是怎么判断这件事。</li>
+<li><strong>Day 7 的利润表</strong>——毛利率是收入减直接成本。竞争格局最直接的作用，就是把毛利率一点点磨平。</li>
+</ul>
+<h3 id="把第三问翻个面">把第三问翻个面</h3>
+<p>Day 31 说，利润是被竞争吃掉的，不是被需求吃掉的。那竞争到底是怎么吃的？</p>
+<p>打个比方：你家楼下有一家水果店，生意不错。老板赚的钱里有一部分是「超额」的——比他把店面租出去、自己去打工赚得多。这部分钱不是因为他更努力，是因为他占了一个好位置。</p>
+<p>接下来会发生什么？只要开水果店的门槛不高，三个月内隔壁会出现第二家、第三家。水果是一样的水果，客人还是那些客人，价格被拉平。老板还是每天早起进货、还是那么辛苦，但超额那一截没了。</p>
+<p><strong>需求一分钱没少，生意变差了。</strong> 这就是竞争格局要讲的事。</p>
+<h3 id="四种格局同一条街上的四种生意">四种格局：同一条街上的四种生意</h3>
+<p>竞争格局这个词听起来很学术，其实就是数两件事：<strong>做同一件事的人有多少个，他们做出来的东西像不像。</strong></p>
+<p>按这两条可以排出四段。要先说明：<strong>这四段是同一个连续谱上的四个位置，不是四个互相独立的分类。</strong> 现实里的行业都落在中间某处，而且会随时间移动——今天还是第三段，过几年滑回第一段很常见。</p>
+<p><strong>第一段：完全竞争。</strong> 做的人很多，做出来的东西几乎一样，谁也定不了价。</p>
+<p>早市的菜摊就是这一段。你卖青菜，隔壁也卖青菜，客人分不出区别，所以价格是市场给的，不是你给的。你想贵两毛，客人转身就走。</p>
+<p>这一段的特征是：<strong>没有超额利润，也没有谁特别重要。</strong> 谁退出都无所谓，谁进来也不影响价格。</p>
+<p><strong>第二段：垄断竞争。</strong> 做的人还是很多，但每家做的东西略有不同。</p>
+<p>一条街上有十家奶茶店，口味、装修、位置各有差别。客人认某一家，愿意为它多付两块钱，但差别不大。</p>
+<p>这一段最容易被看错：<strong>它看起来像「有品牌、有差异化」，实际的竞争压力跟第一段差不多。</strong> 因为差别太小，客人随时能换一家。所谓「差异化」在这里只值两块钱。</p>
+<p><strong>第三段：寡头。</strong> 做的人只剩三五家，每家都大到不能忽视。</p>
+<p>这就像一个城市里的几支球队：只有这几支，球迷要看球只能从里面挑。理论上几支球队可以默契地不降价、不抢人，一起赚舒服的钱。但只要有一家不守规矩开始抢，其他几家只能跟进，最后大家一起把利润打薄。</p>
+<p><strong>寡头是最不稳定的一段。</strong> 它可能长期赚得很舒服，也可能在一次价格战里把利润打没。</p>
+<p><strong>第四段：垄断。</strong> 只有一家。</p>
+<p>演唱会场内的官方周边摊位：场内只此一家，卖什么价就是什么价。你想买，只能在这里买。</p>
+<p>但垄断也有两种，必须分开看：<strong>一种是别人做不到</strong>（技术、专利、独有的位置），<strong>一种是别人不被允许做</strong>（牌照）。这两种的后果完全不同——前者靠竞争格局吃饭，后者靠政策吃饭。后者才是明天那个悬念的答案所在。</p>
+<h3 id="为什么需求好不给你钱">为什么「需求好」不给你钱</h3>
+<p>把上面四段摆在一起，就能看清一个反直觉的结论：<strong>需求好不好，跟赚不赚钱关系很弱。</strong></p>
+<p>买菜的需求是刚性的，每个人每天都要吃。但卖菜这件事落在第一段——做的人太多，东西一样，价格由市场定。所以菜摊老板赚的是辛苦钱，不是超额利润。</p>
+<p>反过来，某个小众爱好（比如手工皮具）需求小得可怜，做的人却更少，东西也不完全一样，于是落在第二段甚至第三段。需求小，照样有超额利润。</p>
+<p><strong>决定利润能不能留住的，不是「有多少人要」，而是「有多少人能来抢」。</strong></p>
+<p>这里要特别小心一个常见的偷换：<strong>「需求好」和「赚钱」是两个不同的东西，不是一件事的两种说法。</strong> 前者讲的是市场容量，后者讲的是利润留存。报告里最爱写的是前者，赚钱靠的是后者。</p>
+<h3 id="一个假设的例子同一条街从-1-家开到-10-家">一个假设的例子：同一条街，从 1 家开到 10 家</h3>
+<p>光讲道理不够，下面拿一组数字走一遍。<strong>以下数字全部是假设的例子，只用来说明机制，不代表任何真实公司或行业。</strong></p>
+<p>假设一条街上有 N 家一模一样的面馆，街上的总需求固定在每天 1000 碗，原料成本每碗 5 元，每家店的固定成本（房租、人工、设备）每天 2000 元。</p>
+<table><thead><tr><th>面馆数量</th><th>每家每天卖</th><th>售价</th><th>每碗毛利</th><th>每家每天利润</th></tr></thead><tbody><tr><td>1 家</td><td>1000 碗</td><td>25 元</td><td>20 元</td><td>18000 元</td></tr><tr><td>2 家</td><td>500 碗</td><td>25 元</td><td>20 元</td><td>8000 元</td></tr><tr><td>4 家</td><td>250 碗</td><td>22 元</td><td>17 元</td><td>2250 元</td></tr><tr><td>10 家</td><td>100 碗</td><td>20 元</td><td>15 元</td><td>负 500 元</td></tr></tbody></table>
+<p>看这张表要注意两件事：</p>
+<p><strong>第一，售价在往下掉。</strong> 从 2 家到 4 家，售价从 25 掉到 22——人多了就要抢客，抢客最直接的手段就是降价。这一列就是竞争格局在价格上的样子。</p>
+<p><strong>第二，最后一行是亏的。</strong> 街上的总需求一点没变（还是 1000 碗），但 10 家面馆每家都在亏。原因不是没人吃面，是因为固定成本摊不动了：每天 2000 元的固定成本，只卖 100 碗，每碗要摊 20 元，比毛利还高。</p>
+<p><strong>这就是「需求好不等于赚钱」的完整机制：需求决定总量，格局决定每个人能分到多少、还能不能留住成本。</strong></p>
+<p>Day 31 讲过规模效应：固定成本摊薄了，每份的利润才出来。这里是同一件事的反面——<strong>摊不薄，就亏钱</strong>。所以竞争格局差的行业有一个共同症状：所有玩家都在拼命扩规模想把固定成本摊薄，结果把价格压得更低。这是很多行业周期性崩盘的原型，Day 14 讲经济周期时提过产能周期的形状，就是这个。</p>
+<h3 id="门槛高为什么可能反而薄利">门槛高，为什么可能反而薄利</h3>
+<p>现在回答昨天留下的那个悬念。</p>
+<p>直觉告诉我们：门槛高 → 进来的人少 → 利润厚。<strong>这条直觉在很多行业成立，但不是处处成立。</strong> 有四种情况会让高门槛行业的利润照样很薄：</p>
+<p><strong>第一种：门槛是牌照，而牌照换来了价格管制。</strong> 自来水、电网、燃气这类生意，别人不被允许做，客户也物理上走不掉（Day 31 讲的物理锁定）。看起来完美。但正因为客户完全跑不掉，价格通常被政府管着——你想涨 30%，听证会先拦下来。<strong>门槛挡住了竞争者，也顺手挡住了你涨价的权利。</strong></p>
+<p><strong>第二种：门槛是重资产，进来之后还要持续重投入。</strong> 假设一家公司花 100 亿建了一条产线（门槛很高，别人建不起），但这条产线每五年就要大修一次、每八年技术就落后一代要重建。门槛是真的，但门槛换来的利润要不断吐回去。<strong>收入稳定，现金流却常年紧张。</strong> 这正是 Day 10 讲过的「收入涨但现金枯竭」那一类形态。</p>
+<p><strong>第三种：门槛挡住了进入者，但挡不住产能过剩。</strong> 假设某个行业需要 50 亿的初始投入才能开工，所以玩家不多。但只要行情好，这几家会同时扩产——门槛挡住的是新玩家，挡不住老玩家自己加码。等到产能超过需求，价格战照样打起来。<strong>门槛决定「有多少人」，不决定「有多少产量」。</strong></p>
+<p><strong>第四种：门槛挡住了卖方竞争，但买方一样集中。</strong> 假设一个行业只有三家供应商，门槛极高。但它的客户只有两家大买家。供应商之间不竞争了，可两家买家联合起来压价，供应商照样没有议价能力。<strong>门槛解决的是「卖方有多少人」，不解决「买方有多少人」。</strong> Day 31 那个给两家车企供货的零部件厂就是这个形状。</p>
+<p>把这四种摆在一起，就能得出一条更准确的表述：<strong>门槛决定超额利润「有没有可能被留住」，但管制、重投入、产能过剩、买方集中这四件事，决定它「实际上留不留得住」。</strong></p>
+<hr>
+<h2 id="2-关键概念">2. 关键概念</h2>
+<p>下面这些词是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>竞争格局</strong> —— 一个行业里有多少个卖家、他们卖的东西像不像、谁说了算。它决定的是超额利润留不留得住。</p>
+<p><strong>完全竞争</strong> —— 做的人很多、卖的东西几乎一样、谁也定不了价的状态。菜摊就是。</p>
+<p><strong>垄断竞争</strong> —— 做的人很多，但每家略有不同。注意这个词里的「垄断」很弱：它只表示「各有一点小差别」，不表示有定价权。</p>
+<p><strong>寡头</strong> —— 只有三五家在做，每家都大到不能忽视。几家可以默契合作，也可以互相打价格战。</p>
+<p><strong>垄断</strong> —— 只有一家在做。要分清「别人做不到」和「别人不被允许做」，两者性质完全不同。</p>
+<p><strong>进入门槛</strong> —— 一个人想开一家跟你一样的店，要花多少钱、费多少事、要等多久。门槛高不等于利润厚，第 1 节已经拆过四种例外。</p>
+<p><strong>产能过剩</strong> —— 行业里所有工厂加起来能生产的东西，比市场要的多。产能过剩时，价格战几乎躲不掉。</p>
+<p><strong>行业集中度</strong> —— 前几名玩家加起来占了多少市场份额（比如前三名合计占 70%）。集中度高说明玩家少，但<strong>集中度高不等于利润高</strong>，这一课第 3 节会专门讲这个反例。</p>
+<p><strong>价格管制</strong> —— 政府规定这个行业的售价不能随便涨。门槛最高的行业最容易被管制，因为客户跑不掉。</p>
+<p><strong>经济利润</strong> —— Day 31 讲过：扣掉「投入的钱和时间本来能赚多少」之后的利润。没有门槛的生意，会计利润会被竞争压到刚好等于机会成本，经济利润接近零。</p>
+<h3 id="进入门槛和护城河是两个不同的东西">「进入门槛」和「护城河」是两个不同的东西</h3>
+<p>这两个词在报告里经常混着用，但它们<strong>不是同一个东西的两种形态，而是两个不同的东西</strong>：</p>
+<ul>
+<li><strong>进入门槛</strong>回答的是「别人要花多大代价才能开始跟你做一样的事」。</li>
+<li><strong>护城河</strong>回答的是「别人已经开始做了，为什么还是赚不到你的钱」。</li>
+</ul>
+<p>区别在哪？<strong>门槛是一次性的，护城河是持续性的。</strong> 假设你花 100 亿建了产线，门槛很高；但如果这个技术三年后被开源复制、你年年要重建产线，那门槛很高、护城河很浅。反过来，一个品牌的口碑不花大钱就能建立，但建立之后别人花多少钱也抄不走——那是门槛低、护城河深。</p>
+<p>所以「这家公司的进入门槛很高」这句话，只回答了半个问题。剩下半个明天 Day 33 专门讲。今天只需要记住：<strong>门槛管「进来」，护城河管「进来之后」。</strong></p>
+<h3 id="四种格局和几个词的关系">四种格局和几个词的关系</h3>
+<table><thead><tr><th>格局</th><th>做的人</th><th>东西像不像</th><th>能不能自己定价</th><th>典型形态</th></tr></thead><tbody><tr><td>完全竞争</td><td>很多</td><td>几乎一样</td><td>不能</td><td>早市菜摊</td></tr><tr><td>垄断竞争</td><td>很多</td><td>略有不同</td><td>只能微调</td><td>一条街的奶茶店</td></tr><tr><td>寡头</td><td>三五家</td><td>相似</td><td>能，但要提防价格战</td><td>一个城市里的几支球队</td></tr><tr><td>垄断</td><td>一家</td><td>独一无二</td><td>能，但可能被管制</td><td>场内官方周边摊位</td></tr></tbody></table>
+<p>这张表最值得记住的是第三列和第四列的对比：<strong>「东西像不像」决定了「能不能定价」，而「做的人有多少」只决定了价格战容易不容易打起来。</strong> 很多人只看「玩家数量」，忽略了「产品是否同质」——后者往往更能说明定价权。</p>
+<p>再往深一层看，这四段的定价能力不是线性递增的：<strong>从完全竞争到垄断竞争，定价能力几乎没变（只值两块钱的差别）；从垄断竞争到寡头，才开始有实质性的定价权；从寡头到垄断，定价权反而可能被管制收走。</strong> 这就是为什么「垄断最赚钱」这个直觉不可靠——第 4 节会专门拆它。</p>
+<hr>
+<h2 id="3-深入一点">3. 深入一点</h2>
+<p>前面两节讲的是「怎么看」。这一节补上「为什么这样看」——把竞争格局背后的经济逻辑说清楚。<strong>这一节是全篇唯一讲理论的地方，控制在三成以内。</strong></p>
+<h3 id="为什么没有门槛的生意会计利润会被压到机会成本">为什么没有门槛的生意，会计利润会被压到机会成本</h3>
+<p>Day 31 讲过<strong>经济利润</strong>：把「投入的钱和时间本来能赚多少」也扣掉之后的利润。今天把它和竞争格局接上。</p>
+<p>假设你开一家面馆，一年卖 100 万，成本 80 万，会计利润 20 万。看起来赚钱。但如果你投进去的本金是 200 万，而这笔钱放在别的行当能稳定赚 10%（也就是 20 万），那你的经济利润是 0。</p>
+<p>关键在于：<strong>只要一门生意没有门槛，会计利润就会被竞争压到刚好等于机会成本。</strong> 不是因为需求消失了，而是因为不断有人看到「这里有钱赚」然后冲进来，直到超额那一截被磨平。</p>
+<p>这解释了为什么第 1 节那张表里 10 家面馆全都亏钱——不是因为没人吃面，是因为<strong>在第一段格局里，超额利润在数学上不存在</strong>。你辛苦一年赚的钱，只等于把店租出去加自己去打工的钱。</p>
+<p><strong>所以「需求好」是必要条件，不是充分条件。</strong> 真正决定利润能不能留住的，是有多少人能不付代价地进来分。</p>
+<h3 id="反例边界什么时候玩家少-利润高不成立">反例边界：什么时候「玩家少 = 利润高」不成立</h3>
+<p>集中度高、玩家少，直觉上应该赚钱。<strong>这条逻辑有四个地方会失效</strong>，说清楚比只讲结论重要。</p>
+<p><strong>第一，玩家少，但产品同质。</strong> 假设某个行业只有四家工厂，产能占全球一半，但它们生产的东西在物理上完全一样，客户不认牌子只认价格。<strong>这时候价格战照样打，因为没有人有理由不降价。</strong> 玩家数量少不等于有定价权，产品是否同质才决定定价权。</p>
+<p><strong>第二，玩家少，但需求方更少。</strong> 前面的零部件厂例子已经说过：三家供应商对两家买家，供应商照样被压价。<strong>议价能力看的是双边的人数对比，不是单边的人数。</strong></p>
+<p><strong>第三，玩家少，但产能严重过剩。</strong> 四家工厂都在扩产，产能是需求的两倍。<strong>产能过剩的时候，价格会被压到现金成本附近</strong>——低于这个价，卖一单亏一单，但停产的损失更大，所以大家还在卖。</p>
+<p><strong>第四，玩家少，但被管制。</strong> 牌照行业和公用事业，门槛最高，玩家最少，价格却常常被听证会、限价令压着。</p>
+<p><strong>反过来说，什么时候「玩家少 = 利润高」真的成立？</strong> 需要同时满足：产品有差别（客户认牌子或认规格）、产能不过剩、买方分散、没有被限价。四条缺一条，结论都可能不成立。</p>
+<h3 id="这条逻辑什么时候反过来需求快速增长期">这条逻辑什么时候反过来：需求快速增长期</h3>
+<p>还有一种情况会让第一段格局的行业短期赚钱：<strong>需求在快速膨胀。</strong></p>
+<p>假设一个市场每年增长 50%，头几年即使不断有新玩家进来，大家也都能赚到钱，因为蛋糕变大的速度快过被分掉的速度。这不是门槛起作用，是增速在起作用。</p>
+<p><strong>但它不改变长期结论。</strong> 增速放缓之后，格局才是决定性的——而且增速放缓往往和产能过剩同时到来，因为扩张期的投资在增速下来之后才投产。Day 14 讲过周期股为什么不能看当期利润，原因就在这里：周期顶部的利润来自产能短缺，而产能短缺是下一轮过剩的起点。</p>
+<h3 id="这条逻辑怎么接到-day-4-和-day-5-的估值">这条逻辑怎么接到 Day 4 和 Day 5 的估值</h3>
+<p>把这一课和 Day 4、Day 5 连起来，链路是这样的：</p>
+<p><strong>先看格局（今天）→ 再判断利润能不能持续（Day 5）→ 最后用倍数或现金流折现标价（Day 4）。</strong></p>
+<p>顺序不能倒。倒过来做，就是先看到一个便宜的倍数，再回头给自己找理由解释它为什么便宜——这是 Day 17 讲过的锚定陷阱。</p>
+<p>具体一点：一家公司市盈率 8 倍，看起来很便宜。但如果它落在第一段格局、而且行业还在持续有新玩家进场，那 8 倍可能一点都不便宜，因为那 8 倍对应的利润明年就可能被磨掉。反过来，一家 30 倍的公司如果落在第三段、产品有差别、产能不过剩、买方分散，30 倍可能反而合理。</p>
+<p><strong>同样的倍数，在不同格局里的含义完全不同。</strong> 这就是 Day 5 说「成长股和周期股的市盈率不能直接比」的更一般形式：不只是成长和周期的差别，是竞争格局的差别。</p>
+<h3 id="一个可以带走的检查顺序">一个可以带走的检查顺序</h3>
+<p>以后看到「这个行业空间很大」「这个行业门槛很高」这类说法，按这个顺序过一遍，比记住一堆名词有用：</p>
+<ol>
+<li><strong>做的人有多少</strong> —— 前三名合计占多少份额？有没有新玩家正在进场？</li>
+<li><strong>东西像不像</strong> —— 客户换一家，损失什么？如果什么都不损失，这一栏就危险。</li>
+<li><strong>产能够不够</strong> —— 行业产能是需求的几倍？有没有在建的产能？</li>
+<li><strong>买方有几个</strong> —— 客户是成千上万散客，还是三五个大买家？</li>
+<li><strong>价格管不管</strong> —— 这个行业的价格能不能自己定？</li>
+<li><strong>赚的钱能不能变成现金</strong> —— 有没有持续的大额资本开支？（Day 9 的内容）</li>
+</ol>
+<p>前五问决定这门生意的利润<strong>能不能持续</strong>，第六问决定利润<strong>是不是真的</strong>。</p>
+<p><strong>这套顺序只用来判断一个说法靠不靠谱，不用来做买卖决定。</strong> 它回答的是「这个说法跳过哪些前提」，不是「验证完该怎么做」——后者是每个人自己的事。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一需求好-行业赚钱">误解一：「需求好 = 行业赚钱」</h3>
+<p><strong>为什么错：</strong> 需求只回答了「有多少人要」，没回答「有多少人能来抢」。买菜、吃饭、寄快递，需求都极大，也都是淘汰率最高的行当。</p>
+<p>回到第 1 节那张表：街上总需求始终是每天 1000 碗，一碗没少，但 10 家面馆每家都在亏。<strong>需求决定总量，格局决定每个人分到多少。</strong></p>
+<p>正确的问法不是「需求大不大」，而是「需求大，但有多少人能进来分」。</p>
+<h3 id="误解二进入门槛高-利润厚">误解二：「进入门槛高 = 利润厚」</h3>
+<p><strong>为什么错：</strong> 这条最容易被报告里的措辞带着走。门槛挡住的是「进入」，挡不住四件事：价格管制、持续重投入、产能过剩、买方集中。第 1 节已经逐个拆过。</p>
+<p>一个更准确的表述是：<strong>门槛决定超额利润「有没有可能被留住」，而这四件事决定它「实际上留不留得住」。</strong></p>
+<h3 id="误解三行业集中度高-龙头有定价权">误解三：「行业集中度高 = 龙头有定价权」</h3>
+<p><strong>为什么错：</strong> 集中度只数了卖方的人数，没看产品和买方。</p>
+<p>假设某个行业前三名占 70% 份额，但三家生产的东西在物理上完全一样，客户只认价格不认牌子——那照样打价格战。再假设三家供应商对两家大买家，供应商之间不竞争了，买家联合压价，议价能力一样回到买家手里。</p>
+<p><strong>议价能力看的是双边人数的对比，不是单边的。</strong> Day 31 的误解五说过「份额差距才有意义」，今天可以补一句：<strong>差距之外，还得看产品有没有差别、买方有几个。</strong></p>
+<h3 id="误解四垄断是世界上最赚钱的生意">误解四：「垄断是世界上最赚钱的生意」</h3>
+<p><strong>为什么错：</strong> 这个说法把「别人做不到」和「别人不被允许做」混成了一件事。</p>
+<ul>
+<li><strong>别人做不到的垄断</strong>（独有技术、专利、独有的位置）确实可能长期赚超额利润，但会被替代品和技术扩散侵蚀。</li>
+<li><strong>别人不被允许做的垄断</strong>（牌照、公用事业）最容易被管制。客户物理上跑不掉，价格也就被看得死死的。</li>
+</ul>
+<p><strong>门槛最高的行业，价格最容易被管。</strong> 这是因为定价权太强会招来监管，而不是因为行业不赚钱。</p>
+<h3 id="误解五玩家都在扩产说明这个行业好">误解五：「玩家都在扩产，说明这个行业好」</h3>
+<p><strong>为什么错：</strong> 扩产和「行业好」是两件事，扩产本身就是下一轮过剩的起点。</p>
+<p>假设一个行业需要 50 亿才能建一条产线，门槛不低，四家都在扩产。行情好的时候这叫成长，等产能是需求的两倍时，同样的动作就叫产能过剩，价格会被压到现金成本附近——低于这个价卖一单亏一单，但停产的损失更大，所以大家还在卖。</p>
+<p><strong>门槛决定「有多少人」，不决定「有多少产量」。</strong> 看到满世界的扩产公告，该问的是「建完之后产能是需求的几倍」，而不是「大家都在扩产所以行业好」。</p>
+<h3 id="误解六技术领先就是门槛">误解六：「技术领先就是门槛」</h3>
+<p><strong>为什么错：</strong> 技术领先只有在「别人追不上」的时候才构成门槛。</p>
+<p>如果一项技术能被逆向、被挖人、被开源实现，那领先只是时间差。真正构成门槛的往往是：牌照、已经建成的网络、已经积累的数据、极高的转换成本。Day 31 讲过「领先」和「别人追不上」不是一回事，今天再补一层：<strong>即使别人追不上，还得看追上之后他能不能赚到钱</strong>——那是明天护城河要回答的问题。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话：</strong> 一个行业赚不赚钱，主要不看需求大不大，而看有多少人能不付代价地进来做同一件事——门槛决定超额利润有没有可能被留住，管制、重投入、产能过剩和买方集中决定它实际上留不留得住。</p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>读完这一课，下面这五件事你应该能跟人讲清楚：</p>
+<ol>
+<li><strong>为什么「需求很好」不能用来判断一个行业赚不赚钱</strong> —— 需求决定总量，格局决定每个人分到多少；同一条街总需求不变，10 家面馆照样全亏。</li>
+<li><strong>四种竞争格局是同一个连续谱上的四段，不是四个好坏等级</strong> —— 决定定价权的是「产品像不像」，决定价格战频率的才是「玩家有多少」。</li>
+<li><strong>为什么门槛高也可能薄利</strong> —— 牌照换来价格管制，重资产换来持续重投入，老玩家扩产带来产能过剩，卖方少但买方更少带来议价权倒挂。</li>
+<li><strong>「进入门槛」和「护城河」是两个不同的东西</strong> —— 门槛是一次性的，管「别人能不能进来」；护城河是持续性的，管「进来之后为什么赚不到钱」。</li>
+<li><strong>为什么同一个市盈率在不同格局里含义完全不同</strong> —— 落在第一段格局的利润可能被新玩家磨掉，落在第三段且产品有差别的利润更可能持续；这是 Day 5「倍数不能跨行业比」的更一般形式。</li>
+</ol>
+<h3 id="4-个必须记住的词">4 个必须记住的词</h3>
+<ul>
+<li><strong>竞争格局</strong> —— 有多少卖家、东西像不像、谁说了算；决定超额利润留不留得住</li>
+<li><strong>进入门槛</strong> —— 别人开一家一样的店要付多大代价；管「进来」，不管「进来之后」</li>
+<li><strong>产能过剩</strong> —— 行业总产能超过需求；此时价格常被压到现金成本附近</li>
+<li><strong>行业集中度</strong> —— 前几名合计占多少份额；高集中度不等于有定价权</li>
+</ul>
+<h3 id="回到-day-4-和-day-5">回到 Day 4 和 Day 5</h3>
+<p>Day 4 和 Day 5 教你算估值，Day 31 教你在算之前先问这门生意怎么回事，今天教你<strong>在问生意怎么回事的时候，先数一数有多少人能来抢</strong>。这三件事的顺序是：格局定性 → 报表定量 → 估值定价。跳过第一步直接看倍数，就是先有数字再编故事——Day 17 讲过的锚定陷阱。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天说了一句留了个口子的话：<strong>「进入门槛」和「护城河」是两个不同的东西。</strong></p>
+<p>门槛管「别人能不能进来」，护城河管「进来之后为什么赚不到钱」。今天讲了门槛，明天 Day 33 讲护城河：品牌、网络效应、转换成本、规模、牌照，各自靠什么机制把利润留住，以及它们各自在什么情况下会失效。</p>
+<p>留给你的问题：<strong>一家公司每年的研发投入是对手的三倍，它的技术确实领先——但三年后它还是被追平了。按今天的框架，缺的是哪一环？</strong> 想一想「领先」和「别人追不上」之间还差什么，明天揭晓。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-32-competitive-landscape.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
