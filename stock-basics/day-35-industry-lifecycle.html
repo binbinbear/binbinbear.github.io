@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 35：行业生命周期： 朝阳、 成熟、 衰退</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 35：行业生命周期： 朝阳、 成熟、 衰退</h1>
+  <span class="meta">Day 35 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-35行业生命周期-朝阳-成熟-衰退">Day 35：行业生命周期： 朝阳、 成熟、 衰退</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-34">本课依赖的前课（Day 34）</a>
+    <a class="lvl3" href="#类比-1一条街上的奶茶店-渗透率是已经买了多少">类比 1：一条街上的奶茶店 —— 渗透率是「已经买了多少」</a>
+    <a class="lvl3" href="#类比-2隔壁立刻开了三家-朝阳期的产能竞赛">类比 2：隔壁立刻开了三家 —— 朝阳期的产能竞赛</a>
+    <a class="lvl3" href="#类比-3手机从买第一部到换新机-成熟期的需求换了个来源">类比 3：手机从「买第一部」到「换新机」 —— 成熟期的需求换了个来源</a>
+    <a class="lvl3" href="#类比-4煤炉和燃气灶-衰退不是做得不好是被换掉了">类比 4：煤炉和燃气灶 —— 衰退不是「做得不好」，是「被换掉了」</a>
+    <a class="lvl3" href="#类比-5新店抢客老店拼翻台-朝阳期拼抢人成熟期拼效率">类比 5：新店抢客，老店拼翻台 —— 朝阳期拼「抢人」，成熟期拼「效率」</a>
+    <a class="lvl3" href="#类比-6同样的-15-倍在三个人身上是三件事">类比 6：同样的 15 倍，在三个人身上是三件事</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念">2. 关键概念</a>
+    <a class="lvl3" href="#生命周期和经济周期是两个不同的东西">「生命周期」和「经济周期」是两个不同的东西</a>
+    <a class="lvl3" href="#增速和渗透率是两个不同的东西但常被当成一回事">「增速」和「渗透率」是两个不同的东西，但常被当成一回事</a>
+    <a class="lvl3" href="#资本开支和研发投入不是一回事">「资本开支」和「研发投入」不是一回事</a>
+    <a class="lvl2" href="#3-深入一点">3. 深入一点</a>
+    <a class="lvl3" href="#31-判断阶段要同时看四个量而且四个要互相对得上">3.1 判断阶段要同时看四个量，而且四个要互相对得上</a>
+    <a class="lvl3" href="#32-为什么增速掉下来和利润变厚会同时发生">3.2 为什么「增速掉下来」和「利润变厚」会同时发生</a>
+    <a class="lvl3" href="#33-估值倍数不能跨行业比三个分母三种含义">3.3 估值倍数不能跨行业比：三个分母，三种含义</a>
+    <a class="lvl3" href="#34-一个可以带走的检查顺序">3.4 一个可以带走的检查顺序</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一增速掉下来-行业进入衰退">误解一：「增速掉下来 = 行业进入衰退」</a>
+    <a class="lvl3" href="#误解二渗透率低-空间大-这是朝阳行业">误解二：「渗透率低 = 空间大 = 这是朝阳行业」</a>
+    <a class="lvl3" href="#误解三行业增速高处在朝阳期利润就会跟着起来">误解三：「行业增速高，处在朝阳期，利润就会跟着起来」</a>
+    <a class="lvl3" href="#误解四衰退行业里没有值得研究的公司">误解四：「衰退行业里没有值得研究的公司」</a>
+    <a class="lvl3" href="#误解五资本开支高说明这个行业还在成长期">误解五：「资本开支高，说明这个行业还在成长期」</a>
+    <a class="lvl3" href="#误解六同一个-pe朝阳行业给得高成熟行业给得低所以朝阳行业更贵">误解六：「同一个 P/E，朝阳行业给得高、成熟行业给得低，所以朝阳行业更贵」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#5-个必须记住的词">5 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-5day-14-和-day-34">回到 Day 5、Day 14 和 Day 34</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-35行业生命周期-朝阳-成熟-衰退">Day 35：行业生命周期： 朝阳、 成熟、 衰退</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 行业生命周期说的不是「这个行业好不好」，而是「它现在活到第几段」——朝阳、成熟、衰退不是三个行业，是同一个行业的三段时间；判断它在哪一段，看的是渗透率、增速和资本开支，不是看今年的利润。</strong> <strong>2. 生命周期和经济周期是两个不同的东西：经济周期是潮水，几年一轮、还会回来（Day 14）；生命周期是一条只走一遍的路，走过朝阳就没有第二个朝阳——把「周期底部」当成「衰退」，或者把「增速见顶」当成「周期高点」，是两件完全不同的错。</strong> <strong>3. 估值倍数不能跨行业比，因为倍数的分母（今年利润）在不同阶段代表的东西不一样：朝阳行业的分母是还没长开的利润，成熟行业是稳定的利润，衰退行业是正在缩的利润——同一个 15 倍，在三个行业里是三件事。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-34">本课依赖的前课（Day 34）</h3>
+<p>昨天 Day 34 讲的是链条<strong>横向</strong>的事：钱在上下游之间怎么搬，议价权决定了你的利润会不会被邻居搬走。</p>
+<p>Day 34 在结尾留了一个口子：<strong>这条链本身会老。</strong> 一条链上的玩家数量、毛利率、资本开支，几年之内会走完一段固定的路。今天就是把这个口子补上——补的方向是<strong>纵向</strong>的：不是谁抢谁的钱，而是这条链自己从年轻走到老。</p>
+<p>今天会用到 Phase 1 的三处：</p>
+<ul>
+<li><strong>Day 14 的经济周期</strong> —— 那节课讲的是潮水：复苏、扩张、衰退、萧条，几年一轮，会回来。今天讲的「生命周期」跟它长得很像，但机制完全不同，必须先分清，否则后面全乱。</li>
+<li><strong>Day 5 的成长股四问</strong> —— 那节课留了第 ② 问「还能长几年？行业还剩多少空间？」没有答。今天这节课就是回答它的：剩多少空间，看渗透率。</li>
+<li><strong>Day 4 和 Day 5 的估值倍数</strong> —— P/E 是「价格 ÷ 今年利润」。今天要说的正是：这个分母在不同行业里含义不一样，所以倍数不能跨行业比。</li>
+</ul>
+<h3 id="类比-1一条街上的奶茶店-渗透率是已经买了多少">类比 1：一条街上的奶茶店 —— 渗透率是「已经买了多少」</h3>
+<p>想象一条街住着 1000 户人家。第一年只有 30 户买奶茶（3%），第三年 300 户（30%），第五年 700 户（70%），之后再往上就很难了。</p>
+<p><strong>渗透率就是：已经买的人，除以可能会买的人。</strong> 它量的不是「卖了多少」，是「这个池子被舀掉了多少」。</p>
+<p>这条街的奶茶销量，第一年从 0 到 30 户，增长率是天文数字；中间从 300 到 700 户，增长率还很高；最后从 700 到 730 户，增长率就趴下了。</p>
+<p><strong>注意发生了什么：产品没变差，价格没变贵，店里还是那个味道，但增速自己掉下来了。</strong> 不是奶茶不好喝了，是容易买的人已经买完了。</p>
+<p>这就是生命周期里最反直觉的一条：<strong>增速往下掉，不一定是行业出了问题，可能只是它把好啃的那部分啃完了。</strong></p>
+<h3 id="类比-2隔壁立刻开了三家-朝阳期的产能竞赛">类比 2：隔壁立刻开了三家 —— 朝阳期的产能竞赛</h3>
+<p>一家奶茶店火了，隔壁马上开三家，四家打价格战，每家都亏。</p>
+<p>这件事发生在「渗透率 30% 到 70%」那一段。需求还在涨，但<strong>涨的速度已经赶不上新店开张的速度</strong>，于是所有人一起不赚钱。</p>
+<p>这里的关键变量是<strong>产能</strong>：能做出多少东西。产能这个变量有个脾气——<strong>它对价格的反应是滞后的。</strong> 生意好的时候你想扩产，得租店面、装修、招人、试营业，等你开起来，街上的需求可能已经慢下来了。</p>
+<p><strong>什么时候不这样：</strong> 不是所有行业都有明显的产能周期。像理发店、咨询、软件这类轻资产的生意，供给可以很快跟上需求——一个人加班就能多干三小时。所以看到「产能周期」这四个字，先确认这个行业里「产能」到底指什么。</p>
+<h3 id="类比-3手机从买第一部到换新机-成熟期的需求换了个来源">类比 3：手机从「买第一部」到「换新机」 —— 成熟期的需求换了个来源</h3>
+<p>渗透率过了七成以后，销量由谁决定？</p>
+<p>由<strong>替换需求</strong>决定：老用户多久换一次。手机从两年一换变成三年一换，销量就掉三分之一——<strong>不是因为没人买了，是因为大家买得更慢了。</strong></p>
+<p>这就是成熟期最隐蔽的下滑来源：<strong>销量还在，增速先掉；销量看起来只是慢了一点，其实是替换周期被拉长了。</strong> 而且拉长这件事往往没有明显的事件，你只能从数据里慢慢看出来。</p>
+<p><strong>什么时候不这样：</strong> 有技术换代的时候，替换周期会突然缩短（比如新系统不再支持旧机型）。所以成熟期不是一条直线往下，它会围绕替换周期上下摆——<strong>但摆的轴是往下走的。</strong></p>
+<h3 id="类比-4煤炉和燃气灶-衰退不是做得不好是被换掉了">类比 4：煤炉和燃气灶 —— 衰退不是「做得不好」，是「被换掉了」</h3>
+<p>衰退期有两种完全不同的死法，混在一起谈会得出相反的结论。</p>
+<p><strong>第一种：需求真的没了。</strong> 比如煤炉。煤炉厂做得再差，也不是它被淘汰的原因——<strong>是燃气灶把它整个替掉了。</strong> 它的销量曲线不是「上上下下」，是一条往右下方走的斜线，而且不回弹。</p>
+<p><strong>第二种：需求还在，但只剩一小块。</strong> 比如某个细分品类，渗透率早就见顶，剩下的人要么不用要么换不动，行业规模长期横在一个低位上。</p>
+<p><strong>这两种的共同点是：天花板在往下移，而不是需求在波动。</strong> 这正是「衰退」和「周期底部」的分界线——<strong>周期是水平线上下摆，衰退是水平线本身在往下挪。</strong></p>
+<p><strong>什么时候不这样：</strong> 有些看起来衰退的行业会突然回春，原因是<strong>渗透率的算法变了</strong>——比如同一种产品找到了新的使用场景，或者换了个地理市场。<strong>所以判断衰退，必须先问：这个行业的「潜在用户」到底是谁？</strong> 如果它换了一批用户，它就不是衰退，是换了个生命周期。</p>
+<h3 id="类比-5新店抢客老店拼翻台-朝阳期拼抢人成熟期拼效率">类比 5：新店抢客，老店拼翻台 —— 朝阳期拼「抢人」，成熟期拼「效率」</h3>
+<p>朝阳期的公司主要在干一件事：抢新增的用户。这时候比拼的是谁铺得快、谁融资多、谁占的地盘大——<strong>利润通常是薄的，甚至是没有的。</strong></p>
+<p>成熟期不一样。新增用户没了，比拼的换成了：谁的成本低、谁的周转快、谁的老客户不流失。<strong>这时候利润才开始真正厚起来。</strong></p>
+<p>所以这里有个反直觉的推论：<strong>一个行业利润最厚的年份，往往不在它增速最快的那几年，而在增速掉下来之后。</strong> 增速快的时候钱都被重新投进去了（建厂、招人、补贴），利润被吃掉了；增速慢了，不用再拼命投了，钱才开始留在账上。</p>
+<p><strong>什么时候不这样：</strong> 如果这个行业是重资产、而且产能已经过剩，那即使增速掉下来，利润也回不来——因为折旧和利息还得照付，机器还得照转。所以「增速慢了利润会变厚」这个推论有个前提：<strong>没有一堆闲置的产能要养。</strong></p>
+<h3 id="类比-6同样的-15-倍在三个人身上是三件事">类比 6：同样的 15 倍，在三个人身上是三件事</h3>
+<p>这是这一课最该带走的东西，直接接着 Day 5 往下说。</p>
+<p>假设（数字全是假设的）三家公司，股价除以今年利润都是 15 倍。</p>
+<p>第一家处在朝阳期，今年利润很小，因为钱都投去扩产了。它的 15 倍，<strong>分母是「还没长开的利润」</strong>——市场付的钱，是在为它未来长出来的那部分利润提前付账。Day 5 说过，成长股的高倍数是一张「必须兑现」的欠条，兑现不了倍数会自己塌。</p>
+<p>第二家处在成熟期，今年利润稳定，也不需要再大举投入。它的 15 倍，<strong>分母是「能一直这么高的利润」</strong>——市场付的钱，买的是一串稳定的现金流。</p>
+<p>第三家处在衰退期，今年利润还没掉下去，但明后年大概会掉。它的 15 倍，<strong>分母是「正在缩的利润」</strong>——你现在看它 15 倍，等利润掉一半，它就变成 30 倍了。</p>
+<p><strong>同样的 15 倍，在三个行业里是三件事。</strong> 这就是为什么「这家公司的 P/E 比行业低，是不是便宜」这句话，如果不先问「它处在生命周期哪一段」，问出来是没有意义的。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>行业生命周期讲的是「渗透率走到几成、资本开支还在不在加、产能是紧还是松」这三件事，连起来决定这个行业现在是朝阳、成熟还是衰退。</strong></p>
+<p>它跟 Day 14 的经济周期最大的区别是：<strong>经济周期是同一条线上下摆，会回来；生命周期是一条不回头的路，走过朝阳就没有第二个朝阳。</strong> 两者会同时发生，所以一个朝阳行业照样会有周期底部，一个衰退行业也会有短暂的反弹——<strong>别把两者混着看。</strong></p>
+<hr>
+<h2 id="2-关键概念">2. 关键概念</h2>
+<p>下面这些词是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>① 渗透率（penetration rate）</strong> —— 已经买了的人，除以可能会买的人。它量的是「这个池子被舀掉了多少」，不是「卖了多少」。注意分母是估出来的，<strong>不同的人对「谁可能会买」的定义不一样，所以渗透率是个有争议的数字。</strong></p>
+<p><strong>② 行业增速（industry growth rate）</strong> —— 这个行业今年的销量，比去年多了百分之几。它是<strong>变化的速度</strong>，不是<strong>现在的规模</strong>——一个小行业增速 30%，规模可能只有大行业的零头。</p>
+<p><strong>③ 资本开支（capital expenditure，CapEx）</strong> —— 公司为了以后能多做点生意，现在先花出去的钱：建厂、买机器、铺网络。它不进当期的成本，是记在资产负债表上慢慢摊的（Day 11 讲过应收账款和摊销那一类记账逻辑）。<strong>它的信号意义在于：资本开支加码，说明公司自己认为需求还够；资本开支收手，说明它自己认为增长到头了。</strong></p>
+<p><strong>④ 产能周期（capacity cycle）</strong> —— 一个行业「能做出多少东西」这个量，在几年里松一下、紧一下的循环。它的特点是<strong>滞后</strong>：从「生意好」到「新产能真的开出来」，中间隔着建厂的时间。</p>
+<p><strong>⑤ 朝阳期 / 成熟期 / 衰退期</strong> —— 同一个行业生命里的三段，不是三个行业。朝阳期是渗透率还低、增速还高的阶段；成熟期是渗透率见顶、增速掉到个位数的阶段；衰退期是天花板本身在往下移的阶段。<strong>这三段是一条连续线上的三段，中间没有清晰的断点。</strong></p>
+<p><strong>⑥ 天花板（ceiling）</strong> —— 这个行业最多能卖多少。它是渗透率的分母。<strong>判断衰退还是周期，最关键的就是问：这个行业的天花板是在往上移（还有新用户）、不动（成熟），还是往下移（被替代了）。</strong></p>
+<p><strong>⑦ 替换需求（replacement demand）</strong> —— 老用户用旧了换新的那部分销量。成熟期的销量主要由它决定，因为新增用户已经很少了。<strong>它的量取决于「大家多久换一次」，而这个周期是可以悄悄变长的。</strong></p>
+<h3 id="生命周期和经济周期是两个不同的东西">「生命周期」和「经济周期」是两个不同的东西</h3>
+<p>这两个词在报告里经常混着说，但<strong>它们不是同一个东西的两种形态，而是两个不同的东西</strong>：</p>
+<ul>
+<li><strong>经济周期</strong>（Day 14）讲的是<strong>需求端的潮水</strong>：整个经济在复苏、扩张、衰退、萧条之间摆，几年一轮，<strong>会回来</strong>。它对所有行业一起起作用。</li>
+<li><strong>行业生命周期</strong>讲的是<strong>这个行业自己走过的路</strong>：渗透率从低到高，天花板从升到平，<strong>不会回来</strong>。它只对这一个行业起作用。</li>
+</ul>
+<p>为什么必须分开：这两件事会同时发生，而且会互相干扰。</p>
+<ul>
+<li>一个朝阳行业照样会撞上经济周期，订单短期下滑——<strong>但那是潮水，不是它老了。</strong></li>
+<li>一个衰退行业在经济扩张时也会有一波反弹——<strong>但那是潮水，不是它回春了。</strong></li>
+</ul>
+<p><strong>判断方法就一句：看这条线的轴在往哪走。</strong> 周期是水平线上下摆，生命周期是水平线本身在挪。短期的波动看周期，长期的斜率看生命周期。</p>
+<h3 id="增速和渗透率是两个不同的东西但常被当成一回事">「增速」和「渗透率」是两个不同的东西，但常被当成一回事</h3>
+<p><strong>它们不是同一个东西的两种说法，是两个不同的量：</strong></p>
+<ul>
+<li><strong>渗透率是存量</strong>：到今天为止，池子舀掉了多少。</li>
+<li><strong>增速是流量</strong>：今年比去年多舀了多少。</li>
+</ul>
+<p>一个渗透率 30% 的行业，增速可以是 40%（刚开始加速），也可以是 5%（已经慢下来了）。<strong>同一个渗透率数字，落在行业生命的两端，含义完全相反。</strong></p>
+<p>所以看到「渗透率才 20%，空间还很大」这句话，要连着问一句：<strong>这个行业的渗透率是从 2% 涨到 20% 的，还是从 18% 涨到 20% 的？</strong> 前者是朝阳，后者是快到顶了——两个 20%，是两件事。</p>
+<h3 id="资本开支和研发投入不是一回事">「资本开支」和「研发投入」不是一回事</h3>
+<p>这两个都叫「公司自己往里投的钱」，但<strong>它们不是同一个东西</strong>：</p>
+<ul>
+<li><strong>资本开支</strong>买的是<strong>产能</strong>——厂房、机器、基站。投下去之后能多做出东西。</li>
+<li><strong>研发投入</strong>买的是<strong>可能性</strong>——技术、配方、专利。投下去之后可能什么都做不出来。</li>
+</ul>
+<p><strong>对判断生命周期来说，资本开支更有信号价值</strong>，因为它跟「产能周期」直接连着。研发投入的信号要模糊得多——<strong>一家公司研发投入高，可能是它还在朝阳期，也可能只是它所在的行业已经卷到必须靠研发才能活。</strong></p>
+<hr>
+<h2 id="3-深入一点">3. 深入一点</h2>
+<p>前面全是类比，这一节补机制。但记住：这一节只是把前面那些画面翻译成可核查的东西，<strong>它本身不产生新结论。</strong></p>
+<h3 id="31-判断阶段要同时看四个量而且四个要互相对得上">3.1 判断阶段要同时看四个量，而且四个要互相对得上</h3>
+<p>单看一个量会误判，四个一起看才能定位：</p>
+<table><thead><tr><th>看什么</th><th>朝阳期通常的样子</th><th>成熟期通常的样子</th><th>衰退期通常的样子</th></tr></thead><tbody><tr><td>渗透率</td><td>低，还在往上走</td><td>高，接近见顶</td><td>高或见顶，但分母在缩小</td></tr><tr><td>行业增速</td><td>两位数甚至更高</td><td>个位数</td><td>负数，且不是周期性的</td></tr><tr><td>资本开支</td><td>在加码</td><td>平稳或下降</td><td>明显收缩</td></tr><tr><td>产能</td><td>紧，扩产要排队</td><td>够用，略有富余</td><td>过剩，且关不掉</td></tr></tbody></table>
+<p><strong>四个量要互相对得上。</strong> 如果一家公司说自己处在朝阳期，但资本开支连续三年在降、产能大量闲置——<strong>这四个量互相矛盾，至少有一个说法是错的。</strong></p>
+<h3 id="32-为什么增速掉下来和利润变厚会同时发生">3.2 为什么「增速掉下来」和「利润变厚」会同时发生</h3>
+<p>这不是巧合，是记账方式的结果。</p>
+<p>朝阳期公司赚的钱，要先拿去建产能：建厂的钱进资产负债表（资本开支），不直接进当期的成本，但机器开动之后的<strong>折旧</strong>会进成本。所以朝阳期公司常常出现一个怪现象：<strong>收入在涨，利润很薄甚至亏损，因为折旧的包袱已经背上了，产能还没卖出东西。</strong></p>
+<p>成熟期反过来：不用再大举投了，折旧包袱还在但不再增加，新增的收入几乎直接落到利润上。<strong>同样的收入增速，在成熟期的利润率会比朝阳期高。</strong></p>
+<p><strong>什么时候不这样：</strong> 如果这个行业的产能已经严重过剩，那成熟期照样赚不到钱——机器还在转、折旧还在提、还得降价清库存。<strong>所以「增速慢了利润就厚」的前提是：行业没有一堆关不掉的产能。</strong> 这正好接上 Day 32 那句「门槛高不等于利润厚」——产能过剩是那四种吃掉利润的情况之一。</p>
+<h3 id="33-估值倍数不能跨行业比三个分母三种含义">3.3 估值倍数不能跨行业比：三个分母，三种含义</h3>
+<p>Day 5 讲过 P/E 是「价格 ÷ 今年利润」。今天要说的是：<strong>这个分母在不同生命周期里，含义完全不同。</strong></p>
+<ul>
+<li><strong>朝阳期的分母是「还没长开的利润」。</strong> 它现在小，是因为钱都投进去了。此时的高倍数，等于市场在提前为它未来长出来的利润付账——<strong>这是一张欠条，必须兑现。</strong></li>
+<li><strong>成熟期的分母是「能一直这么高的利润」。</strong> 它稳定，可持续性高。<strong>倍数是买一串稳定现金流的价钱。</strong></li>
+<li><strong>衰退期的分母是「正在缩的利润」。</strong> 它现在看着还正常，但明后年会掉。<strong>倍数低不是便宜，是分母还没掉下来。</strong></li>
+</ul>
+<p>所以「这家公司的 P/E 只有 8 倍，比行业平均低一半」这句话，要先问三件事：<strong>它的分母处在生命周期的哪一段？这个分母未来是变厚、持平还是变薄？变薄的话，8 倍在明年会变成多少倍？</strong></p>
+<p><strong>什么时候不这样：</strong> 如果两家公司的生命周期阶段相同、资本开支强度相近、议价权结构也相近，那它们的倍数<strong>是可以放在一起比的</strong>——Day 34 讲过议价权，Day 5 讲过可比公司，「可比」的门槛就在这里。<strong>倍数能不能比，不看是不是同一个行业，看是不是同一段年纪、同一种赚钱方式。</strong></p>
+<h3 id="34-一个可以带走的检查顺序">3.4 一个可以带走的检查顺序</h3>
+<p>下次看到「这个行业空间很大」或者「这个行业已经到顶了」这类说法，按这个顺序问：</p>
+<ol>
+<li><strong>这个行业的渗透率是多少？分母（潜在用户）是谁定的？</strong> 换个分母，结论就反过来。</li>
+<li><strong>渗透率是刚起步还是在见顶？</strong> 看它的斜率，不看它的绝对值。</li>
+<li><strong>资本开支在加还是在减？</strong> 公司自己花钱的方向，比它嘴上说的方向可信。</li>
+<li><strong>产能是紧还是松？</strong> 紧说明需求还够，松说明前面几年投多了。</li>
+<li><strong>天花板在往上移还是往下移？</strong> 这一问决定它是成熟还是衰退。</li>
+</ol>
+<p><strong>五问里有一问答不上来，这个说法就还没被验证。</strong> 这跟 Day 33、Day 34 的收尾是同一个用法。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一增速掉下来-行业进入衰退">误解一：「增速掉下来 = 行业进入衰退」</h3>
+<p><strong>为什么错：</strong> 增速掉和衰退是两件事，中间隔着一个成熟期。</p>
+<p>朝阳期掉到成熟期，增速是从两位数掉到个位数，<strong>销量还在往上走，只是走得慢了</strong>；衰退期是天花板本身往下移，销量在往下走。<strong>把成熟当成衰退，等于把一个还能稳很多年的行业当成没救了；反过来把衰退当成成熟，就会一直用「它只是慢下来了」解释一条往下走的斜线。</strong></p>
+<p>判断方法就是 3.1 那张表的第三列：<strong>看天花板在往上移、不动，还是往下移。</strong></p>
+<h3 id="误解二渗透率低-空间大-这是朝阳行业">误解二：「渗透率低 = 空间大 = 这是朝阳行业」</h3>
+<p><strong>为什么错：</strong> 渗透率低有两个完全不同的原因。</p>
+<p>一个是<strong>还没轮到</strong>（大家迟早会买），另一个是<strong>买不动或不想买</strong>（这个需求本来就没那么大）。前者的渗透率会一路往上走，后者会长期趴在一个低位置上不动。</p>
+<p><strong>只看渗透率的绝对值，区分不了这两种。</strong> 所以必须看斜率：一路从 2% 涨到 20% 的，和从 18% 涨到 20% 的，是两个完全不同的行业。</p>
+<h3 id="误解三行业增速高处在朝阳期利润就会跟着起来">误解三：「行业增速高，处在朝阳期，利润就会跟着起来」</h3>
+<p><strong>为什么错：</strong> 朝阳期恰恰是利润最薄的阶段。</p>
+<p>因为钱都投去扩产了（3.2 讲过）：收入在涨，但折旧和资本开支先到，利润被吃掉。Day 32 那句「需求好不等于赚钱」在这里再成立一次——<strong>增速高只说明需求端好，不说明这个行业有人能留住钱。</strong></p>
+<p><strong>什么时候反过来：</strong> 如果这个行业里玩家很少、产能扩张又慢（不是重资产），那高增速是可以直接落到利润上的。所以不能反过来记成「朝阳期一定不赚钱」。</p>
+<h3 id="误解四衰退行业里没有值得研究的公司">误解四：「衰退行业里没有值得研究的公司」</h3>
+<p><strong>为什么错：</strong> 衰退是一个行业整体的趋势，不等于行业里每家公司都跟着往下走。</p>
+<p>这里要分清两个不同的东西：<strong>行业规模在缩</strong>（分蛋糕的盘子变小了）和<strong>这家公司在盘子里的份额在涨</strong>（它抢到了别人退出来的位置）。这两件事可以同时发生。</p>
+<p><strong>什么时候不这样：</strong> 如果衰退的原因是「被整个替代了」（天花板往下移），那份额再高也只是在一个越来越小的盘子里占更多——<strong>这时候份额是安慰，不是保护。</strong> 只有当衰退的原因是「需求萎缩但没有替代品」时，剩下的玩家才可能因为对手退出而活得更好。</p>
+<h3 id="误解五资本开支高说明这个行业还在成长期">误解五：「资本开支高，说明这个行业还在成长期」</h3>
+<p><strong>为什么错：</strong> 资本开支高，可能是<strong>需求真的还够</strong>，也可能是<strong>前面几年投多了、现在还在还账</strong>。</p>
+<p>要区分这两种，得看资本开支和产能的先后关系：<strong>先扩产、产能一直紧，说明需求在追着产能跑；先扩产、产能已经松了，说明这一轮投多了。</strong> 资本开支这个指标本身不带方向性，它要跟产能放在一起看才有意义。</p>
+<h3 id="误解六同一个-pe朝阳行业给得高成熟行业给得低所以朝阳行业更贵">误解六：「同一个 P/E，朝阳行业给得高、成熟行业给得低，所以朝阳行业更贵」</h3>
+<p><strong>为什么错：</strong> 这句话把「贵」和「倍数高」当成了同一个东西。</p>
+<p><strong>倍数高不等于贵</strong>——Day 5 讲过，朝阳行业的高倍数是在为还没长出来的利润付账。真正该问的是：<strong>这个倍数里，有多少是已经兑现的利润，有多少是预期？预期那部分如果没兑现，倍数会自己塌下来。</strong></p>
+<p><strong>反过来也一样：</strong> 衰退行业的低倍数不等于便宜，因为分母还在往下走。<strong>所以「贵」和「便宜」这两个判断，都得先问一句「它现在几岁」。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>行业生命周期讲的是「渗透率舀掉了多少、资本开支还在不在加、天花板在往上还是往下移」这三件事；</strong> <strong>它们决定这个行业现在是朝阳、成熟还是衰退，而估值倍数之所以不能跨行业比，是因为同一个分母在三段年纪里代表三种完全不同的东西。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<ul>
+<li>有人跟你说「这个行业的渗透率才 20%，空间很大」，你能追一句：<strong>这个 20% 是从 2% 涨上来的，还是从 18% 涨上来的？分母（潜在用户）是谁定的？</strong></li>
+<li>有人跟你说「这个行业增速掉下来了」，你能分清：<strong>它是掉到成熟，还是掉进衰退？</strong> 判断标准是天花板在往上移、不动，还是往下移。</li>
+<li>看到两家公司 P/E 一个 40 倍一个 8 倍，你能说出：<strong>倍数不能直接比，得先看它们各自处在生命周期的哪一段、资本开支强度是不是一个量级。</strong></li>
+<li>听到「朝阳行业」这四个字，你会顺手问一句：<strong>它的产能是紧还是松？</strong> 产能松说明前面投多了，这一轮的钱可能赚不到。</li>
+<li>看到「资本开支大幅加码」，你不会直接读成利好，你会问：<strong>加码之后产能是紧还是松？</strong> 这决定了加码是追需求还是还旧账。</li>
+</ul>
+<h3 id="5-个必须记住的词">5 个必须记住的词</h3>
+<p><strong>① 渗透率</strong> —— 已买的 ÷ 可能会买的；分母有争议，斜率比数值更有信息量。</p>
+<p><strong>② 资本开支</strong> —— 为以后能多做点生意，现在先花出去的钱；它比公司嘴上说的方向可信。</p>
+<p><strong>③ 产能周期</strong> —— 行业「能做多少」这个量的松紧循环，特点是滞后于需求。</p>
+<p><strong>④ 天花板</strong> —— 行业最多能卖多少；它在往上、平、还是往下，决定这是成熟还是衰退。</p>
+<p><strong>⑤ 替换需求</strong> —— 老用户换新的那部分销量；成熟期的销量由它决定，而它可以悄悄变慢。</p>
+<h3 id="回到-day-5day-14-和-day-34">回到 Day 5、Day 14 和 Day 34</h3>
+<p><strong>Day 5</strong> 留的那一问「还能长几年？行业还剩多少空间」，今天的答案是：<strong>看渗透率的斜率和天花板的位置。</strong> 那节课还说过成长股的高倍数是一张「必须兑现」的欠条——今天补上了另一半：<strong>欠条能不能兑现，取决于行业还剩多少空间。</strong></p>
+<p><strong>Day 14</strong> 讲的是经济周期这条会回来的潮水。今天要跟它彻底分开：<strong>经济周期是水平线上下摆，行业生命周期是水平线本身在挪。</strong> 两者会同时发生，一个朝阳行业照样有周期底部，一个衰退行业也会有短期反弹——<strong>别把两者混着看。</strong></p>
+<p><strong>Day 34</strong> 讲的是链条上横向的钱怎么搬。今天是纵向的：这条链自己会老。<strong>两者连起来才完整——先看这条链处在哪一段年纪，再看钱在这条链上怎么搬。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天是阶段 6 的第 5 课。前面四天攒下了一堆工具：Day 31 的三个问题、Day 32 的玩家数量、Day 33 的护城河、Day 34 的议价权、Day 35 的生命周期。</p>
+<p><strong>但这些工具现在还是散的。</strong> 明天 Day 36 是阶段小结，要做一件前面五天都没做的事：把它们串成一张能对着行业报告照着问的清单。</p>
+<p>留给你的问题：<strong>一份行业报告里，最靠前的那个数字往往写着「市场规模 XX 亿、年复合增长率 XX%」——这两个数字，哪一个更容易把读者带偏？为什么？</strong></p>
+<p>明天 Day 36 讲阶段小结：看懂一份行业报告，5 个问题清单 + 3 个常见误读。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-35-industry-lifecycle.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

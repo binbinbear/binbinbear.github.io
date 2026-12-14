@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 34：产业链： 谁在链条上赚走最多</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 34：产业链： 谁在链条上赚走最多</h1>
+  <span class="meta">Day 34 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-34产业链-谁在链条上赚走最多">Day 34：产业链： 谁在链条上赚走最多</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-33">本课依赖的前课（Day 33）</a>
+    <a class="lvl3" href="#一杯奶茶的钱是被四家分掉的">一杯奶茶的钱，是被四家分掉的</a>
+    <a class="lvl3" href="#议价权不是谁声音大是谁换掉谁更痛">议价权：不是「谁声音大」，是「谁换掉谁更痛」</a>
+    <a class="lvl3" href="#为什么涨价传不到你手上">为什么涨价传不到你手上</a>
+    <a class="lvl3" href="#一个假设的例子同一条链四个环节">一个假设的例子：同一条链，四个环节</a>
+    <a class="lvl2" href="#2-关键概念">2. 关键概念</a>
+    <a class="lvl3" href="#议价权和护城河是两个不同的东西">「议价权」和「护城河」是两个不同的东西</a>
+    <a class="lvl3" href="#集中度和议价权是两个不同的东西但前者常常是后者的原材料">「集中度」和「议价权」是两个不同的东西，但前者常常是后者的原材料</a>
+    <a class="lvl3" href="#链条上的钱会搬家的三种方式">链条上的钱会搬家的三种方式</a>
+    <a class="lvl2" href="#3-深入一点">3. 深入一点</a>
+    <a class="lvl3" href="#议价权由三个东西决定而且三个都能估">议价权由三个东西决定，而且三个都能估</a>
+    <a class="lvl3" href="#反例边界集中不等于能提价">反例边界：集中不等于能提价</a>
+    <a class="lvl3" href="#利润池把链条上的钱画成一张图">利润池：把链条上的钱画成一张图</a>
+    <a class="lvl3" href="#一个可以带走的检查顺序">一个可以带走的检查顺序</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一离消费者最近的那一环最赚钱">误解一：「离消费者最近的那一环最赚钱」</a>
+    <a class="lvl3" href="#误解二上游涨价下游一定跟着涨价">误解二：「上游涨价，下游一定跟着涨价」</a>
+    <a class="lvl3" href="#误解三大公司议价权一定强">误解三：「大公司议价权一定强」</a>
+    <a class="lvl3" href="#误解四纵向一体化就是为了省钱">误解四：「纵向一体化就是为了省钱」</a>
+    <a class="lvl3" href="#误解五产业链分析就是数一数有几个玩家">误解五：「产业链分析就是数一数有几个玩家」</a>
+    <a class="lvl3" href="#误解六链条上最赚钱的环节是固定的">误解六：「链条上最赚钱的环节是固定的」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#5-个必须记住的词">5 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-7day-31-和-day-33">回到 Day 7、Day 31 和 Day 33</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-34产业链-谁在链条上赚走最多">Day 34：产业链： 谁在链条上赚走最多</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 一门生意赚多少钱，不只取决于它自己有多强，还取决于它上下游有多集中——同一条链上的利润是分出来的，不是各自赚出来的；一环的议价权，等于「对面换掉它要付什么代价」。</strong> <strong>2. 议价权和护城河是两个不同的东西：护城河管「别人抄不抄得走我」，议价权管「我赚的钱会不会被链条上的别人搬走」；一家公司可以护城河很深而议价权很弱，那它的钱照样留不住。</strong> <strong>3. 看到「上游涨价」这类说法，只需要连着问三件事：涨价从哪个环节开始、传到哪一环就断掉、断掉是因为需求没了还是因为有人把自己锁住了——三问里有一问答不上来，这个说法就还没被验证。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-33">本课依赖的前课（Day 33）</h3>
+<p>昨天 Day 33 讲护城河：别人要变得跟你一样强，得付一个他付不起的代价。今天只接这一句往下走一步。</p>
+<p>Day 33 在结尾留了一个口子：<strong>一家公司护城河再深，如果它上游只有一家能供、下游只有两家来买，它赚的钱照样会被链条上的别人拿走。</strong> 今天就是把这个口子补上。</p>
+<p>今天还会用到 Phase 1 的三处：</p>
+<ul>
+<li><strong>Day 7 的利润表</strong> —— 毛利率是收入减掉直接成本。产业链上谁赚走了钱，最后一定要落到这一行上：有的环节毛利率厚，有的环节毛利率薄，而且薄得很稳定。</li>
+<li><strong>Day 4 和 Day 5 的估值</strong> —— 估值算的是「未来那些钱折到今天值多少」。产业链不改算法，它改的是其中两个输入：这串钱有多厚、能不能一直厚下去。</li>
+<li><strong>Day 31 的三问</strong> —— 「谁付钱」那一问今天要往后延伸：付钱给你的人，他后面还有付钱给他的人，你只是链条上的一环。</li>
+</ul>
+<h3 id="一杯奶茶的钱是被四家分掉的">一杯奶茶的钱，是被四家分掉的</h3>
+<p>想象一杯 20 块的奶茶。</p>
+<p>这 20 块不是奶茶店一个人赚走的，它至少要分给四个人：种茶收茶的、做成奶茶的、租场地给它的商场、还有最后掏钱的人。<strong>一杯奶茶的利润不是「谁做谁赚」，而是「一条链上的几个环节一起分」。</strong></p>
+<p>假设（数字全是假设的）这杯 20 块的奶茶里：茶叶和牛奶 4 块，杯子和吸管 1 块，商场抽成 5 块，奶茶店的人工水电 5 块，剩下 5 块是奶茶店的利润。</p>
+<p>现在换一个假设：如果这座商场是方圆两公里唯一的一家，附近没有第二家可租，商场把抽成从 5 块提到 7 块。奶茶店能怎么办？<strong>它没法把价格提到 22 块，因为隔壁就有一家卖 18 块的。</strong> 它只能自己少赚 2 块。</p>
+<p>反过来，如果茶叶只有一家能供，奶茶店换不掉它，那这家茶商把 4 块提到 5 块，奶茶店也只能认。</p>
+<p><strong>同一个奶茶店，产品没变、客流没变、护城河也没变，但它的利润从 5 块变成了 3 块。</strong> 这就是产业链要讲的事：利润在链条上是可以被搬走的。</p>
+<h3 id="议价权不是谁声音大是谁换掉谁更痛">议价权：不是「谁声音大」，是「谁换掉谁更痛」</h3>
+<p>议价权第一次出现，先定义：<strong>议价权就是这一环在谈价格的时候能占多少便宜。</strong></p>
+<p>判断议价权有一个特别朴素的问法：<strong>这一环换掉对面，代价有多大？对面换掉这一环，代价有多大？</strong> 两边代价不对称，代价小的那一边说了算。</p>
+<p>打个比方：早市上卖鱼的摊主和买鱼的大妈。摊主今天不卖鱼，损失的是今天这一摊的收入；大妈今天不买鱼，转身去旁边那家，损失接近零。<strong>代价不对称，所以价格是被大妈压着定的。</strong></p>
+<p>再打个比方：小区里只有一家宽带。住户想换一家，要重新拉线、重新约上门安装、还可能断网两天。<strong>住户换掉宽带商的代价高，宽带商换掉一个住户的代价几乎为零。</strong> 所以宽带商说了算。</p>
+<p>这两个例子说的是同一件事：<strong>议价权不看谁更辛苦，也不看谁技术更好，只看「谁换掉谁更痛」。</strong></p>
+<h3 id="为什么涨价传不到你手上">为什么涨价传不到你手上</h3>
+<p>这是这一课最容易被误用的一句话。常见的说法是「上游涨价，成本会一层层传到下游，最后传到消费者」。这句话在某些链条上成立，在很多链条上不成立。</p>
+<p>涨价传不下去有三种断法：</p>
+<p><strong>第一种：需求没了。</strong> 假设上游的铜涨价，空调厂的成本上升。空调厂想提价，但消费者一看价格高了就少买，或者改用别的取暖方式。<strong>涨价传到了价格上，没传到销量上</strong> —— 最后空调厂两头受压。</p>
+<p><strong>第二种：有人把自己锁住了。</strong> 假设一家零部件厂给两家大客户供货，签的是三年固定价合同。上游涨价，这家零部件厂没法把成本转给下游，因为它已经用合同把自己锁住了。<strong>它不是不想传，是合同让它传不了。</strong></p>
+<p><strong>第三种：被替代品截断。</strong> 假设上游某种材料涨价，下游可以换一种材料，效果差一点但便宜得多。<strong>涨价还没传下来，下游就已经换路了。</strong></p>
+<p>所以「上游涨价」这句话本身几乎没有信息量。有信息量的是：<strong>涨价从哪一环开始、在哪一环断掉、断掉的原因是需求、合同还是替代品。</strong></p>
+<h3 id="一个假设的例子同一条链四个环节">一个假设的例子：同一条链，四个环节</h3>
+<p>假设有一条做便携音箱的链条，四个环节（数字全是假设的）：</p>
+<table><thead><tr><th>环节</th><th>有几个玩家</th><th>每个玩家的处境</th></tr></thead><tbody><tr><td>上游：芯片和电池</td><td>各只有两家</td><td>没人能绕开它们</td></tr><tr><td>中游：组装厂</td><td>二十家</td><td>产品几乎一样，互相压价</td></tr><tr><td>下游：品牌和大卖场</td><td>三家</td><td>货架有限，谁进谁不进它们说了算</td></tr><tr><td>终端：消费者</td><td>很多</td><td>认品牌，也认价格</td></tr></tbody></table>
+<p>这条链上最辛苦的是组装厂：二十家在做一样的东西，谁也定不了价。上游的芯片厂和下游的大卖场都比它舒服。<strong>注意这里：组装厂的技术可能不低，但它在链条上的位置让它两头受压。</strong></p>
+<p>再看另一个假设：同样是便携音箱，如果中游的组装厂只剩三家，而且各自掌握了别人做不出来的声学结构，那这条链上的钱就会往中游搬。<strong>链没变，参与者的数量变了，钱的分配就变了。</strong></p>
+<p><strong>这就是产业链这一课的核心：一条链上的钱怎么分，取决于每一环「有多少个玩家」和「换掉对方要付什么代价」，而不取决于哪一环最辛苦、最用心。</strong></p>
+<hr>
+<h2 id="2-关键概念">2. 关键概念</h2>
+<p>下面这些词是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>产业链</strong> —— 一件商品从原料到消费者手里，中间要经过的那些环节连成的一条链。注意它说的不是一个行业，而是跨行业的「一段一段」。</p>
+<p><strong>上游、中游、下游</strong> —— 同一条链上的三个位置，不是三个行业。上游是供原料的，中游是做加工组装的，下游是贴近买家的。<strong>同一家公司可以同时出现在不同位置上</strong>（比如既做原料又做成品），所以这三个词描述的是「位置」，不是「公司类别」。</p>
+<p><strong>议价权</strong> —— 这一环在谈价格时能占多少便宜。它由「对面换掉它的代价」决定，不由它的规模、技术或努力决定。</p>
+<p><strong>行业集中度</strong> —— 一个环节里前几名玩家合计占了多少份额（Day 32 讲过）。集中度是描述「有多少玩家」的结构指标，它本身不是议价权，两者要分开看。</p>
+<p><strong>客户集中度</strong> —— 最大的一两个客户占了这一环多少收入（Day 31 讲过）。它是议价权最直接的反面证据。</p>
+<p><strong>供应商集中度</strong> —— 这一环的原料有多少比例来自少数几家。它是议价权的另一面镜子：<strong>你的上游越集中，你的议价权越薄。</strong></p>
+<p><strong>价格传导</strong> —— 一环的成本变化传到下一环价格上的过程。它不是自动的，每传一环都会被三个东西截断：需求、合同、替代品。</p>
+<p><strong>纵向一体化</strong> —— 一家公司把上游或下游自己做了。<strong>它是对付议价权弱的几种办法之一，但它不是护城河</strong>（Day 33 讲过：自建产线提高的是进入门槛，不保证别人追不上）。</p>
+<h3 id="议价权和护城河是两个不同的东西">「议价权」和「护城河」是两个不同的东西</h3>
+<p>这两个词在报告里经常混着说，但<strong>它们不是同一个东西的两种形态，而是两个不同的东西</strong>：</p>
+<ul>
+<li><strong>护城河</strong>回答「别人要变得跟我一样强，要付什么代价」。这是对外的、跟竞争对手比。</li>
+<li><strong>议价权</strong>回答「我赚到的钱，会不会在谈价格时被上下游搬走」。这是对上下游的、跟交易对手比。</li>
+</ul>
+<p><strong>一个只看对手，一个只看交易对手。</strong> 一家公司可以两个都有，也可以只有一个。</p>
+<p>假设一家做特种螺丝的厂，配方别人抄不走（护城河很真），但它的客户是三家大工厂，三家加起来占它八成收入（客户集中度极高）。<strong>每年谈价时三家轮流压它</strong> —— 它的护城河一点忙都帮不上，因为压它钱的不是竞争对手，是它的客户。Day 33 结尾那句「护城河再深，上游只有一家、下游只有两家，钱照样被拿走」，说的就是这种情况。</p>
+<p>反过来，一家给很多小客户供货的小厂，议价权不弱（谁也压不了它），但它的产品谁都能做，明天就有人来抢 ——<strong>议价权有，护城河没有。</strong></p>
+<h3 id="集中度和议价权是两个不同的东西但前者常常是后者的原材料">「集中度」和「议价权」是两个不同的东西，但前者常常是后者的原材料</h3>
+<p>Day 32 讲过「集中度高不等于利润高」。今天换个角度看这句话：<strong>集中度描述结构，议价权描述结果，中间隔着好几个条件。</strong></p>
+<p>这张表把几个词的关系摆清楚：</p>
+<table><thead><tr><th>这一环的位置</th><th>结构特征</th><th>议价权从哪来</th><th>什么时候会失效</th></tr></thead><tbody><tr><td>上游只有两家</td><td>供应商集中度高</td><td>买家换不掉它</td><td>买家联合压价、找到替代材料、被管制</td></tr><tr><td>中游有二十家</td><td>玩家多、同质</td><td>几乎没有</td><td>永远成立</td></tr><tr><td>下游只有三家</td><td>客户集中度高</td><td>卖方换不掉买家</td><td>卖方做出独家产品、买家被反垄断盯上</td></tr><tr><td>一环有转换成本</td><td>客户换不掉</td><td>卖方能提价</td><td>迁移工具把代价抹平、卖方提价过头</td></tr></tbody></table>
+<p><strong>最值得看的是最后一列：</strong> 报告里讲议价权，几乎只讲「结构特征」那一列；真正决定钱留不留得住的，是最后一列那些失效条件。</p>
+<h3 id="链条上的钱会搬家的三种方式">链条上的钱会搬家的三种方式</h3>
+<p>利润在链条上搬家的路径只有三种，认识它们就够了：</p>
+<p><strong>第一种：谈价搬。</strong> 一环的议价权强，它把价格往上提，下一环把成本吃下。这是 Day 33 说的「别人从别处拿走你的钱」在链条上的具体形式。</p>
+<p><strong>第二种：涨价搬。</strong> 上游成本上升，一环提价成功，另一环提价失败。<strong>提价成功的环把钱搬过来了，提价失败的环自己扛。</strong> 注意这不是「谁更坏」，是「谁更没得选」。</p>
+<p><strong>第三种：换路搬。</strong> 下游找到了替代材料或替代供应商，原来那一环的钱就被整段切走了。这种搬家最隐蔽：报表上看到的是「销量下滑」，实际发生的是「被绕开」。</p>
+<p><strong>什么时候不这样：</strong> 链条上的钱并不总是从下游往上搬。<strong>具体反例：</strong> 假设下游的大卖场只有三家、货架是稀缺的，中游二十家组装厂挤着求上架 —— 这时钱是从中游往下游搬的。方向由议价权的对比决定，不由「谁离消费者近」决定。</p>
+<hr>
+<h2 id="3-深入一点">3. 深入一点</h2>
+<p>前面两节讲的是「怎么看」。这一节补上「为什么这样看」——把议价权背后的机制讲清楚。<strong>这一节是全篇唯一讲理论的地方，只占三成以内。</strong></p>
+<h3 id="议价权由三个东西决定而且三个都能估">议价权由三个东西决定，而且三个都能估</h3>
+<p>把「谁换掉谁更痛」拆开，议价权其实是三个变量的对比：</p>
+<p><strong>第一个变量：对面换掉你的代价。</strong> 这就是 Day 33 的转换成本，搬到交易关系里用。代价包括重新找供应商的时间、重新认证产品的成本、换货期间停工的风险——<strong>不只是价差</strong>。</p>
+<p><strong>第二个变量：你换掉对面的代价。</strong> 这一条最常被漏掉。一家公司的客户很多、但供应商只有一家，那它对客户有议价权、对供应商没有。<strong>议价权是分方向的，同一家公司在链条的两头可以完全不同。</strong></p>
+<p><strong>第三个变量：有没有第三条路。</strong> 替代品、替代材料、进口货、自建产能，都是第三条路。<strong>只要第三条路存在，前两个变量就会被削弱。</strong></p>
+<p>这三个变量都不需要内幕信息就能估个大概：数一数供应商和客户各有多少家、看一看有没有替代方案、想一想换一家要花多久。<strong>这就是为什么产业链分析比「猜业绩」靠谱得多——它问的是结构，不是未来。</strong></p>
+<h3 id="反例边界集中不等于能提价">反例边界：集中不等于能提价</h3>
+<p>Day 32 讲过「集中度高不等于利润高」，今天把它落到产业链上：<strong>集中度高只是必要条件之一，不是充分条件。</strong></p>
+<p><strong>具体反例一：被管制。</strong> 假设某地只有两家供水公司，集中度极高，但水价由政府定价、不能随便提。<strong>结构上议价权很强，实际上提不了价。</strong> 这跟 Day 33 讲的「牌照深但薄利」是同一个机制在链条上的样子。</p>
+<p><strong>具体反例二：下游联合。</strong> 假设中游只有三家，但下游是二十家小买家联合采购、每年换一轮——买家抱团之后，三家的议价权就没了。<strong>议价权是相对的，不是绝对的。</strong></p>
+<p><strong>具体反例三：产能过剩。</strong> 假设中游只有三家，但三家的产能加起来比需求多一半。<strong>它们彼此就是替代品</strong>，谁提价谁丢单。集中度和议价权之间隔着「产能是否过剩」这个条件。</p>
+<p><strong>所以「这个行业集中度很高，所以龙头有定价权」这句话，缺了至少两个条件：能不能提（管制）、提了会不会丢单（过剩和替代）。</strong></p>
+<h3 id="利润池把链条上的钱画成一张图">利润池：把链条上的钱画成一张图</h3>
+<p>行业报告里有个词叫<strong>利润池</strong>——它的意思很简单：一条链上所有环节加起来赚的钱，按环节切开看各占多少。<strong>它回答的是「这条链的钱主要在哪一段」，而不是「哪一段规模最大」。</strong></p>
+<p>打个比方：一条街上有卖菜的、开馆的、修车的，规模最大的是卖菜的（流水最多），但最赚钱的可能是修车的（毛利最厚、周转最慢、客户换不掉）。<strong>流水最大和赚得最多是两个不同的排名。</strong> 利润池看的是后者。</p>
+<p>用 Day 7 的利润表能粗略验证利润池：把链条上各个环节的毛利率排一排，再乘上各自的收入规模。<strong>如果一家公司说自己处在「最有价值的环节」，而它的毛利率长期垫底，那这句话要么是假的，要么它算利润的口径跟别人不一样。</strong></p>
+<p>这里要防 Day 11 讲过的会计红旗：<strong>毛利率是可以被记账方式搬动的</strong>（费用挪进资本开支、收入提前确认）。<strong>毛利率高不一定是议价权强，也可能是它把成本挪到了别处。</strong> 验证办法是同时看 Day 9 的现金流：利润厚而现金不回来，多半是记账问题。</p>
+<h3 id="一个可以带走的检查顺序">一个可以带走的检查顺序</h3>
+<p>看到一份行业报告说「某某环节最赚钱」或者「上游涨价利好下游」，按这个顺序问：</p>
+<ol>
+<li><strong>这条链有哪几环？</strong> 说不清有几环的报告，后面的话都不用信。</li>
+<li><strong>每一环有几个玩家？</strong> 上游几家、中游几家、下游几家，分别数。</li>
+<li><strong>换掉对面要付什么代价？</strong> 对每个环节都问一遍，代价小的那一环是被压的一方。</li>
+<li><strong>有没有第三条路？</strong> 替代材料、进口、自建产能，有一条就削弱议价权。</li>
+<li><strong>钱最后落在谁的报表上？</strong> 拿 Day 7 的毛利率和 Day 9 的现金流核对一下，看是不是记账搬出来的。</li>
+</ol>
+<p><strong>这五问只用来判断「这个说法靠不靠谱」，不用来推出「该不该买」。</strong> 本课程只讲机制，结论由你自己得出。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一离消费者最近的那一环最赚钱">误解一：「离消费者最近的那一环最赚钱」</h3>
+<p><strong>为什么错：</strong> 这句话把「规模大」和「赚钱多」当成了一回事。离消费者近，通常意味着销量大、周转快、但毛利薄；离消费者远的那一环可能销量小、但每一单的毛利很厚。</p>
+<p><strong>关键区分：</strong> 流量大不等于议价权强。奶茶店每天卖出几百杯（流量很大），但它对商场和茶叶商都没有议价权。<strong>决定议价权的是「对面换掉你多痛」，不是你离谁近。</strong></p>
+<p><strong>具体反例：</strong> 一条街上最热闹的是奶茶店，流水最大；但街尾那家只修手机的小店，客户换个屏要等三天、配件只有它有货——流水小得多，赚得却不一定少。</p>
+<h3 id="误解二上游涨价下游一定跟着涨价">误解二：「上游涨价，下游一定跟着涨价」</h3>
+<p><strong>为什么错：</strong> 这句话跳过了传导的三个截断条件：需求、合同、替代品。任何一条成立，涨价就传不下去。</p>
+<p><strong>为什么错得更隐蔽：</strong> 就算传到了价格上，也不等于传到了利润上。假设一家厂把成本涨的 10 块转成了售价涨 10 块，但销量掉了一半——<strong>价格传下去了，利润没传下去。</strong> 报告里说「成功提价」的时候，往往只提了前半句。</p>
+<h3 id="误解三大公司议价权一定强">误解三：「大公司议价权一定强」</h3>
+<p><strong>为什么错：</strong> 议价权是分方向的，而且跟「换掉对面多痛」有关，跟公司大小只有间接关系。</p>
+<p><strong>具体反例：</strong> 一家规模很大的组装厂，供应商只有两家、客户只有三家——它两头都被压。<strong>规模大只说明它买得多、卖得多，不说明别人离不开它。</strong> 这跟 Day 33 讲的「份额高不等于有护城河」是同构的错：把结果当成了机制。</p>
+<h3 id="误解四纵向一体化就是为了省钱">误解四：「纵向一体化就是为了省钱」</h3>
+<p><strong>为什么错：</strong> 纵向一体化最常见的真实动机不是省钱，是<strong>把议价权从别人手里拿回来</strong>。</p>
+<p>假设一家公司上游只有一个供应商，每年被提价。它自建产线之后，哪怕自建的成本更高，它也获得了第三条路——<strong>议价权来自「我有别的选择」，而不来自「我的成本更低」。</strong> 自建之后它跟原供应商谈判时，就不是「你涨我就得认」，而是「你涨我就自己造」。</p>
+<p><strong>什么时候不这样：</strong> 自建产线会背上固定成本。需求下行时，自建的产能成了负担（Day 33 讲过的规模优势反转）。<strong>所以一体化买来的是议价权，代价是经营弹性。</strong></p>
+<h3 id="误解五产业链分析就是数一数有几个玩家">误解五：「产业链分析就是数一数有几个玩家」</h3>
+<p><strong>为什么错：</strong> 数玩家只回答了结构，没回答机制。玩家少只是必要条件之一。</p>
+<p><strong>为什么错得更彻底：</strong> 少数玩家的行业里，也有三种情况让议价权落空——被管制、被下游联合压价、产能过剩。Day 32 讲过「集中度高不等于利润高」，今天这三条就是它背后的具体原因。</p>
+<h3 id="误解六链条上最赚钱的环节是固定的">误解六：「链条上最赚钱的环节是固定的」</h3>
+<p><strong>为什么错：</strong> 利润池的分布会随时间移动，移动的原因是技术、替代品和产能周期，而不是谁的运气好。</p>
+<p><strong>具体反例：</strong> 假设某条链上中游最赚钱，因为中游只有三家。随后新工艺出现，上游的原料被另一种便宜材料替代，中游的三家突然有了十几家竞争对手——<strong>链还是那条链，钱搬到了别处。</strong> 一份两年前的行业报告如果还在说「中游最赚钱」，它可能已经过期了。</p>
+<p><strong>所以产业链分析必须带时间戳：</strong> 「截至哪一年、当时的玩家数量是多少、现在有没有变」。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话：</strong> 一门生意的利润不是它自己赚出来的，是它和上下游一起分出来的；分多分少取决于每一环「对面换掉它要付什么代价」，而不取决于谁最辛苦——议价权和护城河是两个不同的东西，前者管钱会不会被搬走，后者管对手抄不抄得走。</p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<p>读完这一课，下面这五件事你应该能跟人讲清楚：</p>
+<ol>
+<li><strong>为什么「需求好」和「赚钱」之间隔着议价权</strong> —— 需求只说明有人买，议价权说明赚到的钱留不留得住；Day 31 的三问到 Day 33 的护城河，再到今天的议价权，是同一条线索的第三段。</li>
+<li><strong>议价权和护城河的区别</strong> —— 护城河跟竞争对手比，议价权跟交易对手比；一家公司可以护城河很深而议价权很弱（被两家客户压价），也可以议价权不弱而没有护城河（产品谁都能做）。</li>
+<li><strong>为什么涨价传不到你手上</strong> —— 三个截断条件：需求没了、合同把自己锁住了、被替代品绕开；而且价格传下去不等于利润传下去。</li>
+<li><strong>为什么集中度不等于定价权</strong> —— 三个反例：被管制、被下游联合压价、产能过剩；集中度是结构，议价权是结果。</li>
+<li><strong>怎么验证一句产业链说法</strong> —— 五问：有几环、每环几个玩家、换掉对面多痛、有没有第三条路、钱最后落在谁报表上（拿 Day 7 的毛利率和 Day 9 的现金流核对）。</li>
+</ol>
+<h3 id="5-个必须记住的词">5 个必须记住的词</h3>
+<ul>
+<li><strong>产业链</strong> —— 一件商品从原料到消费者手里的那些环节连成的链；描述的是位置关系，不是行业分类</li>
+<li><strong>议价权</strong> —— 这一环在谈价格时能占多少便宜；由「对面换掉它多痛」决定，不由规模或技术决定</li>
+<li><strong>供应商集中度 / 客户集中度</strong> —— 少数几家占了多少比例；前者削你的议价权，后者削你的定价能力</li>
+<li><strong>价格传导</strong> —— 成本变化一层层传到下一环价格上的过程；会被需求、合同、替代品截断</li>
+<li><strong>利润池</strong> —— 一条链上所有环节赚的钱按环节切开，看各占多少；它看的是赚得多，不是规模大</li>
+</ul>
+<h3 id="回到-day-7day-31-和-day-33">回到 Day 7、Day 31 和 Day 33</h3>
+<p>Day 31 教你看一门生意的三个问题，Day 33 教你看对手要付什么代价才追得上，今天教你看<strong>交易对手要付什么代价才换得掉你</strong>。</p>
+<p>三天的顺序是：Day 31 定性（这门生意靠什么赚钱）→ Day 32 和 Day 33 定性（对手抢不抢得动）→ Day 34 定性（钱会不会被上下游搬走）→ 报表定量（Day 7 的毛利率守不守得住）→ 估值定价（Day 4、Day 5 的算法）。</p>
+<p>跳过前面几步直接看倍数，就是先有数字再编故事——Day 17 讲过的锚定陷阱。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是链条上<strong>横向</strong>的事：钱在上下游之间怎么搬。</p>
+<p>但链条还有一根<strong>纵向</strong>的轴：这条链本身会老。一条链上的玩家数量、毛利率、资本开支，几年之内会走完一段固定的路——从少数人做、增速很快，到一堆人冲进来、产能过剩，再到洗牌、剩下几家，最后慢慢变成一潭温水。</p>
+<p><strong>这就解释了一个你在 Day 5 之后一定遇到过的困惑：为什么同样是「赚得很多」的两家公司，一家给十倍倍数，另一家只给四倍。</strong> 不是市场偏心，是它们处在链条的不同年纪上。</p>
+<p>留给你的问题：<strong>如果一条链上最赚钱的环节会随时间搬家，那「便宜」和「贵」这两个判断，是不是得先问一句「它现在几岁」？</strong></p>
+<p>明天 Day 35 讲行业生命周期：朝阳、成熟、衰退，以及为什么估值倍数不能跨行业比。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-34-value-chain.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
