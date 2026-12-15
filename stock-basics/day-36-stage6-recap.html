@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 36：阶段小结： 看懂一份行业报告</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 36：阶段小结： 看懂一份行业报告</h1>
+  <span class="meta">Day 36 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-36阶段小结-看懂一份行业报告">Day 36：阶段小结： 看懂一份行业报告</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-31-35">本课依赖的前课（Day 31-35）</a>
+    <a class="lvl3" href="#类比-1体检报告和体检中心的传单-同一张纸上写着两种句子">类比 1：体检报告和体检中心的传单 —— 同一张纸上写着两种句子</a>
+    <a class="lvl3" href="#类比-2菜市场门口的今日全场均价牌-牌子上写多少取决于谁定的口径">类比 2：菜市场门口的「今日全场均价」牌 —— 牌子上写多少，取决于谁定的口径</a>
+    <a class="lvl3" href="#类比-3奶茶店老板算这条街能喝掉多少杯-市场规模是一个乘法不是一个事实">类比 3：奶茶店老板算「这条街能喝掉多少杯」—— 市场规模是一个乘法，不是一个事实</a>
+    <a class="lvl3" href="#类比-4房东算年化回报-年复合增长率把中间那段抹平了">类比 4：房东算年化回报 —— 年复合增长率把中间那段抹平了</a>
+    <a class="lvl3" href="#类比-5球队转会费和球员合同-报告里的龙头和壁垒是两个不同的东西">类比 5：球队转会费和球员合同 —— 报告里的「龙头」和「壁垒」是两个不同的东西</a>
+    <a class="lvl3" href="#类比-6拼单群里的已下单-20-人-样本和口径决定了这个数能说明什么">类比 6：拼单群里的「已下单 20 人」—— 样本和口径决定了这个数能说明什么</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#市场规模和行业增速是两个不同的东西">「市场规模」和「行业增速」是两个不同的东西</a>
+    <a class="lvl3" href="#龙头和壁垒是两个不同的东西">「龙头」和「壁垒」是两个不同的东西</a>
+    <a class="lvl3" href="#行业好和公司好是两个不同的东西">「行业好」和「公司好」是两个不同的东西</a>
+    <a class="lvl3" href="#报告的结论和报告的证据是两个不同的东西">「报告的结论」和「报告的证据」是两个不同的东西</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-五问清单拿到一份行业报告从上往下问">3.1 五问清单：拿到一份行业报告，从上往下问</a>
+    <a class="lvl3" href="#32-三个常见误读为什么它们错">3.2 三个常见误读：为什么它们错</a>
+    <a class="lvl3" href="#33-一个可以带走的检查顺序">3.3 一个可以带走的检查顺序</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一报告里写了市场规模就是查过的事实">误解一：「报告里写了市场规模，就是查过的事实」</a>
+    <a class="lvl3" href="#误解二年复合增长率高说明这条路上很平稳">误解二：「年复合增长率高，说明这条路上很平稳」</a>
+    <a class="lvl3" href="#误解三份额第一的公司一定有护城河">误解三：「份额第一的公司，一定有护城河」</a>
+    <a class="lvl3" href="#误解四行业景气这行里的公司就都受益">误解四：「行业景气，这行里的公司就都受益」</a>
+    <a class="lvl3" href="#误解五报告没写的部分不重要">误解五：「报告没写的部分不重要」</a>
+    <a class="lvl3" href="#误解六看了足够多的行业报告就能判断这个行业">误解六：「看了足够多的行业报告，就能判断这个行业」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#5-个必须记住的词">5 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-25day-26-和-day-4-5">回到 Day 25、Day 26 和 Day 4-5</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-36阶段小结-看懂一份行业报告">Day 36：阶段小结： 看懂一份行业报告</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 一份行业报告有没有用，不看它的结论有多肯定，只看它有没有回答这五件事：谁付钱、多少人能不付代价地进来做同一件事、领先者凭什么别人抄不走、钱在链条上被谁搬走、这个行业现在活到第几段。五件事里有两件它压根没提，这份报告就只是一页带图的宣传单。</strong> <strong>2. 报告里最靠前的两个数字——市场规模和年复合增长率——恰好也是最容易把读者带偏的两个：市场规模是几个估出来的数相乘的结果，年复合增长率是把起点和终点连成一条直线算出来的斜率，两个都不告诉你中间发生过什么。</strong> <strong>3. 读报告的固定动作是先把口径和假设找出来，再看结论：口径不一致的两个数字放在一起比等于没比，没写出假设的预测等于没预测。这一步比任何「这个行业好不好」的判断都更早决定你会不会被带偏。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-31-35">本课依赖的前课（Day 31-35）</h3>
+<p>阶段 6 这五天其实在回答同一个问题的五个切面：<strong>一门生意值不值得被标价。</strong></p>
+<p>Day 31 拆的是生意本身：谁付钱、为什么付、他能不能不付。Day 32 拆的是门外的人：有多少人能不付代价地进来做同一件事。Day 33 拆的是领先者：别人要变得跟它一样强，得付什么代价。Day 34 拆的是链条：它赚的钱会不会被上游或下游搬走。Day 35 拆的是时间：这条链自己现在活到第几段。</p>
+<p>今天不再加第六个概念。今天做一件这五天都没做的事：<strong>把这五把工具串成一张清单，让你拿到任何一份行业报告，都能照着清单从头问到尾。</strong></p>
+<p>今天还会用到 Phase 1 的三处：</p>
+<ul>
+<li><strong>Day 25 的来源分级</strong> —— 那节课说过，在听内容之前先看人：这个说话的人靠什么吃饭、他有没有动机让你这么理解。行业报告是最典型的「必须先看人」的材料，因为写它的人往往不靠读它的人赚钱。</li>
+<li><strong>Day 26 的原文与二手</strong> —— 那节课说过，二手材料可以帮你定位，但不能当依据。行业报告几乎全是二手：它引用的原始数据在别人手里，你看到的只是别人挑过一遍的结果。</li>
+<li><strong>Day 4 和 Day 5 的估值倍数</strong> —— 报告的最后一页通常会落到「该给多少倍」。Day 35 已经补过一句：倍数能不能放在一起比，看的不是同一个行业，而是同一段年纪、同一种赚钱方式。</li>
+</ul>
+<h3 id="类比-1体检报告和体检中心的传单-同一张纸上写着两种句子">类比 1：体检报告和体检中心的传单 —— 同一张纸上写着两种句子</h3>
+<p>你去做体检，拿到两张纸。一张是化验单：白细胞多少、血糖多少、箭头朝上还是朝下。另一张是体检中心的宣传单：早期筛查套餐原价多少、现在打几折、名额有限。</p>
+<p><strong>这两张纸的句子长得不一样，用途也不一样。</strong> 化验单上的每个数字都能拿去另一家医院复查；宣传单上的每个句子都在引导你做一个动作。</p>
+<p>行业报告也是一张纸上写两种句子。一部分是「这个行业去年卖了 3000 万台、渗透率 31%、前五家占 62%」这种能被复查的；另一部分是「我们看好这个赛道、龙头份额将持续提升」这种引导动作的。</p>
+<p><strong>读报告的第一件事，就是把这两类句子分开。</strong> 分开之后你会发现，很多报告真正能被复查的句子只有三四行，剩下的全是动作引导——而那三四行，往往撑不起它最后那句结论。</p>
+<p><strong>什么时候不这样：</strong> 有些报告是纯数据年鉴，几乎没有引导性句子，那它的问题就换了一个：数据堆得越全，越没有人替你指出哪个数字是关键的。所以「分开两类句子」这一招是起点，不是终点。</p>
+<h3 id="类比-2菜市场门口的今日全场均价牌-牌子上写多少取决于谁定的口径">类比 2：菜市场门口的「今日全场均价」牌 —— 牌子上写多少，取决于谁定的口径</h3>
+<p>菜市场门口挂一块牌：今日全场均价 6.8 元/斤。</p>
+<p>这个数字是怎么来的？如果它把特价促销的菜算进去，均价会被拉低；如果它只统计了精品摊位，均价会偏高；如果它用早市的价而不是收摊的价，数字又不一样。</p>
+<p><strong>同一个市场，同一天，可以算出好几个「均价」。</strong> 而且每一个都不算错——<strong>口径不同，数字就不同，都对。</strong></p>
+<p>行业报告里的数字也一样。「市场规模」这个词至少有三种口径：按出厂价算、按终端零售价算、按销量乘以均价算。三种口径算出来的数能差一倍。报告通常只写其中一个，而且经常不写是哪一种。</p>
+<p><strong>所以看到一个数字，第一句要问的不是「这个数大不大」，而是「这个数是怎么算的」。</strong> 这正是 Day 25 那条结论在行业报告上的用法：先看它给没给可检验的条件。</p>
+<p><strong>什么时候不这样：</strong> 口径没写的数字不一定就是错的，有些报告默认用行业通用口径（比如多数消费行业用终端零售额）。<strong>但你必须知道它是默认的</strong> —— 一旦你拿它跟另一份用不同口径的报告比，两个数字就放在一起没法看了。</p>
+<h3 id="类比-3奶茶店老板算这条街能喝掉多少杯-市场规模是一个乘法不是一个事实">类比 3：奶茶店老板算「这条街能喝掉多少杯」—— 市场规模是一个乘法，不是一个事实</h3>
+<p>奶茶店老板跟加盟商谈生意，不会说「我估计这条街一年能卖 30 万杯」，他会这么算：这条街有 1000 户人家，假设每户每周买两杯，一杯 15 块，一年 52 周——<strong>1000 × 2 × 15 × 52 = 156 万。</strong></p>
+<p><strong>这个数字没有一个是从账上抄来的，全是估的。</strong> 户数是估的（流动人口算不算？），频次是估的（每周两杯是拍脑袋的），单价也是估的（明年涨价算不算？）。</p>
+<p><strong>这就是市场规模的真实长相：它是一个乘法，乘数里有一半是假设。</strong> 报告里写「市场规模 500 亿」，听起来像个事实，其实是一个假设的产物。</p>
+<p><strong>所以市场规模这个数字要拆开看：</strong> 它的乘数分别是什么、哪些是查得到的、哪些是拍的。<strong>拍的那部分动一下，整个数就动一大截。</strong></p>
+<p><strong>什么时候不这样：</strong> 有些行业的规模是可查的——比如发电量、客运人次、某种标准件的出货量，这些数字有官方统计口径。<strong>关键区别是：这些数字的采集是「数出来的」，而不是「算出来的」。</strong> 报告里的市场规模通常属于后者。</p>
+<h3 id="类比-4房东算年化回报-年复合增长率把中间那段抹平了">类比 4：房东算年化回报 —— 年复合增长率把中间那段抹平了</h3>
+<p>一个房东说：我这套房五年从 100 万涨到 200 万，年化回报大约 15%。</p>
+<p>这句话没错。但它没告诉你的是：<strong>这五年里，第二年跌了 20%，第四年横盘了两年。</strong> 中间那段波动，被一个除法抹掉了。</p>
+<p><strong>年复合增长率（CAGR）就是这条抹平了的线。</strong> 它只用到两个数：起点和终点，中间发生什么它一概不管。</p>
+<p>所以「这个赛道未来五年年复合增长率 25%」这句话，信息量比听起来小得多。它没说的是：<strong>这 25% 是每年都 25%，还是某两年 60%、某一年 -10% 凑出来的。</strong> 而这两条路径上，公司的处境完全不同——前一条路上它可以稳稳地扩产，后一条路上它会在某一年被库存压死。</p>
+<p><strong>所以看到年复合增长率，要问的是：起点和终点分别是哪一年？中间有没有大幅波动？</strong> 起点选在行业最低点，终点选在最高点，年复合增长率能凭空多出好几个百分点。</p>
+<p><strong>什么时候不这样：</strong> 对一个渗透率还在低位的行业来说，路径相对平缓，年复合增长率是个够用的近似。<strong>但这是结论，不是默认前提</strong> —— 得先确认渗透率确实在低位（Day 35 的第一问）。</p>
+<h3 id="类比-5球队转会费和球员合同-报告里的龙头和壁垒是两个不同的东西">类比 5：球队转会费和球员合同 —— 报告里的「龙头」和「壁垒」是两个不同的东西</h3>
+<p>一支球队花大价钱买下一个球员，这是转会费。球员合同的违约金是另一回事。</p>
+<p><strong>转会费说的是「他值多少钱」，违约金说的是「别人要抢走他得付多少钱」。</strong> 这两件事经常一起出现，但它们不是同一件事的两面，是两个不同的量：前者衡量他自己的水平，后者衡量别人挖墙脚的难度。</p>
+<p>报告里最常见的混搭就是：<strong>把「这家公司现在份额第一」直接读成「这家公司有壁垒」。</strong></p>
+<p>份额第一说的是它现在多大。壁垒说的是别人追上它要付什么代价（Day 33）。<strong>一家公司可以份额第一而没有壁垒</strong> —— 那意味着它的第一是别人还没来，而不是别人来不了。<strong>反过来，一家有壁垒的公司也可能份额不高</strong> —— 壁垒挡住了对手，但没挡住市场本身变小。</p>
+<p><strong>读报告的时候把这两句分开问：这个「第一」是抢来的，还是别人让出来的？对手要抢它，得付什么代价？</strong> 这正好是 Day 32 和 Day 33 留给今天的那两句。</p>
+<p><strong>什么时候不这样：</strong> 在牌照受限、供给端被行政限制的行业里，份额和壁垒高度相关，因为牌照本身就是壁垒。这时不必强行分开——<strong>但仍然要问牌照会不会放开。</strong> 壁垒的失效条件比壁垒本身更值得看。</p>
+<h3 id="类比-6拼单群里的已下单-20-人-样本和口径决定了这个数能说明什么">类比 6：拼单群里的「已下单 20 人」—— 样本和口径决定了这个数能说明什么</h3>
+<p>拼单群里显示「已有 20 人下单」。这 20 人里，有几个是店家自己刷的，有几个是准备退款凑热闹的，有几个是被拉进来没看清就点的。</p>
+<p><strong>这个数字是真的，但它能说明的东西，取决于你知不知道这 20 人是怎么来的。</strong></p>
+<p>行业报告里的「调研显示 78% 的消费者愿意为某功能付费」，也是同一类数字。<strong>它是真的，同时是有条件的</strong>：样本是哪些人、样本量多大、题目怎么问的、什么时间问的。题目改成「你愿不愿意多花 20% 买这个功能」，结果可能从 78% 掉到 31%。</p>
+<p><strong>所以问卷类数字一律先问四件事：谁被问了、问了多少人、怎么问的、什么时候问的。</strong> 四件事缺一件，这个百分比就只是一个方向性的参考，不能当依据。</p>
+<p><strong>什么时候不这样：</strong> 统计口径公开、样本足够大、题目中性的调查，数字是可以当依据用的。<strong>这类调查通常出现在报告的附录里，而不是正文的大字标题里。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p>报告里的每个数字都还带着它的出生证明：口径是什么、谁算的、什么时候算的、样本是谁。<strong>读报告的动作，就是把这些出生证明一张一张找出来。</strong> 找不到的那几张，就是这份报告里最值得怀疑的地方。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p>下面这些词是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>① 口径（scope / definition）</strong> —— 一个数字具体包含什么、不包含什么。同一件事换一种口径算，数字可以差很远，而两边都不算错。<strong>读任何数字的第一步都是问口径。</strong></p>
+<p><strong>② 市场规模（market size）</strong> —— 这个行业一年能卖出多少钱的东西。它通常是「用户数 × 购买频次 × 单价」乘出来的，<strong>乘数里往往有一半是假设</strong>，所以它不是查出来的事实，是估出来的结果。</p>
+<p><strong>③ 年复合增长率（CAGR）</strong> —— 起点到终点的年化平均速度，只用到两个数。<strong>它把中间的波动整个抹平</strong>，所以「年复合 25%」不等于「每年都 25%」。</p>
+<p><strong>④ 渗透率（penetration rate）</strong> —— 已经买的人 ÷ 可能会买的人（Day 35 讲过）。<strong>分母是估的</strong>，所以渗透率是个有争议的数字；看斜率比看绝对值更有信息量。</p>
+<p><strong>⑤ 行业集中度（concentration，CR3 / CR5）</strong> —— 行业里前几名合计占多少份额。<strong>它是一个存量分布，不是壁垒</strong>：份额高不等于别人进不来，也可能是别人还没来。</p>
+<p><strong>⑥ 假设（assumption）</strong> —— 报告里没被验证、但被当成前提使用的条件。<strong>一份报告的结论强度，等于它最弱的那个假设的强度。</strong></p>
+<p><strong>⑦ 样本（sample）</strong> —— 被调研的那批人。<strong>样本是谁、多少人、怎么问的，决定了这个百分比能说明什么。</strong></p>
+<p><strong>⑧ 利润池（profit pool）</strong> —— 一条产业链上赚的钱按环节切开，看每一环占多少（Day 34 讲过）。<strong>它看的是「赚得多」，不是「规模大」</strong> —— 规模大的环节可能利润很薄。</p>
+<h3 id="市场规模和行业增速是两个不同的东西">「市场规模」和「行业增速」是两个不同的东西</h3>
+<p><strong>它们不是同一个东西的两种说法，是两个不同的量：</strong></p>
+<ul>
+<li><strong>市场规模是存量</strong>：这个池子今年有多大，单位是「亿」。</li>
+<li><strong>行业增速是流量</strong>：今年比去年多了百分之几，单位是「%」。</li>
+</ul>
+<p><strong>把两者混着读，会得出「又大又快」的错觉。</strong> 一个 5000 亿的市场增速 3%，和一个 50 亿的市场增速 40%，哪个更值得研究？报告自己不会替你答，它只会把两个数字并排放在第一页。</p>
+<h3 id="龙头和壁垒是两个不同的东西">「龙头」和「壁垒」是两个不同的东西</h3>
+<p>这一点在类比 5 里说过，这里再说一次，因为它是报告里最常见的混搭：</p>
+<ul>
+<li><strong>龙头</strong>说的是<strong>现在的份额位置</strong>——它现在排第几。</li>
+<li><strong>壁垒</strong>说的是<strong>别人追上它的难度</strong>——别人要花多大代价才能变得跟它一样（Day 33）。</li>
+</ul>
+<p><strong>份额位置可以在一夜之间变化，壁垒不会。</strong> 所以「它是龙头」这句话几乎不提供什么信息量，「它为什么一直能当龙头」才是真正的问题。</p>
+<h3 id="行业好和公司好是两个不同的东西">「行业好」和「公司好」是两个不同的东西</h3>
+<p><strong>它们不是同一个东西的两种形态，是两个不同的层次：</strong></p>
+<ul>
+<li><strong>行业好</strong>：这个池子里的钱容易赚（需求在涨、玩家不多、没人压价）。</li>
+<li><strong>公司好</strong>：这家公司能把钱留住（护城河在、议价权强、不被链条上的邻居搬走）。</li>
+</ul>
+<p><strong>行业好而公司不好，是最常见的组合</strong> —— 池子里的钱很好赚，所以所有人都冲进来，于是没有一家能留住钱（Day 32 那句「需求好不等于赚钱」）。反过来，行业一般但公司很好也存在：池子不增长，但玩家在退出，剩下的那家反而更从容。</p>
+<p><strong>所以看到「行业景气度高」这五个字，正确的反应不是「那这家公司不错」，而是「这个行业里，谁在把钱留住」。</strong></p>
+<h3 id="报告的结论和报告的证据是两个不同的东西">「报告的结论」和「报告的证据」是两个不同的东西</h3>
+<p>报告的结论通常写在第一页和最后一页，证据写在中间和附录。<strong>它们不是同一件事的两面，是两件独立的东西</strong>：结论是作者的判断，证据是他拿出来支持判断的材料。</p>
+<p><strong>一份报告最值得看的往往不是结论，而是它的证据结构</strong> —— 它用了哪些数字、跳过了哪些数字、哪些数字被放进了附录。</p>
+<p><strong>什么时候不这样：</strong> 如果一份报告明确写了「本报告不构成投资建议，所有数据来自公开渠道」，那它的定位就清楚了一半。<strong>但这只是免责条款，不等于它的口径和假设也写清楚了</strong> —— 定位和证据质量仍然是两件事。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是类比，这一节把它们翻译成一张能照着问的清单。<strong>这一节只是把前面的画面变成可核查的动作，不产生新结论。</strong></p>
+<h3 id="31-五问清单拿到一份行业报告从上往下问">3.1 五问清单：拿到一份行业报告，从上往下问</h3>
+<p>这五问对应 Day 31 到 Day 35 的五把工具。<strong>每一问的合格标准不是「报告答了」，而是「报告给了你能自己核对的材料」。</strong></p>
+<p><strong>第一问：谁付钱、为什么付、他能不能不付？（Day 31）</strong></p>
+<p>报告里对应的位置通常是「商业模式」「客户结构」那一节。<strong>要找到的是：付款的人是谁，他为什么非付不可，以及他有没有第二个选择。</strong> 第三问「他能不能不付」最容易被跳过——很多报告会写「需求刚性」「客户粘性高」，但不给任何可核对的东西。</p>
+<p><strong>第二问：有多少人能不付代价地进来做同一件事？（Day 32）</strong></p>
+<p>对应「竞争格局」「市场份额」那一节。<strong>要找到的是：现在有多少家在卖同一种东西，进入需要什么代价。</strong> 玩家数量这个数字要配合增速看——需求涨得比玩家数量快，和玩家数量涨得比需求快，是两种完全不同的行业。</p>
+<p><strong>第三问：领先者凭什么别人抄不走？（Day 33）</strong></p>
+<p>对应「核心竞争力」「技术优势」那一节。<strong>要找到的是机制，不是形容词。</strong> 「技术领先」「品牌力强」「规模效应」这些词本身不构成回答；要追问的是：对手复制它要付什么代价、这个代价在未来几年是变大还是变小。<strong>技术领先只是时间差，不是护城河</strong>（Day 33 的原话）。</p>
+<p><strong>第四问：钱在链条上被谁搬走了？（Day 34）</strong></p>
+<p>对应「产业链」「上下游」那一节。<strong>要找到的是：上游有几家、下游有几家、谁掌握定价。</strong> 这一问最常被整份报告跳过，因为大部分行业报告是从「行业」视角写的，而不是从「链条」视角写的。</p>
+<p><strong>第五问：这个行业现在活到第几段？（Day 35）</strong></p>
+<p>对应「渗透率」「增速」「产能」那一节。<strong>要找到的是渗透率的斜率、资本开支的方向、天花板在往上还是往下移。</strong> 只写「增速 20%」而没写渗透率在哪一档的，这一问等于没答。</p>
+<p><strong>五问的用法：每一问都记一个「有 / 没有 / 写了但没法核对」。</strong> 三档里出现两次「没有」，这份报告的结论就不值得当依据——不是因为它错，而是因为<strong>它跳过的前提你补不上</strong>。</p>
+<p><strong>什么时候不这样：</strong> 有些报告的定位就是「数据汇编」，它本来就不打算回答第三问和第四问。<strong>这时问题不是「它不完整」，而是「它不能被当成判断依据」</strong> —— 一份数据汇编可以帮你查数，不能帮你下结论。<strong>区分「它没打算答」和「它答不上来」，是读报告的基本功。</strong></p>
+<h3 id="32-三个常见误读为什么它们错">3.2 三个常见误读：为什么它们错</h3>
+<p><strong>误读一：把「市场规模大」读成「机会大」。</strong></p>
+<p><strong>为什么错：</strong> 规模大只说明池子大，不说明池子里的钱能留住。<strong>规模大通常还意味着更多人会冲进来</strong>（Day 32）—— 池子越大，越难有超额利润。<strong>同时它还取决于口径</strong>（类比 3）：同一件事按出厂价算和按零售价算，差一倍。</p>
+<p><strong>什么时候不这样：</strong> 如果一个行业的规模大、玩家少、且新玩家进不来，那规模大确实同时意味着机会大。<strong>但这三个条件要同时成立，而报告通常只写第一个。</strong></p>
+<p><strong>误读二：把「年复合增长率高」读成「确定性高」。</strong></p>
+<p><strong>为什么错：</strong> 年复合增长率是一条把波动抹平的直线（类比 4）。<strong>高增长和低波动是两件事</strong>，报告把它们写在一起，读者的直觉会自动把它们连起来。<strong>起点和终点的选择还能人为拉高这个数</strong> —— 起点选低点、终点选高点，数字会凭空多出几个百分点。</p>
+<p><strong>什么时候不这样：</strong> 如果报告同时给了每一年的增速序列、且波动不大，那年复合增长率就是够用的摘要。<strong>这时它不构成误读，只是简化。</strong></p>
+<p><strong>误读三：把「报告的结论」读成「事实」。</strong></p>
+<p><strong>为什么错：</strong> 结论是作者的判断，证据是作者的材料（2.4 讲过）。<strong>结论的强度受限于最弱的那个假设</strong>，而这个假设通常藏在附录的一行小字里，或者干脆没写。<strong>报告的写法天然会让结论显得比证据更硬</strong> —— 标题要吸引人，措辞要肯定。</p>
+<p><strong>什么时候不这样：</strong> 如果报告明确列出了它依赖的每一条假设，并说明了每条假设不成立时结论会怎么变，那结论就是可检验的。<strong>这种报告很少见，但它存在。</strong></p>
+<h3 id="33-一个可以带走的检查顺序">3.3 一个可以带走的检查顺序</h3>
+<p>下次拿到一份行业报告，按这个顺序走一遍：</p>
+<ol>
+<li><strong>先翻附录和方法论</strong> —— 口径、数据来源、样本、统计时间。找不到就记一笔。</li>
+<li><strong>再找五问对应的五节</strong> —— 每节记「有 / 没有 / 写了但没法核对」。</li>
+<li><strong>把最大的两个数字拆开</strong> —— 市场规模的乘数分别是什么、年复合增长率的起点终点是哪年。</li>
+<li><strong>最后才读结论页</strong> —— 读完问一句：这份结论依赖哪几条假设？这些假设在报告里被验证过吗？</li>
+</ol>
+<p><strong>这个顺序不能换。</strong> 先读结论再找证据，你会被结论牵着走，把证据当成对结论的确认；<strong>先找证据再读结论，你才知道结论是从哪儿长出来的。</strong></p>
+<p><strong>这跟 Day 25 讲的查证顺序是同一件事</strong>：先回到原始出处，再找一个互相独立的第二来源，最后才看解读。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一报告里写了市场规模就是查过的事实">误解一：「报告里写了市场规模，就是查过的事实」</h3>
+<p><strong>为什么错：</strong> 市场规模多数情况下是一个乘法（类比 3），乘数里有一半是假设。<strong>它不是从谁家的账上抄来的，是作者估出来的。</strong> 而且口径不写清楚的时候，同一个行业的规模在不同报告里能差一倍。</p>
+<p><strong>怎么判断：</strong> 翻到方法论那一节，看它有没有写「本报告的市场规模按 XX 口径统计」。写了的，这个数字至少是可核对的；没写的，它只是一个量级参考。</p>
+<h3 id="误解二年复合增长率高说明这条路上很平稳">误解二：「年复合增长率高，说明这条路上很平稳」</h3>
+<p><strong>为什么错：</strong> 年复合增长率只用到起点和终点两个数，中间的波动被一个除法抹掉了（类比 4）。<strong>「年复合 25%」完全可能是一条大起大落的线算出来的平均值。</strong> 而且起止年份的选择本身就能改变这个数。</p>
+<p><strong>怎么判断：</strong> 找逐年的增速序列。<strong>有序列就能看出波动，没有序列就只有两个点。</strong></p>
+<h3 id="误解三份额第一的公司一定有护城河">误解三：「份额第一的公司，一定有护城河」</h3>
+<p><strong>为什么错：</strong> 份额是现在的排名，护城河是别人追上来的难度（类比 5）。<strong>这两件事没有直接关系。</strong> 一家公司可以份额第一而没有壁垒——那意味着它的第一来自别人还没来，而不是别人来不了。</p>
+<p><strong>怎么判断：</strong> 问一句：对手要抢走它这个位置，得付什么代价？<strong>答不上来，就是只有份额、没有机制。</strong> 顺带再问一句：这个代价未来是变大还是变小？护城河的失效条件比护城河本身更值得看（Day 33）。</p>
+<h3 id="误解四行业景气这行里的公司就都受益">误解四：「行业景气，这行里的公司就都受益」</h3>
+<p><strong>为什么错：</strong> 行业好和公司好是两个不同的层次（2.3 讲过）。<strong>行业景气通常会吸引更多人进来，于是没有一家能留住钱</strong>（Day 32 那句「需求好不等于赚钱」）。另外还有链条上的问题：就算行业整体赚钱，钱也可能在链条的某一环被截住（Day 34 的价格传导）。</p>
+<p><strong>怎么判断：</strong> 问两句：这行现在有多少家在卖同一种东西？钱在链条上被谁搬走了？<strong>这两问都答不上来，「景气」就只是一个描述，不是判断。</strong></p>
+<h3 id="误解五报告没写的部分不重要">误解五：「报告没写的部分不重要」</h3>
+<p><strong>为什么错：</strong> 一份报告跳过的往往正是它答不上来的部分。<strong>五问里被跳过的那些，不是「不重要」，而是「作者没把握」。</strong> 顺着它写的地方读，你只能读到它想让你读到的部分。</p>
+<p><strong>怎么判断：</strong> 把它跳过的那几问单独列出来。<strong>跳过的越多，这份报告的适用范围越窄。</strong> 这跟 Day 25 说的「一个说法缺了哪个前提」是同一件事。</p>
+<h3 id="误解六看了足够多的行业报告就能判断这个行业">误解六：「看了足够多的行业报告，就能判断这个行业」</h3>
+<p><strong>为什么错：</strong> 报告是二手材料，它给你的是别人挑过一遍的数字（Day 26）。<strong>读十份同源报告，得到的仍然是同一个源头的信息，只是看起来像十份。</strong> 判断这件事需要的不是更多份报告，而是能不能回到原始出处——统计年鉴、公司定期报告、行业协会的原始数据。</p>
+<p><strong>怎么判断：</strong> 问一句：这个数字最初是谁统计的？<strong>答不上来，就说明你读的全是转述。</strong></p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>看懂一份行业报告，靠的不是读它的结论，而是拿五问清单去问它、把每个数字的出生证明找出来；</strong> <strong>报告没写的那几问，不是「不重要」，而是它答不上来——而一份报告的结论强度，等于它最弱的那个假设的强度。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<ul>
+<li>有人递给你一份报告说「这个行业空间很大」，你能追一句：<strong>这个市场规模是怎么乘出来的？口径是出厂价还是零售价？</strong></li>
+<li>看到「未来五年年复合增长率 25%」，你能问：<strong>起点和终点是哪一年？中间有没有大幅波动？</strong></li>
+<li>看到「公司 A 份额第一」，你能分清：<strong>份额第一和护城河是两件事</strong> —— 份额是现在的排名，护城河是别人追上来的难度。</li>
+<li>听到「这个行业景气度高」，你不会直接读成利好，你会问：<strong>这行现在有多少家在卖同一种东西？钱在链条上被谁搬走了？</strong></li>
+<li>读完一份报告，你能说出它跳过了五问里的哪几问，<strong>并且知道跳过的那几问才是这份报告的适用边界。</strong></li>
+</ul>
+<h3 id="5-个必须记住的词">5 个必须记住的词</h3>
+<p><strong>① 口径</strong> —— 一个数字具体包含什么、不包含什么；换口径数字就变，而两边都不算错。</p>
+<p><strong>② 市场规模</strong> —— 多数情况下是「用户数 × 频次 × 单价」乘出来的，乘数里有一半是假设。</p>
+<p><strong>③ 年复合增长率</strong> —— 只用起点和终点算出的年化平均，中间波动被抹平；高增长和低波动是两件事。</p>
+<p><strong>④ 行业集中度</strong> —— 前几名合计占多少份额；它是存量分布，不是壁垒。</p>
+<p><strong>⑤ 假设</strong> —— 报告里没被验证、却被当成前提使用的条件；结论强度受限于最弱的那一条。</p>
+<h3 id="回到-day-25day-26-和-day-4-5">回到 Day 25、Day 26 和 Day 4-5</h3>
+<p><strong>Day 25</strong> 讲的是怎么判断一个说法可不可信：先看人，再看有没有可检验的条件，最后才是查证顺序。今天把它落到一类具体材料上——<strong>行业报告是「可检验条件」最容易缺失的那一类文件</strong>，因为它的写法天然会让结论显得比证据硬。</p>
+<p><strong>Day 26</strong> 讲的是二手和原文的区别：二手可以帮你定位，不能当依据。<strong>行业报告几乎全是二手</strong>，所以它给你的价值是「帮你找到该去看哪几个原始出处」，而不是「帮你下结论」。</p>
+<p><strong>Day 4 和 Day 5</strong> 讲的是估值倍数。Day 35 补过一句：倍数不能跨行业比，因为分母在不同生命周期里含义不同。<strong>今天再补一句：倍数不能只靠一份行业报告来定</strong> —— 因为倍数的分母是那家公司的利润，而行业报告写的是这个行业的平均。<strong>行业平均和公司自己的账之间，隔着五问里的每一问。</strong></p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>阶段 6 到这里收尾。五天里我们一直在说「这门生意本身好不好」，但<strong>任何一门生意都不只活在自己的行业里</strong> —— 它还要跟银行借钱、跟别的行业抢钱、跟另一个国家换钱。</p>
+<p>Day 13 我们讲过一句：<strong>利率是一个开关。</strong> 那节课只讲了开关本身，没讲按开关的手。今天之后要问的是：<strong>这个开关由谁按、按的是哪几个工具、每一步传到企业的账上要多久。</strong></p>
+<p>留给你的问题：<strong>「降准」和「降息」经常被放在一起说，听起来都是「钱变多了」——但它们动的是两样完全不同的东西。你能猜出这两样东西分别是什么吗？</strong> 想一想「银行能放多少」和「借钱的价钱」这两个说法，明天揭晓。</p>
+<p>明天 Day 37 讲货币政策工具箱：准备金率、公开市场操作、MLF、LPR，以及「降准」和「降息」到底差在哪。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-36-stage6-recap.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
