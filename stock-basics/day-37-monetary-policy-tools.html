@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 37：货币政策工具箱</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 37：货币政策工具箱</h1>
+  <span class="meta">Day 37 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-37货币政策工具箱">Day 37：货币政策工具箱</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-13-和-day-36">本课依赖的前课（Day 13 和 Day 36）</a>
+    <a class="lvl3" href="#类比-1水库的闸门和水价-降准和降息动的不是同一件东西">类比 1：水库的闸门和水价 —— 「降准」和「降息」动的不是同一件东西</a>
+    <a class="lvl3" href="#类比-2奶茶店加盟的保证金-降准提高的是上限不是实际放出去的钱">类比 2：奶茶店加盟的「保证金」—— 降准提高的是上限，不是实际放出去的钱</a>
+    <a class="lvl3" href="#类比-3演唱会主办方收放门票-公开市场操作是日常微调不是开闸放水">类比 3：演唱会主办方收放门票 —— 公开市场操作是「日常微调」，不是「开闸放水」</a>
+    <a class="lvl3" href="#类比-4球队把球员租借出去一个赛季-mlf-是有抵押的中期借款">类比 4：球队把球员租借出去一个赛季 —— MLF 是「有抵押的中期借款」</a>
+    <a class="lvl3" href="#类比-5房东的参考租金-lpr-是报价不是每一笔贷款的实际价格">类比 5：房东的「参考租金」—— LPR 是报价，不是每一笔贷款的实际价格</a>
+    <a class="lvl3" href="#类比-6拼单群里的已下单-20-人-传导链的每一段都会漏">类比 6：拼单群里的「已下单 20 人」—— 传导链的每一段都会漏</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#降准和降息是两个不同的东西">「降准」和「降息」是两个不同的东西</a>
+    <a class="lvl3" href="#mlf-利率和lpr是两个不同的东西">「MLF 利率」和「LPR」是两个不同的东西</a>
+    <a class="lvl3" href="#政策工具和传导结果是两个不同的东西">「政策工具」和「传导结果」是两个不同的东西</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-传导链从央行到企业账上五步">3.1 传导链：从央行到企业账上，五步</a>
+    <a class="lvl3" href="#32-降准和降息在这条链上的位置不同">3.2 降准和降息在这条链上的位置不同</a>
+    <a class="lvl3" href="#33-货币乘数为什么是上界不是承诺">3.3 「货币乘数」为什么是上界不是承诺</a>
+    <a class="lvl3" href="#34-一个可以带走的检查顺序">3.4 一个可以带走的检查顺序</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解一降准就是央行印钱市场上立刻多出一大笔钱">误解一：「降准就是央行印钱，市场上立刻多出一大笔钱」</a>
+    <a class="lvl3" href="#误解二降息了企业的融资成本就一定下降">误解二：「降息了，企业的融资成本就一定下降」</a>
+    <a class="lvl3" href="#误解三mlf-利率下调lpr-就会跟着下调">误解三：「MLF 利率下调，LPR 就会跟着下调」</a>
+    <a class="lvl3" href="#误解四央行投放的钱最后都会流到实体经济">误解四：「央行投放的钱，最后都会流到实体经济」</a>
+    <a class="lvl3" href="#误解五准备金率下调等于银行能多赚很多钱">误解五：「准备金率下调，等于银行能多赚很多钱」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#5-个必须记住的词">5 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-13-和-day-4-5">回到 Day 13 和 Day 4-5</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-37货币政策工具箱">Day 37：货币政策工具箱</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 「降准」和「降息」动的是两样完全不同的东西：降准动的是「银行最多能放出多少钱」（数量），降息动的是「借这笔钱要多付多少价钱」（价格）。把两者当成同一件事的两种说法，是这一课最贵的一个误解。</strong> <strong>2. 工具箱里的工具分两族：准备金率、公开市场操作、MLF 属于「动数量」那一族，LPR 属于「动价格」那一族。同一族里的工具只是管道粗细和期限长短不同，跨族才是真的换了手段。</strong> <strong>3. 从央行按下一个工具，到企业的账上真的多出一笔钱，中间至少要过三道闸门：银行愿不愿意贷、企业愿不愿意借、钱有没有流到该去的地方。任何一道卡住，工具箱里再多工具也只是账面上的数字。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-13-和-day-36">本课依赖的前课（Day 13 和 Day 36）</h3>
+<p>Day 13 讲过一句话：<strong>利率是整个世界的开关。</strong> 那节课把开关本身讲清楚了——利率是所有资产的「公共起跑线」，它影响股价走两条路，一条是分母（未来的钱折算到今天值多少），一条是分子（生意本身赚不赚钱），分母那条通常来得更快。</p>
+<p><strong>但 Day 13 没讲一件事：这个开关由谁按、按的时候手里有哪几件工具。</strong> 今天补的就是这一段。</p>
+<p>Day 36 是阶段 6 的小结，那节课留下了一张五问清单：谁付钱、多少人能不付代价地进来做同一件事、领先者凭什么别人抄不走、钱在链条上被谁搬走、这个行业现在活到第几段。<strong>今天要问的问题和那张清单是同一个形状的，只是换了一个对象：</strong> 钱从哪来、经过谁、漏在哪一步、最后谁真的拿到。</p>
+<p>今天还会用到两处 Phase 1：</p>
+<ul>
+<li><strong>Day 25 的来源分级</strong> —— 听一个说法之前先看人：这个人靠什么吃饭、有没有动机让你这么理解。「央行降准了」这句话出现在新闻里，第一步不是分析影响，而是确认它是不是央行的原文公告，还是某个人对公告的解读。</li>
+<li><strong>Day 4 和 Day 5 的估值倍数</strong> —— 倍数的分母里有一个东西叫折现率，Day 13 说过它就是利率。<strong>今天补的是：这个分母不是央行直接写上去的，是从央行一路传到银行、再从银行传到企业之后，才变成一家公司财报里那个数字的。</strong> 中间每一层都有自己的加价。</li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实时点。</p>
+<h3 id="类比-1水库的闸门和水价-降准和降息动的不是同一件东西">类比 1：水库的闸门和水价 —— 「降准」和「降息」动的不是同一件东西</h3>
+<p>想象一个镇子靠一座水库供水。水库有两个可以调的东西：</p>
+<ul>
+<li><strong>闸门开多大</strong> —— 决定每秒能放出多少水。</li>
+<li><strong>水价定多少</strong> —— 决定每吨水收多少钱。</li>
+</ul>
+<p>镇上的居民要用水浇地、要用水开澡堂。<strong>闸门开大、水价不变</strong>：能流出来的水变多了，但每吨的价钱没变，所以那些本来就不打算多浇地的人不会因为这个改主意。<strong>水价调低、闸门不变</strong>：流出来的水没有变多，但每一吨变便宜了，于是有些人会愿意多浇一点地、多开一家澡堂。</p>
+<p><strong>两个动作的差别在于：它们动的是两个完全不同的变量。</strong> 闸门管「量」，水价管「价」。</p>
+<p>货币政策就是这座水库。<strong>降准 ≈ 把闸门开大一点，降息 ≈ 把水价调低一点。</strong></p>
+<p>这也是为什么「降准和降息都是放水」这句话虽然不算错，但信息量几乎为零——它把两个不同的杠杆合并成一个模糊的「钱变多了」，而这两个杠杆后面各自跟着一段完全不同的传导路径，漏损的地方也完全不同。</p>
+<p><strong>什么时候不这样：</strong> 有时候两个杠杆会同时动，这时候只看其中一个就会误判力度。假设某次降准 0.5 个百分点、同时政策利率下调 10 个基点——两个动作的量纲不一样（一个是小数点后的比例，一个是利率上的绝对点数），<strong>把两个数字直接加在一起算「这次放了多少水」是错的</strong>，因为它们本来就量不了同一件事。</p>
+<h3 id="类比-2奶茶店加盟的保证金-降准提高的是上限不是实际放出去的钱">类比 2：奶茶店加盟的「保证金」—— 降准提高的是上限，不是实际放出去的钱</h3>
+<p>一家奶茶连锁总部要求加盟商：每开一家店，先在总部压一笔保证金，这笔钱不能拿去进货、不能拿去付房租。假设这个规矩是每家店压 20 万。</p>
+<p>现在你手上有 100 万自有资金，想全用来开这种店。<strong>总部要求压 20 万，意味着每开一家店你得先冻住 20 万</strong>，剩下的才是店面投入。保证金这一条把你的扩张速度卡住了。</p>
+<p><strong>总部把保证金从 20 万降到 10 万，会发生什么？</strong> 账面上，你能动用的钱变多了——同样的 100 万，冻住的份额少了一半。</p>
+<p><strong>但你真的会立刻多开几家店吗？</strong> 不一定。因为：</p>
+<ul>
+<li>你得判断这条街还能不能多容下一家店（有没有客人）；</li>
+<li>你得考虑旺季备货、淡季周转，手上得留流动资金；</li>
+<li>你得确认总部会不会明年又把保证金调回去。</li>
+</ul>
+<p><strong>所以「保证金下调」改变的是你的上限，不是你的行为。</strong> 上限变高之后，你可能多开两家，也可能一家都不多开——这取决于前面那三条，而不取决于那条规则本身。</p>
+<p>存款准备金率就是银行业的这条保证金规则。<strong>银行每收到 100 块存款，必须在央行存下一定比例，剩下的才能放贷。</strong> 这个比例下调，就是「降准」。</p>
+<p><strong>降准提高的是银行体系理论上能放出去多少钱的上限，不等于明天就会多放出这么多钱。</strong> 这一点是这一课后面所有误解的源头。</p>
+<h3 id="类比-3演唱会主办方收放门票-公开市场操作是日常微调不是开闸放水">类比 3：演唱会主办方收放门票 —— 公开市场操作是「日常微调」，不是「开闸放水」</h3>
+<p>一场演唱会，主办方手上有一批票。场外的黄牛市场票价太高，主办方就放出一批票；场外太冷清，主办方就收回一批票。<strong>注意它的动作特征：每次量不大、几天就结束、随时可以反向操作。</strong></p>
+<p>公开市场操作就是央行在债券市场做同一件事：<strong>央行买进债券，等于把钱投到市场上；央行卖出债券，等于把钱从市场上收回来。</strong> 期限通常很短（假设是 7 天或 14 天），到期自动结束，所以它天然是可逆的。</p>
+<p><strong>这决定了它的定位：公开市场操作是「调节器」，不是「水龙头」。</strong> 央行用它来熨平资金面的小波动——比如某几天缴税、某几天发债，市场上的钱一下子紧了一点——而不是用它来做方向性的大动作。</p>
+<p><strong>为什么它能做到这一点：</strong> 央行买卖债券时，钱和债券是当场两清的，所以它对市场的影响是<strong>即时、可量化、可收回</strong>的。而降准不一样：降准是改一条规则，规则改完之后没有人能「收回」这笔钱，只能等下一次把规则改回去。</p>
+<p><strong>什么时候不这样：</strong> 公开市场操作虽然单次量小，但可以连续做很多次。<strong>连续多日大额投放累积起来，效果可以很接近一次降准。</strong> 所以只看到「今天投放了多少亿」就下结论是错的，要看的是连续一段时间的净投放，以及这段时间里有没有到期回笼的部分——<strong>净投放 = 投放 − 到期回笼</strong>，只看投放那一半会把规模估大。</p>
+<h3 id="类比-4球队把球员租借出去一个赛季-mlf-是有抵押的中期借款">类比 4：球队把球员租借出去一个赛季 —— MLF 是「有抵押的中期借款」</h3>
+<p>一支球队阵容太薄，另一支球队有富余。于是两边签一份租借合同：借一个赛季，到期归队，<strong>并且借人的一方要拿自己的资产做担保</strong>——万一球员伤了、或者借人的一方不还，原球队能拿回补偿。</p>
+<p>MLF（中期借贷便利）就是央行和银行之间的这份租借合同：<strong>央行借钱给银行，期限一般是假设的一年左右，银行拿债券做抵押。</strong> 到期可以续作，也可以不续作。</p>
+<p><strong>关键在「抵押」这两个字。</strong> 这意味着 MLF 不是白给银行钱，它是一笔有担保的借款——银行拿得出合格抵押品才借得到。<strong>抵押品这一条是这一族工具的隐性门槛：</strong> 手里没有合格债券的机构，再怎么降准也借不到 MLF。</p>
+<p><strong>MLF 还有一个身份：</strong> 它的利率经常被当成 LPR 报价的参考。所以新闻里说「MLF 利率下调」，往往被读成「贷款要变便宜了」——<strong>这个推断中间跳了一步</strong>，后面类比 5 会把这步补上。</p>
+<h3 id="类比-5房东的参考租金-lpr-是报价不是每一笔贷款的实际价格">类比 5：房东的「参考租金」—— LPR 是报价，不是每一笔贷款的实际价格</h3>
+<p>一条街上有个业主群，每月大家报一次自家房子的租金，形成一个「参考租金」。<strong>这个数字不是谁定的行政价格，是一群人报出来的平均参考。</strong> 实际成交的时候，每套房会在参考租金上加一点或减一点：楼层好的加、朝向差的减、租客长租的减。</p>
+<p>LPR（贷款市场报价利率）就是这套机制：<strong>一批报价行每月报一次价，形成一个参考贷款利率；银行实际放贷时，在 LPR 基础上加点或减点。</strong> 通常有两个期限档次，短的和长的（假设是一年期和五年期以上）。</p>
+<p><strong>所以「LPR 下调」和「你的贷款变便宜」是两件事：</strong></p>
+<ul>
+<li>LPR 下调 → 那个参考数字动了；</li>
+<li>你的贷款变便宜 → 还要看你签的合同里加了多少点，以及什么时候重新定价。</li>
+</ul>
+<p><strong>这就是「降息」这个词最容易被跳过的那一步。</strong> 「降息」在新闻里可能指政策利率（MLF 利率、逆回购利率）下调，也可能指 LPR 下调，两者不是同一个东西；而 LPR 动了之后，落到每一家企业、每一笔贷款上，还要经过合同加点这一层。</p>
+<p><strong>什么时候不这样：</strong> 如果一笔贷款是固定利率、合同里写死了利率不随 LPR 变，那么 LPR 再怎么下调，这笔贷款的成本都不变。<strong>「降息传导到每一家企业」这句话，缺的是「在什么合同结构下」这个前提。</strong></p>
+<h3 id="类比-6拼单群里的已下单-20-人-传导链的每一段都会漏">类比 6：拼单群里的「已下单 20 人」—— 传导链的每一段都会漏</h3>
+<p>拼单群里群主发了个链接，群里 100 人，最后显示「已下单 20 人」。<strong>这 20 不是群主定的，是 100 个人各自决定的结果。</strong> 群主能做的只是把链接发出去、把价格调低一点、把规则改一改。</p>
+<p>货币政策的传导是同一个形状。假设央行按下一个工具，钱要走到企业账上，至少要过三道闸门：</p>
+<ol>
+<li><strong>银行愿不愿意贷。</strong> 银行手上有了额度，但它要不要放出去，取决于它对借款人的判断。假设银行觉得某类借款人风险高，它会把钱留在手里，或者买成债券。</li>
+<li><strong>企业愿不愿意借。</strong> 假设一家工厂老板对未来订单没把握，利率再低他也不会扩产——他可能只是把旧债先还掉。</li>
+<li><strong>钱有没有流到该去的地方。</strong> 假设钱确实借出去了，但被拿去还旧债、买理财、或者停在账上，那它对实体投资的作用就要打折扣。</li>
+</ol>
+<p><strong>三道闸门里任何一道卡住，工具箱里再多工具也只是账面上的数字。</strong> 这就是为什么「央行投放了多少亿」和「实体经济拿到了多少钱」之间，永远不能划等号。</p>
+<p><strong>什么时候不这样：</strong> 在信用扩张本身就很顺畅的时候，这三道闸门的漏损会小很多，传导看起来几乎是直通。<strong>所以传导效率不是一个固定常数，它自己也在变</strong> —— 这就是为什么拿上一个周期的经验去套这一个周期会出错。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>货币政策工具箱里的工具，按「动数量」还是「动价格」分成两族；工具按下去之后，钱要过三道闸门才可能到企业账上，每一道都会漏。</strong></p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p>下面这些词是这一课的地基。每个词第一次出现就用一句大白话定义，不留到后面。</p>
+<p><strong>① 存款准备金率（reserve requirement ratio）</strong> —— 银行每收到 100 块存款，必须在央行存下一定比例、剩下的才能放贷；这个比例就是存款准备金率。<strong>降准 = 把这个比例调低。</strong> 它动的是「银行最多能放多少钱」，不动「借钱多贵」。</p>
+<p><strong>② 公开市场操作（open market operation）</strong> —— 央行在债券市场买卖债券：买进债券等于往市场投钱，卖出债券等于把钱收回来。<strong>期限短、可逆、单次量小</strong>，是日常调节器，不是方向性动作。</p>
+<p><strong>③ MLF（中期借贷便利）</strong> —— 央行借钱给银行的一笔中期借款，期限一般是一年左右，<strong>银行要拿债券做抵押</strong>。它既是给银行的中期资金，也是政策利率的一个坐标。</p>
+<p><strong>④ LPR（贷款市场报价利率）</strong> —— 一批报价行每月报一次价形成的参考贷款利率，<strong>银行实际放贷时在它基础上加点或减点</strong>。它是一个报价参考，不是每一笔贷款的实际成交价。</p>
+<p><strong>⑤ 降息</strong> —— 泛指各类政策利率下调。<strong>这个词本身是模糊的：</strong> 可能是政策利率（MLF 利率、逆回购利率）下调，也可能是 LPR 下调，两者不是同一个东西。听到「降息」，第一件事是问：<strong>哪个利率降了、降了多少。</strong></p>
+<p><strong>⑥ 数量型工具</strong> —— 作用在「能放多少钱」上的工具，典型的是准备金率和公开市场操作。<strong>它改的是水量上限或当下水量，不改水价。</strong></p>
+<p><strong>⑦ 价格型工具</strong> —— 作用在「借钱多贵」上的工具，典型的是政策利率和 LPR。<strong>它改的是水价，不改水量上限。</strong></p>
+<p><strong>⑧ 政策利率</strong> —— 央行直接定价、用来引导市场利率的那几个利率（假设是 MLF 利率和短期逆回购利率）。<strong>它是价格型工具的锚。</strong></p>
+<p><strong>⑨ 净投放</strong> —— 一段时间里「投放 − 到期回笼」之后的净额。<strong>只看投放那一半，会把规模估大。</strong></p>
+<p><strong>⑩ 货币乘数</strong> —— 央行投放 1 块钱基础货币，银行体系通过「放贷 → 变成存款 → 再放贷」的循环，理论上能派生出的存款总额倍数。<strong>它是理论上界，不是承诺值</strong> —— 前面三道闸门里任何一道卡住，实际派生就远低于这个上界。</p>
+<h3 id="降准和降息是两个不同的东西">「降准」和「降息」是两个不同的东西</h3>
+<p><strong>它们不是同一个东西的两种说法，是两个不同的东西，作用在两个不同的变量上：</strong></p>
+<ul>
+<li><strong>降准动的是数量</strong>：银行最多能放多少钱。单位是「比例」。</li>
+<li><strong>降息动的是价格</strong>：借这笔钱要多付多少。单位是「利率」。</li>
+</ul>
+<p><strong>把两者混着说，会得出「都是钱变多了」这种没法验证的结论。</strong> 假设某次降准 0.5 个百分点、同时政策利率下调 10 个基点——这两个数字量纲不同，<strong>不能相加</strong>，也不构成「力度」。</p>
+<p><strong>判断一个说法靠不靠谱，就看它有没有说清是哪一族工具：</strong> 说「降准了」而不说「降息」，和说「降息了」而不说「降准」，是两个完全不同的信息。</p>
+<h3 id="mlf-利率和lpr是两个不同的东西">「MLF 利率」和「LPR」是两个不同的东西</h3>
+<p>这一点在类比 4、类比 5 里说过，这里再说一次，因为它是新闻里最常见的混搭：</p>
+<ul>
+<li><strong>MLF 利率</strong>是央行借给银行的钱的价钱——<strong>一级市场的批发价</strong>。</li>
+<li><strong>LPR</strong>是银行借给企业的钱的参考价——<strong>二级市场的零售参考价</strong>。</li>
+</ul>
+<p><strong>前者是央行定的，后者是报价行报出来的。</strong> 前者下调，后者不一定跟着下调；后者下调，落到每一笔贷款上还要经过合同加点。</p>
+<h3 id="政策工具和传导结果是两个不同的东西">「政策工具」和「传导结果」是两个不同的东西</h3>
+<p><strong>工具按下去了，和钱到了企业账上，是两件事。</strong> 工具是央行的动作，结果是三道闸门之后的产物。中间那三道闸门不由央行控制。</p>
+<p><strong>所以任何一句「央行投放 X 亿 ⇒ 实体拿到 X 亿」的说法，都缺了中间那三步。</strong></p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<p>前面全是类比，这一节把它们翻译成一条能照着查的传导链。<strong>这一节不产生新结论，只把前面的画面变成可以核对的顺序。</strong></p>
+<h3 id="31-传导链从央行到企业账上五步">3.1 传导链：从央行到企业账上，五步</h3>
+<p>假设央行按下一个工具，钱要走完这五步才可能到企业的账上：</p>
+<ol>
+<li><strong>工具动作</strong> —— 准备金率变了，或者央行买进了债券。这一步是央行的动作，确定、可查。</li>
+<li><strong>银行间市场</strong> —— 银行手上的可用资金变了，短端利率随之变动。这一步几乎同步。</li>
+<li><strong>银行负债成本</strong> —— 银行吸收存款、同业拆借的成本变化。这一步有滞后，取决于存款结构。</li>
+<li><strong>贷款定价</strong> —— 银行把成本传到 LPR 加点上。<strong>这一步是「报价行报的」</strong>，不是央行定的。</li>
+<li><strong>企业和个人的借贷决策</strong> —— 借不借、借多少、用来干什么。这一步完全不由央行决定。</li>
+</ol>
+<p><strong>前三步是「量」在动，第四步是「价」在动，第五步是「意愿」在动。</strong> 越往后，越不受央行控制。</p>
+<h3 id="32-降准和降息在这条链上的位置不同">3.2 降准和降息在这条链上的位置不同</h3>
+<ul>
+<li><strong>降准直接改第 1 步和第 2 步</strong>（银行手上能用的钱变多了），对第 4、5 步没有直接作用。</li>
+<li><strong>降息直接改第 3、4 步</strong>（借钱的参考价变低了），对第 5 步同样没有直接作用。</li>
+</ul>
+<p><strong>两条路在第 5 步之前是分开的，在第 5 步之后才汇到同一个结果上</strong>——那就是企业到底借不借钱。<strong>汇合点上那个决定权，不在央行手里。</strong></p>
+<h3 id="33-货币乘数为什么是上界不是承诺">3.3 「货币乘数」为什么是上界不是承诺</h3>
+<p>前面第 ⑩ 个术语说过，货币乘数是理论上界。用第 1 节的类比说：<strong>保证金降了，你理论上能多开几家店；实际开几家，取决于街上还有没有客人。</strong></p>
+<p>形式上，如果准备金率是 r，理论上乘数约等于 1/r（假设 r = 20%，乘数约 5）。<strong>但这是「每一块钱都被贷出去、贷出去的钱又全部回到银行体系、而且银行愿意一直贷」的理想情形。</strong> 现实里三道闸门每一道都会打折，所以实际派生远低于 1/r。</p>
+<p><strong>这就是为什么不能拿「降准 0.5 个百分点」直接乘出一个「能放出多少钱」的数</strong> —— 那个算法把上界当成了结果。</p>
+<h3 id="34-一个可以带走的检查顺序">3.4 一个可以带走的检查顺序</h3>
+<p>看到任何一句「政策转向了」的说法，按这个顺序问：</p>
+<ul>
+<li><strong>哪个工具</strong> —— 数量型还是价格型？准备金率、公开市场操作、MLF、LPR 里的哪一个？</li>
+<li><strong>多大量、多长期</strong> —— 单次还是连续？期限多长？<strong>净投放还是毛投放？</strong></li>
+<li><strong>传到第几步</strong> —— 这句话讲的是第 1 步的动作，还是第 5 步的结果？中间三步它跳过了吗？</li>
+<li><strong>有没有反例条件</strong> —— 在什么情况下这个传导会卡住？它说了吗？</li>
+</ul>
+<p><strong>这四问不需要任何专业数据，只要把句子拆开就能问。</strong> 它能挡掉大部分把「工具动作」直接读成「结果」的说法。</p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解一降准就是央行印钱市场上立刻多出一大笔钱">误解一：「降准就是央行印钱，市场上立刻多出一大笔钱」</h3>
+<p><strong>为什么错：</strong> 降准改的是一条规则，不是投了一笔钱。<strong>它提高的是银行体系理论上能放贷的上限，不是已经放出去的钱。</strong> 上限到实际放贷之间隔着第 1 节的类比 2 里那三条：街上还有没有客人、手上要不要留流动资金、规则会不会被改回去。假设准备金率从 20% 降到 19.5%，理论上界抬高了，但银行如果不缺钱、也不缺借款人，实际放贷可以一点不变。</p>
+<p><strong>它和「公开市场投放」是两件事：</strong> 公开市场投放是央行真金白银把债券买进来，钱当场到了市场上；降准是改比例，钱还在银行手里，贷不贷由银行定。<strong>把两者都叫「放水」，就把「改规则」和「投钱」混成了一件事。</strong></p>
+<h3 id="误解二降息了企业的融资成本就一定下降">误解二：「降息了，企业的融资成本就一定下降」</h3>
+<p><strong>为什么错：</strong> 这句话跳了至少两步。<strong>LPR 是报价参考，不是每笔贷款的成交价</strong>（类比 5）——实际利率 = LPR + 合同加点，加点是签合同时定死的。假设某家企业的合同里加了 200 个基点，LPR 下调 10 个基点，它的实际成本几乎没动。</p>
+<p><strong>还有重定价周期：</strong> 很多存量贷款的利率是一年才重定一次，LPR 在年中下调，这笔贷款要等到重定价日才生效。<strong>所以「降息」和「成本下降」之间，隔着合同结构、加点幅度和重定价时点三个东西。</strong></p>
+<h3 id="误解三mlf-利率下调lpr-就会跟着下调">误解三：「MLF 利率下调，LPR 就会跟着下调」</h3>
+<p><strong>为什么错：</strong> MLF 利率是 LPR 报价的参考之一，<strong>参考不等于公式。</strong> LPR 由报价行报出来，报价行还要看自己的负债成本、对风险的判断、以及同业之间的竞争。<strong>把「参考」读成「决定」，就把一个报价机制读成了行政定价。</strong></p>
+<p><strong>这条误解的代价是提前量：</strong> 如果有人拿 MLF 利率变动去推 LPR 一定怎么走、然后再推到贷款成本、再推到某类资产的价格，他其实是在一条每一步都可能被卡住的链上连推三步。</p>
+<h3 id="误解四央行投放的钱最后都会流到实体经济">误解四：「央行投放的钱，最后都会流到实体经济」</h3>
+<p><strong>为什么错：</strong> 三道闸门里任何一道都会漏（类比 6）。假设银行手上钱多了，但借款人质量变差，银行会把钱留在手里或买成债券——钱停在金融体系内部，没有变成企业的投资。假设企业借到了钱，但老板对未来订单没把握，他可能只是把旧债还掉。</p>
+<p><strong>「钱到了企业账上」和「钱变成了投资」也是两件事。</strong> 前者是第 4 步，后者是第 5 步之后的动作。</p>
+<h3 id="误解五准备金率下调等于银行能多赚很多钱">误解五：「准备金率下调，等于银行能多赚很多钱」</h3>
+<p><strong>为什么错：</strong> 准备金率管的是「必须存下多少」，不管「存下的那部分有没有利息、利息多少」。<strong>它改的是可放贷的量，不是银行的利差。</strong> 一家银行能不能把这部分多出来的额度变成利润，取决于它有没有合格的借款人、以及放出去的价能不能覆盖它的资金成本和风险。</p>
+<p><strong>这一点在读银行财报时最容易误用：</strong> 把降准直接读成「银行利润要改善」，跳过了「额度能不能真的放出去、放出去的价格是多少」这两步。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<blockquote><p><strong>货币政策工具箱里的工具分两族：一族动「银行最多能放多少钱」（准备金率、公开市场操作、MLF），一族动「借这笔钱多贵」（政策利率、LPR）；</strong> <strong>两族工具按下去之后都要过三道闸门才可能到企业账上——所以「央行动了」和「钱到了」之间，永远隔着那三道不由央行决定的闸门。</strong></p></blockquote>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<ul>
+<li>看到「降准 0.5 个百分点」，你能追一句：<strong>它动的是数量不是价格——银行最多能放多少钱的上限抬高了，实际放不放由银行定。</strong></li>
+<li>听到「降息了」，你能先问清：<strong>是政策利率降了，还是 LPR 降了？</strong> 这两个不是同一个东西。</li>
+<li>看到「央行投放 X 亿」，你能补一句：<strong>净投放是多少？到期回笼扣掉了吗？连续做了几天？</strong></li>
+<li>听到「降息后企业融资成本下降」，你能指出它跳过的东西：<strong>合同加点是多少？重定价周期多长？企业自己愿不愿意借？</strong></li>
+<li>拿到一句「政策转向利好某行业」，你能按 3.4 的四问拆一遍：<strong>哪个工具、多大量多长期、传到第几步、有没有反例条件。</strong></li>
+</ul>
+<h3 id="5-个必须记住的词">5 个必须记住的词</h3>
+<p><strong>① 存款准备金率</strong> —— 银行收到存款后必须存在央行的比例；降准 = 调低它，动的是数量上限。</p>
+<p><strong>② 公开市场操作</strong> —— 央行买卖债券来调节市场上短期的钱；期限短、可逆、单次量小。</p>
+<p><strong>③ MLF</strong> —— 央行借给银行的中期资金，银行要拿债券抵押；它的利率是政策利率的一个坐标。</p>
+<p><strong>④ LPR</strong> —— 报价行每月报出的参考贷款利率；实际利率 = LPR + 合同加点。</p>
+<p><strong>⑤ 三道闸门</strong> —— 银行愿不愿意贷、企业愿不愿意借、钱有没有流到该去的地方；<strong>工具管不到这三道。</strong></p>
+<h3 id="回到-day-13-和-day-4-5">回到 Day 13 和 Day 4-5</h3>
+<p><strong>Day 13</strong> 讲的是利率这个开关本身：它是所有资产的公共起跑线，通过分母那条路影响估值。<strong>今天补的是按开关的那只手和它手里的几件工具</strong> —— 开关有数量型和价格型两种拧法，两种拧法传到你账户上的路径不一样长。</p>
+<p><strong>Day 4 和 Day 5</strong> 讲的是估值倍数，Day 13 已经把利率接到分母上。<strong>今天再补一句：这个分母不是央行直接写上去的</strong>，它要经过银行负债成本、LPR 报价、合同加点，才变成一家公司财报里那个数字。<strong>中间每一层都有自己的加价，而每一层加不加、有多厚，都不由央行决定。</strong></p>
+<p><strong>Day 25</strong> 讲的是来源分级。今天的适用方式是：<strong>「降准」「降息」这两个词在新闻里出现的频率远高于它们在央行公告里出现的频率</strong> —— 先回到原文公告确认是哪个工具、多大量，再看任何解读。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「央行怎么把钱送出去」。但还有一只手也在这条链上：<strong>政府自己花钱。</strong> 政府要修路、要发补贴、要给转移支付，钱从哪来？</p>
+<p>留给你的问题：<strong>国债和央行投放的资金，看起来都是「国家拿到了一笔钱」——但这两笔钱的来处不一样，代价也不一样。你能说出它们差在哪吗？</strong> 想一想「谁出的钱」和「将来谁来还」这两件事，明天揭晓。</p>
+<p>明天 Day 38 讲财政政策与赤字：赤字、国债、专项债、财政乘数、挤出效应，以及为什么发债不等于印钱。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-37-monetary-policy-tools.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
