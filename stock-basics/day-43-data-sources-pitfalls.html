@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 43：数据从哪来， 有哪些坑</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 43：数据从哪来， 有哪些坑</h1>
+  <span class="meta">Day 43 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-43数据从哪来-有哪些坑">Day 43：数据从哪来， 有哪些坑</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-25day-26day-17day-15day-42">本课依赖的前课（Day 25、Day 26、Day 17、Day 15、Day 42）</a>
+    <a class="lvl3" href="#类比-1奶茶店把杯子从-500-毫升换成-250-毫升-复权">类比 1：奶茶店把杯子从 500 毫升换成 250 毫升 —— 复权</a>
+    <a class="lvl3" href="#类比-2餐馆挂出暂停营业的牌子-停牌">类比 2：餐馆挂出「暂停营业」的牌子 —— 停牌</a>
+    <a class="lvl3" href="#类比-3球队的名人堂-退市与幸存者偏差">类比 3：球队的名人堂 —— 退市与幸存者偏差</a>
+    <a class="lvl3" href="#类比-4健身房换了体脂秤-口径变更">类比 4：健身房换了体脂秤 —— 口径变更</a>
+    <a class="lvl3" href="#类比-5中介只给你看还在挂牌的房-免费数据源缺什么">类比 5：中介只给你看还在挂牌的房 —— 免费数据源缺什么</a>
+    <a class="lvl3" href="#类比-6两个手机店报同一个型号的价-数字不一样不一定是有人造假">类比 6：两个手机店报同一个型号的价 —— 「数字不一样」不一定是有人造假</a>
+    <a class="lvl3" href="#类比-7把两段不同年份的监控接成一条时间线-拼接数据">类比 7：把两段不同年份的监控接成一条时间线 —— 拼接数据</a>
+    <a class="lvl3" href="#类比-8体检报告上的参考范围-数字必须带着它的上下文">类比 8：体检报告上的「参考范围」 —— 数字必须带着它的上下文</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-四刀一份数据从原始记录到你的表格中间发生了什么">3.1 四刀：一份数据从原始记录到你的表格，中间发生了什么</a>
+    <a class="lvl3" href="#32-一张把机制装进数字的完整假设表">3.2 一张把机制装进数字的完整假设表</a>
+    <a class="lvl3" href="#33-什么时候这四刀不这样四个反例">3.3 什么时候这四刀不这样：四个反例</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1历史数据是客观的数字不会骗人">误解 1：「历史数据是客观的，数字不会骗人」</a>
+    <a class="lvl3" href="#误解-2同一个指标在两个网站上不一样肯定有一个是假的">误解 2：「同一个指标在两个网站上不一样，肯定有一个是假的」</a>
+    <a class="lvl3" href="#误解-3十年回测跑出来的曲线很漂亮说明这个指标有效">误解 3：「十年回测跑出来的曲线很漂亮，说明这个指标有效」</a>
+    <a class="lvl3" href="#误解-4停牌那几天价格没动说明那几天市场很平静">误解 4：「停牌那几天价格没动，说明那几天市场很平静」</a>
+    <a class="lvl3" href="#误解-5用今天的指数成分回溯过去十年等于回测这个指数">误解 5：「用今天的指数成分回溯过去十年，等于回测这个指数」</a>
+    <a class="lvl3" href="#误解-6免费数据源缺的是数据量付费的只是更全">误解 6：「免费数据源缺的是数据量，付费的只是更全」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-43数据从哪来-有哪些坑">Day 43：数据从哪来， 有哪些坑</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 你手上任何一份历史数据，都已经被加工过至少一次 —— 复权、停牌填充、样本筛选、口径统一，这四刀下去，原始事实和这份数据已经不是同一个东西；而这四刀通常不写在数据里，只写在没人读的说明文档里。</strong> <strong>2. 最贵的坑不是数据错，是样本被悄悄筛过：退市的、被指数踢掉的、停牌期间没成交的，在很多数据源里直接消失，于是「过去十年」的统计天然只统计了活下来的那批；偏差的方向是固定的 —— 让历史看起来比真实更好。</strong> <strong>3. 判断一份历史数据靠不靠谱，不是看曲线漂不漂亮，是先回答五个问题：样本是谁定的、价格复权了没有、停牌日怎么填的、口径改过没有、能不能追回到原始披露文件的那一页；任何一个答不上来，后面所有漂亮的统计都只是把噪音画得更整齐。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-25day-26day-17day-15day-42">本课依赖的前课（Day 25、Day 26、Day 17、Day 15、Day 42）</h3>
+<p>Phase 1 有两课专门讲过信息：Day 25 讲「这个说法谁说的、可不可信」，Day 26 讲「去哪儿查、用什么工具」。今天要补的是这两课都默认掉的一个前提 ——<strong>查回来的那个数字，本身也是被人加工过的。</strong></p>
+<ul>
+<li><strong>Day 25 的来源分级</strong> 排的是信息提供者的顺序：离原始事实有多近、有没有动机让你这么理解。<strong>那一课的分级在数据上同样成立</strong> —— 交易所和公司公告是原始层，数据商是聚合层，免费网站和 App 是再加工层，研报和自媒体是转述层。每往下一层，加工越多，能追回到原点的越少。</li>
+<li><strong>Day 26 的聚合数据源</strong> 给过一句判据：它给你的数字，能不能一键追回到那份公告的哪一页哪一行。<strong>今天要补的是：即使能追回到公告，追回来的那个「历史价格」也已经不是当年屏幕上显示的那个价格了。</strong></li>
+<li><strong>Day 17 的幸存者偏差</strong> 讲的是「你听到的都是赚了的」。<strong>今天讲的是同一件事在数据层的样子 —— 你的数据库里只有活着的公司。</strong> 那个偏差发生在你的记忆里，这个偏差发生在你下载下来的表格里，后者隐蔽一个量级：表格不会提醒你它少了谁。</li>
+<li><strong>Day 15 的指数与 ETF</strong> 讲过跟踪误差。<strong>今天用到它，是因为「指数过去十年涨了多少」这个问题至少有三重口径缺口</strong> —— 分红算不算、成分换过几轮、指数不含交易成本 —— 三个缺口方向不同，不能互相抵消。</li>
+<li><strong>Day 42 的阶段小结</strong> 说过一条政策要逐段量，不能把中间环节省掉。<strong>今天这句话原封不动搬到数据上</strong> —— 一份数据从原始成交记录到你能看到的表格，中间也隔着好几段，每一段都有自己的一道闸门。</li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实公司、任何真实时点。</p>
+<h3 id="类比-1奶茶店把杯子从-500-毫升换成-250-毫升-复权">类比 1：奶茶店把杯子从 500 毫升换成 250 毫升 —— 复权</h3>
+<p>一家奶茶店，2015 年一杯 8 块钱，十年后还是 8 块钱。你翻账本说「这十年价格一点没涨」——<strong>这句话是错的，因为 2020 年它把杯子从 500 毫升换成了 250 毫升。</strong></p>
+<p>同样一杯 8 块钱，买到的东西少了一半。账本上记的「价格」是同一个数字，<strong>但它对应的「单位」变了。</strong> 如果你要比较这十年喝奶茶的成本涨了多少，你必须把杯子大小也记进去，把每一年的价格换算成「同样一杯」的等价价格。</p>
+<p><strong>股票的价格也是这个道理。</strong> 一家公司 10 送 10，股本翻倍，股价在除权日那天自然减半 —— 屏幕上那个跳空缺口不是跌出来的，是「杯子换小了」。分红同理：每股派 2 块钱，股价相应除息，账面上少掉的那 2 块不是亏了，是从公司账上转移到了你的账上。</p>
+<p>把「杯子大小」记进去、换算成可比价格，这件事在数据里叫<strong>复权</strong>。</p>
+<p><strong>为什么这一步必须有人做、不能你自己做：</strong> 送转和分红是逐次发生的，每次幅度不一样，复权因子是一路连乘下来的。你从原始价格自己推，中间漏掉任何一次除权，整条序列就废了。</p>
+<p><strong>什么时候不这样：</strong> 如果这段区间里公司既没送转也没分红，复权因子恒等于 1，复权价和真实成交价完全重合，这个坑就不存在。<strong>所以第一步不是研究复权，是先查这段区间里有没有除权除息事件</strong> —— 一年以内的短区间经常一个事件都没有，那时候担心复权口径是白担心。</p>
+<h3 id="类比-2餐馆挂出暂停营业的牌子-停牌">类比 2：餐馆挂出「暂停营业」的牌子 —— 停牌</h3>
+<p>一家餐馆中午挂出「暂停营业」，连挂五天。账本上这五天流水是 0。</p>
+<p><strong>但房租照付、厨师工资照发、食材照样在坏。</strong> 你只看流水曲线，会以为这五天「生意平稳」，因为曲线上那五天是平的。<strong>曲线上的平，不代表这五天什么都没发生，只代表这五天没有数据。</strong></p>
+<p>股票也有这种日子，叫<strong>停牌</strong>：因为重组、重大事项、或者信息一时说不清楚，交易所让这只票暂时不能交易。停牌期间没有成交价。</p>
+<p><strong>数据里这一段长什么样，取决于数据源怎么做，而这两种做法你在图上都看不出来：</strong></p>
+<ul>
+<li>一种是把停牌日<strong>删掉</strong> —— 时间轴上直接跳过这几天。</li>
+<li>一种是把停牌日<strong>填成前一个交易日的收盘价</strong> —— 时间轴上出现一段平线。</li>
+</ul>
+<p>第二种更危险。<strong>平线在图上长得和「价格稳定」一模一样</strong>，于是任何按日算出来的统计量 —— 波动率、回撤、连续上涨天数 —— 都会系统性地低估风险。</p>
+<p><strong>什么时候不这样：</strong> 停牌本身不说明方向。有的公司停牌期间行业整体上行、复牌后接着原来的趋势走；有的停牌期间出了明确利好、复牌后一次性跳上去。<strong>所以「停牌之后价格一定会有一次大跳空」这个说法不成立</strong> —— 停牌只说明这段时间没法成交，它不告诉你方向。真正能确定的只有一件事：这段日子的数据是缺失的，而<strong>缺失值不能当成观测值</strong>。</p>
+<h3 id="类比-3球队的名人堂-退市与幸存者偏差">类比 3：球队的名人堂 —— 退市与幸存者偏差</h3>
+<p>你想研究「十年前进这个联赛的球员，现在平均身家是多少」。最省事的办法是去查名人堂名单 —— 上面全是还在役、或者退役后进了名人堂的人。</p>
+<p><strong>但十年前进联赛的那批人里，有一大半早就退役转行、有的去了业余联赛、有的已经不在这一行了。</strong> 他们不在名单上，你根本看不到他们的结局。<strong>于是你算出来的「平均身家」被系统性地抬高，而且抬高的幅度你无从得知，因为缺席的人不会在表格里留一行「我不在」。</strong></p>
+<p>股票数据里的<strong>退市</strong>就是这个动作。一家公司被摘牌之后，很多数据源会把它从「历史行情」的列表里删掉 —— 它还在数据库的某个角落，但你的筛选条件（比如「当前所有 A 股」「当前沪深 300 成分」）自动把它过滤了。</p>
+<p><strong>这就是幸存者偏差从 Day 17 那个「你听到的都是赚了的」升级成数据层版本的样子。</strong> 在 Day 17，它是你的耳朵被筛过；在今天，它是你的表格被筛过 ——<strong>而表格不会告诉你它少了谁。</strong></p>
+<p><strong>它有多要紧：</strong></p>
+<ul>
+<li>用「当前成分股」回溯过去十年，算出来的是「这十家活到今天的公司过去十年怎么样」，不是「过去十年这个指数怎么样」。</li>
+<li>用「当前所有上市公司」算过去十年平均涨幅，等于把中途死掉的那批悄悄从分母里拿掉了。</li>
+<li>基金排名同理 ——<strong>Day 20 讲基金时提过这一点</strong>：一份「近十年业绩排名」的榜单，天然只包含活到今天的基金。</li>
+</ul>
+<p><strong>什么时候不这样：</strong> 如果这段区间里几乎没有公司退市（比如一年以内、且市场没有大规模出清），那么筛掉的部分很少，偏差可以忽略。<strong>所以偏差的量级和区间长度、市场出清程度一起涨</strong> —— 这也是为什么「十年回测」比「一年回测」在这个坑上危险得多。</p>
+<h3 id="类比-4健身房换了体脂秤-口径变更">类比 4：健身房换了体脂秤 —— 口径变更</h3>
+<p>你连续两年在同一家健身房测体脂。第一年那台秤显示 22%，第二年换了一台新秤，显示 24%。你以为自己胖了。</p>
+<p><strong>其实那两台秤的算法不一样</strong> —— 一台把内脏脂肪算进去了，一台没算。<strong>两个数字都是真的，但它们不是同一个东西的两个版本，而是两个不同的东西。</strong> 把它们连成一条线说「体脂在上升」，是拿两个不同的尺子量出来的数做减法。</p>
+<p>数据里这叫<strong>口径变更</strong>。三种最常见的形态：</p>
+<ul>
+<li><strong>统计口径改了</strong> —— 某个指标的定义被官方修订过（比如把某个子项从统计范围里拿掉），修订前后两段数字直接连成一条线就是错的。</li>
+<li><strong>会计口径改了</strong> —— 公司换了会计政策或换了审计所，同一个「净利润」在两年里的含义可能不同。Day 11 讲财报时提过会计政策变更，那一课说的是「要读附注」，今天补的是「读了附注才知道前后两段不能直接比」。</li>
+<li><strong>数据商自己改了</strong> —— 免费源改过一次复权算法，或者改过一次「涨跌停」的判定条件，改完之后历史数据被整体重算一遍，你昨天看到的曲线和今天看到的曲线不是同一条。</li>
+</ul>
+<p><strong>什么时候不这样：</strong> 有些口径变更<strong>做了追溯调整</strong> —— 官方把过去几年的数据按新口径重算了一遍，于是前后两段又是同一把尺子了。<strong>关键区别在于：有没有追溯调整。</strong> 有追溯调整的两段可以连成一条线；没有追溯调整的两段必须断成两条线看。</p>
+<h3 id="类比-5中介只给你看还在挂牌的房-免费数据源缺什么">类比 5：中介只给你看还在挂牌的房 —— 免费数据源缺什么</h3>
+<p>你去租房，中介给你推了十套。你看了一圈觉得「这个片区的房子都在 6000 到 8000 之间」。</p>
+<p><strong>你不知道的是：这个片区上个月有三十套在挂牌，其中二十套已经降价、或者因为各种原因悄悄撤了。</strong> 中介给你看的是「此刻还在卖的那十套」，不是「过去三个月这个片区所有的房」。<strong>两个问题的答案完全不同。</strong></p>
+<p>免费数据源缺的正是这一层。它给你的是<strong>当前快照</strong>，缺的通常是这几样：</p>
+<ul>
+<li><strong>缺历史成分的完整记录</strong> —— 你能查到今天的指数成分，未必能查到十年前的成分。</li>
+<li><strong>缺已退市标的</strong> —— 你能查到活着的公司，查不到死掉的。</li>
+<li><strong>缺停牌标记</strong> —— 你拿到一串日线，看不出哪天是停牌日、被填了值。</li>
+<li><strong>缺复权因子本身</strong> —— 很多免费源只给算好的复权价，不给因子。<strong>不给因子，你就没法自己验证它算得对不对。</strong></li>
+<li><strong>缺口径说明</strong> —— 它不会告诉你这个字段的统计范围在三年前的哪一天改过。</li>
+</ul>
+<p><strong>这五样里的每一样，都是把「数据」变成「可以推理的证据」所必需的。</strong> 少了它们，你手里仍然是一堆数字，但那些数字不再支持任何关于「为什么」的结论。</p>
+<p><strong>什么时候不这样：</strong> 如果你只需要判断「这家公司现在赚不赚钱」，不需要「过去十年它的估值分位」，免费源完全够用 —— Day 26 那一课的结论今天依然成立。<strong>免费源够不够用，取决于你要回答的问题有没有跨时间。</strong></p>
+<h3 id="类比-6两个手机店报同一个型号的价-数字不一样不一定是有人造假">类比 6：两个手机店报同一个型号的价 —— 「数字不一样」不一定是有人造假</h3>
+<p>同一部手机，A 店报价 3999，B 店报价 4299。你第一反应是「有一家在骗人」。</p>
+<p><strong>其实两家都没骗人</strong> —— A 店的价格是裸机价，B 店的价格含了一年的碎屏险。<strong>同一个东西，两种口径。</strong> 你要做的不是判断谁假，而是先问清楚「这个价包含什么」，然后按同一个口径比。</p>
+<p>Day 26 那一课说过「同一个公司在不同网站上的数据不一样，不一定有一个是假的」。今天要补的是<strong>该往哪个方向查</strong>：</p>
+<ul>
+<li>先怀疑口径（统计范围、是否含某一项、是否经过追溯调整）。</li>
+<li>再怀疑时点（一个是收盘价、一个是复权价；一个是公告日、一个是除权日）。</li>
+<li>最后才怀疑造假。</li>
+</ul>
+<p><strong>这个顺序不能倒。</strong> 一上来就怀疑造假，你会把大量时间花在指控上，而真相通常是「你们量的不是同一件事」。</p>
+<h3 id="类比-7把两段不同年份的监控接成一条时间线-拼接数据">类比 7：把两段不同年份的监控接成一条时间线 —— 拼接数据</h3>
+<p>你把 2020 年的小区监控和 2024 年的小区监控接成一条连续的时间线，然后说「这四年里小区门口的车流量一直在涨」。</p>
+<p><strong>但 2020 年那批摄像头是红外黑白、分辨率低、只拍得到一半路面，2024 年那批是高清广角。</strong> 两段画面里「同一件事」被记录下来的程度根本不同。<strong>你看到的车流量上涨，可能只是因为新摄像头拍得更全。</strong></p>
+<p>数据拼接是量化研究里最基础的动作 —— 你从三个源各取一段拼成一条序列 —— 而<strong>拼接处就是断层所在</strong>。三处最容易被忽略的断层：时间对齐（一个源按自然日、一个按交易日）、单位对齐（一个用元、一个用万元）、<strong>以及最要命的口径对齐</strong>（一个源调整过、一个没有）。</p>
+<p><strong>什么时候不这样：</strong> 如果拼接的两段来自同一个源、同一个字段、同一份口径说明，那断层不存在。<strong>所以拼接前要问的第一句话是：这两段数据的字段说明是不是同一份文档。</strong></p>
+<h3 id="类比-8体检报告上的参考范围-数字必须带着它的上下文">类比 8：体检报告上的「参考范围」 —— 数字必须带着它的上下文</h3>
+<p>体检报告上写「尿酸 512」。这句话本身没有信息量。</p>
+<p><strong>信息在后面那一行：「参考范围 208-428」。</strong> 脱离了参考范围的数字，只是一个数。</p>
+<p><strong>数据也一样：任何一个历史数字都必须带着它的上下文才能用</strong> —— 这是哪一年、哪个市场、哪种复权方式、哪个口径、这段区间里有没有停牌和退市。<strong>Day 25 讲「口径」时说的是单个比率要问怎么算的；今天要补的是，一整段历史序列要把这些条件一口气问完，因为只要有一项没问，前面所有漂亮的统计都只是在给噪音排版。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>你下载到的那份数据，不是「历史」，是「历史被加工过一遍之后的成品」。</strong> 加工它的人做了四件事：把价格调成可比的（复权）、把没成交的日子补上（停牌填充）、把不在名单里的删掉（样本筛选）、把定义拉齐（口径统一）。<strong>这四件事每一件都是必要的，问题是它们都不写在数据里，只写在说明文档里 —— 而说明文档通常没人读。</strong></p>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 复权（adjustment）</strong> —— 把历史价格按分红、送转等事件调整成「可以直接跨时间比较」的价格。<strong>它和不复权价不是同一个东西的两种形态，而是两个不同的东西</strong>：不复权价是「当年屏幕上真的显示的那个数」，复权价是「为了比较而构造出来的一个数」。奶茶店换杯子那个类比里，<strong>不复权价是账本上印的价格，复权价是换算成同样一杯之后的等价价格。</strong></p>
+<p><strong>② 前复权 与 后复权</strong> —— 前复权把历史价格往下调，让最新一天的价格等于真实成交价；后复权把历史价格往上调，让最早一天的价格等于真实成交价。<strong>这两个是同一个东西的两种形态</strong> —— 它们描述的是同一段真实走势，只是参照点不同；算出来的收益率完全一样，区别只在「哪个价格是原样的」。判断一份数据对不对，先问它用的是哪一种。</p>
+<p><strong>③ 复权因子（adjustment factor）</strong> —— 一个数，记录从某一天到基准日之间，价格需要乘上多少才能换算成可比价格。<strong>它和复权价是同一个东西的两种形态</strong> —— 因子是配方，复权价是成品。<strong>关键在：不给你因子、只给你复权价的数据源，你没法验证它算得对不对。</strong></p>
+<p><strong>④ 停牌（suspension）</strong> —— 交易所暂停某只股票交易的一段时间，期间没有成交价。<strong>它和「没发生任何事」是两个不同的东西</strong> —— 停牌日的价格在数据里通常被填成前收盘价，于是那段平线在图上长得和「价格稳定」一模一样。任何按日算的统计量（波动率、回撤）都会因此被低估。</p>
+<p><strong>⑤ 退市（delisting）</strong> —— 公司被摘牌，不再是上市主体。<strong>它和停牌是两个不同的东西</strong> —— 停牌是「一段时间没有价格」，退市是「从此没有这个样本」。停牌会在数据里留下一段平线，退市会<strong>在数据里什么都不留</strong>，这正是它更危险的原因。</p>
+<p><strong>⑥ 幸存者偏差（survivorship bias）</strong> —— 你的样本只包含活到今天的对象，于是所有统计都偏向成功的一方。<strong>Day 17 讲的是它在人身上的样子（你听到的都是赚了的），今天讲的是它在表格里的样子（你的筛选条件自动过滤掉了死掉的）。</strong> 后者更隐蔽，因为表格不会告诉你它少了谁。</p>
+<p><strong>⑦ 口径（definition / scope）</strong> —— 一个指标「到底量的是什么、包括哪些不包括哪些」。<strong>它和「数据错了」是两个不同的东西</strong> —— 两个数字不一样，可能两个都是对的，只是口径不同。Day 25 和 Day 26 都讲过这个概念，今天的新增是：<strong>口径会随时间变，所以历史序列比单个数字更容易在这里出事。</strong></p>
+<p><strong>⑧ 口径变更 与 追溯调整（restatement）</strong> —— 口径变更是一个指标的定义被改过；追溯调整是把过去的数据按新口径重算一遍。<strong>这两个是不同的东西，不是同一件事的两种说法</strong> —— 做了追溯调整，前后两段可以连成一条线；没做追溯调整，前后两段必须断成两条线看。<strong>判断一份历史序列能不能连起来，就看它有没有追溯调整。</strong></p>
+<p><strong>⑨ 指数成分调整（index reconstitution）</strong> —— 指数按规则定期把一些公司换出、换进。<strong>它和幸存者偏差是两个不同的东西</strong> —— 成分调整是一个公开、有规则的机制；幸存者偏差是你用「今天的成分」去回溯「过去十年」时自己造出来的偏差。<strong>用当前成分回溯历史，是把这两件事混在一起。</strong></p>
+<p><strong>⑩ 拼接（concatenation）</strong> —— 从多个数据源各取一段，连成一条序列。<strong>拼接处天然是断层</strong> —— 时间对齐、单位对齐、口径对齐三件事必须逐一确认。<strong>「数字连续」不代表「含义连续」</strong>，这是本课最容易忽略的一句话。</p>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-四刀一份数据从原始记录到你的表格中间发生了什么">3.1 四刀：一份数据从原始记录到你的表格，中间发生了什么</h3>
+<p><strong>这张表的作用不是背下来，是让你在拿到一份历史数据时，知道该往哪四处看。</strong></p>
+<table><thead><tr><th>这一刀</th><th>它在做什么</th><th>什么时候必要</th><th>什么时候它会骗你</th></tr></thead><tbody><tr><td>复权</td><td>把分红、送转造成的价格跳空调整成可比价格</td><td>只要你要跨时间比较价格或算收益率</td><td>因子不给你、你无法验证；或者公司做过一次特殊处理（缩股、重大资产重组）而算法没覆盖</td></tr><tr><td>停牌填充</td><td>把没有成交的日子填上价格，让时间轴连续</td><td>只要你要算按日的统计量（波动率、回撤、均线）</td><td>填充值和真实值在图上长得一样，于是「没成交」被读成「价格稳定」</td></tr><tr><td>样本筛选</td><td>按当前名单（指数成分、现存公司）挑出历史数据</td><td>只要你要一份能直接跑的数据</td><td>你以为在回溯「当年」，其实在回溯「今天还活着的那些」</td></tr><tr><td>口径统一</td><td>把不同年份、不同源的字段定义拉齐</td><td>只要你要把两段数据接成一条线</td><td>没做追溯调整却接成了一条线，前后两段量的是两件事</td></tr></tbody></table>
+<p><strong>这四刀有一个共同点：它们都不出现在数据本身里。</strong> 数据里只有数字，加工过程在说明文档里、在字段说明里、在「数据字典」那份没人打开的 PDF 里。<strong>所以判断一份数据可不可信，第一步永远不是看数据，是找那份说明文档。</strong></p>
+<h3 id="32-一张把机制装进数字的完整假设表">3.2 一张把机制装进数字的完整假设表</h3>
+<p><strong>假设的例子</strong>：你手上有一份「某只股票过去十年的日线」，你用它算了个十年涨幅。下面四种做法，得到的数字完全不同 —— 而四种都能在数据源上跑通。</p>
+<table><thead><tr><th>你的做法</th><th>你算出的十年涨幅</th><th>它实际在回答什么问题</th></tr></thead><tbody><tr><td>用不复权价，起点 8 块、终点 40 块</td><td>400%</td><td><strong>错误答案 —— 中间那次 10 送 10 让起点价格虚高，等于把「杯子变小了」当成「涨得更多了」的反面</strong></td></tr><tr><td>用前复权价</td><td>假设为 900%</td><td>「从今天往前看，这十年真实涨了几倍」</td></tr><tr><td>用后复权价</td><td>假设为 900%</td><td>同上，数值相同、参照点不同</td></tr><tr><td>只用「当前指数成分」回溯</td><td>假设为 1200%</td><td><strong>不是「指数过去十年」 —— 是「今天还在指数里的这批公司过去十年」，中途被换出去的不在分母里</strong></td></tr></tbody></table>
+<p><strong>读这张表的方法</strong>：前两行差别只在复权方式，<strong>这是同一个东西的两种形态</strong>，收益率一样；第一行和第二行差的是「有没有复权」，<strong>这是两个不同的东西</strong> —— 一个是屏幕上的数，一个是构造出来的数。第四行和第二行差的是「样本是谁」，<strong>这也是两个不同的东西</strong> —— 一个问的是「当年」，一个问的是「今天还活着的那批当年」。</p>
+<p><strong>这张表最重要的一点：第 1 行和第 4 行都给出了更大的数字，而这两个更大的数字都来自同一类错误 —— 把一件被加工过的东西当成原始事实。</strong></p>
+<h3 id="33-什么时候这四刀不这样四个反例">3.3 什么时候这四刀不这样：四个反例</h3>
+<ul>
+<li><strong>复权可能根本不需要</strong> —— 如果这段区间里公司既没送转也没分红，复权因子恒为 1，复权价和不复权价完全重合。<strong>所以别一上来就调参数，先查区间里有没有除权除息事件。</strong></li>
+<li><strong>停牌填充的影响可以被估出来</strong> —— 如果停牌天数占区间总天数不到 1%，那它对波动率的影响大概率可以忽略；<strong>但如果这只票长期停牌过（假设的例子：一年里停了 60 天），那它的「年化波动率」基本是个虚构数字。</strong> 判据是占比，不是有无。</li>
+<li><strong>样本筛选的偏差可能很小</strong> —— 一年以内、且市场没有大规模出清的时候，退市和成分调整都很少，偏差可以忽略。<strong>这解释了为什么「一年回测」和「十年回测」在这个坑上的危险程度差一个量级。</strong></li>
+<li><strong>口径变更可能已经被抹平</strong> —— 官方做了追溯调整的指标，前后两段是同一把尺子，可以连成一条线。<strong>所以关键不是「有没有改过」，是「改过之后有没有重算」。</strong></li>
+</ul>
+<p><strong>这四个反例的共同点：它们都能从说明文档里查出来，但都不能从数据本身看出来。</strong></p>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1历史数据是客观的数字不会骗人">误解 1：「历史数据是客观的，数字不会骗人」</h3>
+<p><strong>为什么错：</strong> 数字本身不会骗人，但<strong>数字是被人挑出来、调整过、对齐过的</strong>。复权、停牌填充、样本筛选、口径统一这四刀，每一刀都是一次人为选择。<strong>「原始数据」在你下载到的那一刻就已经不存在了 —— 你拿到的是成品，而成品的配方不在包装上。</strong> 判断它可不可信，要看配方，不是看数字好不好看。</p>
+<h3 id="误解-2同一个指标在两个网站上不一样肯定有一个是假的">误解 2：「同一个指标在两个网站上不一样，肯定有一个是假的」</h3>
+<p><strong>为什么错：</strong> 这是 Day 26 的结论在数据层的重复。<strong>大概率是两个都真、只是口径不同</strong> —— 一个含某个子项、一个不含；一个是复权价、一个是不复权价；一个按交易日、一个按自然日。<strong>该走的顺序是：先查口径、再查时点、最后才怀疑造假。</strong> 顺序一倒，你会把时间花在指控上，而真相通常是「你们量的不是同一件事」。</p>
+<h3 id="误解-3十年回测跑出来的曲线很漂亮说明这个指标有效">误解 3：「十年回测跑出来的曲线很漂亮，说明这个指标有效」</h3>
+<p><strong>为什么错：</strong> 漂亮曲线的成因至少有三个，而<strong>你无法从曲线上分辨是哪一个</strong>：一是指标真的有效；二是样本被筛过（幸存者偏差让分母里只剩活下来的）；三是口径在区间里变过（前后两段量的不是同一件事）。<strong>这三个原因里有两个是数据问题、一个才是策略问题，而曲线把它们混成了一条线。</strong> 顺带说一句 —— 「指标有效」这个判断本身怎么验，是 Day 44 和 Day 45 的主题，今天只说：<strong>在数据层没查清之前，曲线好看不构成任何证据。</strong></p>
+<h3 id="误解-4停牌那几天价格没动说明那几天市场很平静">误解 4：「停牌那几天价格没动，说明那几天市场很平静」</h3>
+<p><strong>为什么错：</strong> 那几天根本<strong>没有价格</strong>，你看到的那段平线是数据源填上去的前收盘价。<strong>「没有成交」和「价格没变」是两个不同的东西</strong>，而填充把前者做成了后者的样子。任何按日算的统计量 —— 波动率、回撤、连续上涨天数 —— 都会因此被低估。<strong>判据是数据源有没有给停牌标记：给了，你才能把这段挖出来；不给，你连它存在过都不知道。</strong></p>
+<h3 id="误解-5用今天的指数成分回溯过去十年等于回测这个指数">误解 5：「用今天的指数成分回溯过去十年，等于回测这个指数」</h3>
+<p><strong>为什么错：</strong> 这是把两件事混成一件。<strong>指数成分调整是一个公开、有规则的机制；幸存者偏差是你用今天的名单回溯时自己造出来的偏差。</strong> 你算出来的其实不是「这个指数过去十年怎么样」，是「今天还在这个指数里的这批公司过去十年怎么样」—— 中途被换出去的那批不在你的分母里。<strong>偏差的方向是固定的（偏高），幅度和区间长度、调整次数一起涨。</strong></p>
+<h3 id="误解-6免费数据源缺的是数据量付费的只是更全">误解 6：「免费数据源缺的是数据量，付费的只是更全」</h3>
+<p><strong>为什么错：</strong> 免费源缺的通常不是量，是<strong>加工痕迹</strong> —— 缺历史成分记录、缺已退市标的、缺停牌标记、缺复权因子、缺口径说明。<strong>这五样里任何一样缺了，你手里的数字都还在，但它不再支持关于「为什么」的推理。</strong> 更准确的说法是：免费源给的是当前快照，付费源给的是快照加配方。<strong>而判断一份数据可不可信，要的恰恰是配方。</strong></p>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话</strong>：你下载到的那份历史数据不是历史本身，是历史被加工过一遍之后的成品 —— 复权、停牌填充、样本筛选、口径统一这四刀都是必要的，但它们都不写在数据里，只写在没人读的说明文档里；所以判断一份数据可不可信，第一步不是看曲线，是回答五个问题：样本是谁定的、价格复权了没有、停牌日怎么填的、口径改过没有、能不能追回到原始披露文件的那一页。</p>
+<p><strong>你现在能讲明白的是这六件事</strong>：</p>
+<ul>
+<li>听到「十年涨幅」这个词，你会先问复权方式 —— 前复权和后复权是同一个东西的两种形态（收益率一样、参照点不同），复权价和不复权价是两个不同的东西（一个是构造出来的可比价，一个是当年屏幕上的真数）。</li>
+<li>看到一条平滑的历史曲线，你会先找数据源有没有给复权因子 ——<strong>不给因子、只给复权价，你就没法验证它算得对不对</strong>。</li>
+<li>看到图上一段平线，你会问这是「价格稳定」还是「停牌被填了值」—— 这两个是不同的东西，而填充把前者做成了后者的样子。</li>
+<li>看到「用当前成分回溯过去十年」，你会说这不是回测指数，这是回测「今天还活着的那批公司」—— 指数成分调整是公开规则，幸存者偏差是你自己造的偏差，两者不能混。</li>
+<li>看到同一个指标在两个网站数字不一样，你会先查口径、再查时点、最后才怀疑造假 —— 顺序不能倒。</li>
+<li>拿到任何一份跨年的历史序列，你会先确认它的字段说明是不是同一份文档、期间有没有口径变更、变更之后有没有做追溯调整 —— 没追溯调整的两段必须断成两条线看。</li>
+</ul>
+<p><strong>必须记住的 5 个词</strong>：<strong>复权</strong>、<strong>复权因子</strong>、<strong>停牌</strong>、<strong>幸存者偏差</strong>、<strong>口径变更与追溯调整</strong>。</p>
+<p><strong>回到 Day 25、Day 26、Day 17 和 Day 15</strong>：Day 25 的来源分级今天多了一层 —— 分级不只排「谁说的」，也排「谁加工过」；原始层是交易所和公告，聚合层是数据商，再加工层是免费网站，转述层是研报和自媒体。Day 26 那句「免费数据源足够用」今天不推翻，但补了一个限定条件 ——<strong>够不够用取决于你的问题有没有跨时间</strong>。Day 17 的幸存者偏差今天从耳朵搬进了表格 —— 表格比耳朵更隐蔽，因为它不会告诉你它少了谁。Day 15 的跟踪误差今天有了同族的兄弟 —— 指数的历史分位和指数的真实历史之间，隔着成分调整这层。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>阶段 8 才刚开始。Day 43 讲的是「数据本身有哪些坑」，Day 44 要讲的是<strong>「用这些数据去做回测，又会多出哪些坑」</strong>。</p>
+<p>这里先留一个悬念 ——</p>
+<p><strong>一份回测报告写着：过去十年年化 25%、最大回撤 8%、夏普比率 3。三个数字都漂亮得不像真的。你猜，它最可能是怎么来的？</strong></p>
+<p>更具体一点：<strong>如果有人在回测里用到了「当天收盘才知道的信息」去决定「当天开盘要不要买」，回测程序不会报错 —— 它会跑出一条非常漂亮的曲线。</strong> 这种错误有个名字，叫未来函数。</p>
+<p>明天会讲清楚一件事：<strong>回测里最危险的不是参数调错了，是数据被用了两次 —— 一次用来做决定，一次用来评价这个决定对不对，而程序分不清这两者。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-43-data-sources-pitfalls.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
