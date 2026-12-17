@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 40：通胀： 钱变毛了是什么意思</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 40：通胀： 钱变毛了是什么意思</h1>
+  <span class="meta">Day 40 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-40通胀-钱变毛了是什么意思">Day 40：通胀： 钱变毛了是什么意思</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-13-和-day-39">本课依赖的前课（Day 13 和 Day 39）</a>
+    <a class="lvl3" href="#类比-1菜市场的一篮子菜-通胀是篮子涨价不是某一样涨价">类比 1：菜市场的一篮子菜 —— 通胀是「篮子」涨价，不是「某一样」涨价</a>
+    <a class="lvl3" href="#类比-2奶茶店没改价但杯子变小了-有些涨价你数不出来">类比 2：奶茶店没改价，但杯子变小了 —— 有些涨价你数不出来</a>
+    <a class="lvl3" href="#类比-3房东的租金和租客的工资-谁在这次缩水里占了便宜">类比 3：房东的租金和租客的工资 —— 谁在这次缩水里占了便宜</a>
+    <a class="lvl3" href="#类比-4球队里一个球员的年薪-名义数字长大不等于实力长大">类比 4：球队里一个球员的年薪 —— 名义数字长大，不等于实力长大</a>
+    <a class="lvl3" href="#类比-5餐馆的菜价牌和后厨的进货价-cpi-和-ppi-是两个不同的东西">类比 5：餐馆的菜价牌和后厨的进货价 —— CPI 和 PPI 是两个不同的东西</a>
+    <a class="lvl3" href="#类比-6演唱会票-预期是怎么自己变成通胀的">类比 6：演唱会票 —— 预期是怎么自己变成通胀的</a>
+    <a class="lvl3" href="#类比-7几个人拼单买年货-钱是尺子不是东西">类比 7：几个人拼单买年货 —— 钱是尺子，不是东西</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-费雪关系名义利率实际利率通胀预期是一根绳上的三个数">3.1 费雪关系：名义利率、实际利率、通胀预期是一根绳上的三个数</a>
+    <a class="lvl3" href="#32-为什么说通胀是隐性税政府花的钱是谁掏的">3.2 为什么说通胀是隐性税：政府花的钱，是谁掏的</a>
+    <a class="lvl3" href="#33-通胀和汇率怎么互相传染回指-day-39">3.3 通胀和汇率怎么互相传染（回指 Day 39）</a>
+    <a class="lvl3" href="#34-一张把机制装进数字的完整假设表">3.4 一张把机制装进数字的完整假设表</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1cpi-涨了-5所以我的钱缩水了-5">误解 1：「CPI 涨了 5%，所以我的钱缩水了 5%」</a>
+    <a class="lvl3" href="#误解-2通胀来了现金就是废纸">误解 2：「通胀来了，现金就是废纸」</a>
+    <a class="lvl3" href="#误解-3通胀高的时候工资跟着涨所以没事">误解 3：「通胀高的时候，工资跟着涨，所以没事」</a>
+    <a class="lvl3" href="#误解-4通胀是对富人和穷人一样征税很公平">误解 4：「通胀是对富人和穷人一样征税，很公平」</a>
+    <a class="lvl3" href="#误解-5名义增长-10说明生意真的做大了-10">误解 5：「名义增长 10%，说明生意真的做大了 10%」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-40通胀-钱变毛了是什么意思">Day 40：通胀： 钱变毛了是什么意思</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 通胀说的不是「某样东西变贵了」，而是「同一沓钱能换到的东西变少了」；价格普遍上涨和钱的购买力缩水是同一件事的两种说法，不是两件事 —— 所以判断一件东西贵没贵，要先问「跟哪一份清单比」。</strong> <strong>2. 名义和实际是两个不同的东西，不是同一个东西的两种形态：你看到的存款利率、工资涨幅、营收增速，默认全是名义的；不减去通胀就说「变多了」，是这一课最贵的一个误读。</strong> <strong>3. 通胀被叫作隐性税，不是因为有人多收了钱，而是因为它在没人签字、没人投票的情况下重新分配了一遍 —— 规则是：谁手里攥着名义固定的现金或债权，谁承担得多；谁欠着名义固定的钱，谁承担得少。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-13-和-day-39">本课依赖的前课（Day 13 和 Day 39）</h3>
+<p><strong>Day 13</strong> 讲的是利率是整个世界的开关：你的钱不管放在存款、股票还是债券里，都在跟同一个数字赛跑；利率影响价格走「分母」和「分子」两条路。那一课留了一个没说出口的前提：<strong>开关上刻的那个数字，是名义的。</strong> 今天补上的就是这一层 —— 名义利率减去通胀，才是决定「躺着的钱到底有没有变多」的那个数。Day 13 说「跟利率赛跑」，今天要问的是「跟哪个利率赛跑」。</p>
+<p><strong>Day 39</strong> 讲的是汇率那根杆：两个国家的钱按什么比例换。今天要用到它，是因为<strong>通胀和汇率经常被塞进同一句话里说，但它们是两个不同的东西</strong> —— 汇率说的是两个记账单位之间的换算比例，通胀说的是一个记账单位自己内部的购买力变化。第 3 节会说清它们怎么互相传染，以及什么时候不传染。</p>
+<p>再回指两处 Phase 1：</p>
+<ul>
+<li><strong>Day 7 的利润表</strong> —— 利润表第一行是营业收入，那个数字是名义的。一门生意营收增长 15%，在通胀 12% 的环境里，实际只多卖了不到 3% 的东西。读任何一份财报的增长数字，都要多问一句「减去通胀了吗」。</li>
+<li><strong>Day 25 的来源分级</strong> —— 关于通胀的说法数量极多、质量极杂。「某国通胀爆表」「钱要变毛了」这类句子的传播速度，远快于统计口径的更新速度。任何一个通胀数字，先确认它量的是哪份清单、哪个时点、谁发布的，再看解读。</li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实时点。</p>
+<h3 id="类比-1菜市场的一篮子菜-通胀是篮子涨价不是某一样涨价">类比 1：菜市场的一篮子菜 —— 通胀是「篮子」涨价，不是「某一样」涨价</h3>
+<p>假设有个菜市场，统计员每个月去采购同一份清单：十斤米、两斤肉、一桶油、五斤菜、一次公交车票、两度电。清单不变，品种不变，数量也不变 —— 这份清单就是<strong>篮子</strong>。</p>
+<p>去年这一篮子合计 100 元，今年同一份清单合计 105 元。<strong>这个 5% 就是通胀率。</strong></p>
+<p>注意它说了什么、没说什么：</p>
+<ul>
+<li>它<strong>没说</strong>每一项都涨了 5%。肉可能涨了 20%，菜可能降了 10%，加总之后这个篮子贵了 5%。</li>
+<li>它<strong>没说</strong>你买的东西贵了 5%。如果你基本不买肉、只买米和菜，你的感受和这个数字可以差很远。</li>
+<li>它<strong>没说</strong>篮子里的东西「变好了」。同一份清单，同样的东西，只是标价变了。</li>
+</ul>
+<p>所以「通胀 5%」和「肉涨了 20%」不是同一句话的两种说法，它们是<strong>两个不同的东西</strong>：前者是一份清单的加总变化，后者是单项的价格变化。新闻里最常见的偷换，就是拿单项的剧烈变化去暗示整体。</p>
+<h3 id="类比-2奶茶店没改价但杯子变小了-有些涨价你数不出来">类比 2：奶茶店没改价，但杯子变小了 —— 有些涨价你数不出来</h3>
+<p>一家奶茶店，中杯从 500 毫升改成 450 毫升，标价还是 15 元。价目表上这杯奶茶的价格一个字没变。</p>
+<p>但你实际买到的东西少了 10%。<strong>这就是缩量式涨价</strong>：价格数字不动，规格悄悄动。</p>
+<p>它对理解通胀机制有两层用处：</p>
+<ul>
+<li>第一，<strong>统计口径只能抓住「同样东西的标价变化」，抓不住「东西悄悄变小了」</strong>。所以公布的数字和你真实的感受之间，天然有一道口径差，而且这道差在日常消费品上更明显。</li>
+<li>第二，它提醒你一件事：<strong>价格数字本身不是价值</strong>。一个 15 元的标签能说明的只有「你要付多少单位的钱」，说明不了「你能换到多少东西」。</li>
+</ul>
+<p>什么时候不这样：当你的开支大头是房租、工资、学费这类「按名义金额定、按合同走」的项目时，缩量式涨价占的比例小，你对统计数字的感受反而更准。反过来，如果开支大头是包装食品、日化、零食，你的感受会比数字差一截。</p>
+<h3 id="类比-3房东的租金和租客的工资-谁在这次缩水里占了便宜">类比 3：房东的租金和租客的工资 —— 谁在这次缩水里占了便宜</h3>
+<p>假设去年你借了 100 万元，约定年利率 4%，每年还 4 万利息，本金十年后还。合同签的是<strong>名义金额</strong>，一百万元就是一百万元。</p>
+<p>今年通胀 8%。你的工资涨了 6%，名义上多拿了钱。房东的租金一分没动。</p>
+<p>看三个人的实际处境：</p>
+<ul>
+<li><strong>欠钱的人（你）</strong>：要还的钱数字不变，但那 100 万的实际分量变轻了。等于债主按合同少收了购买力。</li>
+<li><strong>收固定名义钱的人（房东、拿固定利息的存款人、领固定金额养老金的人）</strong>：收到的数字不变，能换到的东西少了。</li>
+<li><strong>涨幅跑赢通胀的人</strong>：如果工资涨 8% 以上，实际收入是增加的；涨 6% 听起来是加薪，实际是减薪。</li>
+</ul>
+<p>这是通胀最容易被忽略的那一面：<strong>它不是在所有人身上按同一个比例削一层，它是在重新分配。</strong> 而且方向是固定的 —— 手里攥着名义固定的东西的人吃亏，欠着名义固定的东西的人占便宜。</p>
+<p>什么时候不这样？至少三种情况：</p>
+<ul>
+<li><strong>利率不是固定的。</strong> 如果这笔借款是浮动利率，通胀高的时候市场利率通常跟着往上走，你要还的钱重新变贵，稀释就没发生。</li>
+<li><strong>借钱的人提前把通胀预期算进了价格。</strong> 如果大家都相信未来通胀会高，贷款人签约时就会要一个更高的名义利率，把预期的缩水提前补进去 —— 这时候「通胀稀释债务」只是账面上的故事，转移并没有成功。</li>
+<li><strong>工资涨幅追上甚至超过通胀。</strong> 那时候债务人两头都不占便宜：还的钱变贵了，收入的优势也没拉大。</li>
+</ul>
+<h3 id="类比-4球队里一个球员的年薪-名义数字长大不等于实力长大">类比 4：球队里一个球员的年薪 —— 名义数字长大，不等于实力长大</h3>
+<p>一支球队，某个球员的年薪从 1000 万涨到 1200 万，涨了 20%。新闻标题写「身价大涨」。</p>
+<p>但同一时间，联赛的整体物价和平均工资涨了 25%。这个球员的 20% 放在 25% 的背景里，实际是<strong>降了</strong>。</p>
+<p>它跟通胀的关系是：<strong>所有带单位的数字，都必须先问它是在哪把尺子上量的。</strong> 年薪、营收、GDP、工资、存款利息，默认全是名义的 —— 它们量的是「多少单位的钱」，不是「多少东西」。</p>
+<p>把名义换成实际只有一步：<strong>名义变化减去通胀率。</strong> 20% 减 25% 等于 −5%。这一步不难，难的是记得做。</p>
+<p>什么时候不这样：有些行业的价格涨幅本身就跑在通胀前面 —— 有定价权的企业、上游资源型企业，它们的产品标价涨得比篮子还快，实际是改善的。反过来，产品价格被管制、或者竞争太激烈而成本又跟着涨的行业，名义涨 20% 也可能实际在原地甚至后退。</p>
+<p>这里要明确一件事：<strong>「名义」和「实际」是两个不同的东西，不是同一个东西的两种形态。</strong> 它们量的是同一笔钱的两个不同侧面 —— 一个量单位数量，一个量能换到的东西。混用这两个词，是所有「增长」类新闻里最常见的一处含糊。</p>
+<h3 id="类比-5餐馆的菜价牌和后厨的进货价-cpi-和-ppi-是两个不同的东西">类比 5：餐馆的菜价牌和后厨的进货价 —— CPI 和 PPI 是两个不同的东西</h3>
+<p>一家餐馆有两个数字：门口的<strong>菜价牌</strong>（顾客付多少钱），和后厨的<strong>进货价</strong>（老板从菜市场买原料花多少钱）。</p>
+<ul>
+<li>菜价牌涨了，是<strong>消费者价格</strong>在动 —— 统计上叫<strong>CPI</strong>。</li>
+<li>进货价涨了，是<strong>生产者价格</strong>在动 —— 统计上叫<strong>PPI</strong>。</li>
+</ul>
+<p>这两件事是<strong>两个不同的东西</strong>，不是同一个东西的两种形态：一个是最终买单的人面对的价格，一个是生产环节面对的价格。中间隔着的那一段，是餐馆的利润空间和它的定价勇气。</p>
+<p>传导的方向通常是上游先动、下游后动：菜先涨，饭才涨，中间有一段时滞。但传导<strong>不是自动的</strong>：</p>
+<ul>
+<li><strong>需求旺盛的时候</strong>：吃饭的人排队，老板敢把进货价直接加到菜价牌上，传导快。</li>
+<li><strong>需求疲弱的时候</strong>：没人下馆子，老板不敢动价签，只能自己吞下成本 —— PPI 涨了，CPI 没涨，餐馆的利润被挤薄了。</li>
+</ul>
+<p>所以看到「上游价格涨了」就断言「下游马上跟涨」，跳过了最关键的一步：<strong>中间那个人有没有能力把成本转嫁出去。</strong> 这一点也解释了为什么同一次通胀，不同行业的日子差别那么大。</p>
+<h3 id="类比-6演唱会票-预期是怎么自己变成通胀的">类比 6：演唱会票 —— 预期是怎么自己变成通胀的</h3>
+<p>一场演唱会，官方票价 500 元。开票前所有人都相信「到时候票价会被抢高」。</p>
+<p>于是发生三件事：</p>
+<ul>
+<li>黄牛提前囤票。</li>
+<li>粉丝提前攒钱、提前借钱。</li>
+<li>主办方看到热度，第二场把票价定到 600 元。</li>
+</ul>
+<p><strong>没有任何人多印了一张票，但因为大家都相信价格会上去，价格真的被推上去了。</strong> 这就是通胀预期自我实现的那部分。</p>
+<p>它解释的机制是：<strong>通胀不只是一段已经发生的历史，它还包含一段所有人对未来的猜测。</strong> 猜测会通过「提前要价、提前囤货、提前涨工资」变成现实。</p>
+<p>什么时候不这样？</p>
+<ul>
+<li><strong>需求很弱的时候</strong>：没人抢，预期推不动价格，囤货的人只能自己吃下库存。</li>
+<li><strong>有人能把预期钉住的时候</strong>：如果大家都相信「涨价这件事会被管住」，就不会提前行动，猜测落不了地。</li>
+<li><strong>预期本身错了的时候</strong>：如果大家以为会涨 10%，结果需求没跟上，实际只涨了 2%，那 8% 的差距就是信错的人付的代价。</li>
+</ul>
+<p>所以「通胀预期」这个词不是心理学的装饰，它是<strong>机制的一部分</strong> —— 读任何一份通胀报告，都要看它有没有单独谈预期。</p>
+<h3 id="类比-7几个人拼单买年货-钱是尺子不是东西">类比 7：几个人拼单买年货 —— 钱是尺子，不是东西</h3>
+<p>五个人拼单买年货，每人出 200 元，一共 1000 元，买了十样东西。</p>
+<p>第二年，同样的十样东西要 1050 元，还是五个人拼单 —— 每人要出 210 元。<strong>人没变，买的东西没变，多出来的 50 元谁也没多印。</strong></p>
+<p>这个类比只说一句：<strong>钱本身不是财富，它是一把尺子。</strong> 尺子的刻度变了，量出来的东西就不一样。所以「钱变毛了」不是道德判断，也不是谁在偷你的东西 —— 它是尺子的刻度变了。</p>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 通胀</strong> —— 同一份商品清单的整体价格随时间往上走的现象；反过来整体往下走叫通缩。它说的是「钱能换到的东西变少了」，不是「某个东西变贵了」。</p>
+<p><strong>② CPI（消费者价格指数）</strong> —— 统计机构每月跟踪一篮子居民消费品和服务的价格，算出这一篮子的总价，再跟基期比。<strong>它是「生活成本」的尺子，也是绝大多数新闻里「通胀」这个词的默认口径。</strong></p>
+<p><strong>③ PPI（生产者价格指数）</strong> —— 工厂出厂时卖的价格的整体变化，量的是生产环节那一端。<strong>CPI 和 PPI 是两个不同的东西，不是一个东西的两种形态</strong>：CPI 是消费者面对的价格，PPI 是企业面对的价格，中间还隔着流通和零售的加价。</p>
+<p><strong>④ 名义值</strong> —— 直接用货币单位写出来的数字，比如「营收 10 亿元」「存款利率 3%」。它没扣通胀，所以两个年份的名义值不能直接比。</p>
+<p><strong>⑤ 实际值</strong> —— 扣掉通胀之后的数字，量的是能换到多少东西。<strong>名义值和实际值是同一个东西的两种形态</strong>：同一笔钱，用货币单位量一次、用购买力量一次。粗算方法是「实际变化 ≈ 名义变化 − 通胀率」。</p>
+<p><strong>⑥ 实际利率</strong> —— 名义利率减去通胀率。<strong>它和名义利率是同一个利率的两种形态，不是两个不同的利率</strong> —— 一个是合同上写的数字，一个是这个数字的真实购买力。</p>
+<p><strong>⑦ 通胀预期</strong> —— 人们对未来价格走势的普遍猜测。它不是情绪，会通过提前要价、提前囤货变成真实的价格变化。</p>
+<p><strong>⑧ 通胀税</strong> —— 一个不是税的税。没有任何人从你账上扣钱，但只要这个记账单位的购买力下降，你手里的现金和固定名义债权就自动缩水。</p>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-费雪关系名义利率实际利率通胀预期是一根绳上的三个数">3.1 费雪关系：名义利率、实际利率、通胀预期是一根绳上的三个数</h3>
+<p>教科书里那个等式是：</p>
+<blockquote><p>名义利率 ≈ 实际利率 + 预期通胀</p></blockquote>
+<p><strong>这个等式不是物理定律，它是一个恒等式的近似</strong> —— 它说的是「你借出去的钱，回报要同时补上两件事：时间的代价（实际利率）和购买力的损失（预期通胀）」。</p>
+<p>关键在于<strong>「预期」两个字</strong>：</p>
+<ul>
+<li>借出 100 元，名义利率 3%，约定一年后还 103 元。</li>
+<li>借钱的人赌的是<strong>预期通胀 2%</strong>，那么实际利率是 1%，两边都觉得公平。</li>
+<li>一年后<strong>实际通胀是 8%</strong> —— 借出的人拿回 103 元，实际购买力比借出时还少了。</li>
+</ul>
+<p><strong>所以这个等式在事前成立、在事后不一定成立。</strong> 中间那 6 个百分点的差，就是「通胀风险」的真实含义 —— 它由谁承担，取决于合同怎么写。<strong>固定利率的合同，通胀风险在债权人身上；浮动利率的合同，债务人承担。</strong> 这一句是后面所有「通胀对谁好对谁坏」的根。</p>
+<p>什么时候这个等式不成立？<strong>当利率被管制在某个水平上的时候。</strong> 假设名义利率被限制在 3%，而预期通胀是 8% —— 等式要求的实际利率是 −5%，但没人愿意按这个价借钱，于是出现「想借的借不到、有钱的不敢借」。这时候等式不是错了，而是<strong>被强行按住的名义利率没法把预期通胀装进去</strong>，缺口会以别的形式冒出来（排队、额度、门槛）。</p>
+<h3 id="32-为什么说通胀是隐性税政府花的钱是谁掏的">3.2 为什么说通胀是隐性税：政府花的钱，是谁掏的</h3>
+<p>假设的例子。某个国家一年财政支出 10 万亿，税收只收上 8 万亿，差额 2 万亿靠发债和央行买账补上。</p>
+<p>发债不直接抬高物价 —— 那是把未来的钱借到今天用。<strong>真正的隐性税来自另一条路：货币供给增加之后，同一份商品清单面对更多的钱。</strong></p>
+<p>具体怎么落到个人头上：</p>
+<ul>
+<li>你手里的现金和活期存款，<strong>没有利率保护它</strong>。货币多了一倍、东西没多一倍，你那笔钱的购买力自动被摊薄。</li>
+<li>政府用多出来的钱买走了实打实的商品和服务（修路、发工资、补贴），<strong>它买到的东西，是从所有持币人让出的购买力里换来的</strong>。</li>
+<li>这个过程<strong>没有任何一份税单寄到你手上</strong>，也不需要立法机关投票。它是自动发生的。</li>
+</ul>
+<p>这就是「通胀税」这个名字的来源：<strong>它不是对收入征税，是对持有货币这件事征税。</strong> 而它最不公平的地方是——它不看你赚多少，只看你<strong>持有什么形态的资产</strong>。一个把全部资产放在现金里的人被征得很重，一个把资产放在能跟着涨价的东西上的人几乎不被征。</p>
+<p><strong>什么时候「通胀是隐性税」这句话不成立？</strong> 三种情况：</p>
+<ul>
+<li><strong>货币供给没增加，价格却整体上行。</strong> 供给端收缩（比如某类关键原料突然变少）会推高价格，这时没有人在「征」谁的税，纯粹是东西变少了。把这类通胀也叫作「税」，就把机制说错了。</li>
+<li><strong>一个国家没有独立的货币政策。</strong> 如果这个国家的货币是别人的货币、或者货币供给由外部决定，那本国的财政赤字就转不成通胀税 —— 它只能变成更多的债或者汇率压力。</li>
+<li><strong>通胀被指数化条款对冲掉了。</strong> 工资、养老金、债券利息如果合同里写了跟着 CPI 走，那这些人的通胀税就被部分抵消了 —— 代价是签合同的一方把风险接了过去。</li>
+</ul>
+<h3 id="33-通胀和汇率怎么互相传染回指-day-39">3.3 通胀和汇率怎么互相传染（回指 Day 39）</h3>
+<p>Day 39 讲的是汇率那根杆：两国货币的兑换比例。今天要补的是<strong>这两个东西是怎么连在一起的</strong>：</p>
+<ul>
+<li><strong>长期看，一个持续高通胀的国家，货币会贬值。</strong> 因为同样的东西在这个国家越来越贵，在别的国家没变贵 —— 按同一份清单折算，它的货币能换到的东西少了，兑换比例自然往下走。这就是 Day 39 讲的「实际购买力」，只不过换了个记账单位来表达。</li>
+<li><strong>短期看，汇率贬值会反过来把通胀推高。</strong> 这个国家要进口原油、芯片、粮食，进口价是用外币标价的 —— 本币一贬，同样的东西折算成本币就贵了，然后沿着产业链一路传下去。</li>
+</ul>
+<p><strong>这两个方向是同一个循环的两个环节，不是两件独立的事。</strong> 但它们的强弱极不对称：长期那一条基本靠得住，短期那一条经常断。</p>
+<p><strong>什么时候短期不成立？</strong> 一个具体反例：<strong>如果进口品在整体消费篮子里的占比很低</strong>，汇率贬了也传导不到 CPI 上。假设一个国家主要消费自己种的粮食、自己发的电，进口只占篮子的 5% —— 本币贬 20%，CPI 的直接冲击大约只有 1 个百分点。<strong>「贬值一定引发输入型通胀」这句话，漏掉的前提就是「进口占比」。</strong></p>
+<h3 id="34-一张把机制装进数字的完整假设表">3.4 一张把机制装进数字的完整假设表</h3>
+<p>假设的例子，全部是编的，只为把账算清楚。假设通胀率 5%。</p>
+<table><thead><tr><th>项目</th><th>去年</th><th>今年</th><th>名义变化</th><th>实际变化</th></tr></thead><tbody><tr><td>你的工资</td><td>20 万</td><td>21.2 万</td><td>+6%</td><td>约 +1%</td></tr><tr><td>一笔固定利率存款</td><td>100 万</td><td>103 万</td><td>+3%</td><td>约 −2%</td></tr><tr><td>一笔固定利率房贷</td><td>欠 200 万</td><td>欠 200 万</td><td>0%</td><td>负担变轻约 5%</td></tr><tr><td>一家公司的营收</td><td>50 亿</td><td>55 亿</td><td>+10%</td><td>约 +5%</td></tr><tr><td>同一篮子菜</td><td>100 元</td><td>105 元</td><td>+5%</td><td>0%（这就是通胀本身）</td></tr></tbody></table>
+<p><strong>读这张表要盯住三件事：</strong></p>
+<ul>
+<li><strong>最后一行的「实际变化」恒等于零</strong> —— 这不是巧合，这是「实际」这个词的定义：篮子本身的价格涨了 5%，正好把购买力的变化吃掉了。</li>
+<li><strong>「名义增长」和「实际增长」差整整 5 个百分点</strong>，方向还可能相反 —— 存款那一行，名义 +3%，实际 −2%。<strong>如果只报名义那一列，读的人会得出完全相反的结论。</strong></li>
+<li><strong>同一场通胀，对工资、存款、负债、营收是四个不同的方向。</strong> 所以「通胀来了对谁好」这句话永远缺主体。</li>
+</ul>
+<p>什么时候这张表不适用？<strong>当价格变动不是一次性均匀上涨的时候。</strong> 如果只有某一类东西（比如能源）暴涨、其余不动，而你的开支结构恰好集中在这一类上，那对你个人来说，用整体通胀率算出来的「实际变化」会系统性低估你的感受 —— 这就是类比 1 里说的「你的篮子和统计的篮子不是同一份」。</p>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1cpi-涨了-5所以我的钱缩水了-5">误解 1：「CPI 涨了 5%，所以我的钱缩水了 5%」</h3>
+<p><strong>为什么错</strong>：CPI 是一份统计篮子的整体变化，不是任何一个人的实际支出变化。</p>
+<p>两个原因让这两者对不上。第一，<strong>统计篮子里的品种和权重，跟你的开支结构不一样</strong> —— 统计篮子里可能有 20% 的权重是你根本不买的东西（航空燃油、通信服务、教育），你却把 40% 的钱花在房租上。第二，<strong>缩量式涨价（类比 2）进不了统计口径</strong> —— 奶茶从 500 毫升变 450 毫升，标价没动，统计上是零变化。</p>
+<p>所以「CPI 5%」和「我的生活成本涨了 5%」是<strong>两个不同的东西</strong>，不是同一件事的两种说法。<strong>什么时候这句话会大致成立？</strong> 当你的开支结构跟统计篮子高度接近、而且你几乎不买包装食品和日化这类容易缩量的品类时 —— 这两个条件同时满足的人很少。</p>
+<h3 id="误解-2通胀来了现金就是废纸">误解 2：「通胀来了，现金就是废纸」</h3>
+<p><strong>为什么错</strong>：这句话把「现金的购买力在下降」偷换成了「现金一文不值」。这是两个量级完全不同的事。</p>
+<p>假设通胀 5%，你手里 10 万元现金，一年之后购买力大约等于今天的 9.5 万。<strong>它少了 5%，没有变成零。</strong> 真正被这句话说中的是另一种情况：恶性通胀 —— 那种量级的通胀通常伴随货币体系出问题、存款利率远低于通胀、资产价格飞涨，它是货币制度层面的故障，不是「物价温和上涨」。</p>
+<p>更要紧的是：<strong>现金的功能不只有「存着等它涨」。</strong> 现金是唯一一种可以随时、不打折、不问理由就变成别的东西的资产 —— 这是它付的保费，也是它被通胀削掉的那部分的代价。<strong>只看到购买力被削，看不到它换来的是流动性，就是只看了成本没看收益。</strong></p>
+<p><strong>什么时候这句话接近成立？</strong> 当通胀率远远高于你能拿到的任何固定利率、同时你随时可能需要用钱的时候 —— 这时候现金的持有成本才真的高到需要认真对待。</p>
+<h3 id="误解-3通胀高的时候工资跟着涨所以没事">误解 3：「通胀高的时候，工资跟着涨，所以没事」</h3>
+<p><strong>为什么错</strong>：工资和通胀之间不是同步的，两者的先后和幅度都可能有落差。</p>
+<p>三条具体的断点：</p>
+<ul>
+<li><strong>时滞。</strong> 工资是按合同或考核周期调的（一年一调、一年两次），物价是每天在变的。通胀先走，工资后追，中间那段时间你的实际收入是下降的。</li>
+<li><strong>幅度不对等。</strong> 涨薪谈的是名义数字，通胀吃掉的是实际数字。名义涨 6%、通胀 8%，实际是 −2%（类比 3 已经算过）。</li>
+<li><strong>议价能力不同。</strong> 有定价权的企业、有稀缺技能的岗位能跟上甚至跑赢；没有议价能力的人只能看着实际收入被削。</li>
+</ul>
+<p><strong>什么时候这句话成立？</strong> 当经济整体需求旺盛、企业利润厚、劳动力市场紧俏的时候 —— 这时候企业为了留人愿意加薪，工资涨幅可以超过通胀。<strong>但注意这个条件本身是有周期的</strong>：需求一旦转弱，最先被砍的就是加薪。</p>
+<h3 id="误解-4通胀是对富人和穷人一样征税很公平">误解 4：「通胀是对富人和穷人一样征税，很公平」</h3>
+<p><strong>为什么错</strong>：通胀税的征收依据不是收入，是<strong>你持有资产的形态</strong>。同一个人同样的钱，放在现金和放在能跟着涨价的资产上，被削掉的份额完全不同。</p>
+<p>更关键的是<strong>结构差异</strong>：越是没有余力把资产换成别的形态的人，越只能持有现金和固定名义债权（活期存款、货币基金、固定利率国债、现金工资）。<strong>通胀对他们的实际冲击，被固定的名义收入放大了。</strong> 而有余力的人持有的东西（房产、股权、大宗商品）本身在通胀里会跟着标价往上走。</p>
+<p><strong>所以通胀不是「对所有人一视同仁的税」，它是「按资产形态征的税」。</strong> 这句话的适用边界：<strong>当通胀主要由货币供给扩张驱动、且社会资产分布高度不均时</strong>，它的累退性最明显；如果通胀来自供给端收缩（比如能源危机），有钱人和没钱人面对的是同一份账单，差异就小得多。</p>
+<h3 id="误解-5名义增长-10说明生意真的做大了-10">误解 5：「名义增长 10%，说明生意真的做大了 10%」</h3>
+<p><strong>为什么错</strong>：这句话漏了「按哪把尺子量」（类比 4）。名义值量的是货币单位，实际值量的是能换到的东西。</p>
+<p>一家公司营收从 50 亿到 55 亿，名义 +10%。在通胀 5% 的环境里，实际大约 +5% ——<strong>多出来的 5 亿里，一半是量出来的，一半是尺子变长了。</strong> 同样一家公司，如果营收只涨了 3%，在通胀 5% 的环境里实际是萎缩的，而报表上的箭头还是朝上的。</p>
+<p><strong>判断这类数字的方法</strong>：把名义增速和同期 CPI/PPI 放在一起看，最好用跟它同处一个环节的价格指数（生产型企业看 PPI，消费型企业看 CPI）。<strong>什么时候可以直接看名义？</strong> 当通胀率本身很低（1% 以内）、或者你比的两年价格水平几乎没动的时候 —— 那时候这个近似造成的误差小于其他所有误差。</p>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话</strong>：通胀不是「东西变贵了」，而是「同一份清单要用更多的钱才买得到」—— 它是货币购买力的变化，所以任何带货币单位的数字，都必须先问它是名义的还是实际的。</p>
+<p><strong>你现在能讲明白的是这四件事</strong>：</p>
+<ul>
+<li>看到「通胀 X%」，你知道它量的是一份统计篮子，不是你的开支；你能说出你的篮子和统计篮子差在哪。</li>
+<li>看到任何「增长 X%」的数字，你会先问它减没减通胀，没减的话实际是多少。</li>
+<li>有人拿「抗通胀」当理由时，你知道先问三件事：抗的是什么通胀、代价是什么、什么时候这个说法不成立。</li>
+<li>看到 CPI 和 PPI 并列出现，你知道它们是两个不同的东西，一个量消费者面对的价格，一个量企业面对的价格。</li>
+</ul>
+<p><strong>必须记住的 5 个词</strong>：<strong>名义值 / 实际值</strong>、<strong>CPI</strong>、<strong>PPI</strong>、<strong>实际利率</strong>、<strong>通胀税</strong>。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>下一课 Day 41 讲地产链：为什么一个行业能被叫作「周期之母」。</p>
+<p>今天留一个悬念：<strong>如果通胀期间「钱会流向能跟着涨价的东西」，而一个社会里最大宗、最多人持有、且价格长期被所有人盯着的东西是房子和土地 —— 那这笔钱会流到哪里？它又会通过什么渠道，把整个社会的信贷、建材、家电、地方财政串成一条链？</strong></p>
+<p>更具体的问法是：<strong>为什么很多国家的通胀问题，最后都会以房价的形式表现出来？</strong> 明天拆这条链。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-40-inflation.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

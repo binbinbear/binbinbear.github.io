@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 39：汇率： 两国之间的那根杆</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 39：汇率： 两国之间的那根杆</h1>
+  <span class="meta">Day 39 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-39汇率-两国之间的那根杆">Day 39：汇率： 两国之间的那根杆</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-13day-37-和-day-38">本课依赖的前课（Day 13、Day 37 和 Day 38）</a>
+    <a class="lvl3" href="#类比-1两个菜市场的兑换摊-汇率是比例不是刻度">类比 1：两个菜市场的兑换摊 —— 汇率是比例，不是刻度</a>
+    <a class="lvl3" href="#类比-2同一张演唱会票的两种报价-升值和贬值是同一个数字的两个方向">类比 2：同一张演唱会票的两种报价 —— 升值和贬值是同一个数字的两个方向</a>
+    <a class="lvl3" href="#类比-3出国旅游和海外打工-同一个贬值对相反的两个人是相反的事">类比 3：出国旅游和海外打工 —— 同一个贬值，对相反的两个人是相反的事</a>
+    <a class="lvl3" href="#类比-4一家外销工厂和一家进口原料厂-贬值的账要过三道门">类比 4：一家外销工厂和一家进口原料厂 —— 贬值的账要过三道门</a>
+    <a class="lvl3" href="#类比-5两个存钱罐-钱会往利率高的地方跑但先算一笔账">类比 5：两个存钱罐 —— 钱会往利率高的地方跑，但先算一笔账</a>
+    <a class="lvl3" href="#类比-6两家奶茶店的会员卡-汇率不是一次性定死的它天天在动">类比 6：两家奶茶店的会员卡 —— 汇率不是一次性定死的，它天天在动</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl3" href="#名义汇率和实际汇率是两个不同的东西">「名义汇率」和「实际汇率」是两个不同的东西</a>
+    <a class="lvl3" href="#利差和预期汇差是两个不同的东西">「利差」和「预期汇差」是两个不同的东西</a>
+    <a class="lvl3" href="#贸易顺差和本币升值不是同一件事">「贸易顺差」和「本币升值」不是同一件事</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-决定汇率的三种说法各自什么时候成立">3.1 决定汇率的三种说法，各自什么时候成立</a>
+    <a class="lvl3" href="#32-一个可以带走的检查顺序">3.2 一个可以带走的检查顺序</a>
+    <a class="lvl3" href="#33-扶杆是要花代价的">3.3 「扶杆」是要花代价的</a>
+    <a class="lvl3" href="#34-贬值对出口的提振是先冷后热的">3.4 贬值对出口的提振，是先冷后热的</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1本币贬值就是国家变穷了是坏事">误解 1：「本币贬值就是国家变穷了，是坏事」</a>
+    <a class="lvl3" href="#误解-2加息会让本币升值">误解 2：「加息会让本币升值」</a>
+    <a class="lvl3" href="#误解-3贸易顺差大本币就一定强">误解 3：「贸易顺差大，本币就一定强」</a>
+    <a class="lvl3" href="#误解-4汇率是央行说了算的">误解 4：「汇率是央行说了算的」</a>
+    <a class="lvl3" href="#误解-5人民币汇率从-70-变成-73说明经济变差了">误解 5：「人民币汇率从 7.0 变成 7.3，说明经济变差了」</a>
+    <a class="lvl3" href="#误解-6汇率低的国家东西便宜汇率高的国家东西贵">误解 6：「汇率低的国家东西便宜，汇率高的国家东西贵」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl3" href="#本课一句话">本课一句话</a>
+    <a class="lvl3" href="#你现在能讲明白什么">你现在能讲明白什么</a>
+    <a class="lvl3" href="#5-个必须记住的词">5 个必须记住的词</a>
+    <a class="lvl3" href="#回到-day-13day-25-和-day-28">回到 Day 13、Day 25 和 Day 28</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-39汇率-两国之间的那根杆">Day 39：汇率： 两国之间的那根杆</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 汇率是一根「兑换比例」的杆，不是一把「谁更值钱」的尺子：它说的是用 A 国的钱换 B 国的钱按什么比例换，说的是比例，就永远是一对，而不是一个。读任何汇率数字，先确认它是哪种写法、相对的是谁、什么时点。</strong> <strong>2. 同一个贬值，对不同的人是完全相反的两件事：手里收外币的人换回来变多，手里付外币的人付出去变贵。所以「贬值是好事还是坏事」这句话天然没有主体 —— 谁在换、换出去还是换回来，决定了答案。</strong> <strong>3. 钱往利率高的地方跑，但跑之前会先算一笔账：真正被比较的不是利差本身，而是「利差 减去 预期汇率变动」。只看当期利差不看汇差，是这一课最贵的一个误解。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-13day-37-和-day-38">本课依赖的前课（Day 13、Day 37 和 Day 38）</h3>
+<p><strong>Day 13</strong> 讲的是利率是整个世界的开关：你的钱不管放在存款、股票还是债券里，都在跟同一个数字赛跑；利率影响股价走两条路 —— 分母（未来能赚的钱折算到今天值多少）和分子（生意本身赚不赚钱）。</p>
+<p>今天要补的一层是：<strong>这个开关不是全世界只有一个，而是每个国家各有一个。</strong> 两个国家各有一个开关，两个开关之间那根杆，就是汇率。</p>
+<p><strong>Day 37</strong> 讲的是货币政策工具箱：降准动数量、降息动价格，按下去之后还要过三道闸门（银行愿不愿意贷、企业愿不愿意借、钱有没有流到该去的地方）。今天要用的是：<strong>加息降息不只改变本国的钱有多贵，它还会改变钱在两国之间的流向</strong> —— 因为两个国家的开关被拨到了不同的位置。</p>
+<p><strong>Day 38</strong> 讲的是财政政策：政府自己收多少、花多少、花给谁。今天要用的一个点很多人会漏掉：<strong>政府发的债有一部分是外国人买的。</strong> 外国人要买一国的国债，得先把自己的货币换成那个国家的货币 —— 这一步换汇本身，就是压在汇率上的一股实打实的力量。</p>
+<p>今天还会用到两处 Phase 1：</p>
+<ul>
+<li><strong>Day 25 的来源分级</strong> —— 关于汇率的说法数量极多、质量极杂。「人民币要破 X」「某货币被高估 30%」这类句子，在新闻里的出现频率远高于它在央行报告里的出现频率。先回原文确认口径、时点、是谁说的，再看任何解读。</li>
+<li><strong>Day 28 的摩擦成本</strong> —— 换汇不是免费的，牌子上有买入价和卖出价两个数字，中间那道差就是你的隐性成本。这笔成本在汇率里天然存在，<strong>任何一句「按当前汇率算」都默认了你没算这道差。</strong></li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实时点。</p>
+<h3 id="类比-1两个菜市场的兑换摊-汇率是比例不是刻度">类比 1：两个菜市场的兑换摊 —— 汇率是比例，不是刻度</h3>
+<p>假设有个村子，村里有两个菜市场。东市只用「元」，西市只用「角」。两个市场中间有个兑换摊，牌子上写着：<strong>1 元换 10 角</strong>。</p>
+<p>这个 1:10 就是汇率。</p>
+<p>现在注意一件事：<strong>从这个 1:10 里，你读不出「元比角值钱 10 倍」。</strong> 它只说了两个记账单位之间的换算关系，就像 1 斤 = 10 两 —— 这不代表「斤」这个单位比「两」高级。</p>
+<p>真正能说明问题的，是把同一样东西在两个市场里各摆一次。同样一筐土豆，东市卖 5 元，西市卖 40 角。40 角按 1:10 折算是 4 元。于是你说：<strong>同一筐土豆，在东市贵了 25%。</strong> 这个 25% 说的才是两个市场之间的真实价差，它和 1:10 这个数字是<strong>两个不同的东西</strong>。</p>
+<p>把这两件事分清楚，是读懂汇率的第一道门槛：</p>
+<ul>
+<li><strong>兑换比例</strong>（1 元 = 10 角）—— 记账单位之间的换算，汇率报的就是它。</li>
+<li><strong>实际购买力</strong>（同样一筐土豆折算后差 25%）—— 两国东西到底谁贵谁便宜，要靠这个才看得出来。</li>
+</ul>
+<p><strong>「汇率变了」和「这个国家的东西变贵了」不是同一句话。</strong> 汇率可以从 1:10 变成 1:8（角升值了），但如果东市的土豆同时从 5 元降到 4 元，折算下来两边反而一样贵了 —— 汇率动了，实际价差没动。</p>
+<h3 id="类比-2同一张演唱会票的两种报价-升值和贬值是同一个数字的两个方向">类比 2：同一张演唱会票的两种报价 —— 升值和贬值是同一个数字的两个方向</h3>
+<p>黄牛手里一张演唱会票，上周标 100 元，这周标 120 元。票没变，变的是「要拿多少元去换它」。</p>
+<p>汇率的报价有两种写法，这是<strong>同一个东西的两种形态</strong>，不是两个不同的东西：</p>
+<ul>
+<li><strong>写法一（直接标价法）</strong>：1 单位外币 = 多少本币。假设是「1 美元 = 7 元」，后来变成「1 美元 = 7.3 元」，数字变大了 —— 换同样 1 美元要多掏 0.3 元，本币<strong>贬值</strong>。</li>
+<li><strong>写法二（间接标价法）</strong>：1 单位本币 = 多少外币。假设是「1 元 = 0.143 美元」，后来变成「1 元 = 0.137 美元」，数字变小了 —— 同样 1 元换到的美元变少，本币同样<strong>贬值</strong>。</li>
+</ul>
+<p><strong>关键在于：同一个贬值，在两种写法里一个表现为数字变大、一个表现为数字变小。</strong> 听到「破 7.3」时用的是写法一；听到「人民币兑美元走弱」时，你还得再确认一次他说的是哪个数字。</p>
+<p>所以读汇率数字有固定的三问：</p>
+<ol>
+<li>这是哪种写法？（本币在前还是外币在前？）</li>
+<li>相对的是谁？（美元？欧元？一篮子货币？）</li>
+<li>什么时点、什么口径？（中间价？收盘价？某个定盘价？）</li>
+</ol>
+<p><strong>这三问没答全，任何关于汇率的结论都是悬空的。</strong></p>
+<h3 id="类比-3出国旅游和海外打工-同一个贬值对相反的两个人是相反的事">类比 3：出国旅游和海外打工 —— 同一个贬值，对相反的两个人是相反的事</h3>
+<p>假设本币对美元贬值 10%，你手上有 10 万本币准备出国旅游。</p>
+<p>按原来的汇率，10 万本币能换到 100 美元；贬值之后，同样 10 万本币只能换到约 90 美元。<strong>同样的钱，在国外能买的东西变少了 —— 对你这个纯花钱的人，贬值是坏事。</strong></p>
+<p>现在换一个人：老李在国外打工，一年挣 10 万美元，往家里寄。</p>
+<p>贬值之前，10 万美元寄回来换成 70 万本币；贬值之后，同样 10 万美元能换回 77 万本币。<strong>同样的外币收入，换回来的本币变多了 —— 对老李这个收外币的人，贬值是好事。</strong></p>
+<p><strong>同一个 10% 的贬值，对你是坏事，对老李是好事。</strong> 差别不在汇率本身，在于你手里拿的是哪种钱、你是换出去还是换回来。</p>
+<p><strong>这也就是为什么「本币贬值是好事还是坏事」这句话天然没有主体。</strong> 它不完整，它缺一个主语。凡是听到这句话，先在心里补上三个字：<strong>对谁？</strong></p>
+<p>后面你会看到，企业的版本只是这个类比的放大版 —— 一家卖东西到国外的公司更像老李，一家从国外买原料的公司更像游客。</p>
+<h3 id="类比-4一家外销工厂和一家进口原料厂-贬值的账要过三道门">类比 4：一家外销工厂和一家进口原料厂 —— 贬值的账要过三道门</h3>
+<p>把上面那个类比换成企业。假设本币贬值 10%，有两家公司：</p>
+<p><strong>甲公司</strong>做玩具，卖到美国，收美元。它的报价是「一件 10 美元」。贬值前，10 美元换回 70 元本币；贬值后，同样的 10 美元换回 77 元。<strong>账面上，每件多赚 7 元。</strong></p>
+<p><strong>乙公司</strong>做饮料，配方里要用一种进口香精，采购价 10 美元一桶。贬值前，一桶香精折合 70 元；贬值后，折合 77 元。<strong>账面上，每桶多付 7 元。</strong></p>
+<p>同一场贬值，甲的账面变好，乙的账面变坏 —— 这和类比 3 里老李与游客的差别是同一个机制，只是换到了企业账上。</p>
+<p>但<strong>甲公司「多赚 7 元」这件事只是一个起点，不是结论。</strong> 贬值要真的落到甲的利润上，至少要过三道门：</p>
+<ul>
+<li><strong>第一道门：甲的原料是不是进口的？</strong> 如果甲的布料、芯片、模具也靠进口，那它的成本同样涨了 10%，多赚的 7 元会被吃掉一部分甚至全部。<strong>「贬值的红利」和「贬值的成本」在同一家公司内部会同时出现</strong> —— 关键看它的收入和成本各有多少是外币。</li>
+<li><strong>第二道门：甲能不能把价格降下来抢订单？</strong> 贬值让甲有了降价空间：它可以把 10 美元降到 9.5 美元，对美国买家更便宜了，而换回本币还是 66.5 元，比原来的 70 元只少一点。<strong>但甲降不降得动，取决于它在美国面对的是什么样的竞争。</strong> 如果对手是本地厂商或者第三国厂商，甲降价可能只是把利润让给了渠道；如果对手也来自同一个贬值国，那大家同时变便宜了，谁也没占便宜。</li>
+<li><strong>第三道门：甲能不能拿到订单？</strong> 便宜了不一定卖得多。<strong>需求有没有弹性</strong> —— 如果美国那边玩具是刚需，便宜 5% 也不会多买多少；如果玩具是可有可无的，便宜 5% 也未必多卖。<strong>汇率只给了你一个价格优势，它没有给你需求。</strong></li>
+</ul>
+<p><strong>这也就是为什么「贬值利好出口」这句话要打折扣。</strong> 它成立的前提是：出口企业收入以外币为主、成本以本币为主、对手国货币没跟着贬、且海外需求对价格敏感。<strong>这四个前提任何一个不成立，结论都要重算。</strong></p>
+<h3 id="类比-5两个存钱罐-钱会往利率高的地方跑但先算一笔账">类比 5：两个存钱罐 —— 钱会往利率高的地方跑，但先算一笔账</h3>
+<p>现在把汇率和利率接起来。想象你有两只存钱罐：</p>
+<ul>
+<li>A 罐年息 3%</li>
+<li>B 罐年息 5%</li>
+</ul>
+<p>直觉是：钱会往 B 罐挪。<strong>这个直觉方向对，但少算了一笔账。</strong></p>
+<p>B 罐在另一个国家。你要把钱挪过去，得先把本币换成外币；等将来要用钱的时候，还得把外币换回本币。<strong>这两次换汇之间的那个比例会变。</strong></p>
+<p>假设 A 罐和 B 罐都存 100 单位本币，一年后：</p>
+<ul>
+<li>放 A 罐：103 单位本币。确定的。</li>
+<li>放 B 罐：先换成外币，按 5% 拿利息，一年后变成 105 单位的外币。<strong>但这 105 单位外币换回本币是多少，取决于一年后的汇率。</strong></li>
+</ul>
+<p>如果一年后外币贬值了 3%，105 单位外币换回来只有约 101.9 单位本币 ——<strong>比放在 A 罐的 103 还少。</strong> 5% 的利差，被 3% 的汇差吃掉了大半，还倒贴了换汇的点差（Day 28 讲的那道买卖价差）。</p>
+<p><strong>所以真正被比较的从来不是「利差」，而是「利差 减去 预期汇率变动」。</strong> 这是两个不同的东西：</p>
+<ul>
+<li><strong>利差</strong> —— 两边利率的直接差，是当期就能看到的数字。</li>
+<li><strong>预期汇差</strong> —— 未来换回来时比例会怎么变，是一个猜测，而且是一个所有人都在猜的猜测。</li>
+</ul>
+<p><strong>钱跨境流动看的，是这两个的差，不是第一个单独一个。</strong></p>
+<p>这个区分还解释了一件常被说反的事：很多人以为「加息 → 资金流入 → 本币升值」是一条铁律。<strong>它不是铁律，它有前提。</strong> 什么时候不这样：</p>
+<ul>
+<li><strong>如果市场预期这个国家加息之后经济会更差</strong>，那预期汇差会盖过利差 —— 加了息，本币反而贬。历史上这类例子并不罕见：加息本身说明经济在出状况，而经济状况是汇率更长期的决定因素。</li>
+<li><strong>如果这个国家有资本管制</strong>，钱想跑跑不了、想进也进不来，利差再大也只是一道账面上的数字。</li>
+<li><strong>如果这个国家发不出债、或者政治上不稳定</strong>，那利率里那多出来的部分根本不是「利息」，而是「风险补偿」—— 钱要的从来不是名义上的高利率，而是扣掉风险之后的高收益。</li>
+</ul>
+<p><strong>「高利率」和「高吸引力」不是同一个东西。</strong> 前者是你看到的数字，后者是别人算完账之后的结果。</p>
+<h3 id="类比-6两家奶茶店的会员卡-汇率不是一次性定死的它天天在动">类比 6：两家奶茶店的会员卡 —— 汇率不是一次性定死的，它天天在动</h3>
+<p>最后补一个很多人忽略的点：<strong>汇率不是一个「政策定下来就固定不变」的数字，它是一个每天都在重新成交的价格。</strong></p>
+<p>把它想成两家奶茶店发的会员卡。A 店和 B 店各有一张卡，两家店之间可以互相兑换余额。今天的兑换比例是 1 张 A 卡换 1 张 B 卡，明天可能变成 1 张 A 卡换 1.02 张 B 卡。</p>
+<p><strong>这个比例为什么会动？</strong> 因为每一张卡背后都有人在换：</p>
+<ul>
+<li><strong>有人在做买卖</strong>：A 店的会员把卡换成 B 卡去 B 店买奶茶 —— 这是「要外币」的一方。</li>
+<li><strong>有人在存钱</strong>：有人觉得 B 店明年会火，先换一批 B 卡放着 —— 这是「资本流动」的一方。</li>
+<li><strong>有人按规则在调节</strong>：如果 A 店和 B 店约定「比例永远 1:1」，那两家店就得自己拿库存的卡出来接盘，谁来换都按 1:1 给 —— 这是「固定汇率」的一方。</li>
+</ul>
+<p><strong>汇率就是这三股力量在同一个柜台前成交出来的价格。</strong> 这也说明了一件重要的事：汇率不是一个「央行说了算」的数字，也不是一个「经济基本面直接算出来」的数字，它是<strong>每一笔真实换汇交易累加出来的结果</strong>。央行的作用是调节和引导，不是定价本身。</p>
+<p><strong>这里也埋下了一条后文要用的线索：</strong> 那家承诺「永远 1:1」的店是有代价的 —— 它必须备足库存卡。库存有限，牌价就守不住。</p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>汇率是一根杆，杆的两头是两种货币。</strong> 它说的是「用这头换那头按什么比例换」，所以它永远是一对数字，不是一个。<strong>决定这根杆往哪边偏的，是三股力量同时在压：贸易上谁在买谁在卖（供求）、利差和预期汇差的对比（资本流动）、以及有没有人扶着这根杆（汇率制度）。</strong> 而杆偏了之后对谁好对谁坏，完全取决于你站在杆的哪一头、手里拿的是哪种钱。</p>
+<hr>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 汇率（exchange rate）</strong> —— 用一种货币换另一种货币的比例。<strong>它永远是成对出现的</strong>（A 兑 B），说「人民币汇率」而不说兑谁，这句话就不完整。</p>
+<p><strong>② 直接标价法 / 间接标价法</strong> —— 这是<strong>同一个东西的两种写法</strong>，不是两个不同的东西。直接标价法写「1 单位外币 = 多少本币」（如 1 美元 = 7 元），数字变大代表本币贬值；间接标价法写「1 单位本币 = 多少外币」（如 1 元 = 0.143 美元），数字变大代表本币升值。<strong>同一个贬值在两种写法里表现相反。</strong></p>
+<p><strong>③ 升值（appreciation）与贬值（depreciation）</strong> —— 升值指本币换到的外币变多（或者说换同样外币要掏的本币变少），贬值反之。<strong>这两个词描述的是同一根杆的两种偏移方向，不是两个独立事件。</strong></p>
+<p><strong>④ 名义汇率（nominal exchange rate）</strong> —— 牌子上写出来的那个比例，就是你换汇时实际用的数字。</p>
+<p><strong>⑤ 实际汇率（real exchange rate）</strong> —— 把两国的物价水平扣掉之后算出来的比例，回答的是「两国的东西折算之后到底谁贵」。<strong>它和名义汇率是两个不同的东西</strong>：名义汇率可以一动不动，实际汇率却因为两边通胀不同而一直在变。判断一国东西贵不贵要看这个，看名义汇率会被误导。</p>
+<p><strong>⑥ 利差（interest rate differential）</strong> —— 两国利率之间的直接差额，是当期就能看到的数字。<strong>它和「预期汇差」是两个不同的东西</strong>，两者要合起来看才构得成资本流动的动机。</p>
+<p><strong>⑦ 预期汇差（expected exchange rate change）</strong> —— 市场对未来汇率变动方向的猜测。<strong>它是预期，不是事实</strong>；它一变，钱就会动，哪怕当期利差一丁点没变。</p>
+<p><strong>⑧ 资本流动（capital flow）</strong> —— 钱为了赚利差、避风险或做长期布局而跨境移动。<strong>它和贸易流动是两个不同的东西</strong>：贸易流动是「一手交货一手交钱」，资本流动是「钱过去，钱不换货」。</p>
+<p><strong>⑨ 外汇储备（foreign exchange reserve）</strong> —— 央行手里持有的一批外币资产。<strong>它是央行用来「扶杆」的弹药</strong>：本币有贬值压力时，央行卖出外币、买回本币，把比例往回顶。</p>
+<p><strong>⑩ 固定汇率 / 浮动汇率</strong> —— 这是<strong>两种不同的汇率制度，不是同一个东西的两种形态</strong>。固定汇率是央行承诺按某个比例无限量兑换；浮动汇率是让市场供求自己成交出比例。<strong>承诺是要花代价的：守固定汇率需要弹药，而弹药会用完。</strong></p>
+<p><strong>⑪ 经常账户 / 资本账户</strong> —— 经常账户记的是贸易和服务往来的差额（卖出去的比买进来的多就是顺差）；资本账户记的是钱的跨境流动。<strong>这是两个不同的账本</strong>，它们各自都能推动汇率方向，而且方向常常相反。</p>
+<p><strong>⑫ 风险溢价（risk premium）</strong> —— 一国利率里高出「正常水平」的那一部分，本质是对「这个国家可能出状况」的补偿。<strong>它和「真实收益」是两个不同的东西</strong>：利率高可能是因为赚得多，也可能是因为要赔的概率高。</p>
+<h3 id="名义汇率和实际汇率是两个不同的东西">「名义汇率」和「实际汇率」是两个不同的东西</h3>
+<p>这是最容易混的一对。假设（<strong>假设的例子</strong>）甲国兑乙国名义汇率一年没动，但甲国一年通胀 5%，乙国通胀 0%。</p>
+<p>那么甲国的东西一年里贵了 5%，乙国的东西没变。<strong>名义汇率没动，实际汇率却动了</strong> —— 站在乙国人的角度看，甲国的东西变贵了，站在甲国人的角度看，乙国的东西变便宜了。</p>
+<p><strong>判断「这个国家东西贵不贵」「这个货币是不是被高估」，看的必须是实际汇率。</strong> 只看名义汇率，会在通胀差异大的年份里得出完全相反的结论。</p>
+<h3 id="利差和预期汇差是两个不同的东西">「利差」和「预期汇差」是两个不同的东西</h3>
+<p>利差是当期数字，预期汇差是对未来的猜测。<strong>这两样东西要放在一起比，但它们不同量纲、不同确定性。</strong> 类比 5 已经算过一遍：5% 的利差被 3% 的汇差吃掉大半。</p>
+<p><strong>一个只报利差不报预期汇差的说法，等于只报了方程的左边。</strong></p>
+<h3 id="贸易顺差和本币升值不是同一件事">「贸易顺差」和「本币升值」不是同一件事</h3>
+<p>顺差说明这个国家卖出去的比买进来的多，理论上需要更多外币换成本币，构成升值的压力。<strong>但这是压力，不是结果。</strong> 同一笔钱可能同时从资本账户流出去 —— 贸易顺差带来的外币，被本国企业拿去海外买厂、或者被外资撤走。<strong>两本账的方向相反时，汇率往哪边走取决于哪本账更大。</strong></p>
+<p><strong>所以「顺差大国货币一定强」这句话是错的</strong>，它跳过了资本账户那一本账。</p>
+<hr>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-决定汇率的三种说法各自什么时候成立">3.1 决定汇率的三种说法，各自什么时候成立</h3>
+<p>你会在报告里看到三种解释汇率的框架。<strong>它们不是互相排斥的，是各自管一段。</strong></p>
+<p><strong>第一种：贸易供求说。</strong> 汇率由「谁在买谁在卖」决定。出口商收外币要换回本币（买本币），进口商要付外币（卖本币）。<strong>它在解释短期波动和贸易敏感型货币时最有用。</strong> 什么时候不这样：当一个国家资本流动的规模远大于贸易规模时，贸易供求的解释力会明显下降。</p>
+<p><strong>第二种：利率平价说。</strong> 它说两国利差会被预期的汇率变动抵消，钱不会因为利差白跑。<strong>它在资本自由流动、没有管制、市场预期比较理性时最接近现实。</strong> 什么时候不这样：存在资本管制、或者存在很大风险溢价时，利差可以长期不收敛 —— 那时候不是「理论错了」，是「前提没满足」。</p>
+<p><strong>第三种：购买力平价说。</strong> 它说同样的东西在两国折算后应该差不多贵。<strong>它只在很长的时间尺度、且只对可跨境贸易的商品有点用。</strong> 什么时候不这样：理发、房租、看病这些没法跨境买卖的服务，价格可以差很多倍而且长期不收敛 —— 因为你没法把一场理发运到另一个国家去卖。</p>
+<p><strong>这三种说法各自管一段：短期看供求和资本流动，长期看购买力。</strong> 看到任何「汇率由 X 决定」的句子，先问一句：说的是哪个时间尺度。</p>
+<h3 id="32-一个可以带走的检查顺序">3.2 一个可以带走的检查顺序</h3>
+<p>下次听到一句关于汇率的判断，按这个顺序过一遍（<strong>这是判断顺序，不是操作指令</strong>）：</p>
+<ol>
+<li><strong>口径</strong>：说的是名义汇率还是实际汇率？兑的是谁？哪种标价法？</li>
+<li><strong>时点与来源</strong>：这是中间价、收盘价还是某个定盘价？是谁说的？（<strong>Day 25 的来源分级</strong>）</li>
+<li><strong>机制</strong>：这句话在讲三股力量里的哪一股 —— 贸易、资本流动、还是汇率制度？</li>
+<li><strong>边界</strong>：它成立需要什么前提？那些前提现在满足吗？</li>
+<li><strong>摩擦</strong>：这个结论里有没有默认「换汇不花钱」？（<strong>Day 28 的买卖价差</strong>）</li>
+</ol>
+<h3 id="33-扶杆是要花代价的">3.3 「扶杆」是要花代价的</h3>
+<p>如果一国承诺维持某个兑换比例，它就得站在柜台后面，谁来换都按这个价给。<strong>这个承诺要花三样东西：</strong></p>
+<ul>
+<li><strong>弹药</strong>：外汇储备。储备有限，用完之前市场会先试探你。</li>
+<li><strong>独立货币政策</strong>：这一条最容易被忽略 ——<strong>要守住固定比例，就不能随便动利率</strong>。因为你一降息，利差一变，钱往外跑，比例就守不住。<strong>换句话说，你把「独立调利率」这个开关交出去了。</strong>（这就是常说的「不可能三角」：资本自由流动、固定汇率、独立货币政策，三样最多只能要两样。）</li>
+<li><strong>管制</strong>：也可以不守比例，改为限制换汇。代价是别人换不到钱，价格信号失真。</li>
+</ul>
+<p><strong>所以「汇率稳」不是一个免费的好事，它是用别的东西换来的。</strong> 判断一个汇率制度好不好，要问的是：它交出去的是哪一样。</p>
+<h3 id="34-贬值对出口的提振是先冷后热的">3.4 贬值对出口的提振，是先冷后热的</h3>
+<p>一个容易被忽略的时滞：贬值之后，贸易差额往往<strong>先变差、后变好</strong>。</p>
+<p>原因很朴素 —— 订单是早就签好的。贬值那一刻，出口商的旧订单按老价格收外汇，进口商的新订单却已经按新汇率付款了，所以账面先难看。等几个月后新订单按新价格谈，优势才慢慢显出来。<strong>这个「先冷后热」的形状，就是 J 曲线。</strong></p>
+<p><strong>什么时候不这样：</strong> 如果贬值幅度很小、或者海外需求对价格完全不敏感、又或者对手国货币同时贬了，这个先冷后热的形状可能根本不会出现。<strong>别把它当必然规律，它只是一个常见形状。</strong></p>
+<hr>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1本币贬值就是国家变穷了是坏事">误解 1：「本币贬值就是国家变穷了，是坏事」</h3>
+<p><strong>为什么错：</strong> 这句话把汇率当成了「国家财富的刻度」，但汇率只是一根兑换比例的杆。</p>
+<p>同一个贬值，对收外币的人（海外打工者、出口企业）是账面上的好事，对付外币的人（进口企业、出国游客、还外币债的公司）是账面上的坏事。<strong>一国之内这两类人同时存在，所以「贬值是坏事」这句话在逻辑上就没有主体。</strong></p>
+<p>真正该问的是：<strong>这个国家的收入和成本、资产和负债，各有多少是外币计价？</strong> 一个净收外币的国家和一个净付外币的国家，贬值的方向完全相反。</p>
+<h3 id="误解-2加息会让本币升值">误解 2：「加息会让本币升值」</h3>
+<p><strong>为什么错：</strong> 它跳过了预期汇差那一项。</p>
+<p>资本流动比较的是「利差 减去 预期汇差」，不是利差本身。<strong>如果市场认为这个国家加息是因为经济出了问题，那么预期汇差会盖过利差</strong> —— 加息之后本币不升反贬。</p>
+<p>反过来也成立：<strong>如果市场认为降息之后这个国家会增长更快，那么降息之后本币可能不贬反升。</strong> 所以「加息 → 升值」是一个需要前提的机制，不是铁律。</p>
+<h3 id="误解-3贸易顺差大本币就一定强">误解 3：「贸易顺差大，本币就一定强」</h3>
+<p><strong>为什么错：</strong> 它只算了经常账户这一本账，漏了资本账户那本。</p>
+<p>顺差带来的外币如果被本国企业拿去海外买厂、或者被外资撤走，那这股力量就被抵消甚至盖过了。<strong>两本账方向相反时，汇率往哪边走取决于哪本账更大。</strong></p>
+<p>具体的反例思路：一个大顺差国同时出现大规模资本外流时，顺差带来的升值压力会被完全吃掉。<strong>听到「顺差创新高」就推出货币走强，是一个跨了两步的跳跃。</strong></p>
+<h3 id="误解-4汇率是央行说了算的">误解 4：「汇率是央行说了算的」</h3>
+<p><strong>为什么错：</strong> 它把调节者当成了定价者。</p>
+<p>汇率是每一笔真实换汇交易成交出来的价格。<strong>央行能做的是调节和引导 —— 用储备去扶杆、用利率去影响资金流向、用管制去限制换汇。</strong> 它不能在没有人接盘的情况下硬定一个比例。</p>
+<p>反过来说也一样：<strong>「汇率是市场定的，央行管不了」也是错的</strong> —— 央行有储备、有利率、有管制这三样工具，它能改变供求条件。这两句话都只讲了一半。</p>
+<h3 id="误解-5人民币汇率从-70-变成-73说明经济变差了">误解 5：「人民币汇率从 7.0 变成 7.3，说明经济变差了」</h3>
+<p><strong>为什么错：</strong> 它把一个比例的变化直接读成了一个经济结论，中间跳过了至少三步。</p>
+<p>第一，<strong>7.0 和 7.3 说的是什么</strong> —— 是哪种标价法、兑的是美元还是一篮子、哪个时点的价格。第二，<strong>同期的实际汇率有没有变</strong> —— 如果本币通胀比对方低，实际汇率可能根本没贬。第三，<strong>同期资本流动往哪边走</strong> —— 汇率变动可能是资本流动的结果，而不是经济变差的原因。</p>
+<p><strong>一个数字本身不携带因果。</strong> 看到汇率数字变化，先补口径、时点、机制三样，再谈结论。</p>
+<h3 id="误解-6汇率低的国家东西便宜汇率高的国家东西贵">误解 6：「汇率低的国家东西便宜，汇率高的国家东西贵」</h3>
+<p><strong>为什么错：</strong> 它把名义汇率当成了实际汇率。</p>
+<p>名义汇率只说单位怎么换算，不说东西多少钱。<strong>要判断两国东西到底谁贵，得看实际汇率（扣掉两边物价之后），或者干脆拿同一样东西在两边各买一次算折算价。</strong></p>
+<p><strong>单位大小和东西贵贱是两个不同的问题。</strong> 就像 1 斤 = 10 两不代表「斤」这个单位更值钱一样。</p>
+<hr>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<h3 id="本课一句话">本课一句话</h3>
+<p><strong>汇率是一根架在两种货币之间的杆，它说的是兑换比例、永远成对出现；决定它往哪偏的是贸易供求、资本流动和汇率制度三股力量，而它偏了之后对谁好对谁坏，完全取决于你手里拿的是哪种钱、你是换出去还是换回来。</strong></p>
+<h3 id="你现在能讲明白什么">你现在能讲明白什么</h3>
+<ul>
+<li>看到「人民币汇率破 7.3」，你能先补三问：<strong>哪种标价法、兑的是谁、什么时点什么口径。</strong> 不补这三问，后面的解读都是悬空的。</li>
+<li>听到「贬值利好出口」，你能拆成三道门：<strong>原料是不是进口的、对手国有没有跟着贬、海外需求对价格敏不敏感。</strong> 四条前提缺一条，结论就要重算。</li>
+<li>听到「加息 → 本币升值」，你能指出它跳过的那一项：<strong>资本流动比的是利差减去预期汇差，不是利差本身。</strong> 经济出状况时加息，预期汇差会盖过利差。</li>
+<li>听到「顺差大国货币一定强」，你能补上另一本账：<strong>资本账户。</strong> 两本账方向相反时，看哪本更大。</li>
+<li>看到「汇率稳是好事」，你能问代价：<strong>守住固定比例要花外汇储备、要交出独立货币政策、或者要搞管制。</strong> 稳定不是免费的。</li>
+<li>听到「按当前汇率算」，你能补一句：<strong>换汇有买入价和卖出价，中间那道差是隐性成本。</strong>（<strong>Day 28</strong>）</li>
+<li>看到「某货币被高估 30%」，你能先问：<strong>这是名义还是实际口径？多长的时间尺度？</strong> 短期看供求、长期才看购买力。</li>
+</ul>
+<h3 id="5-个必须记住的词">5 个必须记住的词</h3>
+<p><strong>① 汇率（成对的比例）</strong> —— 用一种货币换另一种货币的比例；永远成对出现，不说兑谁就不完整。</p>
+<p><strong>② 名义汇率 vs 实际汇率</strong> —— 名义是牌子上的换算比例，实际是扣掉两国物价后的比例；判断东西贵贱必须看后者。</p>
+<p><strong>③ 利差与预期汇差</strong> —— 利差是当期数字，预期汇差是对未来的猜测；资本流动比较的是两者之差，不是利差单独一个。</p>
+<p><strong>④ 外汇储备</strong> —— 央行手里的一批外币资产，是它「扶杆」的弹药；弹药有限，承诺就有限。</p>
+<p><strong>⑤ 固定汇率 / 浮动汇率</strong> —— 两种不同的制度，不是同一件事的两种形态；守固定比例要交出独立货币政策或搞管制。</p>
+<h3 id="回到-day-13day-25-和-day-28">回到 Day 13、Day 25 和 Day 28</h3>
+<p><strong>Day 13</strong> 讲的是利率这个开关。今天补的是：<strong>这个开关每个国家各有一个</strong>，两个开关之间那根杆就是汇率 —— 一国调利率，会通过利差改变钱在两国之间的流向。</p>
+<p><strong>Day 25</strong> 讲的是来源分级。今天的用法是：<strong>关于汇率的说法质量极杂</strong>，而且汇率口径极多（中间价、收盘价、定盘价、一篮子、名义、实际）。先回原文确认口径和时点，再看任何解读。</p>
+<p><strong>Day 28</strong> 讲的是费用与摩擦。今天的用法是：<strong>换汇的买入价和卖出价之间的那道差，就是汇率里的摩擦成本。</strong> 任何跨币种的比较，不算这道差都是不准的。</p>
+<hr>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「两国之间的那根杆」。但还有一种更隐蔽的变化，它不发生在国与国之间，而发生在<strong>同一个国家、同一笔钱、不同的年份之间</strong>。</p>
+<p>留给你的问题：<strong>如果你的钱一年能挣 5%，而这一年全国的物价涨了 8% —— 你到底是赚了还是亏了？</strong> 再想深一层：<strong>为什么有人说「通胀是最隐蔽的一种税」，而它和央行加息之间到底是什么关系？</strong></p>
+<p>明天 Day 40 讲通胀：CPI 与 PPI、实际利率、为什么通胀是隐性税、名义与实际的差别。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-39-exchange-rate.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
