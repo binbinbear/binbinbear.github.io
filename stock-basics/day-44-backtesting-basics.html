@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 44：回测： 为什么「历史表现」最容易骗人</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 44：回测： 为什么「历史表现」最容易骗人</h1>
+  <span class="meta">Day 44 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-44回测-为什么历史表现最容易骗人">Day 44：回测： 为什么「历史表现」最容易骗人</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-43day-17day-28day-15day-25">本课依赖的前课（Day 43、Day 17、Day 28、Day 15、Day 25）</a>
+    <a class="lvl3" href="#类比-1模拟驾驶舱-回测到底是什么">类比 1：模拟驾驶舱 —— 回测到底是什么</a>
+    <a class="lvl3" href="#类比-2赛后看录像的教练-未来函数">类比 2：赛后看录像的教练 —— 未来函数</a>
+    <a class="lvl3" href="#类比-3教练用同一批录像训练又用同一批录像考试-样本内与样本外">类比 3：教练用同一批录像训练、又用同一批录像考试 —— 样本内与样本外</a>
+    <a class="lvl3" href="#类比-4装修队只给你看晴天中午拍的样板间-区间选择">类比 4：装修队只给你看晴天中午拍的样板间 —— 区间选择</a>
+    <a class="lvl3" href="#类比-5假定你想买就一定买得到的演唱会票-成交假设">类比 5：假定「你想买就一定买得到」的演唱会票 —— 成交假设</a>
+    <a class="lvl3" href="#类比-6打车软件显示的车费-成本被省掉">类比 6：打车软件显示的车费 —— 成本被省掉</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-一份回测从规则到曲线中间有五道闸门">3.1 一份回测从规则到曲线，中间有五道闸门</a>
+    <a class="lvl3" href="#32-什么时候不这样两个反例">3.2 什么时候不这样：两个反例</a>
+    <a class="lvl3" href="#33-为什么这五道闸门会一起失真">3.3 为什么这五道闸门会一起失真</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1回测跑出来的年化收益就是这条规则未来能拿到的收益">误解 1：「回测跑出来的年化收益，就是这条规则未来能拿到的收益」</a>
+    <a class="lvl3" href="#误解-2数据没问题代码没报错回测结果就可信">误解 2：「数据没问题、代码没报错，回测结果就可信」</a>
+    <a class="lvl3" href="#误解-3样本外验证过就没问题了">误解 3：「样本外验证过就没问题了」</a>
+    <a class="lvl3" href="#误解-4回测的时间越长越可信二十年比两年可靠十倍">误解 4：「回测的时间越长越可信，二十年比两年可靠十倍」</a>
+    <a class="lvl3" href="#误解-5基准是给报告凑好看用的">误解 5：「基准是给报告凑好看用的」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-44回测-为什么历史表现最容易骗人">Day 44：回测： 为什么「历史表现」最容易骗人</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 回测回答的是「当年按这套规则做会发生什么」，不是「接下来会发生什么」；这两个问题只差几个字，却是两个不同的问题，而报告里那条漂亮曲线只回答了前一个。</strong> <strong>2. 回测里最贵的错误不是参数选错，是未来函数 —— 用「当时还拿不到的信息」去做「当时那个决定」。程序不会报错，它会把答案抄进去，然后跑出一条漂亮得不像话的曲线。</strong> <strong>3. 一份回测结果能不能信，先看三处：信息（决策时点真的拿得到吗）、成交（想成交就一定能成交吗）、区间（这段历史是挑过的吗）。这三处在程序里都不报错，只会让你手里的年化、夏普、最大回撤变成把噪音画得更整齐。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-43day-17day-28day-15day-25">本课依赖的前课（Day 43、Day 17、Day 28、Day 15、Day 25）</h3>
+<p>Day 43 讲的是数据本身的四刀：复权、停牌填充、样本筛选、口径统一。<strong>今天不重复那四刀，但要说清一件事 —— 那四刀全部会被继承进回测，而且在回测里被放大。</strong> 数据里少几个样本，在图表上只是少几个点；同样几个样本在回测里消失，消失的是「这套规则当年会做出什么动作」的一部分。</p>
+<ul>
+<li><strong>Day 17 的幸存者偏差</strong> 讲的是「你听到的都是赚了的」。<strong>今天是它在回测里的第三种形态</strong> —— Day 43 把它搬进了表格（数据库里只有活着的公司），今天它出现在报告里：跑得难看的规则通常不会被写成报告，于是你读到的回测天然偏向好结果。</li>
+<li><strong>Day 28 的费用与摩擦</strong> 算过佣金、印花税这些成本对长期结果的影响。<strong>今天要看的是这些成本在回测里被省掉之后会怎样</strong> —— 回测的默认世界里没有摩擦，而真实世界每一步都有。</li>
+<li><strong>Day 15 的指数与 ETF</strong> 讲过跟踪误差，也讲过「指数过去十年涨了多少」这个问题至少有三层口径缺口。<strong>今天用到它，是因为基准选谁，直接决定同一段收益算好还是算坏</strong> —— 同一段结果，跟不同的尺子比，结论可以完全相反。</li>
+<li><strong>Day 25 的来源分级</strong> 排的是「谁说的、离原始事实有多近」。<strong>回测报告在那个分级里属于转述层</strong> —— 它转述的是一段你看不到的程序、看不到的数据、看不到的假设。</li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实公司、任何真实时点。</p>
+<h3 id="类比-1模拟驾驶舱-回测到底是什么">类比 1：模拟驾驶舱 —— 回测到底是什么</h3>
+<p>学车时在模拟器上练。模拟器能模拟路口、模拟雨天、模拟坡道起步，它很接近真实驾驶。<strong>但它和真实上路是两个不同的东西</strong>：模拟器里的车撞了不疼，模拟器里的行人不会突然横穿，模拟器里的路面永远按同一套规则打滑。</p>
+<p><strong>回测就是投资里的模拟驾驶舱</strong>：把一套规则放到历史数据上跑一遍，看它当年会做出什么动作、这些动作的结果如何。</p>
+<p>关键在这一句：<strong>回测回答的是「如果当年有人按这套规则做，会发生什么」，不是「接下来会发生什么」。</strong> 这两个问题只差几个字，但它们是两个不同的问题，回测只回答前一个。任何一份回测报告把这两个问题混着说，报告的结论就已经超出了它能证明的范围。</p>
+<p>回测的链条是四个环节：<strong>规则 → 信号 → 成交 → 记账</strong>。第 3 节会把这四步拆开。今天先记住一件事：<strong>绝大多数回测出错，都出在「成交」和「记账」这两步</strong> —— 因为这两步最容易被简化成一句「按收盘价成交、不算成本」。</p>
+<p><strong>什么时候不这样：</strong> 不是所有对历史的检验都叫回测。<strong>把一个指标过去十年的走势画出来看</strong>（Day 4、Day 5 讲估值、Day 15 讲指数时都做过），那叫统计历史，不叫回测 —— 因为它没有规则、没有动作、没有成交假设。回测的门槛就在这里：<strong>有动作才叫回测</strong>。这也是「看图说话」和回测的区别：看图不产生可检验的命题，回测产生 —— 代价是回测会多出一整串可以出错的环节。</p>
+<h3 id="类比-2赛后看录像的教练-未来函数">类比 2：赛后看录像的教练 —— 未来函数</h3>
+<p>一场球打完了，教练回看录像。录像里最后三分钟那个球进了。教练指着屏幕说：「我早就知道该让 7 号上。」<strong>这句话毫无价值</strong> —— 因为他是在知道结果之后才说「早知道」的。真要在比赛进行中做决定，他那时候手里只有前三节的信息。</p>
+<p><strong>回测里同样的错误叫未来函数</strong>（也叫前视偏差）：在做「当时那个时点的决定」时，用到了「当时还没产生的信息」。它有三种最常见的形态：</p>
+<ul>
+<li><strong>当日信息跨时点</strong>：用当天收盘价算出来的信号，去决定当天开盘或当天盘中怎么做。<strong>收盘价是那天的结果，不是那天的输入。</strong> 这两句话在程序里只差一个下标，在结论里差一整条曲线。</li>
+<li><strong>数据是事后整理过的</strong>：Day 43 讲过的口径统一、追溯调整、复权因子都属于这一类。<strong>复权因子是把后面才发生的分红送转算进去才得到的</strong>，用它去调整「当时的价格」，严格说就是用了未来信息。<strong>这一条最隐蔽，因为这份数据看起来完全合法</strong> —— 它没算错，它只是提前知道了结局。</li>
+<li><strong>标签被提前填好</strong>：一份「这家公司后来有没有被特别处理」的字段、一次「重组成功与否」的标记，在当时是未知的，在整理好的历史表里却已经填好了。</li>
+</ul>
+<p><strong>程序不会报错。</strong> 它会把答案抄进去，然后跑出一条非常漂亮的曲线 —— 漂亮的程度恰恰是这条曲线不可信的证据。</p>
+<p><strong>什么时候不这样：</strong> 如果一条规则只用「当时已经公开的信息」，并且数据是按当时的时点存的（时点数据，Day 43 提过这个概念），未来函数就不存在。<strong>所以判据不是「数据准不准」，是「这份数据是按当时的时点存的，还是事后整理成现在这个样子的」</strong> —— 这两者是两个不同的东西，而很多数据源给的是后者。</p>
+<h3 id="类比-3教练用同一批录像训练又用同一批录像考试-样本内与样本外">类比 3：教练用同一批录像训练、又用同一批录像考试 —— 样本内与样本外</h3>
+<p>一位教练手里有 30 场比赛录像。他反复看这 30 场，总结出一套「遇到某种局面就该换人」的规则。<strong>然后他拿这 30 场录像检验这套规则准不准</strong> —— 结果非常准，几乎每一场都能印证。</p>
+<p><strong>这不能说明任何事。</strong> 规则就是从这 30 场里总结出来的，再拿同一批录像检验，等于自己出题、自己答、自己批。</p>
+<p>回测里这两段数据有名字：</p>
+<ul>
+<li><strong>样本内</strong> —— 规则被设计、被调整时用到的那段历史。</li>
+<li><strong>样本外</strong> —— 规则定型之后，才第一次拿出来看的那段历史。</li>
+</ul>
+<p><strong>这两个是不同的东西，不是同一段数据的两种说法。</strong> 区别不在长短，在<strong>信息有没有被用过</strong>：一段数据只要参与过「规则是怎么定出来的」，它就再也当不了检验标准。</p>
+<p><strong>为什么这一步在现实里经常被省掉：</strong> 样本外意味着要留出一段数据不许用，而人天然舍不得 —— 留出来的那段如果表现难看，报告就没法写了。</p>
+<p><strong>什么时候不这样：</strong> 样本外也救不了一切。<strong>如果一条规则是从机制推出来的、而不是从数据里调出来的，它在样本内的表现本来就不是调出来的，样本内和样本外的落差会小很多。</strong> 所以「先有机制、后看数据」和「先看数据、后找机制」是两种完全不同的工作，前者的回测是检验，后者的回测是自我证明。Day 45 会专门讲这件事。</p>
+<h3 id="类比-4装修队只给你看晴天中午拍的样板间-区间选择">类比 4：装修队只给你看晴天中午拍的样板间 —— 区间选择</h3>
+<p>装修队给你看样板间照片：阳光好、地板亮、窗外是花园。<strong>你不知道的是，这照片只在晴天中午拍</strong> —— 阴天那几天这屋子采光极差，一张都没拍。</p>
+<p><strong>回测的区间就是那扇窗。</strong> 同一套规则，在不同区间跑出来的曲线可以完全不同，于是「用哪一段历史」就成了一个隐形的旋钮，而这个旋钮通常不写在报告里。</p>
+<p><strong>它是怎么变成骗局的：</strong> 先跑一段，觉得不好；换一段再跑；再换一段……<strong>换到某一段好看为止，然后只报这一段。</strong> 这不是造假，每一步都合法，只是最后那份报告里你看到的是被挑剩的那一段。</p>
+<p><strong>更隐蔽的版本是起点效应</strong>：同一套规则，起点从 2015 年 1 月挪到 2015 年 7 月，结论可能就反过来了 —— 因为上半年有一波你不想看见的行情。<strong>起点和终点各是一个旋钮，一份报告如果不写死这两个日期，它就等于没有区间。</strong></p>
+<p><strong>什么时候不这样：</strong> 如果区间是<strong>事先定死的</strong>（比如「自然年度、2010 到 2020，一段不多一段不少」），并且<strong>没有第二次机会</strong>，区间选择这个旋钮就被锁住了。所以看到一份回测，第二个该问的是：<strong>这段区间是谁定的、定了之后改过没有。</strong></p>
+<h3 id="类比-5假定你想买就一定买得到的演唱会票-成交假设">类比 5：假定「你想买就一定买得到」的演唱会票 —— 成交假设</h3>
+<p>一场演唱会开票，你想要内场前排。你确实下单了，系统回你一句「已售罄」——<strong>不是你出价不够，是那一刻根本没有票。</strong> 回测里最常被忽略的假设是这一条：<strong>想成交就一定能成交，而且能按你想要的价格成交。</strong></p>
+<p><strong>这条假设在三种情况下会失真：</strong></p>
+<ul>
+<li><strong>涨跌停</strong>：一只股票当天涨到上限（涨停），没人愿意卖，你想买也买不到；跌到下限（跌停）反过来，你想卖卖不掉。Day 3 讲过价格由供求决定，涨跌停就是供求被制度按住的极端形态。</li>
+<li><strong>停牌</strong>：Day 43 讲过，停牌期间没有成交价。回测里如果按「信号出现就成交」记账，那几天的成交在真实世界里根本不存在。</li>
+<li><strong>你的量本身就是价格的一部分</strong>：想买的量如果占当天成交量的相当一块，你自己的买单就会把价格推上去。<strong>回测通常没有这个反馈</strong> —— 曲线默认你是一个不影响价格的小点。</li>
+</ul>
+<p><strong>什么时候不这样：</strong> 资金量很小、或者标的成交极其活跃时，这个假设的失真会小很多。<strong>所以判断成交假设要不要紧，先看两件事：这条规则多久动一次（换手率），以及它买卖的量相对当天成交量有多大。</strong> 这两个数字一起涨，成交假设的失真就一起涨。</p>
+<h3 id="类比-6打车软件显示的车费-成本被省掉">类比 6：打车软件显示的车费 —— 成本被省掉</h3>
+<p>打车软件给你估价 30 块。到了地方你付了 46 块 —— 高速费、等待费、绕路加上去的里程，<strong>每一项都不在那个 30 块里，但每一项都真实发生。</strong></p>
+<p><strong>回测里的成本就是这个 30 块和 46 块的差额。</strong> Day 28 讲过费用与摩擦：佣金、印花税、冲击成本、买卖价差。<strong>回测的默认设置往往把它们设成零</strong>，因为设成零最省事，而且零成本下的曲线最好看。</p>
+<p><strong>成本和换手率是乘在一起的：</strong> 一条规则一年动 2 次，成本几乎可以忽略；一年动 200 次，同一段行情能被成本吃掉一大截。<strong>所以「这套规则历史表现很好」这句话，如果不附带「它多久动一次」，信息量接近于零。</strong></p>
+<p><strong>什么时候不这样：</strong> 有一些规则天生低换手（一年只动几次），成本项对结论的影响确实很小 —— 这时候把成本设成零不是骗人，只是省事。<strong>判断标准不是「有没有算成本」，是「这条规则的换手率下，省掉的成本大概占多大比例」。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p>回测是模拟驾驶舱，它回答的是「当年按这套规则做会发生什么」，不是「接下来会发生什么」；而这条链路上最容易出事的四步是 ——<strong>信息被提前知道（未来函数）、数据被用过两次（样本内样本外）、区间被挑过、成交和成本被假设成免费的。</strong> 这四步在程序里都不报错，它们只会一起把一条曲线变得更漂亮。</p>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 回测（backtest）</strong> —— 把一套规则放到历史数据上跑一遍，看它当年会做出什么动作、结果如何。<strong>它和「统计历史」是两个不同的东西</strong> —— 统计历史只描述过去发生了什么，回测必须有一条规则和一组成交假设，所以它多出一整串可以出错的环节。</p>
+<p><strong>② 未来函数（look-ahead bias）</strong> —— 在做「当时那个时点的决定」时，用到了「当时还没产生的信息」。<strong>它和数据出错是两个不同的东西</strong> —— 数据可以完全正确（每一条记录都能追回到原始披露文件），未来函数依然成立，因为错的是「这条信息当时拿不拿得到」。</p>
+<p><strong>③ 时点数据（point-in-time data）</strong> —— 每条记录都带着「这条信息在哪一天才公开」的时间戳。<strong>它和「整理好的历史表」是两个不同的东西</strong> —— 后者里的字段是按今天认知填好的，前者保留了当时的空白。判断一份数据能不能用来做回测，先看它有没有这个时间戳。</p>
+<p><strong>④ 样本内 与 样本外</strong> —— 样本内是规则被设计、被调整时用到的历史；样本外是规则定型后才第一次拿出来看的历史。<strong>这两个是不同的东西，不是同一段数据的两种说法</strong> —— 区别不在长短，在信息有没有被用过。</p>
+<p><strong>⑤ 区间选择（period selection）</strong> —— 回测用哪一段历史。<strong>它和「样本内样本外」是两个不同的东西</strong> —— 样本内样本外说的是「数据有没有被用过」，区间选择说的是「你挑了哪一段」。一份报告可以样本外做得很干净，同时区间挑得很狠。</p>
+<p><strong>⑥ 成交假设（execution assumption）</strong> —— 回测里规定「信号出现后，以什么价格、什么量、能不能成交」。<strong>它和规则本身是两个不同的东西</strong> —— 规则说「什么时候动」，成交假设说「动了之后 reality 允不允许」。绝大多数漂亮曲线死在后者。</p>
+<p><strong>⑦ 换手率（turnover）</strong> —— 这条规则一年动多少次。<strong>它和「收益高不高」是两个不同的东西</strong> —— 高换手配低成本假设是回测里最常见的一对组合，而这一对组合在真实世界里通常一起失效。</p>
+<p><strong>⑧ 冲击成本（market impact）</strong> —— 你的买卖量本身把价格推走的那一段。<strong>它和佣金印花税是两个不同的东西</strong> —— 佣金印花税是按金额收的固定比例，冲击成本随你的量变大而变陡，量小的时候几乎没有。</p>
+<p><strong>⑨ 基准（benchmark）</strong> —— 回测拿来对比的那条参照线。<strong>它和「策略本身」是两个不同的东西</strong> —— 同一段结果，跟不同的尺子比，结论可以完全相反；所以只报「年化多少」不报「同期基准多少」，等于只报了一半。</p>
+<p><strong>⑩ 幸存者偏差（策略层）</strong> —— 跑得难看的规则通常不会被写成报告，于是你读到的回测天然偏向好结果。<strong>它和 Day 17、Day 43 讲的是同一个机制的三种形态，不是三件不同的事</strong> —— Day 17 是耳朵被筛过（你听到的都是赚了的），Day 43 是表格被筛过（数据库里只有活着的公司），今天是报告被筛过（写出来的都是好曲线）。三者的隐蔽程度依次递增：耳朵至少还会听到一句「有人亏了」，表格不会告诉你它少了谁，报告连「还有别的规则跑过」这句话都不会写。</p>
+<p><strong>⑪ 参数（parameter）</strong> —— 规则上可以拧的旋钮。<strong>它和规则本身是同一个东西的两种形态</strong> —— 规则是骨架，参数是骨架上的刻度；但拧刻度这件事一旦开始，规则就变成了「在历史里搜出来的那个组合」，这是 Day 45 的主题。</p>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-一份回测从规则到曲线中间有五道闸门">3.1 一份回测从规则到曲线，中间有五道闸门</h3>
+<p><strong>这张表的作用不是背下来，是让你在看到一条回测曲线时，知道该往哪五处看。</strong></p>
+<table><thead><tr><th>这道闸门</th><th>它在做什么</th><th>什么时候必要</th><th>什么时候它会骗你</th></tr></thead><tbody><tr><td>数据</td><td>提供历史价格与字段</td><td>永远必要</td><td>数据被事后整理过（复权因子、口径追溯调整、标签提前填好），于是当时拿不到的信息被当成当时就有的</td></tr><tr><td>规则</td><td>把数据变成信号</td><td>永远必要</td><td>规则是在这段数据上调出来的，那么这段数据就不能再当检验标准</td></tr><tr><td>区间</td><td>决定用哪一段历史</td><td>永远必要</td><td>区间是试过几轮之后挑出来的那一段，起点终点各是一个旋钮</td></tr><tr><td>成交</td><td>决定信号出现后能不能、多大价成交</td><td>只要规则会产生动作</td><td>默认「想成交就能成交、按收盘价成交」，于是涨跌停、停牌、冲击成本全部消失</td></tr><tr><td>成本</td><td>从结果里扣掉佣金、印花税、价差</td><td>只要规则会产生动作</td><td>成本设成零，而换手率很高，于是省掉的那部分占了大头</td></tr></tbody></table>
+<p><strong>这五道闸门里，只有第一道（数据）Day 43 讲过。</strong> 剩下四道是今天新增的，而且它们有一个共同点：<strong>默认设置都是「最省事的那一档」，而最省事的那一档恰好是最乐观的那一档。</strong></p>
+<h3 id="32-什么时候不这样两个反例">3.2 什么时候不这样：两个反例</h3>
+<p><strong>反例一：低换手 + 事前定死的区间 + 有时点数据。</strong> 如果一条规则一年只动两三次、区间事先写死不能改、数据带公开时间戳，那么成交假设和成本这两道闸门的失真会小到可以忽略。<strong>所以「回测都不可信」这句话不成立</strong> —— 准确的说法是：回测的失真程度和换手率、区间自由度、数据的事后加工程度一起涨。</p>
+<p><strong>反例二：先有机制、后看数据。</strong> 如果规则是从一个不依赖这段历史的机制推出来的（Day 33 的护城河、Day 34 的产业链位置这类结构性的东西），那么它在样本内的表现就不是调出来的，样本内和样本外的落差会明显变小。<strong>这条反例的作用是提醒你：回测的诊断价值取决于规则从哪儿来。</strong> 从数据里搜出来的规则，回测是自我证明；从机制推出来的规则，回测才真的是检验。</p>
+<h3 id="33-为什么这五道闸门会一起失真">3.3 为什么这五道闸门会一起失真</h3>
+<p><strong>因为它们各自最省事的默认值，方向是一致的。</strong> 数据用事后整理版、规则在这段数据上调、区间挑好看的、成交假设成免费、成本设成零 —— 五件事各自都只是「省事」，但它们的偏差全部指向同一个方向：<strong>让历史看起来比真实更好。</strong></p>
+<p><strong>这就是为什么「历史表现」这个说法最容易骗人</strong>：它不是某一个人故意造假，是五个独立的、每一步都合法的省事选择，加起来朝着同一个方向偏。Day 43 讲数据那四刀时说过一句同样结构的话 —— 偏差的方向是固定的。今天这五道闸门是同一个规律的扩展版。</p>
+<p><strong>什么时候不这样：</strong> 如果有人反着做（故意用更悲观的数据版本、更长的区间、更贵的成本假设），偏差方向会反过来，历史会看起来比真实更差。<strong>所以偏差不是回测的专利，是「任何一次对历史的评估」的默认属性</strong> —— 你要做的不是找一个没有偏差的回测，是知道这份回测的偏差朝哪边、有多大。</p>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1回测跑出来的年化收益就是这条规则未来能拿到的收益">误解 1：「回测跑出来的年化收益，就是这条规则未来能拿到的收益」</h3>
+<p><strong>为什么错：</strong> 回测算的是「这套规则在这段历史上会做出什么动作」，它的输出是一个关于过去的陈述。<strong>「过去这样做会怎样」和「接下来这样做会怎样」是两个不同的问题</strong>，中间隔着的那道坎不是精度问题，是问题本身的差别 —— 前者是回放，后者是预测，回测没有任何一步在做后者。真正能确定的只有一件事：这段历史里，这套规则和这个区间和这组假设组合在一起，是这个结果。</p>
+<h3 id="误解-2数据没问题代码没报错回测结果就可信">误解 2：「数据没问题、代码没报错，回测结果就可信」</h3>
+<p><strong>为什么错：</strong> 今天讲的这五道闸门里，没有一道会让程序报错。<strong>未来函数不会报错</strong> —— 它只是把当时拿不到的信息喂给了当时的那个决定；<strong>成交假设不会报错</strong> —— 「按收盘价成交」在代码里是一句完全合法的赋值；<strong>成本设成零不会报错</strong> —— 零是一个合法的数字。<strong>反过来，程序报错说明的往往是无关紧要的事</strong>（字段名写错、日期格式不对），而真正致命的错误全部是静默的。这就是为什么回测是一个「跑通了才算开始」的工作，而不是「跑通了就结束」的工作。</p>
+<h3 id="误解-3样本外验证过就没问题了">误解 3：「样本外验证过就没问题了」</h3>
+<p><strong>为什么错：</strong> 样本外只解决了五道闸门里的一道（规则和数据的先后关系）。<strong>区间选择、成交假设、成本这三道闸门，样本外一个都管不着。</strong> 更进一步，样本外本身也常常被偷偷用过 —— 跑一次样本外觉得不好，回去改规则再跑一次，那段数据就已经变成样本内了，而报告上不会写这个过程。<strong>判断样本外是否干净，要问的是「这段数据一共被看过几次」，而不是「报告里有没有写样本外三个字」。</strong></p>
+<h3 id="误解-4回测的时间越长越可信二十年比两年可靠十倍">误解 4：「回测的时间越长越可信，二十年比两年可靠十倍」</h3>
+<p><strong>为什么错：</strong> 长度增加带来的是<strong>两件相反的事</strong>。一件是统计上更稳（样本点多）；另一件是<strong>历史越久远，那段历史和现在的差别越大</strong> —— Day 43 讲过的口径变更、Day 35 讲过的行业生命周期、Day 37 到 Day 41 讲过的宏观环境切换，都说明二十年前的机制和今天不是同一个机制。<strong>这两件事是同一个东西的两面，不是两个独立的好处。</strong> 所以更准确的说法是：区间越长，统计越稳但可比性越差；区间越短，越贴近当下但越容易被一段特殊行情绑架。</p>
+<h3 id="误解-5基准是给报告凑好看用的">误解 5：「基准是给报告凑好看用的」</h3>
+<p><strong>为什么错：</strong> 基准不是装饰，是判据的一半。<strong>同一段结果，跟不同的尺子比，结论可以完全相反。</strong> 举一个假设的例子：一条规则十年年化 12%，同期基准年化 11% —— 两个数字都很体面，但放在一起说的是「这条规则十年下来基本没产生额外价值，还多承担了一整套规则的成本和风险」。Day 15 讲指数与 ETF 时说过被动跟踪的代价很低，<strong>这条对比正是回测里基准存在的意义：它回答的是「这套规则相对什么都不做，有没有多出东西」。</strong> 只报年化不报基准，等于只报了分子。</p>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话</strong>：回测回答的是「当年按这套规则做会发生什么」，不是「接下来会发生什么」；它从规则到曲线中间隔着五道闸门 —— 数据、规则、区间、成交、成本 —— 每道闸门最省事的默认值都恰好是最乐观的那一档，五道叠在一起，方向一致地把历史修饰得比真实更好，而程序自始至终不会报一个错。</p>
+<p><strong>你现在能讲明白的是这六件事</strong>：</p>
+<ul>
+<li>看到「历史回测年化 XX%」，你会先问这五个问题：数据是不是事后整理过的、规则是不是在这段数据上调出来的、区间是事先定死还是试出来的、成交按什么价算的、成本算没算。<strong>任何一个答不上来，这个数字就只能当故事听。</strong></li>
+<li>听到「用了当天收盘价做信号」，你会知道这是未来函数的一种 ——<strong>收盘价是那天的结果，不是那天的输入</strong>，这两句话在程序里只差一个下标，在结论里差一整条曲线。</li>
+<li>听到「样本外验证通过」，你会追问一句：那段数据一共被看过几次。<strong>被看过两次以上，它就已经是样本内了。</strong></li>
+<li>看到报告里没写基准，你会说这份报告只给了分子没给分母 ——<strong>同一段结果跟不同的尺子比，结论可以完全相反。</strong></li>
+<li>看到一条规则一年动两百次、而报告里成本为零，你会知道那不是省事，是把结论里最要紧的一块直接挖掉了 ——<strong>成本和换手率是乘在一起的。</strong></li>
+<li>看到「二十年回测」，你会同时想到两件相反的事：统计更稳了，但二十年前的机制和今天不是同一个机制。<strong>这两件事是同一个东西的两面。</strong></li>
+</ul>
+<p><strong>必须记住的 5 个词</strong>：<strong>回测</strong>、<strong>未来函数</strong>、<strong>样本内与样本外</strong>、<strong>成交假设</strong>、<strong>区间选择</strong>。</p>
+<p><strong>回到 Day 43、Day 17、Day 28 和 Day 15</strong>：Day 43 的四刀（复权、停牌填充、样本筛选、口径统一）今天没有消失，它们是本课五道闸门里的第一道 —— 数据那道。Day 17 的幸存者偏差今天长出了第三个形态：耳朵被筛过（Day 17）、表格被筛过（Day 43）、报告被筛过（今天），隐蔽程度依次递增。Day 28 的费用与摩擦今天有了一个新的乘数 —— 换手率，同样的成本在低换手下可以忽略，在高换手下能吃掉结论。Day 15 的基准今天成了判据的一半：只报年化不报基准，等于只报了分子。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「回测为什么会骗人」，明天要讲的是<strong>骗人机制里最顽固的那一种</strong>。</p>
+<p>它的顽固之处在于：<strong>它不需要任何人粗心，也不需要任何一步违规</strong>。一个人认真地做完了全部五道闸门，数据用时点数据、区间事先定死、成本算足、成交假设保守，<strong>结果仍然是假的</strong> —— 因为他拧了太多次旋钮。</p>
+<p>这里先留一个悬念 ——</p>
+<p><strong>如果一套规则上有 10 个可以拧的旋钮，每个旋钮有 5 档，一共 9765625 种组合。你把这九百多万种组合全部跑一遍，挑出历史表现最好的那一组，它的年化一定会比别的组合高很多。请问：这组参数为什么不该被相信？</strong></p>
+<p>更具体一点：<strong>这条「最好的曲线」和一条完全随机生成的规则相比，能好多少？</strong> 这个问题有答案，而且答案有点让人泄气。</p>
+<p>明天会讲清楚一件事：<strong>回测里最危险的不是数据被用了两次，是数据被试了几百万次 —— 试得足够多，噪音里总能长出一条漂亮的曲线，而那条曲线和规律没有任何关系。</strong></p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-44-backtesting-basics.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
