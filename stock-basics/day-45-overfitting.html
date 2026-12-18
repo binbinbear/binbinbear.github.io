@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股票入门 Day 45：过拟合： 把噪音当规律</title>
+<style>
+:root{
+  --bg:#0b1220; --bg-soft:#111c2e; --bg-code:#080e1a; --bg-inline:#1a2740;
+  --border:#223350; --border-soft:#1a2740;
+  --fg:#c5d5ec; --fg-dim:#8ba0bf; --fg-faint:#5b708f;
+  --accent:#5eb3ff; --accent-2:#a98bfa; --accent-3:#3fc98a;
+  --warn:#f5a04c; --danger:#ff6b81; --cyan:#45cddd; --pink:#f78fc4;
+  --sel:#1f6feb40;
+  --code-key:#ff7b8a; --code-str:#9fd4ff; --code-com:#5f7592; --code-fn:#d0a8ff;
+  --code-num:#7cc4ff; --code-typ:#7ee7b8; --code-op:#ff9ec7;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Helvetica Neue",
+    "Microsoft YaHei",system-ui,sans-serif;
+  font-size:16px; line-height:1.78; -webkit-font-smoothing:antialiased;
+}
+code,pre,kbd,samp{font-family:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+
+/* ---------- 顶部条 ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(180deg,#0b1220f2 0%,#0b1220e6 70%,#0b122000 100%);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border-soft);
+  padding:14px 32px 12px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+.topbar .brand{
+  font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--accent-2); font-weight:700;
+}
+.topbar .t{
+  font-size:19px; font-weight:700; color:#e6edf3; letter-spacing:.01em;
+  margin:0; flex:1; min-width:240px;
+}
+.topbar .meta{font-size:12px; color:var(--fg-faint); white-space:nowrap}
+.topbar .meta b{color:var(--accent-3); font-weight:600}
+
+/* ---------- 布局 ---------- */
+.wrap{display:grid; grid-template-columns:250px minmax(0,1fr); gap:40px;
+  max-width:1240px; margin:0 auto; padding:34px 32px 120px}
+@media (max-width:900px){ .wrap{grid-template-columns:1fr; gap:0} .toc{display:none} }
+/*   2026-11-13 修： 手机宽度下 padding 太大 → 内容被挤爆 
+    390px 宽减掉 64px 只剩 326px,  中文长句 + 表格直接溢出屏幕 
+    现在窄屏自动收成 18px,  并允许长单词断行  */
+@media (max-width:600px){
+  .wrap{padding:20px 18px 80px}
+  .topbar{padding:12px 18px 10px}
+  .topbar .meta{white-space:normal}
+  h1{font-size:24px}
+  body{font-size:15px}
+  table{font-size:13px}
+  .tw{overflow-x:auto}
+  a{word-break:break-word}
+}
+
+/* ---------- 目录 ---------- */
+.toc{position:sticky; top:76px; align-self:start;
+  max-height:calc(100vh - 100px); overflow-y:auto; font-size:13.5px; line-height:1.6}
+.toc-title{font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  color:var(--fg-faint); margin-bottom:12px; font-weight:700}
+.toc a{display:block; color:var(--fg-dim); text-decoration:none;
+  padding:5px 10px; border-left:2px solid var(--border);
+  transition:.16s; border-radius:0 4px 4px 0}
+.toc a:hover{color:var(--accent); border-left-color:var(--accent); background:#ffffff08}
+.toc a.lvl2{padding-left:22px; font-size:12.8px; color:var(--fg-faint)}
+.toc a.lvl3{padding-left:34px; font-size:12.4px; color:var(--fg-faint)}
+.toc a.lvl3:hover{color:var(--accent-2); border-left-color:var(--accent-2)}
+
+/* ---------- 正文 ---------- */
+main{min-width:0}
+h1,h2,h3,h4{color:#e6edf3; line-height:1.35; scroll-margin-top:80px}
+h1{
+  font-size:31px; margin:6px 0 28px; padding-bottom:16px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(100deg,#e8f0fb 0%,#7fc0ff 52%,#b58cff 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+h2{
+  font-size:23px; margin:52px 0 18px; padding-left:14px;
+  border-left:4px solid var(--accent);
+}
+h2::first-letter{color:var(--accent)}
+h3{font-size:18.5px; margin:34px 0 12px; color:#dce6f2}
+h3::before{content:"▸ "; color:var(--accent-2); font-size:.85em}
+h4{font-size:16px; margin:26px 0 10px; color:var(--fg-dim)}
+p{margin:0 0 16px}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid #58a6ff44}
+a:hover{border-bottom-color:var(--accent); background:#58a6ff11}
+
+strong{color:#f0f6fc; font-weight:650}
+em{color:var(--cyan); font-style:italic}
+del{opacity:.55}
+
+ul,ol{margin:0 0 18px; padding-left:26px}
+li{margin:.45em 0}
+li::marker{color:var(--accent-2)}
+ul ul,ol ol,ul ol,ol ul{margin:.3em 0}
+
+hr{border:0; height:1px; margin:40px 0;
+  background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent)}
+
+blockquote{
+  margin:0 0 18px; padding:14px 18px;
+  background:var(--bg-soft); border-left:3px solid var(--warn);
+  border-radius:0 6px 6px 0; color:var(--fg-dim);
+}
+blockquote p:last-child{margin-bottom:0}
+blockquote strong{color:var(--warn)}
+
+code{background:var(--bg-inline); padding:.16em .42em; border-radius:4px;
+  font-size:.875em; color:var(--pink); border:1px solid var(--border-soft);
+  word-break:break-word}
+
+pre{
+  margin:0 0 22px; padding:0; overflow:hidden;
+  background:var(--bg-code); border:1px solid var(--border);
+  border-radius:10px; position:relative;
+}
+pre .lang{
+  position:absolute; top:0; right:0; z-index:2;
+  font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--fg-faint); background:#ffffff08;
+  padding:3px 10px; border-bottom-left-radius:8px; border-left:1px solid var(--border-soft);
+}
+pre code{
+  display:block; padding:16px 18px; background:none; border:0;
+  color:#c9d5e3; font-size:13.4px; line-height:1.72;
+  overflow-x:auto; white-space:pre; word-break:normal;
+}
+pre code::-webkit-scrollbar{height:9px}
+pre code::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px}
+pre code::-webkit-scrollbar-track{background:transparent}
+
+.copybtn{
+  position:absolute; top:6px; left:8px; z-index:3; opacity:0;
+  background:#ffffff10; color:var(--fg-dim); border:1px solid var(--border);
+  border-radius:5px; font-size:11px; padding:3px 9px; cursor:pointer;
+  transition:.15s; font-family:inherit;
+}
+pre:hover .copybtn{opacity:1}
+.copybtn:hover{background:#ffffff20; color:var(--fg)}
+
+/* ---------- 表格 ---------- */
+table{
+  width:100%; border-collapse:collapse; margin:0 0 24px;
+  font-size:14.5px; overflow:hidden; border-radius:8px;
+  border:1px solid var(--border);
+}
+thead{background:#16233a}
+th{
+  text-align:left; padding:11px 14px; color:var(--accent);
+  font-weight:650; font-size:13px; letter-spacing:.04em;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td{padding:10px 14px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#ffffff04}
+tbody tr:hover{background:#58a6ff0e}
+
+/* ---------- 图片 ---------- */
+img{max-width:100%; border-radius:8px; border:1px solid var(--border)}
+
+/* ---------- 语法高亮 token ---------- */
+.tk-kw{color:var(--code-key)}
+.tk-str{color:var(--code-str)}
+.tk-com{color:var(--code-com); font-style:italic}
+.tk-fn{color:var(--code-fn)}
+.tk-num{color:var(--code-num)}
+.tk-typ{color:var(--code-typ)}
+.tk-op{color:var(--code-op)}
+.tk-self{color:var(--warn); font-style:italic}
+.tk-attr{color:var(--cyan)}
+
+/* ---------- 代码中的 highlight 行 ---------- */
+.hl-line{background:#f8514922; display:block; box-shadow:inset 3px 0 0 var(--danger)}
+
+/* ---------- 结尾 ---------- */
+.endmark{
+  margin:60px 0 0; padding:20px; text-align:center;
+  border-top:1px dashed var(--border); color:var(--fg-faint); font-size:13px;
+}
+.endmark .dot{display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent-2); margin:0 4px; vertical-align:middle}
+.footer{text-align:center; color:var(--fg-faint); font-size:12px; padding:0 0 40px}
+
+::selection{background:var(--sel)}
+@media print{
+  body{background:#fff; color:#111}
+  .toc,.topbar,.copybtn{display:none}
+  h1{-webkit-text-fill-color:#111; color:#111}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">股票入门 · 投资常识课</span>
+  <h1 class="t">股票入门 Day 45：过拟合： 把噪音当规律</h1>
+  <span class="meta">Day 45 · 约 20 分钟</span>
+</div>
+<div class="wrap">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <a class="" href="#day-45过拟合-把噪音当规律">Day 45：过拟合： 把噪音当规律</a>
+    <a class="lvl2" href="#1-先用大白话讲一遍">1. 先用大白话讲一遍</a>
+    <a class="lvl3" href="#本课依赖的前课day-44day-43day-17day-25day-28">本课依赖的前课（Day 44、Day 43、Day 17、Day 25、Day 28）</a>
+    <a class="lvl3" href="#类比-1裁缝给同一位客人改了十九次袖长-参数调得越多越合身">类比 1：裁缝给同一位客人改了十九次袖长 —— 参数调得越多越合身</a>
+    <a class="lvl3" href="#类比-2只刷同一本习题册的学生-训练集与测试集">类比 2：只刷同一本习题册的学生 —— 训练集与测试集</a>
+    <a class="lvl3" href="#类比-3算命先生的话为什么总是准的-参数越多越容易对上">类比 3：算命先生的话为什么「总是准的」 —— 参数越多越容易对上</a>
+    <a class="lvl3" href="#类比-4菜谱上写盐少许-自由度过高就无法被证伪">类比 4：菜谱上写「盐少许」 —— 自由度过高就无法被证伪</a>
+    <a class="lvl3" href="#类比-5奶茶店按去年夏天备料-为什么换个区间就不灵">类比 5：奶茶店按去年夏天备料 —— 为什么「换个区间就不灵」</a>
+    <a class="lvl3" href="#类比-6十个人挑彩票号码-试的次数本身就能造出最准的那个">类比 6：十个人挑彩票号码 —— 试的次数本身就能造出「最准的那个」</a>
+    <a class="lvl3" href="#一句话把这一节串起来">一句话把这一节串起来</a>
+    <a class="lvl2" href="#2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</a>
+    <a class="lvl2" href="#3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</a>
+    <a class="lvl3" href="#31-一个完整的假设例子从-2-个旋钮到-10-个旋钮">3.1 一个完整的假设例子：从 2 个旋钮到 10 个旋钮</a>
+    <a class="lvl3" href="#32-训练集表现好和规则有效之间隔着什么">3.2 「训练集表现好」和「规则有效」之间隔着什么</a>
+    <a class="lvl3" href="#33-一个容易被忽略的变体规则没变区间被挑过">3.3 一个容易被忽略的变体：规则没变，区间被挑过</a>
+    <a class="lvl2" href="#4-常见误解">4. 常见误解</a>
+    <a class="lvl3" href="#误解-1参数越多模型越精细说明研究做得越扎实">误解 1：「参数越多、模型越精细，说明研究做得越扎实」</a>
+    <a class="lvl3" href="#误解-2训练集上表现好就说明这条规则有规律">误解 2：「训练集上表现好，就说明这条规则有规律」</a>
+    <a class="lvl3" href="#误解-3只要做了样本外验证过拟合就被排除了">误解 3：「只要做了样本外验证，过拟合就被排除了」</a>
+    <a class="lvl3" href="#误解-4换个区间不灵说明这条规则已经失效了">误解 4：「换个区间不灵，说明这条规则已经失效了」</a>
+    <a class="lvl3" href="#误解-5把参数固定住以后不再改就不算过拟合">误解 5：「把参数固定住、以后不再改，就不算过拟合」</a>
+    <a class="lvl2" href="#5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</a>
+    <a class="lvl2" href="#明日预告">明日预告</a>
+  </nav>
+  <main>
+<h1 id="day-45过拟合-把噪音当规律">Day 45：过拟合： 把噪音当规律</h1>
+<blockquote><p><strong>今天只需要记住这 3 句话</strong> —— 三句都是结论，不是铺垫</p>
+<p><strong>1. 过拟合不是「参数选得不好」，是「参数选得太多」——每多拧一个旋钮，历史表现就会好看一点，而那一点好看是从噪音里搜出来的，不是从规律里读出来的。</strong> <strong>2. 判断一份结果有没有过拟合，看的不是曲线有多漂亮，是这套规则上有几个旋钮、每个旋钮试过几档——旋钮越多、试的次数越多，那条曲线就越像一面只照好话的镜子。</strong> <strong>3. 训练集和测试集是同一批数据的两种身份，区别只在这段数据有没有被用过；而「换个区间就不灵」是过拟合最常见的症状，它说明这套规则学到的是那段历史的指纹，不是机制本身。</strong></p></blockquote>
+<hr>
+<h2 id="1-先用大白话讲一遍">1. 先用大白话讲一遍</h2>
+<h3 id="本课依赖的前课day-44day-43day-17day-25day-28">本课依赖的前课（Day 44、Day 43、Day 17、Day 25、Day 28）</h3>
+<p>Day 44 把回测拆成了五道闸门：数据、规则、区间、成交、成本。<strong>今天不重复那五道闸门，今天钻进其中最顽固的那一道 —— 规则。</strong> Day 44 结尾留了一个问题：一套规则上有 10 个旋钮，每个旋钮 5 档，一共 9765625 种组合，全部跑一遍、挑出历史表现最好的那一组，它为什么不该被相信。今天就是回答这个问题的。</p>
+<ul>
+<li><strong>Day 43 的四刀</strong>（复权、停牌填充、样本筛选、口径统一）今天原样继承。<strong>它们和过拟合是两个不同的东西</strong>：那四刀弄脏的是「输入」，过拟合弄脏的是「你从输入里读出了什么」。一份数据可以干净到无懈可击，结论照样是过拟合的。</li>
+<li><strong>Day 17 的幸存者偏差</strong>讲的是「你听到的都是赚了的」。<strong>今天它是第四种形态</strong> —— Day 17 筛的是耳朵，Day 43 筛的是表格，Day 44 筛的是报告，今天筛的是旋钮：试过而没被选中的那几万组参数，没有一份报告会把它们写出来。</li>
+<li><strong>Day 25 的来源分级</strong>排的是「谁说的、离原始事实有多近」。<strong>过拟合的报告在那个分级里属于最该追问的一层</strong> —— 它转述的不只是一段你看不到的程序，还包括一次你看不到的搜索过程。<strong>报告写「我们测试了 3 组参数」和写「我们测试了 3 万组参数」，结论的可信度差一个数量级，而这两句话在报告的结论部分长得一模一样。</strong></li>
+<li><strong>Day 28 的费用与摩擦</strong>算过成本对长期结果的侵蚀。<strong>今天要说清的是另一件事</strong>：成本是过拟合的放大器 —— 搜索过程挑出来的那一组参数，往往正是「动得最勤」的那一组，而动得越勤，成本占的比重越大。</li>
+</ul>
+<p>下面所有数字都是<strong>假设的例子</strong>，只为说明机制，不对应任何真实公司、任何真实时点。</p>
+<h3 id="类比-1裁缝给同一位客人改了十九次袖长-参数调得越多越合身">类比 1：裁缝给同一位客人改了十九次袖长 —— 参数调得越多越合身</h3>
+<p>一位裁缝给同一位客人做西装。<strong>他不是在量体，他是在试</strong>：做一件，袖长多了一厘米，改短；再做一件，肩宽紧了一点，放宽；再做一件，腰身松了，再收。改到第十九件，这件衣服穿在这位客人身上完美贴合。</p>
+<p><strong>问题在于：这十九次修改，每一次的依据都是「上一件哪里不合身」，而判断合不合身的标准是这位客人的身体。</strong> 所以最终那件衣服是照着这位客人的身体反复修出来的 —— 它当然合身，但这不是裁缝的本事，这是定义。</p>
+<p><strong>换一位身材相近的客人来试穿，这件衣服大概哪儿都不对。</strong></p>
+<p><strong>过拟合就是这件事。</strong> 一套规则上的每个参数都是一次「袖长」；每次调整的依据是「上一版在这段历史上哪里不够好」，而判断够不够好的标准就是这段历史本身。<strong>拧到最后，你得到的是一件给这段历史量身定制的衣服，而不是一件本身做得好的衣服。</strong></p>
+<p>关键在这一句：<strong>每一次调整都让历史表现变好了一点，但那一点变好来自「更贴合这段历史」，不来自「更接近规律」。</strong> 这两件事在曲线上长得一模一样，只有换一段历史才能把它们分开 —— 这正是「换个区间就不灵」的由来。</p>
+<p><strong>什么时候不这样：</strong> 如果裁缝只量一次体、按固定版型做一次就不再改，那件衣服在这位客人身上未必完美贴合，但它对所有身材相近的人都合身。<strong>所以「调参」本身不是罪，罪在「调完之后还拿同一段历史当成绩单」。</strong></p>
+<h3 id="类比-2只刷同一本习题册的学生-训练集与测试集">类比 2：只刷同一本习题册的学生 —— 训练集与测试集</h3>
+<p>一个学生手里有一本习题册，答案在后面。<strong>他把整本册子刷了十遍</strong>，每道题的解法都背下来了，册子上的题他几乎全对。</p>
+<p><strong>然后考试，卷子上是他没见过的题。</strong> 他考得很差。</p>
+<p><strong>这不是他变笨了，是他把「记住这本册子」当成了「学会这门课」。</strong> 这两件事在他的成绩单上长得一模一样：册子上的题他都答对了。</p>
+<p>机器学习里把这两段数据分开取了名字：</p>
+<ul>
+<li><strong>训练集</strong> —— 用来调整参数的那部分数据。</li>
+<li><strong>测试集</strong> —— 参数定型之后，才第一次拿出来看的那部分数据。</li>
+</ul>
+<p><strong>这两个是不同的东西，不是同一批数据的两种叫法</strong>，区别不在多少，在<strong>信息有没有被用过</strong>。Day 44 讲样本内与样本外时说过同一句话 ——<strong>「训练集/测试集」和「样本内/样本外」说的是同一个机制的两套叫法</strong>，前者是建模领域的习惯，后者是回测报告的习惯，不要把它们当成两件不同的事。</p>
+<p><strong>什么时候不这样：</strong> 如果这个学生做册子的时候学的是「这类题该怎么想」，而不是「这道题的答案是什么」，没见过的题他也做得出来。<strong>对应过来就是：一条规则如果是从机制推出来的，它在训练集上的好成绩就不是背出来的，测试集上的落差会小很多。</strong> 所以「有没有测试集」不是判据的全部，判据是「参数是照着什么调出来的」。</p>
+<h3 id="类比-3算命先生的话为什么总是准的-参数越多越容易对上">类比 3：算命先生的话为什么「总是准的」 —— 参数越多越容易对上</h3>
+<p>算命先生有句话：「你这个人啊，心软，容易吃亏，但真到事上又比谁都硬。」<strong>你听完觉得太准了。</strong></p>
+<p><strong>它为什么准？因为这句话里每一个形容词都没有刻度。</strong> 「心软」到什么程度算心软、「吃亏」吃多大算吃亏、「硬」是多硬 —— 这些词可以被拧到任何一个人身上。<strong>只要刻度足够松，一句话就能对上所有人。</strong></p>
+<p><strong>这句话的对上，不是预测能力，是自由度。</strong> 自由度在这门课里就是「可以拧的旋钮个数」。</p>
+<p><strong>参数越多越容易对上，是同一个机制。</strong> 一条规则上有 1 个旋钮，它想对上历史得靠本事；有 10 个旋钮，它对上历史的难度大幅下降 —— 因为它有十次机会去迁就历史。<strong>参数越多，规则的「表达能力」越强，而表达能力越强，「它对上了历史」这件事的信息量就越低。</strong></p>
+<p>这里有一句要分清：<strong>「参数多」和「规则好」是两个不同的东西，不是同一个东西的两种程度。</strong> 报告里最常见的混淆是把「模型更复杂」说成「模型更精细」。精细是加了对的东西，复杂只是加更多旋钮 —— 旋钮本身不带对错。</p>
+<p><strong>什么时候不这样：</strong> 有一些旋钮是<strong>机制要求的，不是为了凑历史加的</strong>。比如 Day 5 讲估值时，不同行业用不同的倍数口径，这个旋钮来自「不同行业赚钱方式不同」这个机制，不来自「哪个口径在这段历史上好看」。<strong>所以判据不是「有几个旋钮」，是「这些旋钮是从哪来的」—— 从机制推出来的旋钮是结构，从历史里搜出来的旋钮是记忆。</strong></p>
+<h3 id="类比-4菜谱上写盐少许-自由度过高就无法被证伪">类比 4：菜谱上写「盐少许」 —— 自由度过高就无法被证伪</h3>
+<p>一本菜谱写：「加盐少许，火候适中，炒至断生即可。」<strong>照着做的人做出来十道菜，十道都不一样。</strong> 而菜谱永远是对的 —— 咸了可以说你放多了，淡了可以说你放少了。</p>
+<p><strong>一份不可证伪的菜谱，价值接近于零。</strong> 它没有提供一个可以失败的判据，所以它也无法提供成功的证据。</p>
+<p><strong>过拟合的报告经常长这样。</strong> 「参数取 20 日窗口」——为什么是 20 不是 19 或 21？「阈值取 2 倍标准差」——为什么是 2 倍不是 1.5 倍？<strong>如果这些数字是搜出来的，它们就等价于菜谱里的「少许」</strong>：只要试得够多，总能试出一组让曲线变好看的数，而曲线变好看这件事本身不能证明这组数是对的。</p>
+<p><strong>必须分清两种「调过」</strong>：一种是<strong>事先按常识定死</strong>（「用 20 个交易日算一个月」是因为日历就是 20 来天），一种是<strong>事后按结果搜出来</strong>（试了 5、10、15、20、30、60 日，挑了表现最好的那个）。<strong>它们都是「一个具体的数」，但前者是刻度，后者是记忆。</strong></p>
+<p><strong>什么时候不这样：</strong> 参数少到只有一两个、且取值范围很窄的时候，搜索空间小到几乎搜不出花样，过拟合的空间也就小很多。<strong>所以「参数少」本身不是优点，它的价值在于压缩了「靠运气对上历史」的空间。</strong></p>
+<h3 id="类比-5奶茶店按去年夏天备料-为什么换个区间就不灵">类比 5：奶茶店按去年夏天备料 —— 为什么「换个区间就不灵」</h3>
+<p>一家奶茶店老板按去年夏天的销量备料：去年 7 月卖出 3000 杯，今年 7 月照着备 3000 杯。<strong>结果今年 7 月只卖出 900 杯。</strong></p>
+<p><strong>是奶茶变难喝了吗？</strong> 大概率不是。<strong>是去年 7 月那 3000 杯里，有一大半来自「去年 7 月刚好有一波持续高温」这个一次性原因。</strong> 老板把「去年那个特殊夏天」当成了「7 月应有的常态」—— 这就是他从历史里学错了东西。</p>
+<p><strong>「换个区间就不灵」说的就是这件事。</strong> 一条规则在 2015 到 2020 年表现很好，换到 2020 到 2025 年就平淡无奇，<strong>不是因为规则失效了，是因为它学到的规律里混着一大块「那六年特有的东西」</strong>，而那块东西在新区间里不存在。</p>
+<p><strong>为什么这几乎是过拟合的必然结果：</strong> 参数是在旧区间上调出来的，调的过程里，参数会顺便把旧区间里的一次性事件也「拟合」进去。<strong>这些一次性事件在旧区间里是真的，在新区间里不成立。</strong></p>
+<p><strong>什么时候不这样：</strong> 如果一条规则背后的机制在新旧区间都成立（例如它依赖的是「交易有成本」这种结构性事实，Day 28 讲过），换区间时落差会小很多。<strong>所以「换个区间就不灵」这个症状的严重程度，本身就在提示你：这条规则里有多少是机制，有多少是那段时间的指纹。</strong></p>
+<h3 id="类比-6十个人挑彩票号码-试的次数本身就能造出最准的那个">类比 6：十个人挑彩票号码 —— 试的次数本身就能造出「最准的那个」</h3>
+<p>十个人各买一张彩票，其中一个中了奖。<strong>报道会写「他选号有方法」。</strong> 但如果这十个人是随便买的，那张中奖的彩票和选号方法没关系 ——<strong>它中奖只是因为十个人里总有一个会中。</strong></p>
+<p><strong>这就是「试的次数」这个旋钮。</strong> Day 44 结尾那个悬念问的正是这件事：10 个旋钮、每个 5 档，一共 9765625 种组合，全部跑一遍挑最好的那一组 ——<strong>它的年化一定会比别的组合高很多，但这个「高很多」不需要任何本事，只需要你试了九百多万次。</strong></p>
+<p><strong>这类做法有个专门的说法叫「数据挖掘」</strong>：在大量候选里挑出事后表现最好的那个，然后只报告那一个。<strong>它和「验证」是两个不同的东西</strong> —— 验证是事先定死一条规则再看结果，数据挖掘是看完结果再回头定规则。</p>
+<p><strong>更关键的是：只报告最好的那一个，等于把「我试了九百多万次」这句话从报告里删掉了。</strong> 而这句话恰恰是判断这份结果可信度的关键信息 ——<strong>这不是造假，是省略，而省略在这里等同于误导。</strong></p>
+<p><strong>什么时候不这样：</strong> 如果试的次数很少（只有两三种候选，且都是事先列好的），那「最好的那个」和「随便挑的那个」之间不会有天壤之别，挑选带来的偏差也就小得多。<strong>所以真正该问的不是「哪个参数组最好」，是「一共试了多少组、为什么只报这一组」。</strong></p>
+<h3 id="一句话把这一节串起来">一句话把这一节串起来</h3>
+<p><strong>过拟合就是「把这段历史的指纹当成了规律」</strong>：参数调得越多越贴合旧区间，而贴合旧区间的那部分里，有一大块是旧区间独有的一次性事件，换一段历史就作废。它在程序里不报错，在报告里不写明，<strong>唯一的症状是「换个区间就不灵」——而这个症状要等真的换区间才看得见。</strong></p>
+<h2 id="2-关键概念每个术语当场定义">2. 关键概念（每个术语当场定义）</h2>
+<p><strong>① 过拟合（overfitting）</strong> —— 规则被调得太贴合某一段历史，以至于它学到的是这段历史的指纹而不是能迁移的规律。<strong>它和「参数选错了」是两个不同的东西</strong>：参数选错是运气差，过拟合是搜索空间太大 —— 前者换一次参数就好了，后者换多少次参数都会重新过拟合。</p>
+<p><strong>② 参数（parameter）</strong> —— 规则上可以拧的旋钮。<strong>它和规则本身是同一个东西的两种形态</strong> —— 规则是骨架（什么时候关注、什么时候不关注），参数是骨架上的刻度（阈值取多少、窗口取多长）。<strong>但拧刻度这件事一旦开始，规则就变了性质</strong>：它从「一个想法」变成「在历史里搜出来的那个组合」。</p>
+<p><strong>③ 自由度（degrees of freedom）</strong> —— 规则里可以自由拧的旋钮个数。<strong>它和「模型的精细程度」是两个不同的东西</strong> —— 自由度只数旋钮，不问旋钮从哪来。自由度高带来的唯一确定后果是：<strong>规则对上历史变容易了，因此「它对上了历史」这件事的信息量变低了。</strong></p>
+<p><strong>④ 训练集（training set）</strong> —— 用来调参数的那段历史。<strong>它和「全部历史」是两个不同的东西</strong> —— 一段历史只要参与过「参数是怎么定出来的」，它就再也当不了检验标准。</p>
+<p><strong>⑤ 测试集（test set）</strong> —— 参数定型之后，才第一次拿出来看的那段历史。<strong>它和训练集是两个不同的东西，不是同一批数据的两种说法</strong> —— 区别不在长短，在信息有没有被用过。<strong>「训练集/测试集」和 Day 44 的「样本内/样本外」是同一个机制的两套叫法</strong>，前者来自建模领域，后者来自回测报告。</p>
+<p><strong>⑥ 数据挖掘（data mining，也叫数据窥探）</strong> —— 在大量候选参数里挑出事后表现最好的那个，然后只报告它。<strong>它和「验证」是两个不同的东西</strong> —— 验证是事先定死规则再看结果，数据挖掘是看完结果再回头定规则。<strong>它的误导性来自省略</strong>：报告不写「我试了九百多万次」，而这句话恰好是判断结果可信度的关键。</p>
+<p><strong>⑦ 稳健性（robustness）</strong> —— 规则在参数小幅改动、区间小幅平移之后，结果还剩多少。<strong>它和「收益高」是两个不同的东西，而且常常是反向的</strong> —— 收益最高的那组参数，往往正是最不稳健的那组，因为它是被挑出来的。</p>
+<p><strong>⑧ 奥卡姆剃刀（Occam&#x27;s razor）</strong> —— 在解释力差不多的情况下，优先选更简单的那个。<strong>它在这里的用法不是哲学，是概率</strong>：旋钮越少，「靠运气对上历史」的空间越小，所以简单规则的历史表现更可能来自机制。</p>
+<p><strong>⑨ 机制（mechanism）与 指纹（fingerprint）</strong> —— 机制是在别的历史里也成立的结构性原因（Day 28 的交易成本、Day 33 的护城河属于这一类）；指纹是某段历史独有的一次性事件。<strong>这两个是不同的东西，但它们在旧区间里长得一模一样</strong> —— 过拟合的全部麻烦就在这里：调参数的时候你分不清自己在拟合哪一个。</p>
+<p><strong>⑩ 样本外验证（out-of-sample test）</strong> —— 用一段没参与过调参的历史去检验规则。<strong>它和「换个区间再跑一遍」是两个不同的东西</strong> —— 后者如果是在看过结果之后才做的，那段新区间就已经变成训练集了。<strong>判据不是「报告里有没有写样本外三个字」，是「那段数据一共被看过几次」。</strong></p>
+<h2 id="3-深入一点理论不超过-30">3. 深入一点（理论不超过 30%）</h2>
+<h3 id="31-一个完整的假设例子从-2-个旋钮到-10-个旋钮">3.1 一个完整的假设例子：从 2 个旋钮到 10 个旋钮</h3>
+<p>下面全部是<strong>假设的数字</strong>，只为说明机制，不对应任何真实数据。</p>
+<p>假设手里有一段 10 年的历史，我们先用<strong>只有 2 个旋钮、每个 3 档</strong>的规则：一共 9 种组合。全部跑完，挑出表现最好的那一组，年化 12%，同期基准年化 9%（Day 15 讲过基准是判据的一半，Day 44 讲过只报分子不报分母等于只报一半）。</p>
+<p><strong>这 9 组里最好的那个 12%，大概率有相当一部分是真本事。</strong> 为什么？因为搜索空间太小 —— 只有 9 个候选，靠运气把年化抬到 12% 的概率不高。</p>
+<p>现在把旋钮加到<strong>10 个、每个 5 档</strong>：9765625 种组合。同样全部跑完，挑出最好的那一组，年化可能是 35%。</p>
+<p><strong>问题来了：这 35% 和刚才的 12%，哪个更可信？</strong></p>
+<p>答案是<strong>第二个更不可信，尽管它的数字大得多</strong>。因为：</p>
+<ul>
+<li>976 万个候选里，<strong>总会有一些纯靠运气跑出漂亮数字</strong>。哪怕所有候选的真实本事完全一样（都是零），九百多万次试验里也会出现极端值 —— 这是概率的基本性质，不是统计技巧。</li>
+<li>而你<strong>只会报告最好的那一个</strong>，所以那个极端值就成了报告里的全部内容。</li>
+<li><strong>这不是造假，也不是程序出错</strong> —— 每一步都合法，只是「最好的那个」这个筛选条件本身，就足以把噪音变成漂亮的数字。</li>
+</ul>
+<p><strong>所以判断一份结果的第一问不是「年化多少」，是「这条规则上有几个旋钮、每个旋钮试过几档」。</strong> 旋钮越多、试的次数越多，那个数字就越接近「九百多万次试验里最走运的那一次」。</p>
+<p><strong>什么时候不这样：</strong> 如果这 976 万种组合<strong>不是搜出来的，而是被事先排除掉的</strong> —— 比如大部分组合从机制上就说不通（Day 33 的护城河、Day 34 的产业链位置这类结构性判断），实际只留下两三种候选 —— 那么「最好的那个」的可信度就回来了。<strong>所以真正决定可信度的不是「参数有多少」，是「候选集合是怎么被缩小的」：靠机制缩小的可信，靠结果缩小的不可信。</strong></p>
+<h3 id="32-训练集表现好和规则有效之间隔着什么">3.2 「训练集表现好」和「规则有效」之间隔着什么</h3>
+<p>很多人看到一份报告，第一反应是问「它在训练集上表现怎么样」——<strong>这个问题问反了。</strong> 训练集上的表现几乎必然好看，因为参数就是照着它调的。</p>
+<p><strong>该问的是这三个：</strong></p>
+<table><thead><tr><th>要问的</th><th>在问什么</th><th>什么答案算过关</th></tr></thead><tbody><tr><td>训练集和测试集是怎么分的</td><td>数据的「第一次看」发生在哪</td><td>测试集在参数定型前一次都没被看过</td></tr><tr><td>一共试了多少组参数</td><td>搜索空间有多大</td><td>试的次数少，或者候选集合是靠机制缩小的</td></tr><tr><td>换个区间、挪一下起点还剩多少</td><td>稳健性</td><td>落差小，且换的区间不是试出来的</td></tr></tbody></table>
+<p><strong>这三个问题没有一个需要你会写代码。</strong> 它们都是可以在报告里直接问出来的信息 —— 而一份不写这三件事的报告，等于把「我最不想让你知道的部分」留在了省略号里。</p>
+<p><strong>什么时候不这样：</strong> 有一种情况这三个问题都答不上来、结论却依然可信 ——<strong>规则只有一个旋钮，且这个旋钮的取值是事先按常识定死的</strong>（比如「用过去 12 个月算一个年度窗口」）。这种规则没有搜索空间，所以也就没有过拟合的空间。<strong>所以这不是「报告老实不老实」的问题，是「规则本身有没有给过拟合留门」的问题。</strong></p>
+<h3 id="33-一个容易被忽略的变体规则没变区间被挑过">3.3 一个容易被忽略的变体：规则没变，区间被挑过</h3>
+<p>Day 44 讲过区间选择是一道独立的闸门。<strong>它和过拟合是两个不同的东西，但它们会互相掩护</strong> —— 一条过拟合的规则，只要同时把区间挑到最合适的那一段，就能在报告里显得既稳又准。</p>
+<p><strong>所以「换个区间就不灵」这个症状有两种来源，必须分开看：</strong> 一种是参数把旧区间的指纹学进去了（过拟合），另一种是区间本身就是从很多段里挑出来的（区间选择）。<strong>判断是哪一种的办法很简单 —— 把区间固定死（事先定好起点终点、一段不多一段不少），再跑一次。</strong> 如果落差还是很大，那是过拟合；如果落差消失了，那是区间选择。</p>
+<p><strong>什么时候不这样：</strong> 如果规则和区间都是事先定死的、一次都没试过，那这两种失真都不存在。<strong>这就是为什么「事先定死」这四个字在 Day 44 和今天反复出现</strong> —— 它是唯一能把多个旋钮同时锁住的动作。</p>
+<h2 id="4-常见误解">4. 常见误解</h2>
+<h3 id="误解-1参数越多模型越精细说明研究做得越扎实">误解 1：「参数越多、模型越精细，说明研究做得越扎实」</h3>
+<p><strong>为什么错：</strong> 参数多带来的是<strong>表达能力</strong>，不是解释能力。<strong>表达能力越强，「它对上了历史」这件事的信息量就越低</strong> —— 一条只有一个旋钮的规则对上了历史，你还能说它有两把刷子；一条有十个旋钮的规则对上了历史，它只是做了九百多万次试验里最走运的那一次。<strong>「精细」和「复杂」是两个不同的东西</strong>：精细是加了有机制依据的旋钮，复杂只是加了旋钮。</p>
+<h3 id="误解-2训练集上表现好就说明这条规则有规律">误解 2：「训练集上表现好，就说明这条规则有规律」</h3>
+<p><strong>为什么错：</strong> 训练集上的表现几乎必然好看，<strong>因为参数就是照着它调的</strong> —— 这是一个自我实现的循环，不是一个检验。真正有信息量的是「参数定型之后，第一次被看的那段数据上表现如何」。<strong>如果一份报告只给训练集结果就下结论，它给你的不是证据，是同一句话说了两遍。</strong></p>
+<h3 id="误解-3只要做了样本外验证过拟合就被排除了">误解 3：「只要做了样本外验证，过拟合就被排除了」</h3>
+<p><strong>为什么错：</strong> 样本外验证只有在「那段数据真的只被看过一次」的前提下才成立。<strong>常见的情况是：跑一次样本外、觉得不够好、回去改参数、再跑一次</strong> —— 那段数据已经被用过两次，它就已经变成训练集了，而报告上不会写这个过程。<strong>更根本的问题是：样本外只解决「数据被用过几次」这一件事，它管不着「试了多少组参数」。</strong> 一条规则可以每试一百万组参数就跑一次样本外，最后挑出在样本外也好看的那一组 —— 这不叫验证，这叫把搜索搬到了样本外。</p>
+<h3 id="误解-4换个区间不灵说明这条规则已经失效了">误解 4：「换个区间不灵，说明这条规则已经失效了」</h3>
+<p><strong>为什么错：</strong> 「失效」暗示的是「规律本来存在、现在消失了」，而过拟合的实际情况是<strong>规律从头到尾就不存在</strong> —— 你在旧区间看到的那个「规律」，有一部分是旧区间的一次性事件。<strong>这两个是不同的东西</strong>：真的失效可以观察机制为什么变了（Day 35 讲过行业生命周期，Day 37 到 Day 41 讲过宏观环境切换），过拟合则是从来就没有机制可谈。<strong>判据是「有没有能说清的机制」</strong> —— 机制说不清、只有数字好看，那大概率是后者。</p>
+<h3 id="误解-5把参数固定住以后不再改就不算过拟合">误解 5：「把参数固定住、以后不再改，就不算过拟合」</h3>
+<p><strong>为什么错：</strong> 固定住参数只能锁住「以后」的旋钮，锁不住「以前」已经搜过的那一整轮。<strong>过拟合是在参数被定下来的那一刻就已经完成的事</strong> —— 如果那组参数是从很多候选里挑出来的，那么它有多「稳」完全取决于当年搜了多少次，而不取决于今天它被写成了固定值。<strong>真正能补救的动作不是冻结参数，是重新找一段从来没被用过的新历史去检验它。</strong></p>
+<h2 id="5-本课一句话-你现在能讲明白什么">5. 本课一句话 + 你现在能讲明白什么</h2>
+<p><strong>本课一句话</strong>：过拟合不是参数选得不好，是参数选得太多 —— 每多拧一个旋钮，历史表现就好看一点，而那一点好看来自「更贴合这段历史」，不来自「更接近规律」；它的症状是换个区间就不灵，它的解药是「参数从哪来」这个问题答得上来。</p>
+<p><strong>你现在能讲明白的是这六件事</strong>：</p>
+<ul>
+<li>看到「这套规则历史年化 XX%」，你的第一问不是「多少」，是<strong>「这条规则上有几个旋钮、每个旋钮试过几档」</strong> —— 旋钮越多、试得越多，那个数字就越接近「很多次试验里最走运的那一次」。</li>
+<li>听到「训练集表现很好」，你会知道这句话几乎没有信息量 ——<strong>参数就是照着训练集调的</strong>。有信息量的是「定型之后第一次被看的那段数据」。</li>
+<li>听到「做了样本外验证」，你会追问一句：<strong>那段数据一共被看过几次。</strong> 看过两次以上，它就已经是训练集了，而报告里不会写这个过程。</li>
+<li>看到「换个区间就不灵」，你会分清两种可能：<strong>参数把旧区间的指纹学进去了</strong>（过拟合），或者<strong>区间本身是挑出来的</strong>（Day 44 的区间选择）。<strong>把区间事先定死再跑一次，就能分清是哪一种。</strong></li>
+<li>看到一条规则用了十个旋钮，你会问：<strong>这些旋钮是从机制推出来的，还是从历史里搜出来的。</strong> 前者是结构，后者是记忆 —— 而它们的数字在报告里长得一模一样。</li>
+<li>看到一份报告只写「最好的那一组参数」，你会说它<strong>省略了最要紧的一句话</strong> ——「我一共试了多少组」。省略在这里等同误导，哪怕每一个数字都是真的。</li>
+</ul>
+<p><strong>必须记住的 5 个词</strong>：<strong>过拟合</strong>、<strong>参数与自由度</strong>、<strong>训练集与测试集</strong>、<strong>数据挖掘</strong>、<strong>稳健性</strong>。</p>
+<p><strong>回到 Day 44、Day 43、Day 17、Day 25 和 Day 28</strong>：Day 44 的五道闸门今天只拆开了「规则」这一道，但另外四道原样都在，而且今天多了一个新的旋钮 —— 试的次数。Day 43 的四刀（复权、停牌填充、样本筛选、口径统一）今天没有消失，它们决定的是「输入干不干净」；过拟合决定的是「你从干净的输入里读出了什么」——<strong>这两个是不同的东西，干净的输入照样能读出过拟合的结论。</strong> Day 17 的幸存者偏差今天长出了第四种形态：耳朵被筛过（Day 17）、表格被筛过（Day 43）、报告被筛过（Day 44）、<strong>旋钮被筛过</strong>（今天）—— 前面几种至少还能发现「少了谁」，旋钮这一种连「还试过别的」这句话都不会出现在报告里。Day 25 的来源分级今天多了一层要追问的东西：<strong>这份说法在被写出来之前，被试过多少次。</strong> Day 28 的成本今天是过拟合的放大器 —— 搜索过程挑出来的那组参数，往往正是动得最勤的那组。</p>
+<h2 id="明日预告">明日预告</h2>
+<p>今天讲的是「为什么会把噪音当成规律」，明天要讲的是<strong>把「为什么」写成一行式的那个工具</strong>。</p>
+<p>一行式长这样：<strong>「过去一段时间里，某种特征越明显的公司，之后的表现越好。」</strong> 这一行式子是量化研究里最基础的那块砖，也是绝大多数「策略说法」的原始形态。</p>
+<p><strong>它的麻烦在于：它可以同时是真的、而且没用的。</strong> 一行式子可以百分之百在历史上成立，而背后的机制完全不存在；它也可以机制清清楚楚、却只在其中几年成立。</p>
+<p>这里留一个悬念 ——</p>
+<p><strong>如果有人告诉你「某个特征明显的公司长期表现更好」，你要问的第一个问题是什么？</strong> 是「这个特征从哪来」，还是「这个特征试过多少次」，还是「它在哪些区间成立」？这三个问题的答案会指向完全不同的结论 —— 而更麻烦的是，<strong>这三个问题的答案在报告里通常一个都没有。</strong></p>
+<p>更具体一点：<strong>「因子失效」这四个字到底在说什么？</strong> 是机制变了、是大家都用上了所以没得赚了、还是它本来就只是那段历史的指纹 —— 这三种「失效」在数据上长得一模一样。</p>
+    <div class="endmark"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+  </main>
+</div>
+<div class="footer">由 贝贝(Hermes) 生成 · 源文件 day-45-overfitting.md</div>
+<script>
+(function(){
+  // 复制代码按钮（失败静默，不影响阅读）
+  try{
+    document.querySelectorAll('pre').forEach(function(pre){
+      var code = pre.querySelector('code');
+      if(!code) return;
+      var btn = document.createElement('button');
+      btn.className = 'copybtn';
+      btn.textContent = '复制';
+      btn.addEventListener('click', function(){
+        var t = code.innerText;
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(t);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = t; document.body.appendChild(ta); ta.select();
+          try{ document.execCommand('copy'); }catch(e){}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = '已复制';
+        setTimeout(function(){ btn.textContent='复制'; }, 1500);
+      });
+      pre.appendChild(btn);
+    });
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
